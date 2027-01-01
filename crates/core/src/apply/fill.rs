@@ -298,6 +298,11 @@ impl Filler {
         did(&self.run, &self.run_id, kind).await
     }
 
+    /// Whether the candidate has the page now, because they asked for a pause before the press on Submit.
+    pub async fn pauses(&self) -> Result<bool, BrowserError> {
+        Ok(self.live.pauses().await?)
+    }
+
     /// Where the button under the page leads, as the page shows it now.
     pub fn leads(&mut self, then: Then) {
         self.then = then;

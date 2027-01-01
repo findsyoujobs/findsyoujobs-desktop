@@ -498,7 +498,10 @@ async fn through(
             filler.run.progress(0.3, "captcha");
             filler.did(StepKind::Puzzle).await?;
         }
-        let button = if is_puzzle { None } else { found? };
+        let mut button = if is_puzzle { None } else { found? };
+        if button.is_some() && filler.pauses().await? {
+            button = None;
+        }
         let is_by_hand = button.is_none();
         if !(is_by_hand && tries.before.wants_code) {
             tries.pressed_at = filler.run.core.clock.now();

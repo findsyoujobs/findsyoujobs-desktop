@@ -656,6 +656,19 @@ export type ElementKind =
    */
   | "file";
 /**
+ * Whether the app stops before it presses Submit on a page, because the candidate asked for that.
+ */
+export type Pause =
+  | "no"
+  /**
+   * The app goes on up to Submit and stops there.
+   */
+  | "asked"
+  /**
+   * The form is full, and the candidate has the page. The app presses Submit once they give it back.
+   */
+  | "reached";
+/**
  * What a chat lets Casey do on its own. A level only narrows what the autopilot switches allow.
  */
 export type Level =
@@ -1422,6 +1435,10 @@ export interface Contract {
     "browser.pages": {
       input: NoInput;
       output: LivePages;
+    };
+    "browser.pause": {
+      input: PausePage;
+      output: NoOutput;
     };
     "browser.read_text": {
       input: NoInput;
@@ -2571,6 +2588,7 @@ export interface LivePage {
    * Whether the candidate drives it now, and not the app.
    */
   is_taken: boolean;
+  pause: Pause;
   /**
    * Its address.
    */
@@ -2588,6 +2606,16 @@ export interface Answers {
    * On the page that the app fills now.
    */
   left: number;
+}
+/**
+ * The input of `browser.pause`.
+ */
+export interface PausePage {
+  /**
+   * Whether the app stops before it presses Submit there.
+   */
+  is_on: boolean;
+  page: number;
 }
 /**
  * The words of the page.
@@ -6070,13 +6098,14 @@ export function readListedCountry(value: unknown, at: string, fail: Fail): Liste
 }
 
 export function readLivePage(value: unknown, at: string, fail: Fail): LivePage {
-  const fields = readFields(value, at, fail, ["answers", "application_id", "frames_a_second", "id", "is_taken", "url"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "frames_a_second", "id", "is_taken", "pause", "url"]);
   return {
     "answers": (fields["answers"] === null ? null : readAnswers(fields["answers"], child(at, "answers"), fail)),
     "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
     "frames_a_second": readInteger(fields["frames_a_second"], child(at, "frames_a_second"), fail, 0, 4294967295),
     "id": readInteger(fields["id"], child(at, "id"), fail, 0, 4294967295),
     "is_taken": readBoolean(fields["is_taken"], child(at, "is_taken"), fail),
+    "pause": readPause(fields["pause"], child(at, "pause"), fail),
     "url": readString(fields["url"], child(at, "url"), fail),
   };
 }
@@ -6445,6 +6474,18 @@ export function readPageText(value: unknown, at: string, fail: Fail): PageText {
     "text": readString(fields["text"], child(at, "text"), fail),
     "title": readString(fields["title"], child(at, "title"), fail),
     "url": readString(fields["url"], child(at, "url"), fail),
+  };
+}
+
+export function readPause(value: unknown, at: string, fail: Fail): Pause {
+  return readOneOf(value, at, fail, ["no", "asked", "reached"]);
+}
+
+export function readPausePage(value: unknown, at: string, fail: Fail): PausePage {
+  const fields = readFields(value, at, fail, ["is_on", "page"]);
+  return {
+    "is_on": readBoolean(fields["is_on"], child(at, "is_on"), fail),
+    "page": readInteger(fields["page"], child(at, "page"), fail, 0, 4294967295),
   };
 }
 
@@ -7350,6 +7391,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "browser.navigate": (value, fail) => readPageNow(value, "", fail),
   "browser.observe": (value, fail) => readPageElements(value, "", fail),
   "browser.pages": (value, fail) => readLivePages(value, "", fail),
+  "browser.pause": (value, fail) => readNoOutput(value, "", fail),
   "browser.read_text": (value, fail) => readPageText(value, "", fail),
   "browser.show": (value, fail) => readNoOutput(value, "", fail),
   "browser.status": (value, fail) => readBrowserStatus(value, "", fail),

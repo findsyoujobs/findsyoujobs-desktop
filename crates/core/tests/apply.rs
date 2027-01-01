@@ -362,6 +362,14 @@ impl App {
         self.soon(true, is_read).await
     }
 
+    /// What a live page says of a pause before the press on Submit.
+    async fn pause_of(&self, page: &Value) -> Outcome<Value> {
+        let live = self.call("browser.pages", json!({})).await?;
+        let pages = live["pages"].as_array().into_iter().flatten();
+        let own = pages.into_iter().find(|one| one["id"] == *page);
+        Ok(own.ok_or("the page is gone")?["pause"].clone())
+    }
+
     /// Goes to "First Name" of NICE's form as the candidate does, and presses 1 key there.
     async fn press_in_the_first_name(
         &self,
@@ -1063,6 +1071,59 @@ async fn r11_25_a_stop_in_the_middle_keeps_a_mark_on_what_the_page_held() -> Out
     let stopped_at = (TYPED_LAST.to_owned(), "planned".to_owned());
     assert!(fields_of(&after).contains(&stopped_at));
     assert_eq!(presses(&employer), 0);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r9_17_a_pause_before_submit_gives_the_full_form_to_the_candidate_once() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    let page = app.page_with(|answers| answers["left"] == 1).await?;
+    let asked = |is_on: bool| json!({ "page": page, "is_on": is_on });
+    for (is_on, said) in [(true, "asked"), (false, "no"), (true, "asked")] {
+        app.call("browser.pause", asked(is_on)).await?;
+        assert_eq!(app.pause_of(&page).await?, said);
+    }
+    let is_there = async {
+        loop {
+            let mut events = app.ctx.events.subscribe();
+            if app.pause_of(&page).await? == "reached" {
+                return Ok(());
+            }
+            while !matches!(events.recv().await?, Event::PagesChanged) {}
+        }
+    };
+    app.soon(false, is_there).await?;
+    let live = app.call("browser.pages", json!({})).await?;
+    let now = &live["pages"][0];
+    assert_eq!(
+        [&now["is_taken"], &now["answers"]["left"]],
+        [&json!(true), &json!(0)]
+    );
+    assert_eq!(presses(&employer), 0);
+
+    app.call("browser.pause", asked(false)).await?;
+    assert_eq!(
+        app.pause_of(&page).await?,
+        "reached",
+        "the candidate still has the page"
+    );
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    assert_eq!(presses(&employer), 1);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r9_17_a_pause_that_was_taken_back_stops_nothing() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    let page = app.page_with(|answers| answers["left"] == 1).await?;
+    for is_on in [true, false] {
+        let asked = json!({ "page": page, "is_on": is_on });
+        app.call("browser.pause", asked).await?;
+    }
+    app.ended(&id).await?;
+    assert_eq!(presses(&employer), 1);
     app.closed().await
 }
 
