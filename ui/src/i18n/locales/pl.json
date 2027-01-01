@@ -95,13 +95,13 @@
     "jobs": "Znalezione oferty",
     "scanning": "Trwa wyszukiwanie",
     "scanning_of": "Trwa wyszukiwanie, źródła: {{done}} z {{total}}. Nowe oferty: {{found}}",
-    "never": "Jeszcze nie było wyszukiwania",
-    "updated": "Zaktualizowano: {{when}}",
-    "scan_failed": "Wyszukiwanie nie powiodło się: {{when}}",
+    "never": "Jeszcze nie było wyszukiwania.",
+    "last_scan": "Szukano: {{when}}.",
+    "scan_failed": "Błąd wyszukiwania.",
     "next_scan": "Następne wyszukiwanie: {{when}}.",
     "next_open": "Następne wyszukiwanie zacznie się, gdy otworzysz aplikację.",
     "next_press": "Następne wyszukiwanie zacznie się, gdy naciśniesz „{{scan}}”.",
-    "by_schedule": "To wyszukiwanie zaczęło się według harmonogramu.",
+    "next": "Następne: {{when}}.",
     "scan_broke": "Wyszukiwanie z {{when}} nie powiodło się",
     "interrupted": "Aplikacja została zamknięta podczas wyszukiwania.",
     "no_network": "Aplikacja nie mogła połączyć się z żadną tablicą ofert pracy. Sprawdź sieć.",
@@ -254,6 +254,8 @@
     "lowest": "Od najniższego wyniku",
     "score": {
       "to_score": "Oferty do oceny: {{number}}",
+      "at_most": "{{words}}, najwyżej około {{total}}",
+      "unpriced": "{{words}}, koszt nieznany",
       "now": "Oceń teraz",
       "cost": "Każda oferta to 1 wywołanie Twojego modelu AI.",
       "going": "Trwa ocena, {{done}} z {{total}} ofert",
@@ -309,7 +311,7 @@
     "not_wanted": "Żadna nowa oferta nie pasuje do tego, czego szukasz",
     "change_wanted": "Zmień, czego szukasz",
     "apply": "Rozpocznij aplikację",
-    "apply_line": "„Rozpocznij aplikację” pisze CV pod tę ofertę za pomocą od 1 do 3 wywołań Twojego modelu AI i przenosi ją do Aplikacji. Niczego nie wysyła.",
+    "apply_line": "Pisze CV pod tę ofertę. Niczego nie wysyła.",
     "applied": {
       "title": "Zgłoszenie rozpoczęte.",
       "writing": "Aplikacja pisze do niej CV. Nic nie jest wysyłane.",
@@ -538,7 +540,7 @@
     "from_resume": "Podpowiedzi z Twojego CV: {{number}}",
     "suggest": "Podpowiedz stanowiska z mojego CV",
     "again": "Podpowiedz ponownie",
-    "one_call": "To 1 wywołanie Twojego modelu AI.",
+    "one_call": "1 wywołanie AI.",
     "reading": "Twój model AI czyta teraz Twoje CV.",
     "read": "{{model}} przeczytał Twoje CV.",
     "paid": {
@@ -679,7 +681,7 @@
       "covers": "bez dodatkowych opłat",
       "used_up": "na razie wykorzystany",
       "extra": "wykorzystany, każde wywołanie kosztuje dodatkowo",
-      "no_call": "Do odnowienia planu „Sprawdź” nie rozpoczyna żadnego wywołania.",
+      "no_call": "Nie rozpoczyna żadnego wywołania do odnowienia planu.",
       "install": "Jak zainstalować",
       "connect": "Połącz",
       "none": "Na tym komputerze nie ma zalogowanej aplikacji AI. Jeśli płacisz za plan Claude, skonfiguruj poniżej Claude Code. Aplikacja nie obsługuje jeszcze planów ChatGPT, Gemini ani Grok."
@@ -707,26 +709,25 @@
     "key_optional": "Klucz API, jeśli Twój serwer go wymaga",
     "address": "Adres",
     "key_note": "Klucz zostaje w pęku kluczy tego komputera. Aplikacja wysyła go tylko do tego dostawcy.",
-    "check_note": "Sprawdzenie to 1 małe wywołanie.",
-    "test_note": "„Sprawdź” wykonuje 1 małe wywołanie.",
-    "connecting_reads": "Gdy połączysz dostawcę, jego model czyta Twoje CV 1 raz, aby zaproponować stanowiska.",
-    "work_reads": "Gdy powierzysz modelowi pracę, przeczyta on Twoje CV 1 raz, aby zaproponować stanowiska.",
+    "check_note": "1 małe wywołanie AI.",
+    "few_calls": "Od 1 do 3 wywołań AI.",
+    "reads": "Model czyta Twoje CV 1 raz i proponuje stanowiska.",
     "call_cost": {
-      "per_call": "To wywołanie kosztuje prawdopodobnie mniej niż 2 centy.",
-      "small": "To wywołanie kosztuje ułamek centa.",
-      "plan": "To wywołanie korzysta z Twojego planu. Kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany.",
-      "plan_only": "To wywołanie korzysta z Twojego planu. Jeśli plan jest wykorzystany, aplikacja zatrzymuje wywołanie, a jego część może i tak kosztować dodatkowo.",
+      "per_call": "Kosztuje prawdopodobnie mniej niż 2 centy.",
+      "small": "Kosztuje ułamek centa.",
+      "plan": "W Twoim planie. Kosztuje dodatkowo po wykorzystaniu planu.",
+      "plan_only": "W Twoim planie. Może kosztować dodatkowo po wykorzystaniu planu.",
       "covered": "Wywołanie obejmuje Twój plan.",
-      "free": "To wywołanie nic nie kosztuje.",
-      "unknown": "W ramach planu to wywołanie kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany. Jeśli płacisz za każde wywołanie, kosztuje prawdopodobnie mniej niż 2 centy."
+      "free": "Nic nie kosztuje.",
+      "unknown": "Kosztuje prawdopodobnie mniej niż 2 centy albo korzysta z Twojego planu."
     },
     "each_cost": {
       "per_call": "Każde wywołanie kosztuje prawdopodobnie mniej niż {{cost}}.",
-      "plan": "Każde wywołanie korzysta z Twojego planu. Kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany.",
-      "plan_only": "Każde wywołanie korzysta z Twojego planu. Jeśli plan jest wykorzystany, aplikacja zatrzymuje wywołanie, a jego część może i tak kosztować dodatkowo.",
+      "plan": "W Twoim planie. Kosztuje dodatkowo po wykorzystaniu planu.",
+      "plan_only": "W Twoim planie. Może kosztować dodatkowo po wykorzystaniu planu.",
       "covered": "Twój plan obejmuje każde wywołanie.",
       "free": "Każde wywołanie jest bezpłatne.",
-      "unknown": "W ramach planu wywołanie kosztuje dodatkowo tylko wtedy, gdy plan jest wykorzystany. Jeśli płacisz za każde wywołanie, kosztuje prawdopodobnie mniej niż {{cost}}."
+      "unknown": "Każde wywołanie kosztuje prawdopodobnie mniej niż {{cost}} albo korzysta z Twojego planu."
     },
     "all_cost": {
       "per_call": "Aplikacja może powtórzyć nieudane wywołanie. Od łącznie {{total}} nie rozpoczyna kolejnych. Trwające wywołanie może skończyć się powyżej tej kwoty.",
@@ -781,8 +782,8 @@
     "paused_until": "Wstrzymany do: {{when}}",
     "waits": "Jak czeka praca AI",
     "at_once": "Wywołania naraz",
-    "at_once_line": "Ile ofert aplikacja ocenia jednocześnie. Powyżej 8 dostawca może odrzucać wywołania, a aplikacja czeka.",
-    "at_once_plan": "Ile ofert aplikacja ocenia jednocześnie. W Twoim planie działa naraz najwyżej tyle wywołań: {{most}}, dla całej pracy aplikacji.",
+    "at_once_line": "Oferty, które aplikacja ocenia jednocześnie. Powyżej 8 dostawca może odrzucać wywołania.",
+    "at_once_plan": "Oferty, które aplikacja ocenia jednocześnie. W Twoim planie działa naraz najwyżej tyle wywołań AI: {{most}}.",
     "extra": "Płatne dodatkowe użycie",
     "extra_line": "Gdy plan się wyczerpie, aplikacja działa dalej, a każde wywołanie kosztuje, jeśli Twoje konto na to pozwala. Gdy ta opcja jest wyłączona, praca czeka na odnowienie planu. Wywołania, które to wykryją, mogą i tak częściowo kosztować."
   },
@@ -792,7 +793,7 @@
     "retry": "Zapisz ponownie"
   },
   "about": {
-    "version": "Finds you jobs {{version}}",
+    "version": "Wersja {{version}}",
     "build": {
       "release": "Wersja wydana.",
       "debug": "Wersja deweloperska."
@@ -804,7 +805,7 @@
     },
     "licence": "Licencja",
     "licence_name": "AGPL-3.0.",
-    "credits": "Podziękowania",
+    "sources": "Czcionki i dane",
     "fonts": "Oba kroje pisma są na licencji SIL OFL 1.1.",
     "no_server": "Bez logowania, bez konta i bez naszego serwera.",
     "data": "Miejsca pochodzą z GeoNames, a stanowiska z O*NET, oba na licencji CC BY 4.0. Aplikacja zmieniła te dane."
@@ -1110,7 +1111,6 @@
     "only_yours": "Może użyć tylko tego, co jest w Moim CV. Niczego nie dodaje.",
     "edits_go": "Twoje zmiany nie przejdą do nowej wersji.",
     "write": "Napisz",
-    "cost": "To od 1 do 3 wywołań Twojego modelu AI.",
     "export": "Eksportuj PDF",
     "exporting": "Trwa eksport",
     "exported": "Zapisano w folderze Pobrane jako {{file}}",
@@ -1773,8 +1773,7 @@
       "tip_at_once_one": "Prosi {{number}} osobę o polecenie i od razu wysyła zgłoszenie",
       "tip_at_once_few": "Prosi {{number}} osoby o polecenie i od razu wysyła zgłoszenie",
       "tip_at_once_many": "Prosi {{number}} osób o polecenie i od razu wysyła zgłoszenie",
-      "tip_at_once_other": "Prosi {{number}} osoby o polecenie i od razu wysyła zgłoszenie",
-      "line": "Pisze prośby za pomocą od 1 do 3 wywołań modelu AI."
+      "tip_at_once_other": "Prosi {{number}} osoby o polecenie i od razu wysyła zgłoszenie"
     },
     "banner": {
       "signed_out": "{{site}} wylogował Cię, zauważono: {{when}}.",

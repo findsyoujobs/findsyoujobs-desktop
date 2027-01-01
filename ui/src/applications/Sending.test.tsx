@@ -6,6 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { EventOf } from "../api/client";
 import { type Application, type ApplicationCard, type ApplicationForm, type AskedQuestion, eventChannel, type FormRun } from "../api/types";
+import { hintOf } from "../tests/hints";
 import { violations } from "../tests/axe";
 import { codeOf, formOf } from "../tests/fake-applying";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
@@ -470,5 +471,5 @@ test.each(payers("$0.18"))("before Send, with %s, the review says that the form 
   await waitFor(() => expect(dialog.getByText(/After that, nobody can take it back/).textContent).toContain(cost));
   core.refusals.set("apply.start", { code: "store_failed", detail: "the disk is full" });
   await user.click(dialog.getByRole("button", { name: "Send to Tideline" }));
-  expect((await screen.findByRole("alert")).textContent).toContain(`Try again${cost}`);
+  expect(hintOf(within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" }))).toBe(cost);
 });
