@@ -1,5 +1,6 @@
 import type { Workplace } from "../api/types";
 import { Dialog } from "../Dialog";
+import { Hint } from "../Hint";
 import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { Switch } from "../Switch";
@@ -68,6 +69,16 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
             ))}
           </div>
         </fieldset>
+        {list.older > 0 && (
+          <Hint words={t("discover.older_tip")}>
+            {(id) => (
+              <label className="flex items-center justify-between gap-3 text-13 font-semibold">
+                {t("discover.older")}
+                <Switch on={view.older} describedBy={id} turn={(older) => store.look({ older })} />
+              </label>
+            )}
+          </Hint>
+        )}
         <fieldset>
           <legend className="float-start w-full pb-1.5 text-12 font-bold text-ink3">{t("discover.score.at_least")}</legend>
           <div className="clear-both flex flex-wrap gap-1.5">
@@ -123,7 +134,7 @@ export function Filters({ shell, store, view, list, wide, close }: Props & { lis
           <p role="status" className="min-w-0 flex-1 text-12.5 text-mute">
             {t("discover.shows", { shown: count(language, list.counts.all), all: count(language, list.unfiltered) })}
           </p>
-          <button type="button" onClick={() => store.look(noFilters)} className="min-h-[34px] rounded-[9px] bg-fill px-3 text-13 font-semibold">
+          <button type="button" onClick={() => store.look({ ...noFilters, older: false })} className="min-h-[34px] rounded-[9px] bg-fill px-3 text-13 font-semibold">
             {t("discover.clear")}
           </button>
           <button type="button" onClick={close} className="min-h-[34px] rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white">

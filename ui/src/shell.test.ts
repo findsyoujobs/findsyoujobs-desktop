@@ -114,6 +114,20 @@ test("a change that did not save goes unsaid once the core holds it, and stays s
   expect(shell().unsaved).toBeUndefined();
 });
 
+test("2 settings that did not save together stay said until the core holds both", async () => {
+  const core = fakeCore();
+  const { shell } = await ready(core);
+  core.refusals.set("settings.update", { code: "store_failed", detail: "the disk is full" });
+  expect(await shell().save({ language: "de", country: "DE" })).toBe(false);
+  core.refusals.delete("settings.update");
+  await changeElsewhere(core, { country: "DE" });
+  await vi.waitFor(() => expect(shell().settings.country).toBe("DE"));
+  expect(shell().unsaved?.change).toEqual({ language: "de", country: "DE" });
+  await changeElsewhere(core, { language: "de" });
+  await vi.waitFor(() => expect(shell().settings.language).toBe("de"));
+  expect(shell().unsaved).toBeUndefined();
+});
+
 test("a change from outside while the app starts shows once it has started", async () => {
   const core = fakeCore();
   mockIPC(core.answer, { shouldMockEvents: true });

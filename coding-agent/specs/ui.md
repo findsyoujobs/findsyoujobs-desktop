@@ -427,7 +427,7 @@ The list column (`panel`, a `line` border on its right) holds, from the top:
 3. The filters that are on, as 28 px chips with an x, such as "Last 30 days", "Score 75+", "No Remote", "Commute 30 min or less" and "Lists pay". Each x is named for its filter, such as "Remove filter: commute 30 minutes or less" or "Remove filter: only jobs that list pay". At the right, a "Sort by" select with "Best match", "Newest" and "Salary", and a 30 px flip button named "Highest first", "Lowest first", "Newest first" or "Oldest first".
 4. Tabs named "Job state", each with its count: "All", "New", "Queued", "Applied", "Closed" and "Trashed". The count is on the line of the name, in `mute`. It counts the jobs that the tab shows, so the older jobs are in it only while the fold is open (the manager, 2027-01-01). The chosen tab has a 2 px `acc` line under it. When the tabs find no room, they scroll sideways and stay on 1 line.
 5. The job rows.
-6. The fold "Show older jobs" with its count, closed by default. Its tooltip reads "Older jobs: posted more than 14 days ago". The Closed tab folds nothing, and no other tab but "Trashed" holds a closed job ([R5.29][R5.29]).
+6. The fold "Show older jobs" with its count, closed by default. Its tooltip reads "Older jobs: posted more than 14 days ago". Filters has the same choice as a switch. The Closed tab folds nothing, and no other tab but "Trashed" holds a closed job ([R5.29][R5.29]).
 
 **A job row.** A 40 px avatar (radius 10), the title (14 px, 600), "Company · Place" (12.5 px), and "2d · Greenhouse" (11.5 px) with the row's chips and flag icons in their colours. The score badge sits at the right: at least 38 by 28 px, radius 8, 14 px, 700, in its tone ([section 3.5][s-tones]). The selected row is `rowSel`, and a closed or trashed row that isn't selected shows at 0.6 opacity.
 
@@ -446,6 +446,7 @@ The list is virtualized, as the old app's list is with `@tanstack/react-virtual`
 
 | Filter | Options |
 |---|---|
+| "Show older jobs" | A switch, off by default, with the tooltip of the fold. It opens and closes the fold at the end of the list, which nobody reaches over 2,610 recent jobs. It shows while the list has an older job, and "Clear all" turns it off |
 | "Posted within" | "Any" (the default), "24 h", "7 days", "30 days". A job with no date passes each of them. The default was 30 days until 2026-12-26: after 1 first scan it showed 497 of 2,564 jobs (Decision taken by the agent, on SRI-85) |
 | "Score at least" | "Any", "60", "75", "85" |
 | "Commute at most" | "Any", "30 min", "45 min", "60 min", over "The faster of car and public transport, arriving 9:30. Remote jobs and jobs in other cities stay in." |

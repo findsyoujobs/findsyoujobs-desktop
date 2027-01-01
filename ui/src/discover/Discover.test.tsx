@@ -242,6 +242,36 @@ test("R5.29: only the fold at the end of the list names the older jobs", async (
   expect(await violations()).toEqual([]);
 });
 
+test("the title and the company of each job are whole in their tooltips", async () => {
+  await launch();
+  const first = within(screen.getByRole("list", { name: "Jobs found" })).getAllByRole("button")[0] as HTMLElement;
+  expect([...first.querySelectorAll("[title]")].slice(0, 2).map((part) => [part.textContent, part.getAttribute("title")])).toEqual(
+    [within(first).getByText("AI Engineer"), within(first).getByText(/^Halcyon Labs/)].map(({ textContent }) => [textContent, textContent]),
+  );
+});
+
+test("Filters shows and hides the older jobs too, and Clear all hides them again", async () => {
+  const { user } = await launch();
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  const filters = within(screen.getByRole("dialog", { name: "Filters" }));
+  const older = filters.getByRole("switch", { name: "Show older jobs" });
+  expect([(older as HTMLInputElement).checked, hintOf(older)]).toEqual([false, "Older jobs: posted more than 14 days ago"]);
+  await user.hover(older);
+  expect(filters.getByRole("switch", { name: "Show older jobs" })).toBe(older);
+  await user.click(older);
+  expect(await screen.findByRole("button", { name: /Data Engineer/ })).toBeTruthy();
+  await user.click(filters.getByRole("button", { name: "Clear all" }));
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: /Data Engineer/ })).toBeNull());
+});
+
+test("Filters offers no older jobs while the list has none", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows.slice(0, 2)));
+  const { user } = await launch(core);
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  expect(screen.queryByRole("switch", { name: "Show older jobs" })).toBeNull();
+});
+
 test("R5.34: with the older jobs open the core orders them too, and the fold closes again when a page has only older ones", async () => {
   const { core, user } = await launch();
   const [newest, , older] = rows as [JobRow, JobRow, JobRow];

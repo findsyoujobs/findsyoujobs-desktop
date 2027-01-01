@@ -62,6 +62,14 @@ test.each([
   expect(wrong).toEqual([]);
 }, 120_000);
 
+test.each(["wide", "narrow"] as const)("in each language, the list of jobs in a %s window starts at most 335 px from the top, with the bar that starts a run over it", async (size) => {
+  const windows = new Map<string, Window>();
+  const list = jobList([row("1", "AI Engineer")], { to_score: jobs, price: { provider: "openai", model: "gpt-9", each_usd } });
+  for (const language of languages) windows.set(language, await discover(language, size, { "jobs.list": list }));
+  const tops = await laidOut(windows, (page) => (page.querySelector("main li") as Element).getBoundingClientRect().top);
+  expect([...tops].filter(([, top]) => top > 335)).toEqual([]);
+}, 120_000);
+
 test("in a narrow window, a long word in a job's title breaks, so the title does not end in the middle of a letter", async () => {
   const windows = new Map([["long", await discover("en", "narrow", { "jobs.list": jobList([row("1", "Data Engineer 4 (Python/Scala/AWS/Pyspark)")]) })]]);
   const titles = await laidOut(windows, (page) => {
