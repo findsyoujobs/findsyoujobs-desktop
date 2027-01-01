@@ -26,9 +26,10 @@ const LONGEST_LIST: usize = 60;
 const LONGEST_NAME_QUESTION: usize = 8;
 /// So many characters of a label tell what a field around a question is.
 const LABEL_AROUND: usize = 100;
-/// What a model says of a contact that is the candidate's own, and of any other.
+/// The 3 answers of a model to whose contact a field asks for.
 const OWN: &str = "candidate";
 const OF_ANOTHER: &str = "somebody else";
+const UNSURE: &str = "unsure";
 
 const LICENCE: [&str; 10] = [
     "license",
@@ -240,19 +241,26 @@ fn asks_threshold(asked: &Asked) -> bool {
     is_1_level && Part::of(&asked.spot.key).is_none() && is_threshold(&Said::new(&field.label))
 }
 
-/// What an answer gives, `None` when the model knows none or the field is for somebody else, or why the app
+/// What an answer gives, `None` when the model knows none or calls the field somebody else's, or why the app
 /// refuses it.
 fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option<Given>, String> {
     if asked.asks_whose {
-        return match answer.answer.as_str() {
-            Some(OWN) => Ok(Some(Given::Own)),
-            Some(OF_ANOTHER) => Ok(None),
-            None if answer.answer.is_null() => Ok(None),
-            _ => Err(format!("it takes \"{OWN}\" or \"{OF_ANOTHER}\" alone")),
-        };
+        return whose(&answer.answer);
     }
     let filled = filled(answer, asked, material)?;
     Ok(filled.map(Given::Fill))
+}
+
+/// Whose contact a field asks for. The app knows the candidate's own, so a model that gives no answer does not
+/// send the question to the candidate.
+fn whose(answer: &Value) -> Result<Option<Given>, String> {
+    match answer.as_str() {
+        Some(OWN) => Ok(Some(Given::Own)),
+        Some(OF_ANOTHER | UNSURE) => Ok(None),
+        _ => Err(format!(
+            "it takes \"{OWN}\", \"{OF_ANOTHER}\" or \"{UNSURE}\" alone"
+        )),
+    }
 }
 
 /// The fill that an answer makes, `None` when the model knows no answer, or why the app refuses it.
@@ -405,6 +413,21 @@ fn stray_fact(text: &str, known: &Text) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Haiku gave null for a street and a phone of the candidate on 2 of 52 recorded forms.
+    #[test]
+    fn r11_4_a_model_has_to_say_whose_contact_it_is() {
+        assert!(matches!(whose(&json!("candidate")), Ok(Some(Given::Own))));
+        for not_theirs in ["somebody else", "unsure"] {
+            assert!(
+                matches!(whose(&json!(not_theirs)), Ok(None)),
+                "{not_theirs}"
+            );
+        }
+        for other in [Value::Null, json!(""), json!("Asha Verma"), json!(true)] {
+            assert!(whose(&other).is_err(), "{other}");
+        }
+    }
 
     #[test]
     fn a_text_states_no_number_and_no_name_that_the_app_does_not_have() {
