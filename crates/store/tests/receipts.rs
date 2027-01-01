@@ -135,7 +135,7 @@ fn r10_19_1_receipt_for_2_sent_forms_is_a_choice_and_moves_neither() -> Outcome 
     take(&db, &receipt)?;
     for id in [&backend, &frontend] {
         assert_eq!(told(&db, id)?, OPEN);
-        assert_eq!(choices(&db, id)?, [receipt.id.clone()]);
+        assert_eq!(choices(&db, id)?, std::slice::from_ref(&receipt.id));
     }
     Ok(())
 }
