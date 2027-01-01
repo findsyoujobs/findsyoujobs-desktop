@@ -74,12 +74,14 @@ enum Says {
     After(Vec<Act>, Result<Found, Fault>),
     Held(Arc<Notify>, &'static [Meter]),
     Panics,
+    Real,
 }
 
 type Script = Arc<Mutex<VecDeque<(&'static str, Says)>>>;
 
 #[derive(Clone, Default)]
 struct Site {
+    origin: String,
     script: Script,
     asked: Arc<Mutex<Vec<String>>>,
     refused: Arc<Mutex<Vec<String>>>,
@@ -101,7 +103,10 @@ fn budget(meter: Meter, window: Window, most: u32) -> Budget {
 
 impl Site {
     fn new() -> Self {
-        let site = Self::default();
+        let site = Self {
+            origin: "https://people.example".to_owned(),
+            ..Self::default()
+        };
         *locked(&site.budgets) = vec![
             budget(Meter::Invites, Window::Day, 13),
             budget(Meter::Notes, Window::Month, 3),
@@ -119,7 +124,7 @@ impl Site {
         let site = self.clone();
         Module {
             name: "Peoplesite",
-            origin: "https://people.example".to_owned(),
+            origin: self.origin.clone(),
             sent: "/sent/",
             serve: Arc::new(move |request, end| Box::pin(site.clone().serve(request, end))),
         }
@@ -169,6 +174,7 @@ impl Site {
                 }
                 tell(&end, answer).await;
             }
+            Some(Says::Real) => findsyoujobs_linkedin::serve(request, end).await,
             Some(Says::Panics | Says::Held(..)) => assert_eq!(kind, "", "the module breaks"),
             None => {
                 let wanted = format!("a script for {kind}");
@@ -321,14 +327,13 @@ struct App {
 
 impl App {
     async fn new() -> Outcome<Self> {
-        Self::with(Vec::new()).await
+        Self::with(Site::new(), Vec::new()).await
     }
 
-    async fn with(chromes: Vec<PathBuf>) -> Outcome<Self> {
+    async fn with(site: Site, chromes: Vec<PathBuf>) -> Outcome<Self> {
         let folder = TempDir::new()?;
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
-        let site = Site::new();
         let clock = Arc::new(clock);
         let browser = Host::new(chromes, folder.path(), Arc::clone(&clock));
         let ctx = Ctx {
@@ -371,7 +376,7 @@ impl App {
     }
 
     async fn in_chrome() -> Outcome<Self> {
-        let app = Self::with(installed_at()).await?;
+        let app = Self::with(Site::new(), installed_at()).await?;
         app.sign_in().await?;
         Ok(app)
     }
@@ -1757,4 +1762,33 @@ async fn r12_26_a_job_keeps_1_referrer_with_a_name_and_a_contact_that_reads_as_o
     let job = app.call("jobs.set_referrer", gone).await?;
     assert_eq!(job["referrer"], Value::Null);
     Ok(())
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn r12_8_a_person_whose_page_is_gone_says_so_and_the_list_still_answers() -> Outcome {
+    let server = Server::plain(|_| reply(404, &[("content-type", "text/html")], b"gone")).await?;
+    let site = Site {
+        origin: format!("http://{}", server.address),
+        ..Site::new()
+    };
+    let app = App::with(site, installed_at()).await?;
+    app.sign_in().await?;
+    app.site.on("people", two_people());
+    app.site.on("invite", Says::Real);
+    app.site.on("invite", sent(NOTED));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued"), ("Rhea Nair", "queued")])
+        .await?;
+    app.seam.run(FIRST);
+    assert_eq!(app.failed(people::SEND).await?, "person_gone");
+    let job = app.stand(&[("Omar S.", "found")]).await?;
+    let mut people = job["people"].as_array().into_iter().flatten();
+    let omar = people.find(|one| one["name"] == "Omar S.");
+    assert_eq!(omar.ok_or("Omar is no row")?["not_asked"], "person_gone");
+    assert_eq!(app.ask_of(&job, "Omar S.")?["state"], "not_sent");
+    app.seam.run(MINUTE);
+    app.stand(&[("Rhea Nair", "invite_sent")]).await?;
+    assert_eq!(app.used().await?, [1, 1]);
+    app.end().await
 }
