@@ -105,6 +105,12 @@ test("the board groups each application under its stage, counts those in progres
   expect(screen.getByRole("button", { name: "Applications", current: "page" }).textContent).toBe("Applications2");
 });
 
+test("the board leaves room at its start for the outline of a card", async () => {
+  await launch(three());
+  const board = (await screen.findByRole("region", { name: "Applied" })).parentElement as HTMLElement;
+  expect(["overflow-x-auto", "-ms-1", "ps-1"].filter((name) => !board.classList.contains(name))).toEqual([]);
+});
+
 test("ui.md section 4.5: a card narrower than the board draws has its title below the avatar and the score, where a long word fits", async () => {
   const { card, ...rest } = application("Forward Deployed Engineer");
   await launch(fakeCore({ applications: [{ ...rest, card: { ...card, score: 88 } }] }));
