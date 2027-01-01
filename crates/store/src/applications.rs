@@ -390,9 +390,14 @@ pub fn start(
     Ok(Some(id))
 }
 
-/// Takes an application off the board, and returns its operations that still go on.
-pub fn remove(db: &Connection, id: &str, now: i64) -> Result<Vec<String>, StoreError> {
+/// Takes an application off the board.
+pub fn remove(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
     db.execute(REMOVE, (id, now))?;
+    Ok(())
+}
+
+/// The operations of an application that are queued, run or wait.
+pub fn going(db: &Connection, id: &str) -> Result<Vec<String>, StoreError> {
     let mut going = db.prepare(GOING)?;
     let rows = going.query_map([id], |row| row.get(0))?;
     Ok(rows.collect::<Result<_, _>>()?)
