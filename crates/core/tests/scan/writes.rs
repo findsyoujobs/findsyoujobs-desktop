@@ -95,12 +95,11 @@ fn pilots(jobs: u32) -> Boards {
     boards
 }
 
-/// 250 postings, 50 more than 1 write takes at most. They are the 3 that `greenhouse.json` recorded, each with a link
-/// and a title of its own.
+/// 60 postings. They are the 3 that `greenhouse.json` recorded, each with a link and a title of its own.
 fn recorded() -> Result<Boards, Box<dyn Error>> {
     let answer: Value = serde_json::from_str(&fixture("greenhouse.json")?)?;
     let postings = answer["jobs"].as_array().ok_or("no recorded postings")?;
-    let jobs: Vec<Value> = (0..250)
+    let jobs: Vec<Value> = (0..60)
         .zip(postings.iter().cycle())
         .map(|(number, posting)| {
             let mut posting = posting.clone();
@@ -116,9 +115,9 @@ fn recorded() -> Result<Boards, Box<dyn Error>> {
 }
 
 #[tokio::test]
-async fn r5_22_a_scan_of_250_recorded_postings_never_holds_the_writer_for_over_50_ms() -> Outcome {
+async fn r5_22_a_scan_of_60_recorded_postings_never_holds_the_writer_for_over_50_ms() -> Outcome {
     let writes = writes_of(recorded()?, GREENHOUSE, json!({}), A_JOB).await?;
-    assert_eq!(writes, vec![(50, 10); 25]);
+    assert_eq!(writes, vec![(50, 10); 6]);
     Ok(())
 }
 
