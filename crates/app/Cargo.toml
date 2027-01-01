@@ -26,6 +26,10 @@ harness = false
 name = "job_board"
 harness = false
 
+[[test]]
+name = "theme"
+harness = false
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

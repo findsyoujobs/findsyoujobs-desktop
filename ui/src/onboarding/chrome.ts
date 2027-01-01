@@ -3,7 +3,7 @@ import type { InstalledChrome } from "../api/types";
 
 const download = "https://www.google.com/chrome/";
 
-export type Answer = { phase: "ready"; chrome: InstalledChrome } | { phase: "missing" } | { phase: "failed"; error: unknown };
+export type Answer = { phase: "ready"; chrome: InstalledChrome } | { phase: "old"; version: string; needs: string } | { phase: "missing" } | { phase: "failed"; error: unknown };
 export type ChromeState = {
   /** What the core said last. */
   answer: Answer | undefined;
@@ -36,7 +36,9 @@ export function startChrome(): ChromeStore {
   async function answered(): Promise<Answer> {
     try {
       const { chrome } = await call("browser.status", {});
-      return chrome === null ? { phase: "missing" } : { phase: "ready", chrome };
+      if (chrome === null) return { phase: "missing" };
+      const { version, needs } = chrome;
+      return needs === null ? { phase: "ready", chrome } : { phase: "old", version, needs };
     } catch (error: unknown) {
       reportError(error);
       return { phase: "failed", error };
