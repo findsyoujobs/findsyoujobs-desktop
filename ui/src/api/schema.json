@@ -2249,6 +2249,7 @@
         "unknown_document",
         "document_superseded",
         "browser_missing",
+        "browser_too_old",
         "browser_failed",
         "browser_timed_out",
         "page_closed",
@@ -2460,6 +2461,19 @@
           "properties": {
             "type": {
               "const": "people.changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The user or an agent changed a setting, and `settings.get` has a new answer.",
+          "properties": {
+            "type": {
+              "const": "settings.changed",
               "type": "string"
             }
           },
@@ -3089,7 +3103,7 @@
       "type": "object"
     },
     "FormState": {
-      "description": "Where the form of an application stands that is not sent yet. Each name but `filling` and\n`stopped` waits for the candidate.",
+      "description": "Where the form of an application stands that is not sent yet. Each name but `filling`, `stopped` and\n`tested` waits for the candidate.",
       "oneOf": [
         {
           "enum": [
@@ -3141,6 +3155,11 @@
         {
           "const": "stopped",
           "description": "The candidate stopped it.",
+          "type": "string"
+        },
+        {
+          "const": "tested",
+          "description": "A test run ended before Submit.",
           "type": "string"
         }
       ],
@@ -3500,6 +3519,13 @@
           "description": "Whether it was there when the app started.",
           "type": "boolean"
         },
+        "needs": {
+          "description": "The oldest version that the app works with, when this one is older.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "path": {
           "description": "The app on macOS, and the program on any other operating system.",
           "type": "string"
@@ -3512,7 +3538,8 @@
       "required": [
         "version",
         "path",
-        "found_at_start"
+        "found_at_start",
+        "needs"
       ],
       "title": "InstalledChrome",
       "type": "object"

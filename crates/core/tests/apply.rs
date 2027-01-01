@@ -4,6 +4,8 @@
 //! The app has no pipe to Chrome on Windows yet, so these run on macOS and Linux.
 #![cfg(unix)]
 
+#[path = "common/chrome_clock.rs"]
+mod chrome_clock;
 #[path = "common/model.rs"]
 mod model;
 #[path = "common/processes.rs"]
@@ -22,6 +24,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
+use chrome_clock::chrome_clock;
 use findsyoujobs_core::apply::{self, page::OpenPage};
 use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
@@ -124,9 +127,7 @@ impl Waits {
 struct App {
     ctx: Ctx,
     seam: Seam,
-    /// The hands of the clock that limits Chrome itself. No test moves them, because a busy computer needs a
-    /// while to start Chrome, to open a tab or to read a page.
-    chrome: Seam,
+    chrome: Arc<Seam>,
     dispatcher: Dispatcher,
     queue: JoinHandle<()>,
     folder: TempDir,
@@ -140,7 +141,7 @@ impl App {
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let clock = Arc::new(clock);
-        let (of_chrome, chrome) = Clock::seam(NOW, 0);
+        let (of_chrome, chrome) = chrome_clock(NOW);
         let before_chrome = folder.path().join(BEFORE_CHROME);
         let chromes = match before_chrome.exists() {
             true => vec![before_chrome],
@@ -1446,7 +1447,7 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
     let card = &application["card"];
     assert_eq!(
         [&card["is_sent"], &card["form"]],
-        [&json!(false), &json!("not_sent")]
+        [&json!(false), &json!("tested")]
     );
     Ok(form)
 }
@@ -1705,16 +1706,50 @@ async fn r11_46_a_test_run_names_each_field_that_needs_a_request_it_holds_back()
     app.closed().await
 }
 
-/// The same form as [`LEVER`]. Lever's own script asks for the places, and this one asks with a POST.
+/// The same form, whose script asks with a POST for the countries alone. The form lets "Country" stay empty.
+const ASKS_FOR_COUNTRIES: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html"),
+    r#"<script>
+document.getElementById("resume").addEventListener("change", ({ target }) =>
+  target.closest(".file-upload").append(target.files[0].name));
+document.getElementById("country").closest(".select__control").addEventListener("mousedown", () =>
+  fetch("/countries", { method: "POST", body: "all" }));
+</script>"#
+);
+
+/// Nothing says the country of the candidate's phone, so the app needs the menu to answer.
+#[tokio::test]
+async fn r11_46_a_test_run_names_a_field_that_may_stay_empty_too() -> Outcome {
+    let (app, _employer, id) = posted(ASKS_FOR_COUNTRIES).await?;
+    let mut own = facts();
+    own["phone"] = json!("98765 43210");
+    app.call("applicant.save", own).await?;
+    let resume = RESUME.replace(" | +91 98765 43210 | Pune, India", "");
+    let resume = json!({ "markdown": resume, "source_format": "typed", "source_filename": null });
+    app.call("resume.save", resume).await?;
+    app.stops_before_submit(true).await?;
+    let form = app.applied(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let why = "filled 6 of 7. A test run held back a request of each other field: Country";
+    assert_eq!(ended, ["failed", "request_held_back", why], "{form:#}");
+    assert_eq!(open_questions(&app).await?, Vec::<Value>::new());
+    app.closed().await
+}
+
+/// The same form as [`LEVER`]. Lever's own script asks for the places, and this one asks with a POST. It shows
+/// Lever's own "No location found" when nothing answers.
 const LEVER_ASKS_BY_POST: &str = concat!(
     include_str!("../../../fixtures/apply/lever-open-list.html"),
     r#"<script>
 const [box, list] = [document.getElementById("location-input"), document.querySelector(".dropdown-results")];
+const nothing = document.querySelector(".dropdown-no-results");
 const places = [...list.children];
 box.addEventListener("input", async () => {
   list.replaceChildren();
-  await fetch("/places", { method: "POST", body: box.value });
-  list.replaceChildren(...places);
+  const isAnswered = await fetch("/places", { method: "POST", body: box.value }).then(() => true, () => false);
+  nothing.style.display = isAnswered ? "none" : "block";
+  if (isAnswered) list.replaceChildren(...places);
 });
 list.addEventListener("click", ({ target }) => {
   box.value = target.textContent;
@@ -1723,7 +1758,8 @@ list.addEventListener("click", ({ target }) => {
 </script>"#
 );
 
-/// The app asks the candidate for another place when a list does not offer theirs. This list never came.
+/// The app asks the candidate for another place when a list does not offer theirs. The answer to this
+/// list never came, so the form says that it found none.
 #[tokio::test]
 async fn r11_46_a_test_run_asks_nobody_about_a_list_that_it_held_back() -> Outcome {
     let app = App::ready().await?;

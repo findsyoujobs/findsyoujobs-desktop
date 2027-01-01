@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Icon, type IconName } from "../icons";
 import { rowLine, rowName } from "./controls";
 
-type RowProps = { title: string; titleId?: string; line?: string; tip?: string; icon?: IconName; accent?: boolean; children?: ReactNode };
+type RowProps = { title: ReactNode; titleId?: string; line?: string; tip?: string; icon?: IconName; accent?: boolean; children?: ReactNode };
 
 export function Card({ children }: { children: ReactNode }) {
   return <div className="shrink-0 rounded-2xl bg-panel shadow-cardSh">{children}</div>;

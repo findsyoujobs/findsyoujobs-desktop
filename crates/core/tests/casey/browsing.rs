@@ -12,6 +12,7 @@ use findsyoujobs_store::{Connection, Store};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+use super::chrome_clock::chrome_clock;
 use super::processes::chrome_is_gone;
 use super::site::Site;
 use super::turn::told;
@@ -35,11 +36,15 @@ impl Turned {
             level: Level::Autopilot,
             page: OpenPage::default(),
         };
-        let clock = Arc::new(Clock::seam(0, 0).0);
+        let (clock, of_chrome) = (Clock::seam(0, 0).0, chrome_clock(0).0);
         let ctx = Ctx {
             caller: Caller::Agent(turn),
-            browser: Arc::new(Host::new(installed_at(), folder.path(), Arc::clone(&clock))),
-            ..Ctx::new(folder.path().to_owned(), store, clock)?
+            browser: Arc::new(Host::new(
+                installed_at(),
+                folder.path(),
+                Arc::new(of_chrome),
+            )),
+            ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
         };
         Ok(Self {
             ctx,
@@ -344,7 +349,7 @@ async fn the_page_of_a_turn_closes_as_the_turn_ends() -> Outcome {
     assert!(last.contains(r#""text":"Next""#), "{last}");
     let minutes = async {
         loop {
-            app.hands.run(Duration::from_mins(1));
+            app.chrome.run(Duration::from_mins(1));
             tokio::task::yield_now().await;
         }
     };
