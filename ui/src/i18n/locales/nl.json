@@ -67,6 +67,9 @@
       "download": "Chrome downloaden",
       "check": "Opnieuw controleren",
       "waits": "Sollicitaties starten zodra Chrome is gevonden.",
+      "old": "Google Chrome {{version}} is te oud voor de app.",
+      "update": "De app heeft versie {{needs}} of nieuwer nodig. Werk Chrome bij of download het opnieuw en controleer daarna opnieuw.",
+      "waits_update": "Sollicitaties starten zodra Chrome is bijgewerkt.",
       "without": "Voorlopig doorgaan zonder Chrome",
       "failed": "Google Chrome is niet gestart",
       "reinstall": "Open Chrome een keer zelf. Gaat het dan ook niet open, installeer het dan opnieuw."
@@ -1009,6 +1012,7 @@
     "unknown_document": "De app heeft dit cv niet meer.",
     "document_superseded": "Een nieuwere versie nam de plaats van deze in.",
     "browser_missing": "Google Chrome staat niet op deze computer. De app heeft het nodig.",
+    "browser_too_old": "Deze Google Chrome is te oud voor de app. Werk Chrome bij en probeer het daarna opnieuw.",
     "browser_failed": "Google Chrome is gestopt, of kon de pagina niet openen of afdrukken.",
     "browser_timed_out": "Google Chrome deed er te lang over om de pagina te openen of af te drukken.",
     "page_closed": "De app is klaar met deze pagina en heeft die gesloten.",

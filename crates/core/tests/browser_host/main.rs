@@ -15,6 +15,8 @@ mod hangs;
 mod held_back;
 mod identity;
 mod pictures;
+#[path = "../common/processes.rs"]
+mod processes;
 #[path = "../../../cdp/tests/program/mod.rs"]
 mod program;
 mod rig;

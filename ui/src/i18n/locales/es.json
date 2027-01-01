@@ -69,6 +69,9 @@
       "download": "Descargar Chrome",
       "check": "Comprobar de nuevo",
       "waits": "Las solicitudes empiezan cuando se encuentre Chrome.",
+      "old": "Google Chrome {{version}} es demasiado antiguo para la app.",
+      "update": "La app necesita la versión {{needs}} o posterior. Actualiza Chrome o descárgalo de nuevo y vuelve a comprobar.",
+      "waits_update": "Las solicitudes empiezan cuando Chrome esté actualizado.",
       "without": "Continuar sin Chrome por ahora",
       "failed": "Google Chrome no arrancó",
       "reinstall": "Abre Chrome tú una vez. Si tampoco se abre, instálalo de nuevo."
@@ -1015,6 +1018,7 @@
     "unknown_document": "La app ya no tiene este currículum.",
     "document_superseded": "Una versión más nueva ocupó el lugar de esta.",
     "browser_missing": "Google Chrome no está en este ordenador. La app lo necesita.",
+    "browser_too_old": "Este Google Chrome es demasiado antiguo para la app. Actualiza Chrome e inténtalo de nuevo.",
     "browser_failed": "Google Chrome se cerró, o no pudo abrir o imprimir la página.",
     "browser_timed_out": "Google Chrome tardó demasiado en abrir o imprimir la página.",
     "page_closed": "La app terminó con esta página y la cerró.",

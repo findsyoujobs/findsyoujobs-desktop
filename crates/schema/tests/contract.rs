@@ -133,6 +133,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "unknown_document",
             "document_superseded",
             "browser_missing",
+            "browser_too_old",
             "browser_failed",
             "browser_timed_out",
             "page_closed",

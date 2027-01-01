@@ -8,7 +8,7 @@ use std::time::Duration;
 use findsyoujobs_sources::board::{Board, Listing};
 use findsyoujobs_sources::canonical::canonical_url;
 use findsyoujobs_sources::filters::WantedTitle;
-use findsyoujobs_sources::http::SourceError;
+use findsyoujobs_sources::http::{NoChrome, SourceError};
 use findsyoujobs_sources::job_boards::{Card, JobBoard, Opens, serves};
 use findsyoujobs_sources::posting::Posting;
 use findsyoujobs_sources::text::plain;
@@ -353,14 +353,18 @@ impl InChrome {
         let reason = broken.to_string();
         match broken {
             BrowserError::Missing { .. } => SourceError::NoChrome {
-                is_missing: true,
+                why: NoChrome::Missing,
+                reason,
+            },
+            BrowserError::TooOld { .. } => SourceError::NoChrome {
+                why: NoChrome::TooOld,
                 reason,
             },
             BrowserError::ProfileInUse
             | BrowserError::LaunchFailed { .. }
             | BrowserError::NoAnswer { .. }
             | BrowserError::IdentityNotApplied { .. } => SourceError::NoChrome {
-                is_missing: false,
+                why: NoChrome::NotStarted,
                 reason,
             },
             BrowserError::Deadline => SourceError::Timeout { url },

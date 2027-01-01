@@ -67,6 +67,9 @@
       "download": "Chrome डाउनलोड करें",
       "check": "फिर से जाँचें",
       "waits": "Chrome मिलते ही आवेदन शुरू होते हैं।",
+      "old": "Google Chrome {{version}} ऐप के लिए बहुत पुराना है।",
+      "update": "ऐप को वर्शन {{needs}} या उससे नया चाहिए। Chrome अपडेट करें या उसे दोबारा डाउनलोड करें, फिर से जाँचें।",
+      "waits_update": "Chrome अपडेट होते ही आवेदन शुरू होते हैं।",
       "without": "अभी Chrome के बिना आगे बढ़ें",
       "failed": "Google Chrome शुरू नहीं हुआ",
       "reinstall": "एक बार Chrome खुद खोलें। अगर वह तब भी न खुले, तो उसे दोबारा इंस्टॉल करें।"
@@ -1009,6 +1012,7 @@
     "unknown_document": "ऐप के पास अब यह रिज़्यूमे नहीं है।",
     "document_superseded": "इसकी जगह नए संस्करण ने ले ली है।",
     "browser_missing": "इस कंप्यूटर पर Google Chrome नहीं है। ऐप को यह चाहिए।",
+    "browser_too_old": "यह Google Chrome ऐप के लिए बहुत पुराना है। Chrome अपडेट करें, फिर दोबारा कोशिश करें।",
     "browser_failed": "Google Chrome बंद हो गया, या वह पेज खोल या प्रिंट नहीं कर सका।",
     "browser_timed_out": "Google Chrome ने पेज खोलने या प्रिंट करने में बहुत देर लगाई।",
     "page_closed": "ऐप का इस पेज पर काम पूरा हुआ और उसने इसे बंद कर दिया।",

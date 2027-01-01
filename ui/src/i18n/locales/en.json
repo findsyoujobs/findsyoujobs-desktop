@@ -67,6 +67,9 @@
       "download": "Download Chrome",
       "check": "Check again",
       "waits": "Applications start once Chrome is found.",
+      "old": "Google Chrome {{version}} is too old for the app.",
+      "update": "The app needs version {{needs}} or newer. Update Chrome or download it again, then check again.",
+      "waits_update": "Applications start once Chrome is updated.",
       "without": "Continue without Chrome for now",
       "failed": "Google Chrome did not start",
       "reinstall": "Open Chrome once yourself. If it does not open either, install it again."
@@ -1009,6 +1012,7 @@
     "unknown_document": "The app no longer has this resume.",
     "document_superseded": "A newer version took the place of this one.",
     "browser_missing": "Google Chrome is not on this computer. The app needs it.",
+    "browser_too_old": "This Google Chrome is too old for the app. Update Chrome, then try again.",
     "browser_failed": "Google Chrome stopped, or it could not open or print the page.",
     "browser_timed_out": "Google Chrome took too long to open or print the page.",
     "page_closed": "The app is done with this page and closed it.",

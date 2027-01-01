@@ -67,6 +67,9 @@
       "download": "Chromeをダウンロード",
       "check": "もう一度確認",
       "waits": "Chromeが見つかると、応募が始まります。",
+      "old": "Google Chrome {{version}} は、このアプリには古すぎます。",
+      "update": "アプリにはバージョン {{needs}} 以降が必要です。Chrome を更新するか、もう一度ダウンロードしてから、再確認してください。",
+      "waits_update": "Chrome が更新されると、応募が始まります。",
       "without": "今はChromeなしで続ける",
       "failed": "Google Chromeが起動しませんでした",
       "reinstall": "一度ご自分でChromeを開いてください。それでも開かない場合は、インストールし直してください。"
@@ -1009,6 +1012,7 @@
     "unknown_document": "この履歴書はもうアプリにありません。",
     "document_superseded": "この版は新しい版に置き換わりました。",
     "browser_missing": "このコンピューターにGoogle Chromeがありません。アプリにはChromeが必要です。",
+    "browser_too_old": "この Google Chrome はアプリには古すぎます。Chrome を更新してから、もう一度お試しください。",
     "browser_failed": "Google Chromeが停止したか、ページを開くことや印刷ができませんでした。",
     "browser_timed_out": "Google Chromeがページを開くか印刷するのに時間がかかりすぎました。",
     "page_closed": "アプリはこのページでの作業を終えて閉じました。",

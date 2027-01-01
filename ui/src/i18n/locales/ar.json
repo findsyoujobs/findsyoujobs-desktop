@@ -75,6 +75,9 @@
       "download": "تنزيل Chrome",
       "check": "تحقق مجددًا",
       "waits": "يبدأ التقديم بعد العثور على Chrome.",
+      "old": "إصدار Google Chrome {{version}} قديم جدًا على التطبيق.",
+      "update": "يحتاج التطبيق إلى الإصدار {{needs}} أو أحدث. حدِّث Chrome أو نزِّله من جديد، ثم تحقق مرة أخرى.",
+      "waits_update": "تبدأ الطلبات عندما يتم تحديث Chrome.",
       "without": "المتابعة من دون Chrome الآن",
       "failed": "لم يبدأ Google Chrome",
       "reinstall": "افتح Chrome بنفسك مرة واحدة. إذا لم يُفتح أيضًا، فثبّته من جديد."
@@ -1033,6 +1036,7 @@
     "unknown_document": "لم تعد هذه السيرة الذاتية لدى التطبيق.",
     "document_superseded": "حلّت نسخة أحدث محل هذه.",
     "browser_missing": "ليس Google Chrome على هذا الكمبيوتر، والتطبيق يحتاجه.",
+    "browser_too_old": "إصدار Google Chrome هذا قديم جدًا على التطبيق. حدِّث Chrome، ثم حاول مرة أخرى.",
     "browser_failed": "توقف Google Chrome، أو لم يتمكن من فتح الصفحة أو طباعتها.",
     "browser_timed_out": "استغرق Google Chrome وقتًا طويلًا في فتح الصفحة أو طباعتها.",
     "page_closed": "انتهى التطبيق من هذه الصفحة وأغلقها.",

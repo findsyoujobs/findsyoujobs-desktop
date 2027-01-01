@@ -2249,6 +2249,7 @@
         "unknown_document",
         "document_superseded",
         "browser_missing",
+        "browser_too_old",
         "browser_failed",
         "browser_timed_out",
         "page_closed",
@@ -3486,6 +3487,13 @@
           "description": "Whether it was there when the app started.",
           "type": "boolean"
         },
+        "needs": {
+          "description": "The oldest version that the app works with, when this one is older.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "path": {
           "description": "The app on macOS, and the program on any other operating system.",
           "type": "string"
@@ -3498,7 +3506,8 @@
       "required": [
         "version",
         "path",
-        "found_at_start"
+        "found_at_start",
+        "needs"
       ],
       "title": "InstalledChrome",
       "type": "object"
