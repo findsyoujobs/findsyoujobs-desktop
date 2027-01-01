@@ -1766,7 +1766,7 @@ pub struct Ctx {
     pub codes: Arc<apply::Codes>,
     /// The job boards that a scan reads in Chrome. The app sets those it ships with, and a test its own.
     pub job_boards: &'static [JobBoard],
-    /// The countries of each job board that the app can't read in all of them yet, by its name.
+    /// The countries where the app can't read a job board yet, by the board's name.
     pub planned_boards: &'static BTreeMap<String, Vec<String>>,
     /// When a job board with a pace gives its next job. All its sites, and all that read them, share it.
     pub next_paced_job: Arc<Mutex<Option<DueAt>>>,

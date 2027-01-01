@@ -2,7 +2,7 @@
 
 use dom_query::{Document, Selection};
 use findsyoujobs_sources::board::{Listing, lists_newest};
-use findsyoujobs_sources::job_boards::{ApplyAt, Card, JobBoard, shipped};
+use findsyoujobs_sources::job_boards::{ApplyAt, Card, JobBoard, JobBoards, serves, shipped};
 use findsyoujobs_sources::posting::{JobType, Posting, Workplace};
 use url::Url;
 
@@ -278,6 +278,23 @@ fn every_row_reads_the_results_of_its_recorded_page() -> Checked {
         names.retain(|other| other != name);
     }
     assert_eq!(names, [""; 0], "a row with no recorded page");
+    Ok(())
+}
+
+#[test]
+fn r5_39_no_country_that_a_row_serves_is_named_as_one_where_the_app_cant_read_the_board() -> Checked
+{
+    let JobBoards { planned, rows } = shipped()?;
+    for row in &rows {
+        let countries = planned.get(&row.name).into_iter();
+        let is_named = |country: &String| countries.clone().any(|named| serves(named, country));
+        let named: Vec<_> = row
+            .countries
+            .iter()
+            .filter(|country| is_named(country))
+            .collect();
+        assert_eq!(named, [""; 0], "{}", row.name);
+    }
     Ok(())
 }
 

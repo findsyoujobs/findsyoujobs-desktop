@@ -79,12 +79,8 @@ pub(crate) fn serving(ctx: &Ctx, search: &Search) -> impl Iterator<Item = &'stat
 
 /// The names of the job boards with jobs in this country that the app can't read there yet.
 pub(crate) fn missing(ctx: &Ctx, country: &str) -> Vec<String> {
-    let is_read = |name: &str| {
-        let mut rows = ctx.job_boards.iter();
-        rows.any(|row| row.name == name && row.serves(country))
-    };
     let planned = ctx.planned_boards.iter();
-    let missing = planned.filter(|(name, countries)| serves(countries, country) && !is_read(name));
+    let missing = planned.filter(|(_, countries)| serves(countries, country));
     missing.map(|(name, _)| name.clone()).collect()
 }
 

@@ -127,7 +127,7 @@ pub struct Card {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct JobBoards {
-    /// The countries of each board that the app can't read in all of them yet, by its name.
+    /// The countries where the app can't read a board yet, by the board's name.
     pub planned: BTreeMap<String, Vec<String>>,
     #[serde(rename = "board")]
     pub rows: Vec<JobBoard>,

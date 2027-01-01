@@ -1,8 +1,8 @@
 # The job boards that the app reads in Chrome (coding-agent/specs/05-discovery.md, R5.26 and section 5.7).
 # A new board is 1 row. `JobBoard` in crates/sources/src/job_boards.rs says what each field holds.
 
-# The job boards of section 5.7 with a country that has no row yet, and the countries that each one serves. An empty list
-# is every country. Discover names them to a user who looks for a job there.
+# The job boards of section 5.7 with a country that has no row yet, and those countries. An empty list is every country.
+# Discover names them to a user who looks for a job there.
 [planned]
 adzuna = ["GB"]
 cvlibrary = ["GB"]
