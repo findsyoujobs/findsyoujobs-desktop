@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use findsyoujobs_people::{Budget, Meter};
 use findsyoujobs_store::applications::Stage;
-use findsyoujobs_store::ops::{self, State};
+use findsyoujobs_store::ops::{self, RequestedBy, State};
 use findsyoujobs_store::people::{
     self as store, Account, AccountState, Answer, Ask, AskKind, AskState, Company, Employer,
     NotAsked, Pause, Person, Referral, Reply, Spend, Try,
@@ -55,7 +55,10 @@ pub(super) enum Step {
     Settle(String),
     Send(String),
     Read,
-    Find(String),
+    Find {
+        application: String,
+        repeats: Option<String>,
+    },
     Pitch(String),
     Label(Vec<String>),
     Apply(String),
@@ -449,26 +452,42 @@ impl Desk {
             });
         }
         if let Some(free_at) = self.free_at(Meter::Searches, budgets, now) {
-            let open = self.referrals.iter().filter(|one| self.wants_people(one));
-            for referral in open.filter(|one| self.asks_which(one).is_empty()) {
-                let tried = self.finds.get(&referral.application_id);
-                let tried = tried.filter(|one| one.state != State::Succeeded);
-                if let Some(at) = try_at(tried, now) {
-                    let step = Step::Find(referral.application_id.clone());
-                    let at = at.max(free_at);
-                    dues.push(Due { step, at });
-                }
+            let open = self
+                .referrals
+                .iter()
+                .filter(|one| self.asks_which(one).is_empty());
+            for due in open.filter_map(|referral| self.next_find(referral, now)) {
+                let at = due.at.max(free_at);
+                dues.push(Due { at, ..due });
             }
         }
         dues
     }
 
-    fn wants_people(&self, referral: &Referral) -> bool {
-        if referral.searched_at.is_none() {
-            return self.asks_people() && waits(referral);
+    fn next_find(&self, referral: &Referral, now: i64) -> Option<Due> {
+        let application = referral.application_id.clone();
+        let last = self.finds.get(&application);
+        let is_wanted = self.asks_people() && waits(referral);
+        if let Some(last) = last.filter(|last| runs_again(last)) {
+            let is_by_hand = last.requested_by != RequestedBy::App;
+            let goes_on = is_wanted || is_by_hand && !referral.is_archived;
+            return goes_on.then(|| Due {
+                step: Step::Find {
+                    application,
+                    repeats: Some(last.id.clone()),
+                },
+                at: last.ended_at.unwrap_or(now),
+            });
         }
-        let last = self.finds.get(&referral.application_id);
-        last.is_some_and(was_stopped)
+        if !is_wanted || referral.searched_at.is_some() {
+            return None;
+        }
+        let at = try_at(last.filter(|last| last.state != State::Succeeded), now)?;
+        let step = Step::Find {
+            application,
+            repeats: None,
+        };
+        Some(Due { step, at })
     }
 
     fn waits_for_word(&self, ask: &Ask) -> bool {
@@ -497,14 +516,27 @@ fn is_going(one: &Try) -> bool {
     matches!(one.state, State::Queued | State::Running | State::Waiting)
 }
 
-fn was_stopped(last: &Try) -> bool {
+fn runs_again(last: &Try) -> bool {
     let by_site = [
         ErrorCode::PeoplePaused,
         ErrorCode::PeopleSignedOut,
         ErrorCode::PeopleCheckpoint,
     ];
     let code = last.error_code.as_deref();
-    last.state == State::Failed && by_site.iter().any(|one| code == Some(&one.to_string()))
+    match last.state {
+        State::Failed => by_site.iter().any(|one| code == Some(&one.to_string())),
+        State::Interrupted => last.repeats == Some(State::Failed),
+        _ => false,
+    }
+}
+
+pub(super) fn search_to_repeat(
+    db: &Connection,
+    id: &str,
+) -> Result<Option<(String, State)>, StoreError> {
+    let mut finds = store::tries(db, FIND)?.into_iter();
+    let last = finds.find(|last| last.id == id && runs_again(last));
+    Ok(last.map(|last| (last.id, last.state)))
 }
 
 pub(super) fn waits(referral: &Referral) -> bool {
@@ -667,6 +699,234 @@ mod tests {
     use super::*;
 
     const NOW: i64 = 1_000 * HOUR_MS;
+
+    fn stopped_search(by: RequestedBy) -> Try {
+        Try {
+            id: "first".to_owned(),
+            application_id: "application".to_owned(),
+            requested_by: by,
+            state: State::Failed,
+            ended_at: Some(NOW - MINUTE_MS),
+            error_code: Some(ErrorCode::PeoplePaused.to_string()),
+            repeats: None,
+        }
+    }
+
+    fn referral() -> Referral {
+        Referral {
+            application_id: "application".to_owned(),
+            job_id: "job".to_owned(),
+            title: "Backend Engineer".to_owned(),
+            company: "Lumen Health".to_owned(),
+            board_url: None,
+            place: String::new(),
+            score: None,
+            stage: Stage::SeekingReferral,
+            wanted_at: NOW,
+            next_page: 1,
+            searched_at: None,
+            pitch: None,
+            ended_at: None,
+            is_archived: false,
+            is_closed: false,
+        }
+    }
+
+    fn a_desk(db: &Connection) -> Result<Desk, StoreError> {
+        let mut account = store::account(db)?;
+        account.state = AccountState::Connected;
+        store::set_account(db, &account)?;
+        let mut desk = Desk::read(db, NOW)?;
+        desk.referrals.push(referral());
+        Ok(desk)
+    }
+
+    fn next_search(desk: &Desk) -> Option<(Option<String>, i64)> {
+        let mut dues = desk.dues(&[], NOW).into_iter();
+        dues.find_map(|due| match due.step {
+            Step::Find { repeats, .. } => Some((repeats, due.at)),
+            _ => None,
+        })
+    }
+
+    type Change = fn(&mut Desk, &mut Try);
+
+    #[tokio::test]
+    async fn r12_7_a_search_that_the_site_stopped_runs_again_only_while_it_is_wanted()
+    -> Result<(), Box<dyn Error>> {
+        let again = Some((Some("first".to_owned()), NOW));
+        let by_hand: [(&str, Change, Option<_>); 8] = [
+            ("nothing changed", |_, _| (), again.clone()),
+            (
+                "a sign-in",
+                |_, last| last.error_code = Some("people_signed_out".to_owned()),
+                again.clone(),
+            ),
+            (
+                "asking is off",
+                |desk, _| desk.account.asks_first = false,
+                again.clone(),
+            ),
+            (
+                "the posting closed",
+                |desk, _| desk.referrals[0].is_closed = true,
+                again.clone(),
+            ),
+            (
+                "the application is archived",
+                |desk, _| desk.referrals[0].is_archived = true,
+                None,
+            ),
+            (
+                "the candidate cancelled it",
+                |_, last| last.state = State::Cancelled,
+                None,
+            ),
+            (
+                "the app could not read it",
+                |_, last| last.error_code = Some("site_changed".to_owned()),
+                None,
+            ),
+            (
+                "a quit cut it short",
+                |_, last| last.state = State::Interrupted,
+                None,
+            ),
+        ];
+        let by_the_app: [(&str, Change, Option<_>); 5] = [
+            ("nothing changed", |_, _| (), again.clone()),
+            (
+                "asking is off",
+                |desk, _| desk.account.asks_first = false,
+                None,
+            ),
+            (
+                "the application is archived",
+                |desk, _| desk.referrals[0].is_archived = true,
+                None,
+            ),
+            (
+                "the posting closed",
+                |desk, _| desk.referrals[0].is_closed = true,
+                None,
+            ),
+            (
+                "the candidate cancelled it",
+                |_, last| last.state = State::Cancelled,
+                Some((None, NOW - MINUTE_MS + DAY_MS)),
+            ),
+        ];
+        let folder = TempDir::new()?;
+        let store = Store::open(folder.path())?;
+        for (by, searched_at, cases) in [
+            (RequestedBy::User, Some(NOW - HOUR_MS), by_hand.as_slice()),
+            (RequestedBy::Agent, None, &by_hand[..3]),
+            (RequestedBy::App, None, &by_the_app),
+        ] {
+            for (name, change, expected) in cases {
+                let mut desk = store.write(a_desk).await?;
+                let mut last = stopped_search(by);
+                desk.referrals[0].searched_at = searched_at;
+                change(&mut desk, &mut last);
+                desk.finds.insert(last.application_id.clone(), last);
+                assert_eq!(next_search(&desk), *expected, "{by}: {name}");
+            }
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn r12_7_a_repeat_that_a_quit_cut_short_runs_1_more_time() -> Result<(), Box<dyn Error>> {
+        let runs = |db: &Connection| {
+            let mut next = Vec::new();
+            for (id, repeats) in [
+                ("first", None),
+                ("second", Some("first")),
+                ("third", Some("second")),
+            ] {
+                let new = ops::New {
+                    id: id.to_owned(),
+                    kind: FIND.to_owned(),
+                    requested_by: RequestedBy::User,
+                    subject: ops::Subject {
+                        application_id: Some("application".to_owned()),
+                        ..ops::Subject::default()
+                    },
+                    input: json!({}),
+                    retry_of: repeats.map(str::to_owned),
+                    batch_id: None,
+                    parent_id: None,
+                    created_at: NOW,
+                };
+                ops::enqueue(db, &new)?;
+                ops::claim(db, id, NOW)?;
+                if id == "first" {
+                    let end = ops::End::Failed {
+                        code: ErrorCode::PeoplePaused.to_string(),
+                        detail: String::new(),
+                    };
+                    ops::end(db, id, State::Running, &end, NOW, 0)?;
+                } else {
+                    ops::recover(db, NOW, 0)?;
+                }
+                let mut desk = a_desk(db)?;
+                desk.referrals[0].searched_at = Some(NOW);
+                next.push(next_search(&desk).and_then(|(repeats, _)| repeats));
+            }
+            Ok(next)
+        };
+        let folder = TempDir::new()?;
+        let next = Store::open(folder.path())?.write(runs).await?;
+        let of = |id: &str| Some(id.to_owned());
+        assert_eq!(next, [of("first"), of("second"), None]);
+        Ok(())
+    }
+
+    fn stop(signal: Signal, wait_ms: Option<i64>) -> Pause {
+        Pause {
+            signal,
+            meter: (signal == Signal::Limit).then(|| Meter::Searches.name().to_owned()),
+            counted: json!([]),
+            wait_ms: wait_ms.unwrap_or_default(),
+            started_at: NOW,
+            until_at: wait_ms.map(|wait| NOW + wait),
+            cleared_at: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn r12_7_the_next_search_waits_for_the_last_of_the_pauses() -> Result<(), Box<dyn Error>>
+    {
+        let (limit, all) = (Signal::Limit, Signal::Throttled);
+        let folder = TempDir::new()?;
+        let store = Store::open(folder.path())?;
+        for (pauses, hours) in [
+            (vec![], Some(0)),
+            (vec![stop(all, Some(HOUR_MS))], Some(1)),
+            (
+                vec![stop(limit, Some(3 * HOUR_MS)), stop(all, Some(HOUR_MS))],
+                Some(3),
+            ),
+            (
+                vec![stop(limit, Some(HOUR_MS)), stop(all, Some(3 * HOUR_MS))],
+                Some(3),
+            ),
+            (
+                vec![stop(limit, Some(3 * HOUR_MS)), stop(limit, Some(HOUR_MS))],
+                Some(3),
+            ),
+            (
+                vec![stop(limit, Some(HOUR_MS)), stop(Signal::Restricted, None)],
+                None,
+            ),
+        ] {
+            let mut desk = store.write(a_desk).await?;
+            desk.pauses = pauses;
+            let expected = hours.map(|hours| NOW + hours * HOUR_MS);
+            assert_eq!(desk.searches_at(&[], NOW), expected, "{:?}", desk.pauses);
+        }
+        Ok(())
+    }
 
     #[tokio::test]
     async fn r12_7_after_2_pauses_the_app_reads_the_session_when_the_later_one_ends()

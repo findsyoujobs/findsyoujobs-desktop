@@ -366,7 +366,20 @@ fn uses(desk: &Desk, budgets: &[Budget], own: &[Budget], now: i64) -> Vec<MeterU
         .collect()
 }
 
-fn pauses_now(desk: &Desk) -> Vec<SitePause> {
+fn next_opening(desk: &Desk, budgets: &[Budget], now: i64) -> Option<i64> {
+    let meters = PeopleMeter::ALL.map(PeopleMeter::meter).into_iter();
+    let of_meters = meters
+        .chain([Meter::Searches])
+        .filter_map(|meter| limits::free_at(meter, budgets, &desk.spends, now));
+    let open = desk
+        .pauses
+        .iter()
+        .filter(|pause| pause.cleared_at.is_none());
+    let all = of_meters.chain(open.filter_map(|pause| pause.until_at));
+    all.filter(|at| *at > now).min()
+}
+
+fn pauses_now(desk: &Desk, now: i64) -> Vec<SitePause> {
     let shown = |pause: &Pause, meter| SitePause {
         signal: pause.signal,
         meter,
@@ -383,7 +396,8 @@ fn pauses_now(desk: &Desk) -> Vec<SitePause> {
     ];
     let limits = kinds.into_iter().filter_map(|(meter, on)| {
         let pause = limits::stops_meter(&desk.pauses, meter)?;
-        Some(shown(pause, Some(on)))
+        let is_over = pause.until_at.is_some_and(|until| until <= now);
+        (!is_over).then(|| shown(pause, Some(on)))
     });
     limits.collect()
 }
@@ -435,7 +449,7 @@ async fn account_of(ctx: &Ctx, desk: &Desk) -> Result<PeopleAccount, CoreError> 
         name: account.name.clone(),
         checked_at: account.checked_at,
         read_at: account.read_at,
-        pauses: pauses_now(desk),
+        pauses: pauses_now(desk, now),
         next_search_at: next_search_at.filter(|at| *at > now),
         meters,
         settings: settings(account)?,
@@ -537,6 +551,16 @@ async fn allowed(ctx: &Ctx, work: Work) -> Result<(), CoreError> {
     desk.allows(work, &budgets, ctx.clock.now())
 }
 
+/// Keeps a search that ended from running again by itself.
+pub(crate) async fn give_up(ctx: &Ctx, id: &str) -> Result<(), CoreError> {
+    let id = id.to_owned();
+    let search = move |db: &Connection| {
+        let search = plan::search_to_repeat(db, &id)?;
+        Ok(search.into_iter().collect())
+    };
+    Ok(ctx.runner.cancel_each(search, || ()).await?)
+}
+
 /// Goes on after a check of the site, when the candidate says so.
 pub async fn resume(ctx: Ctx, input: NoInput) -> Result<PeopleAccount, CoreError> {
     let now = ctx.clock.now();
@@ -617,8 +641,9 @@ pub async fn watch(ctx: Ctx) {
         return;
     }
     let mut events = ctx.events.subscribe();
+    let mut opens_at = None;
     loop {
-        let next = match turn(&ctx).await {
+        let next = match turn(&ctx, &mut opens_at).await {
             Ok(next) => next,
             Err(error) => {
                 eprintln!("the app could not plan its referrals: {error}");
@@ -653,19 +678,26 @@ fn is_ours(kind: &str) -> bool {
     [CHECK, SIGN_IN, FIND, SEND, READ, PITCH, REPLY, apply::KIND].contains(&kind)
 }
 
-async fn turn(ctx: &Ctx) -> Result<DueAt, CoreError> {
+async fn turn(ctx: &Ctx, opens_at: &mut Option<i64>) -> Result<DueAt, CoreError> {
     let budgets = site::budgets(ctx).await?;
     let now = ctx.clock.now();
     let (tidy_budgets, look_budgets) = (budgets.clone(), budgets.clone());
     let look = move |db: &Connection| {
         let is_changed = plan::tidy(db, &tidy_budgets, now)?;
-        Ok((is_changed, Desk::read(db, now)?.dues(&look_budgets, now)))
+        let desk = Desk::read(db, now)?;
+        let opens = next_opening(&desk, &look_budgets, now);
+        Ok((is_changed, desk.dues(&look_budgets, now), opens))
     };
-    let (is_changed, dues) = ctx.store.write(look).await?;
-    if is_changed {
+    let (is_changed, dues, opens) = ctx.store.write(look).await?;
+    let has_opened = opens_at.is_some_and(|at| at <= now);
+    *opens_at = opens;
+    if is_changed || has_opened {
         changed(ctx);
     }
     let mut next = LOOK_EVERY;
+    if let Some(at) = opens {
+        next = next.min(Duration::from_millis((at - now).unsigned_abs()));
+    }
     for Due { step, at } in dues {
         if at <= now {
             take(ctx, step, budgets.clone(), now).await?;
@@ -677,21 +709,31 @@ async fn turn(ctx: &Ctx) -> Result<DueAt, CoreError> {
 }
 
 async fn take(ctx: &Ctx, step: Step, budgets: Vec<Budget>, now: i64) -> Result<(), CoreError> {
+    let wanted = step.clone();
+    let is_due = move |db: &Connection| {
+        plan::tidy(db, &budgets, now)?;
+        let dues = Desk::read(db, now)?.dues(&budgets, now);
+        Ok::<_, StoreError>(dues.iter().any(|due| due.step == wanted && due.at <= now))
+    };
+    if let Step::Find {
+        repeats: Some(last),
+        ..
+    } = &step
+    {
+        return ctx.runner.repeat_if(last, is_due).await;
+    }
     let kind = match &step {
         Step::Check => CHECK,
         Step::Settle(_) | Step::Send(_) => SEND,
         Step::Read => READ,
-        Step::Find(_) => FIND,
+        Step::Find { .. } => FIND,
         Step::Pitch(_) => PITCH,
         Step::Label(_) => REPLY,
         Step::Apply(_) => apply::KIND,
     };
     let ends_a_wait = matches!(step, Step::Apply(_));
     let find = move |db: &Connection| {
-        plan::tidy(db, &budgets, now)?;
-        let dues = Desk::read(db, now)?.dues(&budgets, now);
-        let is_due = dues.iter().any(|due| due.step == step && due.at <= now);
-        if !is_due {
+        if !is_due(db)? {
             return Ok(Vec::new());
         }
         work(db, step, now)
@@ -719,7 +761,10 @@ fn work(db: &Connection, step: Step, now: i64) -> Result<Vec<(Subject, Value)>, 
             };
             vec![(subject, runs::input(runs::AboutAsk { ask_id }))]
         }
-        Step::Find(id) | Step::Pitch(id) => {
+        Step::Find {
+            application: id, ..
+        }
+        | Step::Pitch(id) => {
             vec![(of_application(id.clone()), json!({ "id": id }))]
         }
         Step::Label(replies) => {
@@ -733,4 +778,93 @@ fn work(db: &Connection, step: Step, now: i64) -> Result<Vec<(Subject, Value)>, 
             apply::due(db, &id)?.into_iter().collect()
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error;
+    use std::sync::Arc;
+
+    use findsyoujobs_store::Store;
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::clock::{Clock, Seam};
+
+    const NOW: i64 = 1_000 * 60 * 60 * 1_000;
+
+    fn heard(events: &mut Receiver<Event>) -> bool {
+        matches!(events.try_recv(), Ok(Event::PeopleChanged))
+    }
+
+    fn core(folder: &TempDir) -> Result<(Ctx, Seam), Box<dyn Error>> {
+        let (clock, seam) = Clock::seam(NOW, 0);
+        let store = Arc::new(Store::open(folder.path())?);
+        let ctx = Ctx {
+            people: built_in(),
+            ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
+        };
+        Ok((ctx, seam))
+    }
+
+    /// The app plans again at `NOW + wait` and tells the screens then, and not before.
+    async fn is_told_after(ctx: &Ctx, seam: &Seam, wait: Duration) -> Result<(), Box<dyn Error>> {
+        let (mut events, mut opens_at) = (ctx.events.subscribe(), None);
+        let next = turn(ctx, &mut opens_at).await?;
+        assert_eq!(next, ops::next_run(Some(NOW), wait.min(LOOK_EVERY), NOW));
+        assert!(!heard(&mut events), "the app told of nothing");
+        seam.run(wait.saturating_sub(Duration::from_millis(1)));
+        turn(ctx, &mut opens_at).await?;
+        assert!(!heard(&mut events), "the app told too early");
+        seam.run(Duration::from_millis(1));
+        turn(ctx, &mut opens_at).await?;
+        assert!(heard(&mut events), "nobody heard of the end");
+        turn(ctx, &mut opens_at).await?;
+        assert!(!heard(&mut events), "the app told 2 times");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn r12_7_the_screens_hear_when_the_site_takes_the_next_search_or_ask()
+    -> Result<(), Box<dyn Error>> {
+        for meter in [Meter::Searches, Meter::Notes, Meter::Messages] {
+            let folder = TempDir::new()?;
+            let (ctx, seam) = core(&folder)?;
+            let budgets = site::budgets(&ctx).await?;
+            let mut of_meter = budgets.iter().filter(|budget| budget.meter == meter);
+            let budget = *of_meter.next().ok_or("the site has no such limit")?;
+            let all = move |db: &Connection| {
+                (0..budget.most).try_for_each(|_| store::spend(db, meter.name(), None, NOW))
+            };
+            ctx.store.write(all).await?;
+            let wait = Duration::from_millis(budget.window.ms().unsigned_abs());
+            is_told_after(&ctx, &seam, wait).await?;
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn r12_7_the_screens_hear_when_a_pause_ends() -> Result<(), Box<dyn Error>> {
+        for (signal, meter) in [
+            (Signal::Limit, Some(Meter::Invites)),
+            (Signal::Throttled, None),
+        ] {
+            let folder = TempDir::new()?;
+            let (ctx, seam) = core(&folder)?;
+            let wait = Duration::from_mins(10);
+            let pause = Pause {
+                signal,
+                meter: meter.map(|meter| meter.name().to_owned()),
+                counted: json!([]),
+                wait_ms: 600_000,
+                started_at: NOW,
+                until_at: Some(NOW + 600_000),
+                cleared_at: None,
+            };
+            let keep = move |db: &Connection| store::pause(db, &pause);
+            ctx.store.write(keep).await?;
+            is_told_after(&ctx, &seam, wait).await?;
+        }
+        Ok(())
+    }
 }
