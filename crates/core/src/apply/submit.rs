@@ -12,6 +12,7 @@ use super::fill::keep_picture;
 use super::form::{FieldKey, SENDS, Sheet, Sight, Spot, parted};
 use super::refusal;
 use super::run::Settling;
+use super::unsent::refused;
 use super::words::Said;
 use crate::browser::{BrowserError, Driver, Node, PageError};
 use crate::clock::Deadline;
@@ -536,6 +537,9 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
     form.sheet.listen(sender).await?;
     let (id, now, is_clicked) = (run_id.clone(), ctx.clock.now(), button.is_some());
     let pass = move |db: &_| {
+        if is_clicked && let Some(unsent) = refused(db)? {
+            return Ok(Err(unsent));
+        }
         let run = apply::get(db, &id)?;
         let pressed_at = run.as_ref().and_then(|run| run.submitted_at);
         if apply::submitting(db, &id, now, is_clicked)? {

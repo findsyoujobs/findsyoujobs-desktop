@@ -178,6 +178,8 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "upload_unfinished",
             "submit_refused",
             "submit_unconfirmed",
+            "stopped_before_submit",
+            "request_held_back",
             "already_sent",
             "form_on_its_way",
             "application_rejected",

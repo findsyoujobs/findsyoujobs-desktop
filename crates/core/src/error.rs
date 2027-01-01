@@ -115,6 +115,8 @@ pub enum ErrorCode {
     UploadUnfinished,
     SubmitRefused,
     SubmitUnconfirmed,
+    StoppedBeforeSubmit,
+    RequestHeldBack,
     AlreadySent,
     FormOnItsWay,
     ApplicationRejected,

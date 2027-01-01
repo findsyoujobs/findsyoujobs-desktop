@@ -2282,6 +2282,8 @@
         "upload_unfinished",
         "submit_refused",
         "submit_unconfirmed",
+        "stopped_before_submit",
+        "request_held_back",
         "already_sent",
         "form_on_its_way",
         "application_rejected",
@@ -7735,6 +7737,10 @@
             "null"
           ]
         },
+        "stops_before_submit": {
+          "description": "Whether the app fills each form and sends none, for a test run on an employer's live form.",
+          "type": "boolean"
+        },
         "theme": {
           "$ref": "#/$defs/Theme"
         }
@@ -7749,7 +7755,8 @@
         "spend_limit_month_usd",
         "spend_limit_day_usd",
         "extra_usage_allowed",
-        "autopilot_apply"
+        "autopilot_apply",
+        "stops_before_submit"
       ],
       "title": "Settings",
       "type": "object"
@@ -7807,6 +7814,9 @@
             "number",
             "null"
           ]
+        },
+        "stops_before_submit": {
+          "type": "boolean"
         },
         "theme": {
           "$ref": "#/$defs/Theme"

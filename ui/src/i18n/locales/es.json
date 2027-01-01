@@ -1031,6 +1031,8 @@
     "upload_unfinished": "La página no terminó de subir tu archivo, así que la app no envió la candidatura. Puedes enviarla de nuevo.",
     "submit_refused": "La página no aceptó la candidatura.",
     "submit_unconfirmed": "La app pulsó enviar y no sabe si la candidatura salió.",
+    "stopped_before_submit": "Esta es una prueba, así que no se envió nada.",
+    "request_held_back": "Un campo necesita una solicitud que una prueba no envía.",
     "already_sent": "Esta candidatura ya salió, o puede que sí.",
     "form_on_its_way": "La app está con este formulario ahora. Detenla primero y luego termínalo tú.",
     "application_rejected": "Esta candidatura está en Rechazada, así que la app no la envía. Muévela primero a En cola.",
