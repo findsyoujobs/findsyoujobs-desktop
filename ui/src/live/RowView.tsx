@@ -8,7 +8,7 @@ import { Avatar } from "../Avatar";
 import { Casey } from "../Casey";
 import { Failure } from "../Failure";
 import { Icon, type IconName } from "../icons";
-import { Dots, Menu, type Place, under } from "../Menu";
+import { Menu, type Place, under } from "../Menu";
 import type { Ready } from "../shell";
 import { Address, Picture, Skeleton } from "./Picture";
 import { isStarting, type Step, stepsOf, timeOf } from "./steps";
@@ -81,7 +81,7 @@ function Header({ shell: { t }, applications, opened, application: { card, locat
       <StagePicker t={t} stage={opened.moving ?? card.stage} move={(stage) => applications.move(card.id, stage)} />
       {url !== null && <button type="button" aria-label={t("applications.detail.open_posting")} title={t("applications.detail.open_posting")} onClick={() => applications.openLink(card.id, url, "posting")} className={tool}><Icon name="external" size={16} /></button>}
       <button type="button" aria-label={settle.name} title={settle.name} onClick={() => applications.settle(card.id, !card.is_settled)} className={tool}><Icon name={settle.icon} size={16} /></button>
-      <button type="button" aria-label={t("nav.more")} title={t("nav.more")} aria-haspopup="dialog" onClick={({ currentTarget }) => setMore(under(currentTarget))} className={tool}><Dots /></button>
+      <button type="button" aria-label={t("nav.more")} title={t("nav.more")} aria-haspopup="dialog" onClick={({ currentTarget }) => setMore(under(currentTarget))} className={tool}><Icon name="more" size={16} /></button>
       <button type="button" aria-label={t("applications.detail.close")} title={t("applications.detail.close")} onClick={applications.close} className={tool}><Icon name="x" size={16} /></button>
       {more && (
         <Menu name={t("nav.more")} place={more} close={() => setMore(undefined)} items={[
