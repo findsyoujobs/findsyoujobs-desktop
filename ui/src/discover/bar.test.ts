@@ -112,6 +112,10 @@ test("R5.39: in each language, what the app did not read is 1 line in the narrow
     const sources = { sources: [], job_boards: [], company_systems: 0, missing, last_scan, scan_every: "day", next_scan_at: at(31, 22) };
     windows.set(language, await discover(language, "narrow", { "operations.list": { operations: [scan(at(31, 10))], total: 1 }, "sources.list": sources }));
   }
-  const heights = await laidOut(windows, (page) => page.querySelector("main button.bg-warnSoft")?.getBoundingClientRect().height);
-  expect([...heights].filter(([, height]) => height !== 31)).toEqual([]);
+  const lines = await laidOut(windows, (page) => {
+    const words = page.createRange();
+    words.selectNodeContents(page.querySelector("main button.bg-warnSoft > span") as Element);
+    return new Set([...words.getClientRects()].map(({ bottom }) => Math.round(bottom))).size;
+  });
+  expect([...lines].filter(([, count]) => count !== 1)).toEqual([]);
 }, 120_000);

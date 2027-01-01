@@ -132,6 +132,7 @@ test("a test run that ended before Submit reads as no failure, and Review and se
   expect(await dialog.findByText("This is a test run, so the app did not send the application.")).toBeTruthy();
   const now = within(dialog.getByRole("region", { name: "History" })).getAllByRole("listitem")[0];
   expect(now?.textContent).toBe("Test run endedReview and send");
+  expect(now?.className).toContain("bg-fill text-ink2");
   expect(dialog.queryByText(/Not sent|Try again/)).toBeNull();
   if (now) await user.click(within(now).getByRole("button", { name: "Review and send" }));
   expect(await screen.findByRole("dialog", { name: "Send this application?" })).toBeTruthy();
