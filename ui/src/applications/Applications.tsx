@@ -55,7 +55,7 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
           <strong dir="auto" className="block text-13.5 leading-1.3 font-semibold wrap-anywhere">
             {title}
           </strong>
-          <span dir="auto" className="block truncate text-12 text-ink3">
+          <span dir="auto" title={company} className="block truncate text-12 text-ink3">
             {company}
           </span>
         </span>

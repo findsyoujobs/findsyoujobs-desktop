@@ -217,7 +217,7 @@ function Row({ shell, store, job, selected, reached }: Omit<Props, "state"> & { 
       >
         <Avatar company={job.company} size="row" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span dir="auto" className="line-clamp-2 text-14 font-semibold">{job.title}</span>
+          <span dir="auto" className="line-clamp-2 text-14 font-semibold wrap-anywhere">{job.title}</span>
           <span dir="auto" className={`truncate text-12.5 ${selected ? "text-ink2" : "text-ink3"}`}>{place(t, job, false)}</span>
           <span className={`flex items-center gap-1.5 text-11.5 ${selected ? "text-ink2" : "text-mute"}`}>
             <span className="truncate">{facts.filter((fact) => fact !== "").join(" · ")}</span>

@@ -62,6 +62,16 @@ test.each([
   expect(wrong).toEqual([]);
 }, 120_000);
 
+test("in a narrow window, a long word in a job's title breaks, so the title does not end in the middle of a letter", async () => {
+  const windows = new Map([["long", await discover("en", "narrow", { "jobs.list": jobList([row("1", "Data Engineer 4 (Python/Scala/AWS/Pyspark)")]) })]]);
+  const titles = await laidOut(windows, (page) => {
+    const { scrollWidth, clientWidth } = page.querySelector("main li button [dir=auto]") as Element;
+    return { scrollWidth, clientWidth };
+  });
+  const { scrollWidth, clientWidth } = titles.get("long") ?? { scrollWidth: 1, clientWidth: 0 };
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+}, 120_000);
+
 const at = (day: number, hour: number): number => new Date(2026, 11, day, hour).getTime();
 const scan = (finished_at: number, more: Partial<Operation> = {}): Operation => ({
   id: "scan-1",
