@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
+use std::time::Duration;
 
 use findsyoujobs_core::browser::{BrowserError, Host, Jar, installed_at};
 use findsyoujobs_core::clock::Clock;
@@ -16,6 +17,7 @@ use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::TryRecvError;
 
 use crate::common::context;
+use crate::processes::chrome_is_gone;
 use crate::program::write_program;
 use crate::rig::Outcome;
 use crate::waits::{Failure, MINUTE, within};
@@ -30,9 +32,13 @@ struct App {
 
 impl App {
     fn looking_at(chromes: impl Fn(&Path) -> Vec<PathBuf>) -> Result<Self, Failure> {
+        Self::with_clock(Clock::seam(0, 0).0, chromes)
+    }
+
+    fn with_clock(clock: Clock, chromes: impl Fn(&Path) -> Vec<PathBuf>) -> Result<Self, Failure> {
         let (mut ctx, folder) = context()?;
-        let clock = Arc::new(Clock::seam(0, 0).0);
-        ctx.browser = Arc::new(Host::new(chromes(folder.path()), folder.path(), clock));
+        let (chromes, clock) = (chromes(folder.path()), Arc::new(clock));
+        ctx.browser = Arc::new(Host::new(chromes, folder.path(), clock));
         Ok(Self {
             host: Arc::clone(&ctx.browser),
             events: ctx.events.subscribe(),
@@ -190,6 +196,28 @@ async fn r9_9_a_chrome_that_is_too_old_opens_no_page_and_the_status_names_the_ve
     ];
     assert_eq!(methods.collect::<Vec<_>>(), [once, once, once].concat());
     Ok(())
+}
+
+/// It gives its version, and stands still once the app asks it to close.
+#[tokio::test]
+async fn r9_9_a_chrome_that_is_too_old_and_does_not_close_is_gone_after_3_seconds() -> Outcome {
+    let (clock, hands) = Clock::seam(0, 0);
+    let app = App::with_clock(clock, |folder| vec![chrome_in(folder)])?;
+    let asked = app.folder.path().join("asked");
+    let version = "159.0.8154.106".to_owned();
+    app.install(&answers_as(&version, &asked).replace("exit 0", "kill -STOP $$"))?;
+    let limit = Duration::from_secs(3);
+    let mut waits = hands.waits();
+    let passes = async {
+        waits.wait_for(|waits| waits.contains(&limit)).await?;
+        hands.run(limit);
+        Ok::<_, Failure>(())
+    };
+    let refused = async { tokio::join!(app.host.open(Jar::Profile), passes) };
+    let (refused, passed) = within(MINUTE, refused).await?;
+    passed?;
+    assert_eq!(refused.err(), Some(BrowserError::TooOld { version }));
+    chrome_is_gone(app.folder.path()).await
 }
 
 #[tokio::test]

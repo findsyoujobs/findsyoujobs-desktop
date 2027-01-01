@@ -377,7 +377,9 @@ impl Profile {
             Some(_) => BrowserError::TooOld { version },
             None => failed(&format!("Chrome says that its version is {version:?}")),
         };
-        running.close().await;
+        running
+            .close_within(&self.clock, Deadline::BROWSER_QUIT)
+            .await;
         Err(refusal)
     }
 
