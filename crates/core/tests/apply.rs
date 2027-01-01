@@ -1666,8 +1666,9 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 /// answers the longest gap later than at `/pause`, and at `/overlap` each request when the next one comes. It
 /// refuses a request at `/refused` as Greenhouse does before its code page, and `/thanks` is a page of its own. The
 /// answer to `/application/failed` has the status 500, the one to `/application/timed-out` has 504, and the one to
-/// `/application/refused` is the form with 422. `/application/lost` gets no answer before its connection ends, the
-/// answer to `/application/cut` ends in its middle, and `/application/never` waits.
+/// `/application/refused` is the form with 422. `/application/moved` has 302 and leads to a page with 404.
+/// `/application/lost` gets no answer before its connection ends, the answer to `/application/cut` ends in its
+/// middle, and `/application/never` waits.
 async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
     let employer = FakeLlm::site().await?;
     let (clock, waits, last) = (app.ctx.clock.clone(), app.seam.waits(), Mutex::new(None));
@@ -1678,6 +1679,8 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
             "/application/failed" => return Reply::new(500, &PAGE),
             "/application/timed-out" => return Reply::new(504, &PAGE),
             "/application/refused" => return Reply::new(422, &PAGE).chunk(form),
+            "/application/moved" => return Reply::new(302, &[("Location", "/gone")]),
+            "/gone" => return Reply::new(404, &PAGE),
             "/application/lost" => return Reply::nothing().cut(),
             "/application/cut" => return Reply::new(200, &PAGE).chunk("<p>").cut(),
             _ => {}
@@ -2695,6 +2698,7 @@ async fn r11_16_only_a_proof_that_the_form_did_not_go_out_gives_the_app_a_second
     let refused = r#"await post("/application/refused", "the form");"#;
     let cut = r#"await (await post("/application/cut", "the form")).text().catch(String);"#;
     let never = r#"post("/application/never", "the form");"#;
+    let moved = r#"await post("/application/moved", "the form");"#;
     let one_failed = format!(r#"await post("/value", "Asha Verma"); {FAILED}"#);
     let stood = format!("{marks} const old = () => document.querySelector('p[role=alert]');");
     let again = "old().replaceWith(old().cloneNode(true));";
@@ -2712,6 +2716,7 @@ async fn r11_16_only_a_proof_that_the_form_did_not_go_out_gives_the_app_a_second
         (cut, marks, "", "unconfirmed", 1, "200 that broke off"),
         (never, marks, "", "unconfirmed", 1, "no answer"),
         (&one_failed, marks, "", "unconfirmed", 1, "200 and 500"),
+        (moved, marks, "", "unconfirmed", 1, "302 to a page with 404"),
         (
             BY_FETCH,
             "",
