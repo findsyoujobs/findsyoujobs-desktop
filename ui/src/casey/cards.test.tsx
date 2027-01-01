@@ -242,13 +242,13 @@ test.each<[string, string[], string, string]>([
   ["sources.follow", ["https://jobs.lever.co/kestrel"], "Company followed", "jobs.lever.co/kestrel"],
   ["sources.unfollow", ["https://jobs.lever.co/kestrel"], "Company no longer followed", "jobs.lever.co/kestrel"],
 ])("the card of %s names what it is about", async (tool, about, kind, heading) => {
-  const { log } = await openChat([message("Do it."), step(tool, "Do it", "done", { change: { about, can_undo: true, fields: [] } })]);
+  const { log } = await openChat([message("Do it."), step(tool, "Do it", "done", { change: { source: tool.startsWith("sources.") ? "company" : null, about, can_undo: true, fields: [] } })]);
   expect(log.getByRole("region", { name: heading }).textContent).toMatch(new RegExp(`^${kind}, `));
 });
 
 test("a moved application says from where to where", async () => {
   const fields = [{ name: "stage", from: ["applied"], to: ["interviewing"] }];
-  const { log } = await openChat([message("They replied."), step("applications.move", "Move it", "done", { change: { about: ["AI Engineer", "Halcyon Labs"], can_undo: true, fields } })]);
+  const { log } = await openChat([message("They replied."), step("applications.move", "Move it", "done", { change: { source: null, about: ["AI Engineer", "Halcyon Labs"], can_undo: true, fields } })]);
   expect(within(log.getByRole("region", { name: "AI Engineer at Halcyon Labs" })).getByText("Where it stands. Before: Applied. Now: Interviewing.")).toBeTruthy();
 });
 

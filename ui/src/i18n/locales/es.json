@@ -879,7 +879,9 @@
       "board_on": "Bolsa de empleo activada",
       "board_off": "Bolsa de empleo desactivada",
       "board_followed": "Bolsa de empleo seguida",
-      "board_unfollowed": "Bolsa de empleo ya no seguida"
+      "board_unfollowed": "Bolsa de empleo ya no seguida",
+      "feed_followed": "Canal RSS seguido",
+      "feed_unfollowed": "Canal RSS ya no seguido"
     },
     "plan": {
       "title": "Este es mi plan",
@@ -1644,6 +1646,7 @@
       "already_invited": "Ya le habías invitado tú.",
       "asks_for_email": "{{site}} pide su correo electrónico, así que no salió nada.",
       "no_invite": "{{site}} no ofrece invitarle, así que no salió nada.",
+      "person_gone": "Su página ya no está en {{site}}, así que no salió nada.",
       "already_connected": "Ya estáis conectados, así que no salió ninguna invitación.",
       "not_connected": "{{site}} no acepta mensajes para esta persona, así que no salió nada.",
       "draft_in_the_way": "Un mensaje tuyo a esta persona espera sin enviar. La app no lo tocó y no envió nada.",

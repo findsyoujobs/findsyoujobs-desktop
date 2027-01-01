@@ -873,7 +873,9 @@
       "board_on": "Jobbörse eingeschaltet",
       "board_off": "Jobbörse ausgeschaltet",
       "board_followed": "Jobbörse gefolgt",
-      "board_unfollowed": "Jobbörse nicht mehr gefolgt"
+      "board_unfollowed": "Jobbörse nicht mehr gefolgt",
+      "feed_followed": "Feed gefolgt",
+      "feed_unfollowed": "Feed nicht mehr gefolgt"
     },
     "plan": {
       "title": "Das ist mein Plan",
@@ -1632,6 +1634,7 @@
       "already_invited": "Du hattest die Person selbst eingeladen.",
       "asks_for_email": "{{site}} verlangt die E-Mail-Adresse der Person, darum ging nichts raus.",
       "no_invite": "{{site}} bietet keine Einladung an diese Person an, darum ging nichts raus.",
+      "person_gone": "Die Seite der Person gibt es auf {{site}} nicht mehr, darum ging nichts raus.",
       "already_connected": "Ihr seid schon verbunden, darum ging keine Einladung raus.",
       "not_connected": "{{site}} nimmt keine Nachricht an diese Person an, darum ging nichts raus.",
       "draft_in_the_way": "Eine Nachricht von dir an diese Person wartet ungesendet. Die App hat sie nicht angefasst und nichts gesendet.",

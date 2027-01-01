@@ -879,7 +879,9 @@
       "board_on": "Site de vagas ativado",
       "board_off": "Site de vagas desativado",
       "board_followed": "Site de vagas seguido",
-      "board_unfollowed": "Site de vagas não mais seguido"
+      "board_unfollowed": "Site de vagas não mais seguido",
+      "feed_followed": "Feed seguido",
+      "feed_unfollowed": "Feed não mais seguido"
     },
     "plan": {
       "title": "Este é o meu plano",
@@ -1644,6 +1646,7 @@
       "already_invited": "Você já tinha convidado esta pessoa.",
       "asks_for_email": "O {{site}} pede o e-mail da pessoa, então nada saiu.",
       "no_invite": "O {{site}} não oferece convite a esta pessoa, então nada saiu.",
+      "person_gone": "A página da pessoa não está mais no {{site}}, então nada saiu.",
       "already_connected": "Vocês já estão conectados, então nenhum convite saiu.",
       "not_connected": "O {{site}} não aceita mensagem para esta pessoa, então nada saiu.",
       "draft_in_the_way": "Uma mensagem sua para esta pessoa espera sem envio. O app não mexeu nela e não enviou nada.",
