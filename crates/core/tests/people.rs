@@ -11,6 +11,8 @@
     )
 )]
 
+#[path = "common/chrome_clock.rs"]
+mod chrome_clock;
 #[path = "common/model.rs"]
 mod model;
 #[cfg(unix)]
@@ -29,6 +31,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::Duration;
 
+use chrome_clock::chrome_clock;
 use findsyoujobs_core::apply::page::OpenPage;
 use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
@@ -346,13 +349,13 @@ impl App {
         let folder = TempDir::new()?;
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
-        let clock = Arc::new(clock);
-        let browser = Host::new(chromes, folder.path(), Arc::clone(&clock));
+        let of_chrome = Arc::new(chrome_clock(NOW).0);
+        let browser = Host::new(chromes, folder.path(), of_chrome);
         let ctx = Ctx {
             browser: Arc::new(browser),
             secrets: Secrets::in_memory()?,
             people: Some(site.module()),
-            ..Ctx::new(folder.path().to_owned(), store, clock)?
+            ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
         };
         tokio::spawn(dispatch_loop(ctx.clone()));
         tokio::spawn(people::watch(ctx.clone()));
