@@ -1456,7 +1456,7 @@
     "unlisted": "As pastas não carregaram",
     "foot": "O app nunca envia e-mails do seu endereço.",
     "uses_model": "Deixar a IA classificar e-mails pouco claros",
-    "uses_model_line": "Quando o app não sabe o que um e-mail diz, o remetente, o assunto e os primeiros 2.000 caracteres vão para seu provedor de IA. Cada e-mail assim é 1 chamada ao seu modelo de IA.",
+    "uses_model_line": "Quando o app não sabe o que um e-mail diz, o remetente, o assunto e os primeiros 2.000 caracteres vão para seu provedor de IA. Cada e-mail assim é 1 chamada ao seu modelo de IA. O app pode repetir uma chamada que falhou.",
     "turn_off": "Desativar",
     "turn_off_line": "O app para de ler na hora e guarda a caixa de e-mail e o que encontrou.",
     "kept": "E-mails que o app guardou",

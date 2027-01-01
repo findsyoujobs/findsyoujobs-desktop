@@ -1456,7 +1456,7 @@
     "unlisted": "Les dossiers ne se sont pas chargés",
     "foot": "L'app n'envoie jamais de mail depuis votre adresse.",
     "uses_model": "Laisser l'IA trier les mails peu clairs",
-    "uses_model_line": "Quand l'app ne sait pas ce que dit un mail, l'expéditeur, l'objet et les 2 000 premiers caractères vont à votre fournisseur d'IA. Chaque mail de ce type est 1 appel à votre modèle d'IA.",
+    "uses_model_line": "Quand l'app ne sait pas ce que dit un mail, l'expéditeur, l'objet et les 2 000 premiers caractères vont à votre fournisseur d'IA. Chaque mail de ce type est 1 appel à votre modèle d'IA. L'app peut refaire un appel échoué.",
     "turn_off": "Désactiver",
     "turn_off_line": "L'app arrête aussitôt de lire. Elle garde la boîte mail et ce qu'elle a trouvé.",
     "kept": "Mails que l'app a gardés",
