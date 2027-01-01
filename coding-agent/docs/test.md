@@ -109,7 +109,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | Tailoring and the fact gate | v0.1.0 | 7 | A false fact on a resume sent under the candidate's name | [P15][vp15] | [J7.1 to J7.6][t-j7], [J7.10 to J7.22][t-j7] | [J7.13][t-j7] |
 | PDF export | v0.1.0 | 7 | A document an ATS can't read, or one that names a tool | [P16][vp16] | [J7.7 to J7.9][t-j7], [J7.17][t-j7] | Inside every Applier gate submit |
 | The tracker, history and contacts | v0.1.0 | 8 | A lost application or a referral asked twice | None | [J8.1 to J8.18][t-j8] | None |
-| The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.38][t-j9] | [J9.30][t-j9], and every Applier gate submit |
+| The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.39][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
 | The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.81][t-j11], [J11.85 to J11.88][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
@@ -767,6 +767,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J9.36 | The acting helpers on fixture pages: a button under an overlay, a field a page script clears, a masked phone input, a field that validates on blur, and 2 buttons a script enables | Each helper returns the code its read finds: `click_blocked` naming the overlay, `value_changed` with the value read, `field_invalid` with the page's message, `target_disabled` with no press sent, and a trusted click once the button is enabled. `settle` refuses the act when a filled field changed | [R9.15][sp9-15] |
 | J9.37 | A test run writes in the recordings of WPForms' form and of NICE's form. A mouse presses the Submit of the first. On the second, a script asks in 15 ways with a body, another method or a page: short answers alone, the email with an escape or in Base64, and a PDF alone are 4 of them. No site was seen asking in most of these ways. Then a frame, 3 kinds of worker and a page that closes ask too, a WebSocket opens, and a page of HTTPS has Chrome itself post a report | The server gets none of them. It gets the same kind of POST from before the first write, and from a real run. The record names each held-back request, and no body. A test run and a real run never share a Chrome | [R9.16][sp9-16] |
 | J9.38 | A test run writes an email of 9 characters, a pay and a letter of 2 lines in the recording of NICE's form. A script asks for them with a GET in 10 ways: in a query, a path, a picture, a header and a cookie, and behind the escapes of an address and of JSON, 1 or 2 times over | The server gets none of the 10. It gets a GET that holds none of the texts | [R9.16][sp9-16] |
+| J9.39 | Chrome stands still after its start, and a run asks for a tab. In a second round, another tab is open in that Chrome | The app ends that Chrome, the tab opens in a new one, and the run goes on. In the second round, the run fails with `browser_timed_out` after 10 s, and the other tab goes on | [spec 09, section 5.2][sp9-host] |
 
 ### 11.10 Step 10: mail
 
@@ -1312,6 +1313,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp9-14]: ../specs/09-browser.md#r9-14
 [sp9-15]: ../specs/09-browser.md#r9-15
 [sp9-16]: ../specs/09-browser.md#r9-16
+[sp9-host]: ../specs/09-browser.md#52-the-host
 [sp10-1]: ../specs/10-mail.md#r10-1
 [sp10-2]: ../specs/10-mail.md#r10-2
 [sp10-3]: ../specs/10-mail.md#r10-3
