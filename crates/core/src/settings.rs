@@ -268,13 +268,13 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
         None => None,
     };
     let now_ms = ctx.clock.now();
+    let leaves = ctx.leaves;
     let row = ctx.runner.moving(move |db| {
         let old = settings::get(db)?;
         let is_turned = |stops| stops != old.stops_before_submit;
         if patch.stops_before_submit.is_some_and(is_turned) && ops::is_open(db, apply::KIND)? {
             let detail = "stops_before_submit changes only while no form is on its way";
-            let refused = CoreError::new(ErrorCode::FormOnItsWay, detail);
-            return Ok((Err(refused), Vec::new()));
+            return Err(CoreError::new(ErrorCode::FormOnItsWay, detail).into());
         }
         let new = Row {
             operations_retention_days: operations.unwrap_or(old.operations_retention_days),
@@ -293,8 +293,9 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
             autopilot_apply: patch.autopilot_apply.unwrap_or(old.autopilot_apply),
             stops_before_submit: patch.stops_before_submit.unwrap_or(old.stops_before_submit),
         };
-        settings::set(db, &new)?;
-        let checked = index.map_or(Ok(()), |index| search::check(db, index));
+        let seen = || Ok(json!(Settings::try_from(settings::get(db)?)?));
+        leaves.with(db, seen, || settings::set(db, &new))?;
+        index.map_or(Ok(()), |index| search::check(db, index))?;
         let sets_a_limit =
             patch.spend_limit_month_usd.is_some() || patch.spend_limit_day_usd.is_some();
         let mut freed = match sets_a_limit {
@@ -312,9 +313,9 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
             Some(false) => forbid_extra(db, now_ms)?,
             None => {}
         }
-        Ok((checked.map(|()| new), freed))
+        Ok((new, freed))
     });
-    let row = row.await??;
+    let row = row.await?;
     if let Err(error) = ctx.events.send(Event::SettingsChanged) {
         eprintln!("no window heard that a setting changed: {error}");
     }

@@ -4,9 +4,9 @@
 use findsyoujobs_store::chats::{self, CardState, Chat, Message as Kept, New, Role};
 use findsyoujobs_store::{Connection, StoreError, ops, settings};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use super::change::{self, Change};
+use super::change::Leaves;
 use super::chats::{changing, changing_then, unknown};
 use super::plan::{self, Plan, PlanStep};
 use super::prompt;
@@ -50,25 +50,6 @@ pub(crate) async fn run(run: OpCtx, input: Answer) -> Result<NoOutput, CoreError
 
 fn stopped() -> CoreError {
     CoreError::new(ErrorCode::Cancelled, "the user stopped the turn")
-}
-
-/// Runs the tool, and says what it changed of what its action `reads`.
-async fn called(
-    ctx: Ctx,
-    reads: Option<&str>,
-    asked: &Call,
-) -> Result<(Value, Option<Change>), CoreError> {
-    let before = match reads {
-        Some(read) => {
-            let of = asked.args.get("id").map(|id| json!({ "id": id }));
-            call(ACTIONS, ctx.clone(), read, of.unwrap_or(json!({}))).await?
-        }
-        None => Value::Null,
-    };
-    let args = Value::Object(asked.args.clone());
-    let returned = call(ACTIONS, ctx, &asked.tool, args).await?;
-    let changed = change::of(asked, &before, &returned);
-    Ok((returned, changed))
 }
 
 struct Answering {
@@ -182,6 +163,7 @@ impl Answering {
                 level: now.chat.level,
                 page: self.page.clone(),
             }),
+            leaves: Leaves::Card(self.run.id.clone(), asked.clone()),
             ..self.run.core.clone()
         };
         let may_run = allowed(ACTIONS, &ctx, &asked.tool).await.is_ok();
@@ -204,11 +186,8 @@ impl Answering {
         let step = (ran.body()?, plan.card());
         let shown = shown.map(|message| message.id.clone());
         let (ids, newest) = self.begin(shown, step).await?;
-        let reads = change::reads(&ran.call.tool).filter(|_| may_run);
-        let (returned, changed) = match called(ctx, reads, &ran.call).await {
-            Ok((returned, changed)) => (Ok(returned), changed),
-            Err(error) => (Err(error), None),
-        };
+        let args = Value::Object(ran.call.args.clone());
+        let returned = call(ACTIONS, ctx, &ran.call.tool, args).await;
         let work = settled(&self.run, newest).await?;
         let outcome = Outcome::of(&returned, &work)?;
         plan.end(
@@ -224,15 +203,11 @@ impl Answering {
         ];
         let stopped = outcome.code.filter(|code| limits.contains(code));
         ran.outcome = Some(outcome);
-        let changed = changed.map(|changed| (json!(changed), CardState::Open));
         let (body, card) = (ran.body()?, plan.card());
         let end = move |db: &Connection, _: &str| {
             let (step, plan) = &ids;
             if let Some(plan) = plan {
                 chats::set_card(db, plan, card.as_ref())?;
-            }
-            if changed.is_some() {
-                chats::set_card(db, step, changed.as_ref())?;
             }
             chats::set_body(db, step, &body)
         };

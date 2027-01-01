@@ -24,6 +24,7 @@ mod reply;
 mod sending;
 mod tools;
 mod turn;
+mod undo;
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -177,8 +178,8 @@ impl App {
         let start = move |db: &Connection| {
             let id = applications::start(db, &job, RequestedBy::User, NOW)?;
             db.execute_batch(
-                "INSERT INTO resume (id, markdown, version, source_format, updated_at)
-                VALUES (1, '# Asha', 1, 'typed', 0);
+                "INSERT INTO resume (id, markdown, version, source_format, updated_at, titles_id)
+                VALUES (1, '# Asha', 1, 'typed', 0, 'asked');
                 INSERT INTO documents (id, application_id, operation_id, markdown, model,
                     resume_markdown, resume_version, created_at)
                 SELECT 'paper', id, 'tailored', '# Asha', 'a-model', '# Asha', 1, 1 FROM applications;",

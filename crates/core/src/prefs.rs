@@ -260,6 +260,7 @@ pub async fn save(ctx: Ctx, patch: PrefsPatch) -> Result<Prefs, CoreError> {
             return Err(no_title());
         }
     }
+    let leaves = ctx.leaves.clone();
     let write = move |db: &Connection| {
         let mut row = prefs::get(db)?;
         if let Some(titles) = titles {
@@ -291,9 +292,10 @@ pub async fn save(ctx: Ctx, patch: PrefsPatch) -> Result<Prefs, CoreError> {
         if let Some(every) = patch.scan_every {
             row.scan_every = every.to_string();
         }
-        search::set(db, index, &row)
+        let set = || Ok(search::set(db, index, &row)??);
+        leaves.with(db, || Ok(json!(read(db)?)), set)
     };
-    ctx.store.write(write).await??;
+    ctx.store.write(write).await?;
     ctx.schedule.changed.notify_one();
     get(ctx, NoInput {}).await
 }

@@ -8,6 +8,7 @@ use findsyoujobs_store::{Connection, StoreError};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use crate::app::NoOutput;
 use crate::applicant::contact_problem;
@@ -406,14 +407,19 @@ fn missed(part: Option<String>) -> Result<Option<SearchPart>, CoreError> {
 }
 
 pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
-    let id = input.id.clone();
-    let read = move |db: &_| {
-        let referrer = people::referrer(db, &id)?;
-        Ok((jobs::get(db, &id)?, referrer, price(db, &[id])?))
+    Ok(ctx.store.read(move |db| find(db, &input.id)).await?)
+}
+
+/// What a card of Casey's reads of a job.
+pub(crate) fn seen(db: &Connection, id: &str) -> Result<Value, StoreError> {
+    Ok(json!(find(db, id)?))
+}
+
+fn find(db: &Connection, id: &str) -> Result<Job, StoreError> {
+    let Some((job, twins)) = jobs::get(db, id)? else {
+        return Err(CoreError::new(ErrorCode::UnknownJob, id).into());
     };
-    let (Some((job, twins)), referrer, price) = ctx.store.read(read).await? else {
-        return Err(CoreError::new(ErrorCode::UnknownJob, input.id));
-    };
+    let (referrer, price) = (people::referrer(db, id)?, price(db, &[id.to_owned()])?);
     let duplicates = twins.into_iter().map(|twin| Duplicate {
         same_percent: match (job.fingerprint, twin.fingerprint) {
             (Some(one), Some(other)) => same_percent(one, other),
@@ -463,22 +469,47 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
 }
 
 pub async fn trash(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
-    let (id, now) = (input.id.clone(), ctx.clock.now());
-    ctx.store.write(move |db| jobs::trash(db, &id, now)).await?;
+    let (id, now, leaves) = (input.id.clone(), ctx.clock.now(), ctx.leaves.clone());
+    let trash = move |db: &_| leaves.with(db, || seen(db, &id), || jobs::trash(db, &id, now));
+    ctx.store.write(trash).await?;
     get(ctx, input).await
 }
 
 /// Takes a job out of the trash, or brings 1 that the search left out into the list, with its text.
 pub async fn restore(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
-    let job = get(ctx.clone(), input.clone()).await?;
-    if job.trashed_at.is_none() && job.misses.is_some() {
+    let was = Hidden::of(&get(ctx.clone(), input.clone()).await?);
+    if was == Some(Hidden::LeftOut) {
         postings::read(ctx.clone(), input.clone()).await?;
     }
-    let (id, now) = (input.id.clone(), ctx.clock.now());
-    ctx.store
-        .write(move |db| jobs::restore(db, &id, now))
-        .await?;
+    let (id, now, leaves) = (input.id.clone(), ctx.clock.now(), ctx.leaves.clone());
+    let restore = move |db: &_| {
+        let is = Hidden::of(&find(db, &id)?);
+        if is.is_some() && is != was {
+            let detail = "the job went in or out of the trash while the app read it";
+            return Err(CoreError::new(ErrorCode::InvalidInput, detail).into());
+        }
+        leaves.with(db, || seen(db, &id), || jobs::restore(db, &id, now))
+    };
+    ctx.store.write(restore).await?;
     get(ctx, input).await
+}
+
+/// Why the list does not show a job.
+#[derive(PartialEq)]
+enum Hidden {
+    InTrash,
+    /// The search left it out.
+    LeftOut,
+}
+
+impl Hidden {
+    fn of(job: &Job) -> Option<Self> {
+        match (job.trashed_at, &job.misses) {
+            (Some(_), _) => Some(Self::InTrash),
+            (None, Some(_)) => Some(Self::LeftOut),
+            (None, None) => None,
+        }
+    }
 }
 
 pub async fn dismiss_duplicate(ctx: Ctx, input: JobPair) -> Result<NoOutput, CoreError> {
@@ -507,8 +538,11 @@ pub async fn set_referrer(ctx: Ctx, input: JobReferrer) -> Result<Job, CoreError
             return Err(problem);
         }
     }
-    ctx.store
-        .write(move |db| people::set_referrer(db, &id, referrer.as_ref()))
-        .await?;
+    let leaves = ctx.leaves.clone();
+    let set = move |db: &_| {
+        let set = || people::set_referrer(db, &id, referrer.as_ref());
+        leaves.with(db, || seen(db, &id), set)
+    };
+    ctx.store.write(set).await?;
     get(ctx, job).await
 }

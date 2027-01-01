@@ -591,6 +591,39 @@ async fn takes(ctx: &Ctx, OwnLimit { meter, span, most }: OwnLimit) -> Result<bo
 
 /// Changes the choices of Settings, Referrals, that `patch` names.
 pub async fn set(ctx: Ctx, patch: PeoplePatch) -> Result<PeopleAccount, CoreError> {
+    set_each(ctx, vec![patch]).await
+}
+
+/// Takes in every patch in 1 transaction, or none.
+pub(crate) async fn set_each(
+    ctx: Ctx,
+    patches: Vec<PeoplePatch>,
+) -> Result<PeopleAccount, CoreError> {
+    for patch in &patches {
+        offered(&ctx, patch).await?;
+    }
+    let leaves = ctx.leaves.clone();
+    let keep = move |db: &Connection| {
+        let seen = || {
+            let account = store::account(db)?;
+            let own = limits::choices(&account)?.overrides;
+            Ok(json!({ "settings": settings(&account)?, "own": own }))
+        };
+        let change = || {
+            let mut account = store::account(db)?;
+            for patch in patches {
+                take_in(&mut account, patch)?;
+            }
+            store::set_account(db, &account)
+        };
+        leaves.with(db, seen, change)
+    };
+    ctx.store.write(keep).await?;
+    changed(&ctx);
+    get(ctx, NoInput {}).await
+}
+
+async fn offered(ctx: &Ctx, patch: &PeoplePatch) -> Result<(), CoreError> {
     if patch.asks_first.is_some() && matches!(ctx.caller, Caller::Agent(_)) {
         let detail = "only the user turns the asks for referrals on or off";
         return Err(CoreError::new(ErrorCode::OnlyTheUser, detail));
@@ -601,42 +634,37 @@ pub async fn set(ctx: Ctx, patch: PeoplePatch) -> Result<PeopleAccount, CoreErro
         && patch.wait_days.is_none_or(|days| days <= 3)
         && patch.risk_pct.is_none_or(|pct| (10..=100).contains(&pct))
         && match patch.limit {
-            Some(limit) => takes(&ctx, limit).await?,
+            Some(limit) => takes(ctx, limit).await?,
             None => true,
         };
     if !is_offered {
         let detail = "a choice is outside what Settings offers";
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     }
+    Ok(())
+}
+
+fn take_in(account: &mut Account, patch: PeoplePatch) -> Result<(), CoreError> {
     let membership = patch.membership.map(|membership| {
         let membership = json!(Membership::from(membership));
         membership.as_str().unwrap_or_default().to_owned()
     });
-    let keep = move |db: &Connection| {
-        let mut account = store::account(db)?;
-        if let Some(membership) = membership
-            && account.membership != membership
-        {
-            account.overrides = json!([]);
-            account.membership = membership;
-        }
-        account.asks_first = patch.asks_first.unwrap_or(account.asks_first);
-        account.note_asks = patch.note_asks.unwrap_or(account.note_asks);
-        account.people_per_job = patch.people_per_job.unwrap_or(account.people_per_job);
-        account.wait_days = patch.wait_days.unwrap_or(account.wait_days);
-        account.risk_pct = patch.risk_pct.unwrap_or(account.risk_pct);
-        account.back_off = patch.back_off.unwrap_or(account.back_off);
-        if let Some(OwnLimit { meter, span, most }) = patch.limit {
-            match limits::with_own(&account, (meter.meter(), span.into()), most) {
-                Ok(overrides) => account.overrides = overrides,
-                Err(error) => return Ok(Err(error)),
-            }
-        }
-        store::set_account(db, &account).map(Ok)
-    };
-    ctx.store.write(keep).await??;
-    changed(&ctx);
-    get(ctx, NoInput {}).await
+    if let Some(membership) = membership
+        && account.membership != membership
+    {
+        account.overrides = json!([]);
+        account.membership = membership;
+    }
+    account.asks_first = patch.asks_first.unwrap_or(account.asks_first);
+    account.note_asks = patch.note_asks.unwrap_or(account.note_asks);
+    account.people_per_job = patch.people_per_job.unwrap_or(account.people_per_job);
+    account.wait_days = patch.wait_days.unwrap_or(account.wait_days);
+    account.risk_pct = patch.risk_pct.unwrap_or(account.risk_pct);
+    account.back_off = patch.back_off.unwrap_or(account.back_off);
+    if let Some(OwnLimit { meter, span, most }) = patch.limit {
+        account.overrides = limits::with_own(account, (meter.meter(), span.into()), most)?;
+    }
+    Ok(())
 }
 
 /// Does what is due for the referrals, as long as the app runs. Only 1 loop runs in the app.

@@ -17,6 +17,7 @@ use futures_util::future::try_join_all;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use tokio::sync::broadcast;
 use tokio::task::AbortHandle;
 
@@ -665,11 +666,12 @@ pub async fn change_stage(ctx: Ctx, input: MoveApplication) -> Result<Applicatio
 
 pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, CoreError> {
     let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
-    let written = ctx.store.write(move |db| {
+    let writes = move |db: &_| {
         applications::write_notes(db, &id, &input.notes, by, now)?;
         find(db, &id, now)
-    });
-    known(&ctx, written.await?, input.id)
+    };
+    let written = ending(&ctx, &input.id, |_| Ok(Ends::Nothing), writes).await?;
+    known(&ctx, written, input.id)
 }
 
 /// Takes an application off the board. Its job is back in Discover.
@@ -721,11 +723,15 @@ async fn ending<T: Send + 'static>(
     change: impl FnOnce(&Connection) -> Result<T, StoreError> + Send + 'static,
 ) -> Result<T, CoreError> {
     let refused = |code| CoreError::new(code, id);
-    let (before, after) = (id.to_owned(), id.to_owned());
+    let (before, after, leaving) = (id.to_owned(), id.to_owned(), ctx.clone());
     let going = ctx.store.read(move |db| work(db, &before, ends)).await?;
     stop(ctx, going.map_err(refused)?).await?;
     let changed = ctx.store.write(move |db| match work(db, &after, ends)? {
-        Ok(queued_since) => Ok(Ok((queued_since, change(db)?))),
+        Ok(queued_since) => {
+            let seen = || seen(&leaving, db, &after);
+            let changed = leaving.leaves.with(db, seen, || change(db))?;
+            Ok(Ok((queued_since, changed)))
+        }
         Err(code) => Ok(Err(code)),
     });
     let (queued_since, changed) = changed.await?.map_err(refused)?;
@@ -787,12 +793,20 @@ pub async fn set_settled(ctx: Ctx, input: SettleApplication) -> Result<Applicati
     let changed_at = found.as_ref().map_or(now, |found| found.row.changed_at);
     let needs_user = known(&ctx, found, input.id.clone())?.card.needs_user;
     let id = input.id.clone();
-    let marked = ctx.store.write(move |db| {
+    let marks = move |db: &_| {
         let at = now.max(changed_at);
         applications::set_settled(db, &id, input.is_settled, needs_user, at)?;
         find(db, &id, now)
-    });
-    known(&ctx, marked.await?, input.id)
+    };
+    let marked = ending(&ctx, &input.id, |_| Ok(Ends::Nothing), marks).await?;
+    known(&ctx, marked, input.id)
+}
+
+/// What a card of Casey's reads of an application.
+pub(crate) fn seen(ctx: &Ctx, db: &Connection, id: &str) -> Result<Value, StoreError> {
+    let found = find(db, id, ctx.clock.now())?;
+    let told = found.map(|found| found.told(ctx)).transpose()?;
+    Ok(json!(told))
 }
 
 pub(crate) fn known(ctx: &Ctx, found: Option<Found>, id: String) -> Result<Application, CoreError> {

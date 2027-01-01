@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 use super::reply::Call;
 use crate::dispatch::Turn;
 use crate::error::{CoreError, ErrorCode};
+use crate::runner::OperationId;
 use crate::sources::{Enabled, Follow, Unfollow};
 
 /// The card of a change.
@@ -60,7 +61,7 @@ impl SourceKind {
     }
 }
 
-fn broken(error: serde_json::Error) -> CoreError {
+pub(super) fn broken(error: serde_json::Error) -> CoreError {
     let detail = format!("the stored change of a step is broken: {error}");
     CoreError::new(ErrorCode::StoreFailed, detail)
 }
@@ -112,26 +113,67 @@ pub struct FieldChange {
     pub to: Vec<String>,
 }
 
-/// The action that reads what a tool is about to change, or none when its change has no undo.
-pub(super) fn reads(tool: &str) -> Option<&'static str> {
-    Some(match tool {
-        "settings.update" => "settings.get",
-        "prefs.save" => "prefs.get",
-        "people.set" => "people.get",
-        "llm.routes.set" | "llm.routes.set_all" => "llm.routes.get",
-        "applications.move"
-        | "applications.update"
-        | "applications.archive"
-        | "applications.set_settled"
-        | "applications.remove" => "applications.get",
-        "jobs.trash" | "jobs.restore" | "jobs.apply" | "jobs.set_referrer" => "jobs.get",
-        _ => return None,
-    })
+/// What an action leaves in a chat when it changes something.
+#[derive(Clone, Debug, Default)]
+pub enum Leaves {
+    #[default]
+    Nothing,
+    /// Casey made this call in this turn, so the step that the turn is at gets the card of the change.
+    Card(OperationId, Call),
+    /// The user puts back the change of this message of this chat, so its card is marked as undone.
+    Undone { chat: String, message: String },
 }
 
-/// What `asked` changed, from what its action read `before` and what the tool `returned`. None when all
-/// is as it was.
-pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Change> {
+impl Leaves {
+    /// Lets `act` change what `read` reads, and leaves its mark in the chat. All of it is in the transaction of `db`.
+    pub(crate) fn with<T>(
+        &self,
+        db: &Connection,
+        read: impl Fn() -> Result<Value, StoreError>,
+        act: impl FnOnce() -> Result<T, StoreError>,
+    ) -> Result<T, StoreError> {
+        match self {
+            Self::Nothing => act(),
+            Self::Card(turn, asked) => {
+                let before = read()?;
+                let acted = act()?;
+                if let Some(change) = of(asked, &before, &read()?) {
+                    keep(db, turn, &change)?;
+                }
+                Ok(acted)
+            }
+            Self::Undone { chat, message } => {
+                let change = to_undo(db, chat, message)?;
+                let acted = act()?;
+                chats::set_card(db, message, Some(&(json!(change), CardState::Done)))?;
+                Ok(acted)
+            }
+        }
+    }
+}
+
+/// Keeps the card of a change on the step that the turn is at.
+fn keep(db: &Connection, turn: &str, change: &Change) -> Result<(), StoreError> {
+    let step = chats::step(db, turn)?;
+    chats::set_card(db, &step, Some(&(json!(change), CardState::Open)))
+}
+
+/// The change of a step that the user can still put back.
+pub(super) fn to_undo(db: &Connection, chat: &str, message: &str) -> Result<Change, CoreError> {
+    let mut messages = chats::messages(db, chat)?.into_iter();
+    let step = messages.find(|one| one.id == message);
+    match step.as_ref().map(Change::of).transpose()?.flatten() {
+        Some((change, CardState::Open)) => Ok(change),
+        _ => {
+            let detail = format!("the message {message} has nothing to undo");
+            Err(CoreError::new(ErrorCode::InvalidInput, detail))
+        }
+    }
+}
+
+/// What `asked` changed, from what the app held `before` and `after` it. None when all is as it was, and when the
+/// tool has no undo.
+fn of(asked: &Call, before: &Value, after: &Value) -> Option<Change> {
     let args = Value::Object(asked.args.clone());
     let id = &args["id"];
     let was = |it: bool, tool: &str, id: &Value| {
@@ -139,7 +181,7 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
         (Vec::new(), Vec::from_iter(undo))
     };
     let (fields, undo) = match asked.tool.as_str() {
-        "llm.routes.set" | "llm.routes.set_all" => routes(before, returned),
+        "llm.routes.set" | "llm.routes.set_all" => routes(before, after),
         "applications.archive" => {
             let was_there = before["card"]["is_archived"] == false;
             was(was_there, "applications.restore", id)
@@ -148,13 +190,13 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
         "jobs.trash" => was(before["trashed_at"].is_null(), "jobs.restore", id),
         "jobs.restore" => was(before["trashed_at"].is_i64(), "jobs.trash", id),
         "jobs.apply" => {
-            let application = &returned["card"]["id"];
-            let is_new = before["is_tracked"] == false;
+            let application = &after["application"];
+            let is_new = before["application"] != *application;
             was(is_new, "applications.remove", application)
         }
         "people.set" => {
-            let (choices, back) = values(asked, before, returned);
-            let (limits, numbers) = own_limits(before, returned);
+            let (choices, back) = values(asked, before, after);
+            let (limits, numbers) = own_limits(before, after);
             let fields = choices.into_iter().chain(limits).collect();
             (fields, [back, numbers].concat())
         }
@@ -167,14 +209,19 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
             let changed = parts.map(|(name, part)| FieldChange {
                 name: name.to_owned(),
                 from: words(&before["referrer"][part]),
-                to: words(&returned["referrer"][part]),
+                to: words(&after["referrer"][part]),
             });
             let changed = changed.into_iter().filter(|one| one.from != one.to);
-            (changed.collect(), values(asked, before, returned).1)
+            (changed.collect(), values(asked, before, after).1)
         }
-        _ => values(asked, before, returned),
+        "settings.update"
+        | "prefs.save"
+        | "applications.move"
+        | "applications.update"
+        | "applications.set_settled" => values(asked, before, after),
+        _ => return None,
     };
-    let about = [before, &before["card"], returned]
+    let about = [before, &before["card"]]
         .into_iter()
         .find(|one| one["company"].is_string())
         .map(|one| [&one["title"], &one["company"]]);
@@ -269,34 +316,31 @@ pub(crate) fn of_board(
         fields: Vec::from_iter(field),
         undo,
     };
-    let step = chats::step(db, &turn.operation_id)?;
-    chats::set_card(db, &step, Some(&(json!(change), CardState::Open)))
+    keep(db, &turn.operation_id, &change)
 }
 
+/// The limits that the user set by hand and that are others now.
 fn own_limits(before: &Value, after: &Value) -> (Vec<FieldChange>, Vec<Call>) {
-    let of = |account: &Value| -> Vec<(Value, Value, Value)> {
-        let meters = account["meters"].as_array().into_iter().flatten();
-        let windows = meters.flat_map(|one| {
-            let windows = one["windows"].as_array().into_iter().flatten();
-            windows.map(|window| (&one["meter"], &window["span"], &window["own"]))
-        });
-        windows
-            .map(|(meter, span, own)| (meter.clone(), span.clone(), own.clone()))
-            .collect()
+    let of = |account: &Value| account["own"].as_array().cloned().unwrap_or_default();
+    let (old, new) = (of(before), of(after));
+    let most = |own: &[Value], limit: &Value| {
+        let is_it =
+            |one: &&Value| ["meter", "window"].map(|part| one[part] == limit[part]) == [true; 2];
+        own.iter()
+            .find(is_it)
+            .map_or(Value::Null, |one| one["most"].clone())
     };
-    let now = of(after);
-    let changed = of(before).into_iter().filter_map(|(meter, span, old)| {
-        let new = now.iter().find(|new| (&new.0, &new.1) == (&meter, &span));
-        let new = new.map_or(&Value::Null, |(.., own)| own);
+    let added = new.iter().filter(|limit| most(&old, limit).is_null());
+    let changed = old.iter().chain(added).filter_map(|limit| {
+        let (from, to) = (most(&old, limit), most(&new, limit));
+        let (meter, span) = (&limit["meter"], &limit["window"]);
         let field = FieldChange {
             name: format!("{}_{}", meter.as_str()?, span.as_str()?),
-            from: words(&old),
-            to: words(new),
+            from: words(&from),
+            to: words(&to),
         };
-        let limit = json!({ "meter": meter, "span": span, "most": old });
-        let tool = "people.set".to_owned();
-        let args = Map::from_iter([("limit".to_owned(), limit)]);
-        (*new != old).then_some((field, Call { tool, args }))
+        let limit = json!({ "meter": meter, "span": span, "most": from });
+        (from != to).then(|| (field, call("people.set", [("limit", limit)])))
     });
     changed.unzip()
 }

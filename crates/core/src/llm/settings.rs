@@ -340,9 +340,11 @@ pub async fn models(ctx: Ctx, input: ProviderInput) -> Result<Models, CoreError>
 }
 
 pub async fn routes(ctx: Ctx, _input: NoInput) -> Result<Routes, CoreError> {
-    let read = |db: &_| Ok((rows::routes(db)?, titles::resume_waits(db)?));
-    let (routes, resume_waits) = ctx.store.read(read).await?;
-    let routes = routes.into_iter().map(|row| {
+    Ok(ctx.store.read(routes_in).await?)
+}
+
+fn routes_in(db: &Connection) -> Result<Routes, StoreError> {
+    let routes = rows::routes(db)?.into_iter().map(|row| {
         let provider = row.provider.as_deref();
         Ok(Route {
             kind: known("kind", &row.kind)?,
@@ -352,21 +354,35 @@ pub async fn routes(ctx: Ctx, _input: NoInput) -> Result<Routes, CoreError> {
     });
     Ok(Routes {
         routes: routes.collect::<Result<_, CoreError>>()?,
-        resume_waits,
+        resume_waits: titles::resume_waits(db)?,
     })
 }
 
 pub async fn set_route(ctx: Ctx, input: SetRoute) -> Result<Routes, CoreError> {
-    let named = named_model(input.provider, input.model.as_deref())?;
-    let route = route_to(input.provider, input.kind, named);
-    move_work(ctx, input.provider, move |db| rows::set_route(db, &route)).await
+    set_routes(ctx, vec![input]).await
+}
+
+/// Sets every route in 1 transaction, or none.
+pub(crate) async fn set_routes(ctx: Ctx, inputs: Vec<SetRoute>) -> Result<Routes, CoreError> {
+    let routes = inputs.iter().map(|input| {
+        let named = named_model(input.provider, input.model.as_deref())?;
+        Ok(route_to(input.provider, input.kind, named))
+    });
+    let routes = routes.collect::<Result<Vec<_>, CoreError>>()?;
+    let providers = inputs.iter().filter_map(|input| input.provider).collect();
+    let set = move |db: &_| {
+        routes
+            .iter()
+            .try_for_each(|route| rows::set_route(db, route))
+    };
+    move_work(ctx, providers, set).await
 }
 
 pub async fn set_all_routes(ctx: Ctx, input: SetAllRoutes) -> Result<Routes, CoreError> {
     let provider = input.provider;
     let named = named_model(Some(provider), input.model.as_deref())?.map(str::to_owned);
     let set = move |db: &Connection| route_all(db, provider, named.as_deref());
-    move_work(ctx, Some(provider), set).await
+    move_work(ctx, vec![provider], set).await
 }
 
 /// The tool of a plan gets the name as an argument, where one that starts with a dash is a flag.
@@ -410,28 +426,25 @@ fn route_all(db: &Connection, provider: Provider, named: Option<&str>) -> Result
 /// Changes which provider does which work. A provider that is not connected gets none.
 async fn move_work(
     ctx: Ctx,
-    provider: Option<Provider>,
+    providers: Vec<Provider>,
     set: impl FnOnce(&Connection) -> Result<(), StoreError> + Send + 'static,
 ) -> Result<Routes, CoreError> {
-    provider.map_or(Ok(()), Provider::supported)?;
+    providers
+        .iter()
+        .try_for_each(|provider| provider.supported())?;
+    let leaves = ctx.leaves.clone();
     let moved = ctx.runner.moving(move |db| {
-        let connected = match provider {
-            Some(provider) => rows::provider(db, provider.name())?.is_some(),
-            None => true,
-        };
-        if !connected {
-            return Ok((false, Vec::new()));
+        for provider in providers {
+            if rows::provider(db, provider.name())?.is_none() {
+                return Err(not_connected(provider).into());
+            }
         }
-        set(db)?;
-        Ok((true, holds::free_all(db)?))
+        leaves.with(db, || Ok(json!(routes_in(db)?)), || set(db))?;
+        Ok(((), holds::free_all(db)?))
     });
-    match (moved.await?, provider) {
-        (false, Some(provider)) => Err(not_connected(provider)),
-        _ => {
-            titles::ask_once(&ctx).await?;
-            routes(ctx, NoInput {}).await
-        }
-    }
+    moved.await?;
+    titles::ask_once(&ctx).await?;
+    routes(ctx, NoInput {}).await
 }
 
 /// Queues the test, and links it to the provider, so the test's end shows on the provider's row.

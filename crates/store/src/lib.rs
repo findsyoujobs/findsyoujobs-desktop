@@ -94,6 +94,8 @@ pub enum StoreError {
     },
     Panicked(String),
     Sqlite(rusqlite::Error),
+    /// The job's own reason to take back what it wrote.
+    Refused(Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl From<rusqlite::Error> for StoreError {
@@ -133,6 +135,7 @@ impl fmt::Display for StoreError {
             }
             Self::Panicked(detail) => write!(formatter, "the store job stopped: {detail}"),
             Self::Sqlite(error) => write!(formatter, "{error}"),
+            Self::Refused(reason) => write!(formatter, "{reason}"),
         }
     }
 }

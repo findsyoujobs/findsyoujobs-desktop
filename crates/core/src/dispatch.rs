@@ -23,6 +23,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::sync::{Mutex, broadcast, watch};
 
+use crate::agent::change::Leaves;
 use crate::agent::{chats, nudges};
 use crate::app;
 use crate::applicant;
@@ -1809,6 +1810,7 @@ pub type OpenFolder = Arc<dyn Fn(&Path) -> io::Result<()> + Send + Sync>;
 #[derive(Clone)]
 pub struct Ctx {
     pub caller: Caller,
+    pub leaves: Leaves,
     pub events: broadcast::Sender<Event>,
     pub data_dir: PathBuf,
     /// Asks every model. `llm::complete` is the way in.
@@ -1862,6 +1864,7 @@ impl Ctx {
         Ok(Self {
             live: Arc::new(Live::new(Arc::clone(&clock), events.clone())),
             caller: Caller::User,
+            leaves: Leaves::default(),
             events,
             llm: Arc::new(llm::Client::new(Arc::clone(&clock))?),
             tools: Arc::new(llm::Tools::of_this_computer(&data_dir)),

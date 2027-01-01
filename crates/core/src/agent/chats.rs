@@ -8,10 +8,11 @@ use findsyoujobs_store::ops::{self, RequestedBy, State, Work};
 use findsyoujobs_store::{Connection, StoreError, holds, jobs, llm};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::change::{BoardStep, Change, FieldChange, SourceKind};
+use super::change::{Change, FieldChange, Leaves, SourceKind, broken, to_undo};
 use super::plan::Plan;
 use super::reply::Call;
 use super::step::{Ran, stands};
@@ -22,6 +23,8 @@ use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
 use crate::llm::Kind;
 use crate::llm::holds::Hold;
+use crate::llm::settings::set_routes;
+use crate::people;
 use crate::settings::known;
 
 const PAGE: u8 = 30;
@@ -496,51 +499,57 @@ pub async fn delete(ctx: Ctx, input: ChatInput) -> Result<NoOutput, CoreError> {
 pub async fn undo(ctx: Ctx, UndoChange { id, message_id }: UndoChange) -> Result<Chat, CoreError> {
     let (now, chat, message) = (ctx.clock.now(), id.clone(), message_id.clone());
     let put_back = move |db: &Connection| {
-        let (change, steps) = match to_undo(db, &chat, &message) {
-            Ok(found) => found,
-            Err(error) => return Ok(Err(error)),
-        };
-        let Some(steps) = steps else {
-            return Ok(Ok(Some(change)));
+        let change = to_undo(db, &chat, &message)?;
+        let Some(steps) = change.board_steps()? else {
+            return Ok(Some(change.undo));
         };
         for step in steps {
             step.take(db, now)?;
         }
         rows::set_card(db, &message, Some(&(json!(change), CardState::Done)))?;
-        Ok(Ok(None))
+        Ok(None)
     };
-    let tell = tell(&ctx, &id);
-    let tell = |left: &Result<Option<Change>, _>| {
-        if matches!(left, Ok(None)) {
-            tell();
+    let told = tell(&ctx, &id);
+    let told = |left: &Option<_>| {
+        if left.is_none() {
+            told();
         }
     };
-    if let Some(change) = ctx.store.write_then(put_back, tell).await?? {
-        for Call { tool, args } in &change.undo {
-            call(ACTIONS, ctx.clone(), tool, Value::Object(args.clone())).await?;
-        }
-        let card = (json!(change), CardState::Done);
-        let undone = move |db: &Connection, _: &str| rows::set_card(db, &message_id, Some(&card));
-        changing(&ctx, &id, undone).await?;
+    if let Some(calls) = ctx.store.write_then(put_back, told).await? {
+        let leaves = Leaves::Undone {
+            chat: id.clone(),
+            message: message_id,
+        };
+        let as_undo = Ctx {
+            leaves,
+            ..ctx.clone()
+        };
+        let undone = put_all_back(as_undo, calls).await;
+        tell(&ctx, &id)();
+        undone?;
     }
     get(ctx, ChatInput { id }).await
 }
 
-/// The change of a step that the user can still put back, and its steps when it is of a job board.
-fn to_undo(
-    db: &Connection,
-    chat: &str,
-    message: &str,
-) -> Result<(Change, Option<Vec<BoardStep>>), CoreError> {
-    let mut messages = rows::messages(db, chat)?.into_iter();
-    let step = messages.find(|one| one.id == message);
-    let change = step.as_ref().map(Change::of).transpose()?.flatten();
-    let Some((change, CardState::Open)) = change else {
-        let detail = format!("the message {message} has nothing to undo");
-        return Err(CoreError::new(ErrorCode::InvalidInput, detail));
-    };
-    let steps = change.board_steps()?;
-    Ok((change, steps))
+/// Runs the calls of an undo as the user. Calls that are more than 1 share their transaction.
+async fn put_all_back(ctx: Ctx, calls: Vec<Call>) -> Result<(), CoreError> {
+    match calls.first().map_or("", |call| &call.tool) {
+        "llm.routes.set" => set_routes(ctx, inputs(calls)?).await.map(drop),
+        "people.set" => people::set_each(ctx, inputs(calls)?).await.map(drop),
+        _ => {
+            for Call { tool, args } in calls {
+                call(ACTIONS, ctx.clone(), &tool, Value::Object(args)).await?;
+            }
+            Ok(())
+        }
+    }
+}
+
+fn inputs<T: DeserializeOwned>(calls: Vec<Call>) -> Result<Vec<T>, CoreError> {
+    let inputs = calls
+        .into_iter()
+        .map(|call| serde_json::from_value(Value::Object(call.args)));
+    inputs.collect::<Result<_, _>>().map_err(broken)
 }
 
 /// Keeps the user's message and queues the turn that answers it. A turn that goes on reads the message

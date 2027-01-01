@@ -13,7 +13,7 @@ use super::turn::told;
 use super::{App, Outcome, calls, code, says};
 
 /// Casey calls 1 tool in a new chat. Returns the chat and the message of that call.
-async fn changed(app: &App, tool: &str, args: Value) -> Outcome<(String, Value)> {
+pub(super) async fn changed(app: &App, tool: &str, args: Value) -> Outcome<(String, Value)> {
     let replies = [calls("I change it.", tool, args), says("Done.")];
     let chat = app.asked("Change it", &replies).await?;
     let id = chat["card"]["id"].as_str().ok_or("no id")?.to_owned();
@@ -22,7 +22,7 @@ async fn changed(app: &App, tool: &str, args: Value) -> Outcome<(String, Value)>
     Ok((id, call.ok_or("no call")?.clone()))
 }
 
-async fn undo(app: &App, chat: &str, message: &Value) -> Outcome<Value> {
+pub(super) async fn undo(app: &App, chat: &str, message: &Value) -> Outcome<Value> {
     let input = json!({ "id": chat, "message_id": message["id"] });
     Ok(app.call("chats.undo", input).await?)
 }
@@ -401,7 +401,7 @@ fn turn_after(
     Ok(())
 }
 
-fn holds(db: &Connection, question: &str) -> bool {
+pub(super) fn holds(db: &Connection, question: &str) -> bool {
     let sql = format!("SELECT EXISTS ({question})");
     matches!(db.query_row(&sql, [], |row| row.get(0)), Ok(true))
 }

@@ -19,7 +19,7 @@ use crate::applications::{self as tracker, Application, ApplicationInput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::an_operation_ended;
-use crate::jobs::JobInput;
+use crate::jobs::{JobInput, seen};
 use crate::llm::Kind;
 use crate::llm::holds::Hold;
 use crate::scoring::Missing;
@@ -212,8 +212,15 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
         }
         the_stopped_writing_ended(&ctx, &input.id).await?;
         let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
+        let leaves = ctx.leaves;
         let start = move |db: &_| {
-            let Some(application) = applications::start(db, &id, by, now)? else {
+            let seen = || {
+                let (mut seen, tracked) = (seen(db, &id)?, applications::of_job(db, &id)?);
+                seen["application"] = json!(tracked);
+                Ok(seen)
+            };
+            let started = leaves.with(db, seen, || applications::start(db, &id, by, now))?;
+            let Some(application) = started else {
                 return Ok(Vec::new());
             };
             let has_resume = documents::newest(db, &application)?.is_some();
@@ -237,21 +244,26 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
 /// for that, it starts again.
 pub async fn restore(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
     the_stopped_writing_ended(&ctx, &input.id).await?;
-    let id = input.id.clone();
+    let (id, leaving) = (input.id.clone(), ctx.clone());
     let restore = move |db: &_| {
-        let stopped = applications::restore(db, &id)?;
+        let back = || {
+            let stopped = applications::restore(db, &id)?;
+            match applications::is_removed(db, &id)? {
+                true => Err(CoreError::new(ErrorCode::AlreadyTracked, &id).into()),
+                false => Ok(stopped),
+            }
+        };
+        let stopped = leaving
+            .leaves
+            .with(db, || tracker::seen(&leaving, db, &id), back)?;
         Ok(stopped.map(|job| one(&job, &id, "")).into_iter().collect())
     };
     ctx.runner.submit_batch(KIND, &ctx.caller, restore).await?;
     let (id, now) = (input.id.clone(), ctx.clock.now());
-    let read = move |db: &_| {
-        let found = tracker::find(db, &id, now)?;
-        Ok((found, applications::is_removed(db, &id)?))
-    };
-    let (found, is_removed) = ctx.store.read(read).await?;
-    if is_removed {
-        return Err(CoreError::new(ErrorCode::AlreadyTracked, input.id));
-    }
+    let found = ctx
+        .store
+        .read(move |db| tracker::find(db, &id, now))
+        .await?;
     tracker::known(&ctx, found, input.id)
 }
 

@@ -230,8 +230,21 @@ impl From<StoreError> for CoreError {
             StoreError::NoLane { .. } => ErrorCode::NoLane,
             StoreError::Panicked(_) => ErrorCode::StorePanicked,
             StoreError::Sqlite(_) => ErrorCode::StoreFailed,
+            StoreError::Refused(reason) => {
+                return match reason.downcast::<Self>() {
+                    Ok(refused) => *refused,
+                    Err(reason) => Self::new(ErrorCode::StoreFailed, reason.to_string()),
+                };
+            }
         };
         Self::new(code, error.to_string())
+    }
+}
+
+/// A write that fails with it changes nothing.
+impl From<CoreError> for StoreError {
+    fn from(refused: CoreError) -> Self {
+        Self::Refused(Box::new(refused))
     }
 }
 
