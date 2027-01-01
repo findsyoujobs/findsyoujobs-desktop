@@ -2194,6 +2194,7 @@
         "action_panicked",
         "link_refused",
         "link_not_opened",
+        "folder_not_opened",
         "unknown_kind",
         "no_lane",
         "unknown_operation",
@@ -2292,6 +2293,7 @@
         "form_stuck",
         "banner_stays",
         "field_not_filled",
+        "upload_unfinished",
         "submit_refused",
         "submit_unconfirmed",
         "stopped_before_submit",
@@ -2685,6 +2687,38 @@
       ],
       "title": "FieldChange",
       "type": "object"
+    },
+    "FieldState": {
+      "oneOf": [
+        {
+          "enum": [
+            "planned",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "writing",
+          "description": "A model writes the answer now.",
+          "type": "string"
+        },
+        {
+          "const": "typing",
+          "description": "The answer goes in now.",
+          "type": "string"
+        },
+        {
+          "const": "filled",
+          "description": "The page holds it, as the app read back.",
+          "type": "string"
+        },
+        {
+          "const": "empty",
+          "description": "The app left it empty.",
+          "type": "string"
+        }
+      ],
+      "title": "FieldState"
     },
     "Finding": {
       "description": "Why a resume that a model put together is held back.",
@@ -7285,6 +7319,107 @@
       "title": "Routes",
       "type": "object"
     },
+    "RunStep": {
+      "properties": {
+        "at": {
+          "description": "When it began, or null for a planned one.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "fields": {
+          "description": "What goes in each field of that page, in the order that the app fills them.",
+          "items": {
+            "$ref": "#/$defs/StepField"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/StepKind"
+        },
+        "page": {
+          "description": "The number of the form's page, for `page` alone.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/RunStepState"
+        }
+      },
+      "required": [
+        "kind",
+        "state",
+        "at",
+        "page",
+        "fields"
+      ],
+      "title": "RunStep",
+      "type": "object"
+    },
+    "RunStepState": {
+      "oneOf": [
+        {
+          "enum": [
+            "done",
+            "now",
+            "planned"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "waiting",
+          "description": "It waits for the candidate or for a mail.",
+          "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "A stop, a quit or a crash ended the run there.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The run ended there, because it could not go on.",
+          "type": "string"
+        }
+      ],
+      "title": "RunStepState"
+    },
+    "RunSteps": {
+      "description": "The steps of the newest try to fill and send the form of 1 application. A time is in milliseconds\nsince 1970, UTC.",
+      "properties": {
+        "ended_at": {
+          "description": "When the try ended, or null while it goes on.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "steps": {
+          "description": "What it did, then what it does now, then what it does next. A step is done only once the code\nthat did it said so, and a planned one is there only because the code will do it. The step that an\nended try was at says how it was left.",
+          "items": {
+            "$ref": "#/$defs/RunStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ended_at",
+        "steps"
+      ],
+      "title": "RunSteps",
+      "type": "object"
+    },
     "SaveResume": {
       "additionalProperties": false,
       "description": "The input of `resume.save`. A typed resume has no file name.",
@@ -7946,6 +8081,21 @@
       "title": "ShowPage",
       "type": "object"
     },
+    "ShowPictures": {
+      "additionalProperties": false,
+      "description": "The input of `apply.show_pictures`.",
+      "properties": {
+        "run_id": {
+          "description": "The run that filled the form.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id"
+      ],
+      "title": "ShowPictures",
+      "type": "object"
+    },
     "SignInAt": {
       "description": "A provider with a sign-in of its own.",
       "enum": [
@@ -8179,6 +8329,132 @@
         }
       ],
       "title": "Step"
+    },
+    "StepField": {
+      "description": "1 field of a page.",
+      "properties": {
+        "answer": {
+          "description": "What goes in, or empty while the app has not decided.",
+          "type": "string"
+        },
+        "filled_at": {
+          "description": "When the page held the answer.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnswerSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the answer comes from, or null while the app has not decided."
+        },
+        "state": {
+          "$ref": "#/$defs/FieldState"
+        }
+      },
+      "required": [
+        "section",
+        "label",
+        "answer",
+        "source",
+        "state",
+        "filled_at"
+      ],
+      "title": "StepField",
+      "type": "object"
+    },
+    "StepKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "handed_back",
+            "code_typed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "opening",
+          "description": "The app goes from the posting to its form.",
+          "type": "string"
+        },
+        {
+          "const": "opened",
+          "description": "The form is on the screen.",
+          "type": "string"
+        },
+        {
+          "const": "page",
+          "description": "The app fills 1 page of the form.",
+          "type": "string"
+        },
+        {
+          "const": "taken",
+          "description": "The candidate took the page.",
+          "type": "string"
+        },
+        {
+          "const": "puzzle",
+          "description": "The page showed a CAPTCHA.",
+          "type": "string"
+        },
+        {
+          "const": "pressed",
+          "description": "The app pressed Submit. This was the point of no return.",
+          "type": "string"
+        },
+        {
+          "const": "refused",
+          "description": "The form stayed open after the press.",
+          "type": "string"
+        },
+        {
+          "const": "code_asked",
+          "description": "The page wants the code that its site mailed.",
+          "type": "string"
+        },
+        {
+          "const": "next_page",
+          "description": "A page whose fields the app does not know yet.",
+          "type": "string"
+        },
+        {
+          "const": "next_page_or_submit",
+          "description": "The app has not read yet whether another page comes before Submit.",
+          "type": "string"
+        },
+        {
+          "const": "next_page_or_stop",
+          "description": "The same, in a run that sends nothing.",
+          "type": "string"
+        },
+        {
+          "const": "submit",
+          "description": "The app will press Submit.",
+          "type": "string"
+        },
+        {
+          "const": "stop_before_submit",
+          "description": "The run will end where Submit is, and sends nothing.",
+          "type": "string"
+        }
+      ],
+      "title": "StepKind"
     },
     "StepState": {
       "oneOf": [
@@ -9382,6 +9658,22 @@
           ],
           "type": "object"
         },
+        "apply.show_pictures": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ShowPictures"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "apply.start": {
           "additionalProperties": false,
           "properties": {
@@ -9390,6 +9682,22 @@
             },
             "output": {
               "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.steps": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/RunSteps"
             }
           },
           "required": [
@@ -11049,7 +11357,9 @@
         "apply.code",
         "apply.get",
         "apply.settle",
+        "apply.show_pictures",
         "apply.start",
+        "apply.steps",
         "apply.take_over",
         "asks.stop",
         "browser.choose",

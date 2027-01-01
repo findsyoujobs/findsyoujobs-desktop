@@ -105,9 +105,15 @@
     "no_network": "Die App konnte keine Jobbörse erreichen. Prüfe deine Netzwerkverbindung.",
     "read_none": "Die App konnte keine der {{number}} Jobbörsen lesen.",
     "kept": "Die Jobs unten stammen aus der Suche vom {{when}}.",
-    "unread": "Nicht ganz gelesene Quellen: {{number}}. Die nächste Suche liest sie noch einmal.",
-    "unread_title": "Nicht ganz gelesene Quellen",
-    "missing": "Jobbörsen, die die App noch nicht lesen kann ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "Nicht ganz gelesen",
+      "line": "Nicht ganz gelesen: {{number}}",
+      "again": "Die nächste Suche liest diese Quellen noch einmal",
+      "sources_one": "{{number}} Quelle",
+      "sources_other": "{{number}} Quellen",
+      "boards_one": "{{number}} Jobbörse",
+      "boards_other": "{{number}} Jobbörsen"
+    },
     "missing_title": "Jobbörsen, die die App noch nicht lesen kann",
     "missing_country": "{{country}}:",
     "search_old": "Deine Jobsuche hat sich nach dieser Suche geändert. Die nächste Suche findet die Jobs, die dazu passen.",
@@ -141,7 +147,6 @@
     "older": "Ältere Jobs zeigen",
     "older_hide": "Ältere Jobs ausblenden",
     "older_tip": "Ältere Jobs: vor mehr als 14 Tagen veröffentlicht",
-    "folded": "Vor mehr als 14 Tagen veröffentlicht: {{number}}",
     "empty": "Noch keine Jobs",
     "first_look": "Ich suche deine ersten Jobs.",
     "none": "Hier sind keine Jobs",
@@ -926,6 +931,7 @@
     "action_panicked": "In der App ist etwas kaputtgegangen.",
     "link_refused": "Die App öffnet diesen Link nicht.",
     "link_not_opened": "Die App konnte diesen Link nicht öffnen.",
+    "folder_not_opened": "Die App konnte diesen Ordner nicht öffnen.",
     "unknown_kind": "Diese Version der App kennt diese Art von Arbeit nicht.",
     "no_lane": "Die App kann diese Art von Arbeit nicht ausführen.",
     "unknown_operation": "Die App hat keinen Eintrag zu dieser Arbeit.",
@@ -1027,6 +1033,7 @@
     "form_stuck": "Das Formular ging nicht zur nächsten Seite weiter.",
     "banner_stays": "Ein Cookie-Banner blieb auf der Seite, obwohl die App seinen Knopf gedrückt hatte.",
     "field_not_filled": "Ein Feld des Formulars hat die Antwort nicht behalten.",
+    "upload_unfinished": "Die Seite hat das Hochladen deiner Datei nicht beendet, deshalb hat die App die Bewerbung nicht abgeschickt. Du kannst sie noch einmal senden.",
     "submit_refused": "Die Seite hat die Bewerbung nicht angenommen.",
     "submit_unconfirmed": "Die App hat auf Absenden gedrückt und weiß nicht, ob die Bewerbung angekommen ist.",
     "stopped_before_submit": "Das ist ein Testlauf, darum hat die App die Bewerbung nicht gesendet.",
@@ -1321,12 +1328,13 @@
       "left_empty": "Leer gelassen",
       "referral": "Aus den Empfehlungen zu diesem Job"
     },
-    "pictures": "Bilder des ausgefüllten Formulars liegen in",
+    "pictures": "Bilder zeigen",
     "failed": {
       "start": "Die App hat mit dem Formular nicht begonnen",
       "stop": "Die App hat nicht angehalten",
       "settle": "Deine Antwort wurde nicht gespeichert",
-      "code": "Der Code kam nicht beim Formular an"
+      "code": "Der Code kam nicht beim Formular an",
+      "pictures": "Die Bilder ließen sich nicht öffnen"
     },
     "review": {
       "title": "Diese Bewerbung senden?",
@@ -1353,7 +1361,7 @@
     "refused": "Die Seite hat den letzten Code nicht angenommen:",
     "type": "Gib den Code von {{company}} ein",
     "send": "Code senden",
-    "meanwhile": "An {{company}} ging noch nichts. Die App hält die Seite bis {{time}} offen."
+    "meanwhile": "Die App hält die Seite bis {{time}} offen."
   },
   "live": {
     "open": "Live-Ansicht öffnen",

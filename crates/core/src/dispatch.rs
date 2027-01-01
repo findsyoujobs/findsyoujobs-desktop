@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::{Future, poll_fn};
 use std::io;
 use std::panic::{self, AssertUnwindSafe};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
 use std::sync::Arc;
 use std::task::Poll;
@@ -134,6 +134,14 @@ impl Caller {
         match self {
             Self::User => RequestedBy::User,
             Self::Agent(_) => RequestedBy::Agent,
+        }
+    }
+
+    /// `words` of an employer's page, for the user alone. What Casey reads goes to a model provider.
+    pub fn page_words(&self, words: String) -> String {
+        match self {
+            Self::User => words,
+            Self::Agent(_) => String::new(),
         }
     }
 }
@@ -385,6 +393,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, apply::settle),
     },
     ActionSpec {
+        name: "apply.show_pictures",
+        description: "Opens the folder with the pictures of 1 run of a form, in the computer's own file window. Returns {}",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<apply::ShowPictures>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, apply::show_pictures),
+    },
+    ActionSpec {
         name: "apply.start",
         description: "Fills the employer's own form for 1 application and sends it, in the background. No other step asks the user first. An application that went out, or may have, is never sent again",
         cost: Cost::Application,
@@ -396,6 +417,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<apply::ApplicationForm>,
         call: |ctx, input| json_call(ctx, input, apply::start),
+    },
+    ActionSpec {
+        name: "apply.steps",
+        description: "The steps of the newest try to fill and send the form of 1 application, in order: what it did and when, what it does now, and what it will do next up to Submit",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::AtEveryLevel,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::RunSteps>,
+        call: |ctx, input| json_call(ctx, input, apply::steps),
     },
     ActionSpec {
         name: "apply.take_over",
@@ -1742,6 +1776,9 @@ const EVENT_CAPACITY: usize = 1024;
 /// Hands a checked link to the operating system, which opens it in the user's browser or mail app.
 pub type OpenLink = Arc<dyn Fn(&ExternalLink) -> io::Result<()> + Send + Sync>;
 
+/// Hands a folder of the app to the operating system, which shows it in the user's file window.
+pub type OpenFolder = Arc<dyn Fn(&Path) -> io::Result<()> + Send + Sync>;
+
 /// The handles every action receives, and who calls it.
 #[derive(Clone)]
 pub struct Ctx {
@@ -1754,6 +1791,7 @@ pub struct Ctx {
     pub tools: Arc<llm::Tools>,
     pub secrets: Secrets,
     pub open_link: OpenLink,
+    pub open_folder: OpenFolder,
     pub store: Arc<Store>,
     pub clock: Arc<Clock>,
     pub runner: Arc<Runner>,
@@ -1800,6 +1838,7 @@ impl Ctx {
             data_dir,
             secrets: Secrets::keychain(),
             open_link: Arc::new(link::open_in_browser),
+            open_folder: Arc::new(link::open_folder),
             store,
             clock,
             runner: Arc::new(runner),

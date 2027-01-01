@@ -246,7 +246,7 @@ pub async fn restore(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
     if is_removed {
         return Err(CoreError::new(ErrorCode::AlreadyTracked, input.id));
     }
-    tracker::known(found, input.id)
+    tracker::known(&ctx.caller, found, input.id)
 }
 
 /// Queues a new resume for an application. The one before it stays until the new one passes every

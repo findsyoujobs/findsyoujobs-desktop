@@ -1,4 +1,5 @@
 use std::io;
+use std::path::Path;
 use std::thread;
 
 use serde::{Deserialize, Serialize};
@@ -66,22 +67,34 @@ pub fn opens_in_browser(link: &[u8]) -> bool {
     link.starts_with(b"http:") || link.starts_with(b"https:") || link.starts_with(b"mailto:")
 }
 
+pub(crate) fn open_folder(folder: &Path) -> io::Result<()> {
+    open::that(folder)
+}
+
 pub(crate) fn open_in_browser(link: &ExternalLink) -> io::Result<()> {
     open::that(link.as_str())
 }
 
 pub async fn open_external(ctx: Ctx, input: OpenExternal) -> Result<OpenedLink, CoreError> {
     let link = ExternalLink::parse(&input.url)?;
+    opened(move || (ctx.open_link)(&link).map(|()| OpenedLink { url: link.0 }))
+        .await
+        .map_err(|reason| CoreError::new(ErrorCode::LinkNotOpened, reason))
+}
+
+/// Runs `open` off the runtime's threads, and says why it did not open.
+pub(crate) async fn opened<T: Send + 'static>(
+    open: impl FnOnce() -> io::Result<T> + Send + 'static,
+) -> Result<T, String> {
     let (tell, told) = oneshot::channel();
     thread::spawn(move || {
-        let opened = (ctx.open_link)(&link).map(|()| OpenedLink { url: link.0 });
-        if tell.send(opened).is_err() {
+        if tell.send(open()).is_err() {
             eprintln!("the caller left before its link opened");
         }
     });
     told.await
-        .map_err(|error| not_opened(format!("the call to the browser broke: {error}")))?
-        .map_err(|error| not_opened(reason_without_the_link(&error)))
+        .map_err(|error| format!("the call to the browser broke: {error}"))?
+        .map_err(|error| reason_without_the_link(&error))
 }
 
 /// The `open` crate puts the whole command, link included, in the text of its own errors. An error
@@ -96,8 +109,4 @@ fn reason_without_the_link(error: &io::Error) -> String {
 
 fn refused(reason: impl Into<String>) -> CoreError {
     CoreError::new(ErrorCode::LinkRefused, reason)
-}
-
-fn not_opened(reason: String) -> CoreError {
-    CoreError::new(ErrorCode::LinkNotOpened, reason)
 }

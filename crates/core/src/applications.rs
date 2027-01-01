@@ -1,3 +1,5 @@
+use std::mem;
+
 use findsyoujobs_sources::canonical::canonical_url;
 use findsyoujobs_sources::identity::{content_hash, fingerprint, role_key};
 use findsyoujobs_sources::words::words;
@@ -16,7 +18,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::app::{NoInput, NoOutput};
-use crate::dispatch::Ctx;
+use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::holds::Hold;
 use crate::mail::MailSignal;
@@ -518,7 +520,7 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Applications, CoreError> 
 pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
     let id = input.id.clone();
     let found = ctx.store.read(move |db| find(db, &id)).await?;
-    known(found, input.id)
+    known(&ctx.caller, found, input.id)
 }
 
 pub async fn add_manual(ctx: Ctx, input: LogApplication) -> Result<Application, CoreError> {
@@ -540,7 +542,7 @@ pub async fn change_stage(ctx: Ctx, input: MoveApplication) -> Result<Applicatio
         applications::change_stage(db, &id, input.stage, by, now)?;
         find(db, &id)
     });
-    known(moved.await?, input.id)
+    known(&ctx.caller, moved.await?, input.id)
 }
 
 pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, CoreError> {
@@ -549,7 +551,7 @@ pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, Co
         applications::write_notes(db, &id, &input.notes, by, now)?;
         find(db, &id)
     });
-    known(written.await?, input.id)
+    known(&ctx.caller, written.await?, input.id)
 }
 
 /// Stops the work on an application and takes it off the board. Its job is back in Discover.
@@ -590,13 +592,21 @@ pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
         applications::archive(db, &id, now)?;
         find(db, &id)
     });
-    known(archived.await?, input.id)
+    known(&ctx.caller, archived.await?, input.id)
 }
 
-pub(crate) fn known(found: Option<Found>, id: String) -> Result<Application, CoreError> {
-    found
-        .ok_or_else(|| CoreError::new(ErrorCode::UnknownApplication, id))?
-        .try_into()
+pub(crate) fn known(
+    caller: &Caller,
+    found: Option<Found>,
+    id: String,
+) -> Result<Application, CoreError> {
+    let found = found.ok_or_else(|| CoreError::new(ErrorCode::UnknownApplication, id))?;
+    let mut application: Application = found.try_into()?;
+    let tries = application.history.iter_mut();
+    for tried in tries.filter_map(|event| event.form.as_mut()) {
+        tried.evidence = caller.page_words(mem::take(&mut tried.evidence));
+    }
+    Ok(application)
 }
 
 fn logged(input: LogApplication, now: i64) -> Result<Logged, CoreError> {

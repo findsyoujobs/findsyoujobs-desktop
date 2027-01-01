@@ -49,7 +49,8 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0043_nudges.sql"),
     include_str!("../migrations/0044_people.sql"),
     include_str!("../migrations/0045_stops_before_submit.sql"),
-    include_str!("../migrations/0046_mail_reads.sql"),
+    include_str!("../migrations/0046_run_steps.sql"),
+    include_str!("../migrations/0047_mail_reads.sql"),
 ];
 
 /// Commits each migration on its own, and waits for the disk only at the last commit, which [syncs the
