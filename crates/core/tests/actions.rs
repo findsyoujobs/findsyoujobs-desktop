@@ -729,8 +729,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "notice": { "type": "working", "days": 30 },
                 "current_pay": null,
             }),
-            "apply.get" | "apply.picture" | "apply.start" | "apply.steps"
-            | "apply.take_over" => {
+            "apply.get" | "apply.picture" | "apply.start" | "apply.steps" | "apply.take_over" => {
                 json!({ "id": "application-1" })
             }
             "apply.code" => json!({ "id": "application-1", "code": "hQ7rTz2M" }),
