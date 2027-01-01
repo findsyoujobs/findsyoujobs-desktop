@@ -43,7 +43,7 @@ fn queued(db: &Connection, title: &str) -> Outcome<String> {
     db.execute(
         "INSERT INTO documents (id, application_id, operation_id, markdown, model,
             resume_markdown, resume_version, created_at)
-        VALUES (?1, ?1, 'tailored', '# Asha', 'a-model', '# Asha', 1, 1)",
+        VALUES (?1, ?1, ?1, '# Asha', 'a-model', '# Asha', 1, 1)",
         [&id],
     )?;
     Ok(id)
@@ -386,5 +386,83 @@ fn r10_19_a_form_that_the_candidate_removed_can_still_have_the_mail() -> Outcome
     take(&db, &receipt)?;
     assert_eq!(told(&db, &backend)?, OPEN);
     assert_eq!(choices(&db, &backend)?, [receipt.id]);
+    Ok(())
+}
+
+#[test]
+fn r10_19_a_form_that_proves_later_that_it_did_not_go_out_leaves_the_mail_to_the_other() -> Outcome
+{
+    let db = database()?;
+    let backend = pressed(&db, "Backend Engineer", PRESS)?;
+    let frontend = queued(&db, "Frontend Engineer")?;
+    let run = press(&db, &frontend, PRESS)?;
+    take(&db, &received(PRESS + MINUTE, &[&backend, &frontend]))?;
+    assert_eq!(told(&db, &backend)?, OPEN);
+    apply::end(&db, &run, &end(Status::NotSubmitted), PRESS + 2 * MINUTE)?;
+    assert_eq!(told(&db, &backend)?, SENT);
+    Ok(())
+}
+
+#[test]
+fn r10_19_2_interview_mails_can_be_of_1_form() -> Outcome {
+    let db = database()?;
+    let backend = pressed(&db, "Backend Engineer", PRESS)?;
+    let frontend = pressed(&db, "Frontend Engineer", PRESS)?;
+    for minute in [1, 2] {
+        let mut mail = received(PRESS + minute * MINUTE, &[&backend, &frontend]);
+        mail.kind = Kind::Interview;
+        take(&db, &mail)?;
+    }
+    assert_eq!(choices(&db, &backend)?.len(), 2);
+    assert_eq!(told(&db, &backend)?, OPEN);
+    Ok(())
+}
+
+#[test]
+fn r10_19_a_second_mail_in_other_words_does_not_go_to_the_other_form() -> Outcome {
+    let db = database()?;
+    let backend = pressed(&db, "Backend Engineer", PRESS)?;
+    let frontend = pressed(&db, "Frontend Engineer", PRESS)?;
+    let mut named = received(PRESS + MINUTE, &[&backend]);
+    named.subject = "Your application for Backend Engineer".to_owned();
+    take(&db, &named)?;
+    assert_eq!(told(&db, &backend)?, SENT);
+    take(&db, &received(PRESS + 2 * MINUTE, &[&backend, &frontend]))?;
+    assert_eq!(
+        told(&db, &frontend)?,
+        OPEN,
+        "it can be the second mail for the first form"
+    );
+    assert_eq!(choices(&db, &frontend)?.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn r10_19_each_choice_of_the_candidate_can_tell_the_other_mails_apart() -> Outcome {
+    for picks in [true, false] {
+        let db = database()?;
+        let backend = pressed(&db, "Backend Engineer", PRESS)?;
+        let frontend = pressed(&db, "Frontend Engineer", PRESS + MINUTE)?;
+        let data = pressed(&db, "Data Engineer", PRESS + 20 * MINUTE)?;
+        let all = [&backend, &frontend, &data];
+        let first = received(PRESS + 2 * MINUTE, &all);
+        let later = [21, 22].map(|minute| received(PRESS + minute * MINUTE, &all));
+        if picks {
+            take(&db, &first)?;
+        }
+        for mail in &later {
+            take(&db, mail)?;
+        }
+        assert_eq!(told(&db, &data)?, OPEN);
+        if picks {
+            mail::attach(&db, &first.id, &backend, LATER)?;
+        } else {
+            let ids = later.map(|mail| mail.id);
+            mail::detach(&db, &ids, &backend, LATER)?;
+        }
+        for id in [&frontend, &data] {
+            assert_eq!(told(&db, id)?, SENT, "{picks}");
+        }
+    }
     Ok(())
 }
