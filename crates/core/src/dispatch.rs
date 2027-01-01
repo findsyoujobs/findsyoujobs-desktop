@@ -49,6 +49,7 @@ use crate::resume;
 use crate::runner::kinds::KINDS;
 use crate::runner::lanes::LANES;
 use crate::runner::{self, OperationId, Runner};
+use crate::runs;
 use crate::scan;
 use crate::schedule;
 use crate::scoring;
@@ -1540,6 +1541,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<resume::Resume>,
         call: |ctx, input| json_call(ctx, input, resume::save),
+    },
+    ActionSpec {
+        name: "runs.list",
+        description: "Everything that the app did, the newest first: scans, scores, resumes, forms, referrals, the mailbox and Casey's answers. Each line says what it was about, who started it, when, how long it took, how it ended, why it failed and what its model calls cost. The scores of 1 request are 1 line for each way they ended, and so are the scheduled checks of the mailbox. `total` counts all pages",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::AtEveryLevel,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<runs::RunsInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<runs::Runs>,
+        call: |ctx, input| json_call(ctx, input, runs::list),
     },
     ActionSpec {
         name: "scan.run",

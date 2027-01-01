@@ -1874,7 +1874,12 @@
       "who": "Qui l'a lancé",
       "when": "Quand",
       "settled": "Résultat",
-      "proof": "Ce qui le prouve"
+      "proof": "Ce qui le prouve",
+      "ran": "Ce qui a tourné",
+      "started": "Début",
+      "took": "Durée",
+      "cost": "Coût",
+      "ended": "Comment ça a fini"
     },
     "proof": {
       "you_sent": "Vous avez dit que c'est arrivé.",
@@ -1894,6 +1899,46 @@
     "no_match": "Rien ne correspond à ces filtres.",
     "range": "{{from}} à {{to}} sur {{total}}",
     "older": "Plus anciens",
-    "newer": "Plus récents"
+    "newer": "Plus récents",
+    "look": "Que regarder",
+    "tab": {
+      "runs": "Exécutions",
+      "sends": "Envois"
+    },
+    "of_kind": "Type",
+    "by_schedule": "Un horaire",
+    "jobs": "Offres : {{number}}",
+    "checks": "Vérifications : {{number}}",
+    "runs_unread": "L'app n'a pas pu lire ce qui a tourné",
+    "no_runs": "Rien n'a encore tourné",
+    "kind": {
+      "chat": "Réponse de Casey",
+      "scan": "Chercher des offres",
+      "score": "Noter des offres",
+      "tailor": "Adapter le CV",
+      "apply": "Remplir et envoyer un formulaire",
+      "llm_test": "Tester un modèle d'IA",
+      "titles": "Proposer des intitulés de poste",
+      "mail_check": "Vérifier la boîte mail",
+      "mail": "Trier un mail",
+      "people_sign_in": "Se connecter à {{site}}",
+      "people_check": "Vérifier la connexion à {{site}}",
+      "people_find": "Trouver à qui demander",
+      "people_send": "Demander une recommandation",
+      "people_read": "Chercher des réponses sur {{site}}",
+      "referral_pitch": "Écrire un message de recommandation",
+      "referral_reply": "Trier une réponse"
+    },
+    "ended": {
+      "working": "En cours",
+      "needs_you": "Besoin de vous",
+      "not_confirmed": "Non confirmé",
+      "tested": "Test terminé",
+      "done": "Terminé",
+      "stopped": "Arrêté",
+      "interrupted": "Interrompu",
+      "failed": "Échoué",
+      "unfinished": "Pas allé au bout"
+    }
   }
 }

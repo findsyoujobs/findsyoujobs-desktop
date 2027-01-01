@@ -29,6 +29,8 @@ macro_rules! totals {
     };
 }
 
+pub(crate) use {spend, totals};
+
 const PERIOD: &str = "SELECT
     unixepoch(?1 / 1000, 'unixepoch', 'localtime', 'start of ' || ?2, 'utc') * 1000,
     unixepoch(?1 / 1000, 'unixepoch', 'localtime', 'start of ' || ?2, '+1 ' || ?2, 'utc') * 1000";
@@ -199,7 +201,7 @@ pub fn columns(
     Ok((start, rows.collect::<rusqlite::Result<_>>()?))
 }
 
-fn total_row(row: &Row<'_>) -> rusqlite::Result<Total> {
+pub(crate) fn total_row(row: &Row<'_>) -> rusqlite::Result<Total> {
     Ok(Total {
         calls: row.get("calls")?,
         paid: row.get("paid")?,

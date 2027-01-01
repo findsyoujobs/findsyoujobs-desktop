@@ -22,6 +22,7 @@ pub mod postings;
 pub mod prefs;
 pub mod resume;
 pub mod runner;
+pub mod runs;
 pub mod scan;
 pub mod schedule;
 pub mod scoring;

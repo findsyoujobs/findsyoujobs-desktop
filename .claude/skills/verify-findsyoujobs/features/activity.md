@@ -1,11 +1,13 @@
 # Activity
 
-Activity lists everything that went out under the user's name: each form past its submit, and each invite and message on LinkedIn. Each line says who started it, when it went out, how it settled and what proves that. Nobody can take these acts back, so the app shows its proof for each one.
+Activity has 2 tabs. Runs lists everything that the app did, such as scans, scores, forms and Casey's answers, with who started it, how long it took, what it cost and how it ended. Sends lists everything that went out under the user's name: each form past its submit, and each invite and message on LinkedIn. Nobody can take these acts back, so the app shows its proof for each one.
 
 ## Sub-features
 
+- `activity-runs` shows each run, and 1 line for the scores of 1 request that ended the same way.
+- `activity-runs-filters` narrows the runs by kind and by how they ended.
 - `activity-empty` says "Nothing has been sent" and offers "Open Applications" before the first act.
-- `activity-lines` shows each act with who started it, when, how it settled and what proved it.
+- `activity-sends` shows each act with who started it, when, how it settled and what proved it.
 - `activity-open` opens the application of a form, or Referrals for an invite or a message.
 - `activity-removed` keeps the act of an application that the user removed, as a line that opens nothing.
 - `activity-filters` narrows the list by the kind of act and by how it settled.
@@ -14,7 +16,7 @@ Activity lists everything that went out under the user's name: each form past it
 
 ## How to get to it (user POV)
 
-- Choose "Activity" in the sidebar, under "My resume".
+- Choose "Activity" in the sidebar, under "My resume". It opens on "Runs". Choose "Sends" for what went out.
 
 ## Driving it with qa.py
 
@@ -23,7 +25,7 @@ These steps send nothing. They read invented acts.
 Preconditions:
 
 - A run whose app was launched 1 time, taken through [the short way](./onboarding.md#the-short-way-through), and then driven through the first step below.
-- **Invented acts.** No recipe may press Submit or send an invite. After the first step, quit with `qa.py quit --run <run>` and run this with the run's folder. It turns every job board off. It adds 6 forms and 6 invites and messages, and its LinkedIn account is signed out, so the app opens no page of LinkedIn.
+- **Invented acts.** No recipe may press Submit or send an invite. After the first step, quit with `qa.py quit --run <run>` and run this with the run's folder. It turns every job board off. It adds 6 forms, 1,815 scores of 1 request, 1 check of the mailbox, and 6 invites and messages, and its LinkedIn account is signed out, so the app opens no page of LinkedIn.
 
   ```sh
   python3 - <run> <<'PY'
@@ -51,6 +53,11 @@ Preconditions:
       add("operations", id=key, kind="apply", state="succeeded", requested_by=by, application_id=key, created_at=when - minute, started_at=when - minute, finished_at=when + minute)
       add("apply_runs", id=key, application_id=key, operation_id=key, status=status, code=code, detail=detail, source_url=f"https://jobs.example/{key}", evidence_from=source, evidence=evidence, clicks=clicks, started_at=when - minute, submitted_at=when, ended_at=when + minute)
   add("referrals", application_id="form-0", wanted_at=now, searched_at=now)
+  for at in range(1815):
+      add("operations", id=f"score-{at}", kind="score", state="succeeded" if at < 245 else "cancelled", requested_by="app", job_id="form-0", batch_id="a-request", created_at=now - 400 * minute + at, started_at=now - 400 * minute + at if at < 245 else None, finished_at=now - 390 * minute)
+      if at < 245:
+          add("llm_calls", id=f"score-{at}", operation_id=f"score-{at}", kind="score", provider="anthropic", model="claude-haiku-5-5", state="ok", cost_usd=0.003, cost_source="price_list", created_at=now)
+  add("operations", id="a-check", kind="mail_check", state="failed", requested_by="schedule", error_code="mail_refused", created_at=now - 20 * minute, started_at=now - 20 * minute, finished_at=now - 19 * minute)
   asks = (
       ("Rhea Fake", "invite", "Hi Rhea, I would like to get a referral.", "sent", None),
       ("Dev Fake", "invite", "", "sent", None),
@@ -68,17 +75,19 @@ Preconditions:
   PY
   ```
 
-- **Read the empty screen.** Run `qa.py click --run <run> --role button --name "Activity"` and `qa.py wait --run <run> --line 'heading "Nothing has been sent"'`. Run `qa.py shot --run <run> 1-empty`. Click "Open Applications". The heading is "Applications". Then quit, add the acts above and run `qa.py launch --run <run> --expect-alert`, because the signed-out account shows its banner.
-- **Read the acts.** Click "Activity". Run `qa.py wait --run <run> --line 'text "1 to 10 of 11"'` and `qa.py shot --run <run> 2-acts`. The first line is "Submit" of "Fake Robotics · Data engineer", "You", "Sent" and "The page said: “Thank you for applying to Fake Robotics.”" "Fake Health" has "Casey", "Not confirmed" and "No receipt yet." No line names "Priya Fake", because the user stopped that ask before it went out.
+- **Read the empty screen.** Run `qa.py click --run <run> --role button --name "Activity"`, click "Sends" and run `qa.py wait --run <run> --line 'heading "Nothing has been sent"'`. Run `qa.py shot --run <run> 1-empty`. Click "Open Applications". The heading is "Applications". Then quit, add the acts above and run `qa.py launch --run <run> --expect-alert`, because the signed-out account shows its banner.
+- **Read the runs.** Click "Activity". Run `qa.py wait --run <run> --line 'text "Jobs: 1,570"'` and `qa.py shot --run <run> 2-runs`. "Score jobs" has 2 lines: "Jobs: 245" with "$0.74" and "Done", and "Jobs: 1,570" with no cost and "Stopped". "Check the mailbox" has "A schedule", "Failed" and "The mail server refused the address or the app password." The form of "Fake Health" has "Casey" and "Not confirmed".
+- **Filter the runs.** Run `qa.py select --run <run> --role combobox --name "Kind" --option "Applications"`. The list has the 6 forms, and the tab "Runs" has no number. Run `qa.py select --run <run> --role combobox --name "How it ended" --option "Did not finish"`. The list has "Fake Health" and "Fake Cloud". Run `qa.py shot --run <run> 3-runs-filtered`.
+- **Read the acts.** Click "Sends". Run `qa.py wait --run <run> --line 'text "1 to 10 of 11"'` and `qa.py shot --run <run> 4-acts`. The first line is "Submit" of "Fake Robotics · Data engineer", "You", "Sent" and "The page said: “Thank you for applying to Fake Robotics.”" "Fake Health" has "Casey", "Not confirmed" and "No receipt yet." No line names "Priya Fake", because the user stopped that ask before it went out.
 - **Read the hint.** The snapshot has the hint of "Not confirmed": "The app never sends it twice."
 - **Turn the page.** Click "Older". Run `qa.py wait --run <run> --line 'text "11 to 11 of 11"'`. Click "Newer".
-- **Filter.** Run `qa.py select --run <run> --role combobox --name "Settled" --option "Not sent"`. The list has "Fake Cloud", "Fake Gone" and "Arun Fake". Then run `qa.py select --run <run> --role combobox --name "Action" --option "Message"`. The screen says "Nothing matches these filters." Run `qa.py shot --run <run> 3-no-match`. Click "Clear all".
-- **Open an application.** Click the button "Submit Fake Pay · Data engineer". The application opens, and its history has the same proof. Click "Close", then "Activity".
+- **Filter.** Run `qa.py select --run <run> --role combobox --name "Settled" --option "Not sent"`. The list has "Fake Cloud", "Fake Gone" and "Arun Fake". Then run `qa.py select --run <run> --role combobox --name "Action" --option "Message"`. The screen says "Nothing matches these filters." Run `qa.py shot --run <run> 5-no-match`. Click "Clear all".
+- **Open an application.** Click the button "Submit Fake Pay · Data engineer". The application opens, and its history has the same proof. Click "Close", then "Activity" and "Sends".
 - **Read a removed one.** The line of "Fake Gone" has no button.
-- **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run> --expect-alert`. Open Activity. The lines are the same.
+- **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run> --expect-alert`. Open Activity. The lines of both tabs are the same.
 
 ## Gotchas
 
 - "Activity" has no number in the sidebar. What needs the user stands at "Applications".
-- A stopped ask, a form that never reached Submit and a test run are not in the list, because nothing went out.
-- The turn from "Not confirmed" to "Sent" when a receipt arrives needs a mailbox. `ui/src/activity/Activity.test.tsx` covers the screen's part of it.
+- A stopped ask, a form that never reached Submit and a test run are not in Sends, because nothing went out. Runs has the forms and the test runs.
+- The turn from "Not confirmed" to "Sent" when a receipt arrives needs a mailbox. `ui/src/activity/Sends.test.tsx` covers the screen's part of it.

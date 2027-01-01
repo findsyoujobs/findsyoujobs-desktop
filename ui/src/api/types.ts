@@ -1113,6 +1113,25 @@ export type ResumeWarningCode =
  * markdown from plain text.
  */
 export type ResumeFormat = "pdf" | "docx" | "odt" | "rtf" | "pages" | "md" | "txt";
+export type RunKind =
+  | "chat"
+  | "scan"
+  | "score"
+  | "tailor"
+  | "apply"
+  | "llm_test"
+  | "titles"
+  | "mail_check"
+  | "mail"
+  | "people_sign_in"
+  | "people_check"
+  | "people_find"
+  | "people_send"
+  | "people_read"
+  | "referral_pitch"
+  | "referral_reply";
+export type RunEnd =
+  "working" | "needs_you" | "not_confirmed" | "tested" | "done" | "stopped" | "interrupted" | "failed";
 export type Missing = "resume" | "model";
 /**
  * How a score was made.
@@ -1680,6 +1699,10 @@ export interface Contract {
     "resume.save": {
       input: SaveResume;
       output: Resume;
+    };
+    "runs.list": {
+      input: RunsInput;
+      output: Runs;
     };
     "scan.run": {
       input: NoInput;
@@ -4186,6 +4209,68 @@ export interface SaveResume {
   source_format: SourceFormat;
 }
 /**
+ * The input of `sends.list`. A filter that is left out lets everything through.
+ */
+export interface RunsInput {
+  kinds?: RunKind[] | null;
+  ended?: RunEnd[] | null;
+  /**
+   * The most to return, 50 if left out.
+   */
+  limit?: number | null;
+  /**
+   * How many to skip.
+   */
+  offset?: number | null;
+}
+export interface Runs {
+  total: number;
+  site: string | null;
+  lines: RunLine[];
+}
+export interface RunLine {
+  id: string;
+  kind: RunKind;
+  runs: number;
+  application_id: string | null;
+  title: string | null;
+  company: string | null;
+  person: string | null;
+  chat_id: string | null;
+  chat: string | null;
+  started_by: RequestedBy;
+  at: number;
+  took_ms: number | null;
+  ended: RunEnd;
+  code: ErrorCode | null;
+  used: Used;
+}
+/**
+ * What a group of calls used and cost.
+ */
+export interface Used {
+  calls: number;
+  /**
+   * The calls to a model on this computer.
+   */
+  local: number;
+  /**
+   * The calls whose dollars are in the spend.
+   */
+  paid: number;
+  /**
+   * The calls that a plan covers.
+   */
+  plan: number;
+  spend_usd: number;
+  tokens_in: number;
+  tokens_out: number;
+  /**
+   * The calls whose cost nobody knows. The spend leaves them out.
+   */
+  unpriced: number;
+}
+/**
  * The input of `scoring.rescore`.
  */
 export interface ScoreAgain {
@@ -4729,31 +4814,6 @@ export interface KindUsage {
   models: string[];
   runs: number;
   used: Used;
-}
-/**
- * What a group of calls used and cost.
- */
-export interface Used {
-  calls: number;
-  /**
-   * The calls to a model on this computer.
-   */
-  local: number;
-  /**
-   * The calls whose dollars are in the spend.
-   */
-  paid: number;
-  /**
-   * The calls that a plan covers.
-   */
-  plan: number;
-  spend_usd: number;
-  tokens_in: number;
-  tokens_out: number;
-  /**
-   * The calls whose cost nobody knows. The spend leaves them out.
-   */
-  unpriced: number;
 }
 export interface ModelUsage {
   cost_sources: CostSource[];
@@ -6717,6 +6777,54 @@ export function readRoutes(value: unknown, at: string, fail: Fail): Routes {
   };
 }
 
+export function readRunEnd(value: unknown, at: string, fail: Fail): RunEnd {
+  return readOneOf(value, at, fail, ["working", "needs_you", "not_confirmed", "tested", "done", "stopped", "interrupted", "failed"]);
+}
+
+export function readRunKind(value: unknown, at: string, fail: Fail): RunKind {
+  return readOneOf(value, at, fail, ["chat", "scan", "score", "tailor", "apply", "llm_test", "titles", "mail_check", "mail", "people_sign_in", "people_check", "people_find", "people_send", "people_read", "referral_pitch", "referral_reply"]);
+}
+
+export function readRunLine(value: unknown, at: string, fail: Fail): RunLine {
+  const fields = readFields(value, at, fail, ["id", "kind", "runs", "application_id", "title", "company", "person", "chat_id", "chat", "started_by", "at", "took_ms", "ended", "code", "used"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "kind": readRunKind(fields["kind"], child(at, "kind"), fail),
+    "runs": readInteger(fields["runs"], child(at, "runs"), fail, 1, 4294967295),
+    "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
+    "title": (fields["title"] === null ? null : readString(fields["title"], child(at, "title"), fail)),
+    "company": (fields["company"] === null ? null : readString(fields["company"], child(at, "company"), fail)),
+    "person": (fields["person"] === null ? null : readString(fields["person"], child(at, "person"), fail)),
+    "chat_id": (fields["chat_id"] === null ? null : readString(fields["chat_id"], child(at, "chat_id"), fail)),
+    "chat": (fields["chat"] === null ? null : readString(fields["chat"], child(at, "chat"), fail)),
+    "started_by": readRequestedBy(fields["started_by"], child(at, "started_by"), fail),
+    "at": readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991),
+    "took_ms": (fields["took_ms"] === null ? null : readInteger(fields["took_ms"], child(at, "took_ms"), fail, 0, 9007199254740991)),
+    "ended": readRunEnd(fields["ended"], child(at, "ended"), fail),
+    "code": (fields["code"] === null ? null : readErrorCode(fields["code"], child(at, "code"), fail)),
+    "used": readUsed(fields["used"], child(at, "used"), fail),
+  };
+}
+
+export function readRuns(value: unknown, at: string, fail: Fail): Runs {
+  const fields = readFields(value, at, fail, ["total", "site", "lines"]);
+  return {
+    "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
+    "site": (fields["site"] === null ? null : readString(fields["site"], child(at, "site"), fail)),
+    "lines": readList(fields["lines"], child(at, "lines"), fail, (item, at) => readRunLine(item, at, fail)),
+  };
+}
+
+export function readRunsInput(value: unknown, at: string, fail: Fail): RunsInput {
+  const fields = readFields(value, at, fail, ["kinds", "ended", "limit", "offset"]);
+  return {
+    ...(fields["kinds"] === undefined ? {} : { "kinds": (fields["kinds"] === null ? null : readList(fields["kinds"], child(at, "kinds"), fail, (item, at) => readRunKind(item, at, fail))) }),
+    ...(fields["ended"] === undefined ? {} : { "ended": (fields["ended"] === null ? null : readList(fields["ended"], child(at, "ended"), fail, (item, at) => readRunEnd(item, at, fail))) }),
+    ...(fields["limit"] === undefined ? {} : { "limit": (fields["limit"] === null ? null : readInteger(fields["limit"], child(at, "limit"), fail, 0, 255)) }),
+    ...(fields["offset"] === undefined ? {} : { "offset": (fields["offset"] === null ? null : readInteger(fields["offset"], child(at, "offset"), fail, 0, 4294967295)) }),
+  };
+}
+
 export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResume {
   const fields = readFields(value, at, fail, ["is_edit", "markdown", "source_filename", "source_format"]);
   return {
@@ -7366,6 +7474,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "resume.get": (value, fail) => readKeptResume(value, "", fail),
   "resume.import": (value, fail) => readImportedResume(value, "", fail),
   "resume.save": (value, fail) => readResume(value, "", fail),
+  "runs.list": (value, fail) => readRuns(value, "", fail),
   "scan.run": (value, fail) => readOperation(value, "", fail),
   "scoring.rescore": (value, fail) => readJob(value, "", fail),
   "scoring.run": (value, fail) => readScoring(value, "", fail),

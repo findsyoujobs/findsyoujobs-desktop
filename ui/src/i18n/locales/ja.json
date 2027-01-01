@@ -1856,7 +1856,12 @@
       "who": "開始した人",
       "when": "日時",
       "settled": "結果",
-      "proof": "確認できた根拠"
+      "proof": "確認できた根拠",
+      "ran": "実行した内容",
+      "started": "開始",
+      "took": "所要時間",
+      "cost": "費用",
+      "ended": "終わり方"
     },
     "proof": {
       "you_sent": "届いたとあなたが答えました。",
@@ -1876,6 +1881,46 @@
     "no_match": "この条件に合うものはありません。",
     "range": "{{total}}件中{{from}}〜{{to}}件",
     "older": "前の記録",
-    "newer": "新しい記録"
+    "newer": "新しい記録",
+    "look": "表示する内容",
+    "tab": {
+      "runs": "実行",
+      "sends": "送信"
+    },
+    "of_kind": "種類",
+    "by_schedule": "スケジュール",
+    "jobs": "求人: {{number}}",
+    "checks": "確認: {{number}}",
+    "runs_unread": "実行した内容を読み取れませんでした",
+    "no_runs": "まだ何も実行していません",
+    "kind": {
+      "chat": "Casey の回答",
+      "scan": "求人を探す",
+      "score": "求人を採点する",
+      "tailor": "履歴書を調整する",
+      "apply": "フォームに入力して送信する",
+      "llm_test": "AI モデルをテストする",
+      "titles": "職種名を提案する",
+      "mail_check": "メールボックスを確認する",
+      "mail": "メールを分類する",
+      "people_sign_in": "{{site}} にサインインする",
+      "people_check": "{{site}} のサインインを確認する",
+      "people_find": "頼める人を探す",
+      "people_send": "紹介を頼む",
+      "people_read": "{{site}} で返事を探す",
+      "referral_pitch": "紹介のメッセージを書く",
+      "referral_reply": "返事を分類する"
+    },
+    "ended": {
+      "working": "実行中",
+      "needs_you": "対応が必要",
+      "not_confirmed": "未確認",
+      "tested": "テスト実行が終了",
+      "done": "完了",
+      "stopped": "停止",
+      "interrupted": "中断",
+      "failed": "失敗",
+      "unfinished": "完了しなかった"
+    }
   }
 }

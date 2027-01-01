@@ -1856,7 +1856,12 @@
       "who": "Wer es gestartet hat",
       "when": "Wann",
       "settled": "Ergebnis",
-      "proof": "Beleg"
+      "proof": "Beleg",
+      "ran": "Was lief",
+      "started": "Start",
+      "took": "Dauer",
+      "cost": "Kosten",
+      "ended": "Wie es endete"
     },
     "proof": {
       "you_sent": "Du hast gesagt, dass es angekommen ist.",
@@ -1876,6 +1881,46 @@
     "no_match": "Nichts passt zu diesen Filtern.",
     "range": "{{from}} bis {{to}} von {{total}}",
     "older": "Ältere",
-    "newer": "Neuere"
+    "newer": "Neuere",
+    "look": "Was du sehen willst",
+    "tab": {
+      "runs": "Läufe",
+      "sends": "Gesendetes"
+    },
+    "of_kind": "Art",
+    "by_schedule": "Ein Zeitplan",
+    "jobs": "Jobs: {{number}}",
+    "checks": "Prüfungen: {{number}}",
+    "runs_unread": "Die App konnte nicht lesen, was lief",
+    "no_runs": "Es ist noch nichts gelaufen",
+    "kind": {
+      "chat": "Caseys Antwort",
+      "scan": "Jobs suchen",
+      "score": "Jobs bewerten",
+      "tailor": "Lebenslauf anpassen",
+      "apply": "Formular ausfüllen und absenden",
+      "llm_test": "Ein KI-Modell testen",
+      "titles": "Jobtitel vorschlagen",
+      "mail_check": "Postfach prüfen",
+      "mail": "Eine Mail einordnen",
+      "people_sign_in": "Bei {{site}} anmelden",
+      "people_check": "Anmeldung bei {{site}} prüfen",
+      "people_find": "Leute zum Fragen finden",
+      "people_send": "Um eine Empfehlung bitten",
+      "people_read": "Auf {{site}} nach Antworten sehen",
+      "referral_pitch": "Eine Nachricht für eine Empfehlung schreiben",
+      "referral_reply": "Eine Antwort einordnen"
+    },
+    "ended": {
+      "working": "Läuft",
+      "needs_you": "Braucht dich",
+      "not_confirmed": "Nicht bestätigt",
+      "tested": "Testlauf beendet",
+      "done": "Fertig",
+      "stopped": "Gestoppt",
+      "interrupted": "Unterbrochen",
+      "failed": "Fehlgeschlagen",
+      "unfinished": "Nicht fertig geworden"
+    }
   }
 }

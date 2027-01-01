@@ -31,6 +31,7 @@ const icons: Readonly<Record<Group, IconName>> = {
   prefs: "gear",
   referrals: "people",
   resume: "doc",
+  runs: "activity",
   scan: "globe",
   scoring: "spark",
   sends: "activity",

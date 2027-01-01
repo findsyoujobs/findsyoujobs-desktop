@@ -1874,7 +1874,12 @@
       "who": "Quién lo inició",
       "when": "Cuándo",
       "settled": "Resultado",
-      "proof": "Qué lo demuestra"
+      "proof": "Qué lo demuestra",
+      "ran": "Qué se ejecutó",
+      "started": "Inicio",
+      "took": "Duración",
+      "cost": "Coste",
+      "ended": "Cómo terminó"
     },
     "proof": {
       "you_sent": "Dijiste que llegó.",
@@ -1894,6 +1899,46 @@
     "no_match": "Nada coincide con estos filtros.",
     "range": "{{from}} a {{to}} de {{total}}",
     "older": "Anteriores",
-    "newer": "Más recientes"
+    "newer": "Más recientes",
+    "look": "Qué ver",
+    "tab": {
+      "runs": "Ejecuciones",
+      "sends": "Envíos"
+    },
+    "of_kind": "Tipo",
+    "by_schedule": "Una programación",
+    "jobs": "Empleos: {{number}}",
+    "checks": "Comprobaciones: {{number}}",
+    "runs_unread": "La app no pudo leer qué se ejecutó",
+    "no_runs": "Aún no se ha ejecutado nada",
+    "kind": {
+      "chat": "Respuesta de Casey",
+      "scan": "Buscar empleos",
+      "score": "Puntuar empleos",
+      "tailor": "Adaptar el currículum",
+      "apply": "Rellenar y enviar un formulario",
+      "llm_test": "Probar un modelo de IA",
+      "titles": "Sugerir puestos",
+      "mail_check": "Revisar el buzón",
+      "mail": "Clasificar un correo",
+      "people_sign_in": "Iniciar sesión en {{site}}",
+      "people_check": "Comprobar la sesión en {{site}}",
+      "people_find": "Encontrar a quién pedírselo",
+      "people_send": "Pedir una recomendación",
+      "people_read": "Buscar respuestas en {{site}}",
+      "referral_pitch": "Escribir un mensaje de recomendación",
+      "referral_reply": "Clasificar una respuesta"
+    },
+    "ended": {
+      "working": "En curso",
+      "needs_you": "Te necesita",
+      "not_confirmed": "Sin confirmar",
+      "tested": "Prueba terminada",
+      "done": "Hecho",
+      "stopped": "Detenido",
+      "interrupted": "Interrumpido",
+      "failed": "Fallido",
+      "unfinished": "No terminó"
+    }
   }
 }

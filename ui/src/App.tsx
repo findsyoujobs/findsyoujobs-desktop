@@ -67,7 +67,7 @@ function Main({ shell, activity, discover, applicant, applications, live, resume
     case "resume":
       return <MyResume shell={shell} store={resume} />;
     case "activity":
-      return <Activity shell={shell} store={activity} opens={{ application: track, applications: () => open("applications"), referrals: () => open("referrals") }} />;
+      return <Activity shell={shell} store={activity} opens={{ application: track, applications: () => open("applications"), referrals: () => open("referrals") }} scan={discover.scan} />;
     case "usage":
       return <Usage shell={shell} store={usage} open={() => open("discover")} />;
     case "general":

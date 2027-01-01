@@ -22,6 +22,7 @@ async function launch(core: FakeCore) {
   const user = userEvent.setup();
   const sidebar = within((await screen.findAllByRole("navigation"))[0] as HTMLElement);
   await user.click(sidebar.getByRole("button", { name: "Activity" }));
+  await user.click(within(screen.getByRole("group", { name: "What to look at" })).getByRole("button", { name: /^Sends/ }));
   return { core, user };
 }
 
@@ -108,6 +109,7 @@ test("a line opens its application or Referrals, and the line of a removed appli
   await user.click(ofAsk as HTMLElement);
   expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Referrals");
   await user.click(screen.getByRole("button", { name: "Activity" }));
+  await user.click(await screen.findByRole("button", { name: /^Sends/ }));
   await user.click(within(await screen.findByRole("table", { name: "What went out" })).getAllByRole("button")[0] as HTMLElement);
   expect(await screen.findByRole("heading", { name: "AI Engineer" })).toBeTruthy();
 });
@@ -198,10 +200,10 @@ test("the screen is busy until the first answer, and reads nothing while another
   core.sends.hold(form("Halcyon Labs"));
   const answer = hold(core, "sends.list");
   const { user } = await launch(core);
-  expect(screen.getByRole("main").getAttribute("aria-busy")).toBe("true");
+  expect(screen.getByRole("main").querySelector("section")?.getAttribute("aria-busy")).toBe("true");
   answer();
   await screen.findByRole("table", { name: "What went out" });
-  expect(screen.getByRole("main").getAttribute("aria-busy")).toBe("false");
+  expect(screen.getByRole("main").querySelector("section")?.getAttribute("aria-busy")).toBe("false");
   await user.click(screen.getByRole("button", { name: "My resume" }));
   const asked = core.sent.filter(({ name }) => name === "sends.list").length;
   await emit(eventChannel, receipt);

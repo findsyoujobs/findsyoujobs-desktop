@@ -1874,7 +1874,12 @@
       "who": "Quem iniciou",
       "when": "Quando",
       "settled": "Resultado",
-      "proof": "O que comprova"
+      "proof": "O que comprova",
+      "ran": "O que rodou",
+      "started": "Início",
+      "took": "Duração",
+      "cost": "Custo",
+      "ended": "Como terminou"
     },
     "proof": {
       "you_sent": "Você disse que chegou.",
@@ -1894,6 +1899,46 @@
     "no_match": "Nada corresponde a estes filtros.",
     "range": "{{from}} a {{to}} de {{total}}",
     "older": "Mais antigos",
-    "newer": "Mais recentes"
+    "newer": "Mais recentes",
+    "look": "O que ver",
+    "tab": {
+      "runs": "Execuções",
+      "sends": "Envios"
+    },
+    "of_kind": "Tipo",
+    "by_schedule": "Um agendamento",
+    "jobs": "Vagas: {{number}}",
+    "checks": "Verificações: {{number}}",
+    "runs_unread": "O app não conseguiu ler o que rodou",
+    "no_runs": "Nada rodou ainda",
+    "kind": {
+      "chat": "Resposta do Casey",
+      "scan": "Buscar vagas",
+      "score": "Pontuar vagas",
+      "tailor": "Adaptar o currículo",
+      "apply": "Preencher e enviar um formulário",
+      "llm_test": "Testar um modelo de IA",
+      "titles": "Sugerir cargos",
+      "mail_check": "Verificar a caixa de e-mail",
+      "mail": "Classificar um e-mail",
+      "people_sign_in": "Entrar no {{site}}",
+      "people_check": "Verificar o acesso ao {{site}}",
+      "people_find": "Encontrar pessoas para pedir",
+      "people_send": "Pedir uma indicação",
+      "people_read": "Procurar respostas no {{site}}",
+      "referral_pitch": "Escrever uma mensagem de indicação",
+      "referral_reply": "Classificar uma resposta"
+    },
+    "ended": {
+      "working": "Em andamento",
+      "needs_you": "Precisa de você",
+      "not_confirmed": "Não confirmado",
+      "tested": "Teste encerrado",
+      "done": "Concluído",
+      "stopped": "Parado",
+      "interrupted": "Interrompido",
+      "failed": "Falhou",
+      "unfinished": "Não terminou"
+    }
   }
 }

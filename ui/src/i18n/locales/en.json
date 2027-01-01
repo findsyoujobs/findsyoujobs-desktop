@@ -1856,7 +1856,12 @@
       "who": "Who started it",
       "when": "When",
       "settled": "Settled",
-      "proof": "What proved it"
+      "proof": "What proved it",
+      "ran": "What ran",
+      "started": "Started",
+      "took": "Took",
+      "cost": "Cost",
+      "ended": "How it ended"
     },
     "proof": {
       "you_sent": "You said it went in.",
@@ -1876,6 +1881,46 @@
     "no_match": "Nothing matches these filters.",
     "range": "{{from}} to {{to}} of {{total}}",
     "older": "Older",
-    "newer": "Newer"
+    "newer": "Newer",
+    "look": "What to look at",
+    "tab": {
+      "runs": "Runs",
+      "sends": "Sends"
+    },
+    "of_kind": "Kind",
+    "by_schedule": "A schedule",
+    "jobs": "Jobs: {{number}}",
+    "checks": "Checks: {{number}}",
+    "runs_unread": "The app could not read what ran",
+    "no_runs": "Nothing has run yet",
+    "kind": {
+      "chat": "Casey's answer",
+      "scan": "Find jobs",
+      "score": "Score jobs",
+      "tailor": "Tailor the resume",
+      "apply": "Fill and submit a form",
+      "llm_test": "Test an AI model",
+      "titles": "Suggest job titles",
+      "mail_check": "Check the mailbox",
+      "mail": "Sort a mail",
+      "people_sign_in": "Sign in to {{site}}",
+      "people_check": "Check the sign-in to {{site}}",
+      "people_find": "Find people to ask",
+      "people_send": "Ask for a referral",
+      "people_read": "Look for answers on {{site}}",
+      "referral_pitch": "Write a referral message",
+      "referral_reply": "Sort an answer"
+    },
+    "ended": {
+      "working": "Working",
+      "needs_you": "Needs you",
+      "not_confirmed": "Not confirmed",
+      "tested": "Test run ended",
+      "done": "Done",
+      "stopped": "Stopped",
+      "interrupted": "Interrupted",
+      "failed": "Failed",
+      "unfinished": "Did not finish"
+    }
   }
 }

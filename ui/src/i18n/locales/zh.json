@@ -1856,7 +1856,12 @@
       "who": "由谁发起",
       "when": "时间",
       "settled": "结果",
-      "proof": "凭什么确认"
+      "proof": "凭什么确认",
+      "ran": "运行了什么",
+      "started": "开始时间",
+      "took": "用时",
+      "cost": "费用",
+      "ended": "如何结束"
     },
     "proof": {
       "you_sent": "你说已送达。",
@@ -1876,6 +1881,46 @@
     "no_match": "没有符合这些筛选条件的内容。",
     "range": "第 {{from}} 到 {{to}} 条，共 {{total}} 条",
     "older": "更早",
-    "newer": "更新"
+    "newer": "更新",
+    "look": "查看内容",
+    "tab": {
+      "runs": "运行",
+      "sends": "发送"
+    },
+    "of_kind": "类型",
+    "by_schedule": "定时任务",
+    "jobs": "职位：{{number}}",
+    "checks": "检查：{{number}}",
+    "runs_unread": "应用无法读取运行了什么",
+    "no_runs": "还没有运行过任何内容",
+    "kind": {
+      "chat": "Casey 的回答",
+      "scan": "查找职位",
+      "score": "为职位评分",
+      "tailor": "调整简历",
+      "apply": "填写并提交表单",
+      "llm_test": "测试 AI 模型",
+      "titles": "推荐职位名称",
+      "mail_check": "检查邮箱",
+      "mail": "归类一封邮件",
+      "people_sign_in": "登录 {{site}}",
+      "people_check": "检查 {{site}} 的登录状态",
+      "people_find": "寻找可以请教的人",
+      "people_send": "请求内推",
+      "people_read": "在 {{site}} 上查看回复",
+      "referral_pitch": "撰写内推消息",
+      "referral_reply": "归类一条回复"
+    },
+    "ended": {
+      "working": "进行中",
+      "needs_you": "需要你处理",
+      "not_confirmed": "未确认",
+      "tested": "测试运行已结束",
+      "done": "完成",
+      "stopped": "已停止",
+      "interrupted": "已中断",
+      "failed": "失败",
+      "unfinished": "未完成"
+    }
   }
 }

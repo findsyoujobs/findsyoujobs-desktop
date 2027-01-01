@@ -12,6 +12,7 @@ import type { Ready } from "../shell";
 import { amountOf, amountWords, mostLimit } from "./amount";
 import { Chart } from "./Chart";
 import { joined, spentWords } from "./holds";
+import { Spend } from "./Spend";
 import type { UsageStore } from "./store";
 
 const spans = ["month", "day"] as const;
@@ -47,13 +48,6 @@ function Tiles({ shell: { t, settings }, summary: { total, runs, last_7_days_usd
 
 function workName({ t }: Ready, kind: Work): string {
   return kind === "scan" || kind === "llm_test" ? t(`usage.${kind}`) : t(`models.work.${kind}`);
-}
-
-/** Dollars, or why there are none. An amount nobody knows never shows as $0.00. */
-function Spend({ shell: { t, settings }, used: { calls, unpriced, plan, spend_usd } }: { shell: Ready; used: Used }) {
-  if (calls > 0 && calls === unpriced) return <span className="text-warnInk">{t("usage.source.unknown")}</span>;
-  if (calls > 0 && calls === plan) return <span className="text-accText">{t("usage.source.plan")}</span>;
-  return dollars(settings.language, spend_usd);
 }
 
 type TableProps = { title: string; heads: readonly string[]; children: ReactNode; total: ReactNode };

@@ -19,6 +19,7 @@ pub mod ops;
 pub mod people;
 pub mod prefs;
 pub mod resume;
+pub mod runs;
 pub mod sends;
 pub mod settings;
 pub mod sources;
@@ -61,6 +62,7 @@ pub const STATEMENTS: &[&[&str]] = &[
     people::STATEMENTS,
     prefs::STATEMENTS,
     resume::STATEMENTS,
+    runs::STATEMENTS,
     sends::STATEMENTS,
     settings::STATEMENTS,
     sources::STATEMENTS,

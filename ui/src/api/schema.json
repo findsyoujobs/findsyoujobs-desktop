@@ -7272,6 +7272,219 @@
       "title": "Routes",
       "type": "object"
     },
+    "RunEnd": {
+      "enum": [
+        "working",
+        "needs_you",
+        "not_confirmed",
+        "tested",
+        "done",
+        "stopped",
+        "interrupted",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "RunKind": {
+      "enum": [
+        "chat",
+        "scan",
+        "score",
+        "tailor",
+        "apply",
+        "llm_test",
+        "titles",
+        "mail_check",
+        "mail",
+        "people_sign_in",
+        "people_check",
+        "people_find",
+        "people_send",
+        "people_read",
+        "referral_pitch",
+        "referral_reply"
+      ],
+      "type": "string"
+    },
+    "RunLine": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RunKind"
+        },
+        "runs": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        },
+        "application_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "company": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "person": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "chat_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "chat": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "started_by": {
+          "$ref": "#/$defs/RequestedBy"
+        },
+        "at": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "took_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "ended": {
+          "$ref": "#/$defs/RunEnd"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "used": {
+          "$ref": "#/$defs/Used"
+        }
+      },
+      "required": [
+        "application_id",
+        "at",
+        "chat",
+        "chat_id",
+        "code",
+        "company",
+        "ended",
+        "id",
+        "kind",
+        "person",
+        "runs",
+        "started_by",
+        "title",
+        "took_ms",
+        "used"
+      ],
+      "title": "RunLine",
+      "type": "object"
+    },
+    "Runs": {
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "site": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RunLine"
+          }
+        }
+      },
+      "required": [
+        "lines",
+        "site",
+        "total"
+      ],
+      "title": "Runs",
+      "type": "object"
+    },
+    "RunsInput": {
+      "additionalProperties": false,
+      "description": "The input of `sends.list`. A filter that is left out lets everything through.",
+      "properties": {
+        "kinds": {
+          "items": {
+            "$ref": "#/$defs/RunKind"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ended": {
+          "items": {
+            "$ref": "#/$defs/RunEnd"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "limit": {
+          "description": "The most to return, 50 if left out.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "offset": {
+          "description": "How many to skip.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "title": "RunsInput",
+      "type": "object"
+    },
     "SaveResume": {
       "additionalProperties": false,
       "description": "The input of `resume.save`. A typed resume has no file name.",
@@ -11032,6 +11245,22 @@
           ],
           "type": "object"
         },
+        "runs.list": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/RunsInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Runs"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "scan.run": {
           "additionalProperties": false,
           "properties": {
@@ -11395,6 +11624,7 @@
         "resume.get",
         "resume.import",
         "resume.save",
+        "runs.list",
         "scan.run",
         "scoring.rescore",
         "scoring.run",

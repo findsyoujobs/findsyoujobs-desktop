@@ -1,3 +1,5 @@
+#[path = "applications/runs.rs"]
+mod runs;
 #[path = "applications/sends.rs"]
 mod sends;
 

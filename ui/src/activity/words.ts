@@ -1,19 +1,32 @@
-import type { RequestedBy, SentAct } from "../api/types";
-import { soon } from "../discover/words";
+import type { RequestedBy, RunLine, SentAct } from "../api/types";
+import { count, soon } from "../discover/words";
 import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
+import type { Group } from "./store";
 
-const starters = { user: "user", agent: "agent", schedule: "app", app: "app" } as const satisfies Record<RequestedBy, string>;
+const starters = { user: "applications.by.user", agent: "applications.by.agent", schedule: "activity.by_schedule", app: "applications.by.app" } as const satisfies Record<RequestedBy, string>;
 
-/** Who started an act, or nothing if the app does not know any more. */
-export function startedBy({ t }: Ready, { started_by }: SentAct): string {
-  return started_by === null ? "" : t(`applications.by.${starters[started_by]}`);
+/** The name of each choice of the filter "Kind". */
+export const groupWords = { discover: "nav.discover", applications: "nav.applications", referrals: "nav.referrals", mailbox: "settings.mailbox", casey: "models.work.chat", models: "settings.models" } as const satisfies Record<Group, string>;
+
+/** Who started a run or an act, or nothing if the app does not know any more. */
+export function startedBy({ t }: Ready, by: RequestedBy | null): string {
+  return by === null ? "" : t(starters[by]);
+}
+
+function named(...parts: readonly (string | null)[]): string {
+  return parts.filter((part) => part !== null && part !== "").join(" · ");
+}
+
+/** What a run was about: how many runs it stands for, or the chat, the person, the company and the job. */
+export function about({ t, settings }: Ready, { kind, runs, chat, person, company, title }: RunLine): string {
+  if (runs > 1) return t(kind === "score" ? "activity.jobs" : "activity.checks", { number: count(settings.language, runs) });
+  return named(chat, person, company, title);
 }
 
 /** Where an act went: the company and the job of a form, or the person, their company and the site. */
 export function wentTo({ action, title, company, person }: SentAct, site: string | null): string {
-  const parts = action === "submit" ? [company, title] : [person, company, site];
-  return parts.filter((part) => part !== null && part !== "").join(" · ");
+  return action === "submit" ? named(company, title) : named(person, company, site);
 }
 
 function ofForm({ t }: Ready, { settled, status, evidence_from, words, code }: SentAct): string {

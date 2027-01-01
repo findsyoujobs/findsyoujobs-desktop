@@ -1856,7 +1856,12 @@
       "who": "Wie het startte",
       "when": "Wanneer",
       "settled": "Resultaat",
-      "proof": "Wat het bewijst"
+      "proof": "Wat het bewijst",
+      "ran": "Wat er draaide",
+      "started": "Begin",
+      "took": "Duur",
+      "cost": "Kosten",
+      "ended": "Hoe het afliep"
     },
     "proof": {
       "you_sent": "Je zei dat het is aangekomen.",
@@ -1876,6 +1881,46 @@
     "no_match": "Niets past bij deze filters.",
     "range": "{{from}} tot {{to}} van {{total}}",
     "older": "Ouder",
-    "newer": "Nieuwer"
+    "newer": "Nieuwer",
+    "look": "Wat je wilt zien",
+    "tab": {
+      "runs": "Uitvoeringen",
+      "sends": "Verstuurd"
+    },
+    "of_kind": "Soort",
+    "by_schedule": "Een schema",
+    "jobs": "Vacatures: {{number}}",
+    "checks": "Controles: {{number}}",
+    "runs_unread": "De app kon niet lezen wat er draaide",
+    "no_runs": "Er heeft nog niets gedraaid",
+    "kind": {
+      "chat": "Antwoord van Casey",
+      "scan": "Vacatures zoeken",
+      "score": "Vacatures scoren",
+      "tailor": "Het cv aanpassen",
+      "apply": "Een formulier invullen en versturen",
+      "llm_test": "Een AI-model testen",
+      "titles": "Functietitels voorstellen",
+      "mail_check": "De mailbox controleren",
+      "mail": "Een mail indelen",
+      "people_sign_in": "Inloggen bij {{site}}",
+      "people_check": "De login bij {{site}} controleren",
+      "people_find": "Mensen zoeken om te vragen",
+      "people_send": "Om een aanbeveling vragen",
+      "people_read": "Antwoorden zoeken op {{site}}",
+      "referral_pitch": "Een bericht voor een aanbeveling schrijven",
+      "referral_reply": "Een antwoord indelen"
+    },
+    "ended": {
+      "working": "Bezig",
+      "needs_you": "Heeft jou nodig",
+      "not_confirmed": "Niet bevestigd",
+      "tested": "Testrun klaar",
+      "done": "Klaar",
+      "stopped": "Gestopt",
+      "interrupted": "Onderbroken",
+      "failed": "Mislukt",
+      "unfinished": "Niet afgemaakt"
+    }
   }
 }

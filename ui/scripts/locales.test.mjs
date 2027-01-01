@@ -8,6 +8,7 @@ const codes = ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru",
 const sameInEnglish = {
   "activity.action.message": ["fr"],
   "activity.head.action": ["fr"],
+  "activity.jobs": ["de"],
   "applicant.email": ["it"],
   "applicant.github": codes,
   "applicant.linkedin": codes,

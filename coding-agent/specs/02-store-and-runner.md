@@ -451,7 +451,7 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 
 ### 5.13 Activity: the plan for Runs and Sends
 
-Status on 2027-01-01: branch 1, `activity-sends`, is built: the screen Activity with the list Sends. The branches after it are a plan. Together they build the tabs Runs and Sends of [`ui.md` section 4.10][ui-activity]. The tab Risk stays with T2.9, and the run inbox stays with T2.7. Each choice below with no source is a Decision taken by the agent.
+Status on 2027-01-02: branch 1, `activity-sends`, and branch 2, `activity-runs`, are built: the screen Activity with the tabs Runs and Sends. The branches after them are a plan. Together they build the tabs Runs and Sends of [`ui.md` section 4.10][ui-activity]. The tab Risk stays with T2.9, and the run inbox stays with T2.7. Each choice below with no source is a Decision taken by the agent.
 
 **The goal.** The candidate opens 1 screen and reads what went out under their name, what proved it, what ran and what it cost. The screen asks nothing and sends no notification, and its nav item has no count. What needs the candidate stays where it is today: on the card and under "Applications" in the sidebar.
 
@@ -461,26 +461,26 @@ Status on 2027-01-01: branch 1, `activity-sends`, is built: the screen Activity 
 |---|---|---|
 | Each submit: when, how it settled, what proved it | `apply_runs`: `submitted_at`, `status`, `evidence_from`, `evidence`, `code`, `clicks` | Nothing since branch 1. `sends.list` reads them over all applications |
 | Each invite and message | `referral_asks`: `kind`, `text`, `state`, `why`, `reads`, `sent_at`, `settled_at` | Nothing since branch 1. The same read |
-| Each run: kind, who asked, times, end | `operations` | A title. `operations.list` gives ids, and no job, company or person |
-| The cost of a run | `llm_calls`, by `operation_id` | The sum for each run. `usage.summary` sums by kind and by model |
+| Each run: kind, who asked, times, end | `operations` | Nothing since branch 2. `runs.list` adds its job, company, person or chat |
+| The cost of a run | `llm_calls`, by `operation_id` | Nothing since branch 2. `runs.list` adds them up for each line |
 | "Kept for 90 days" | The setting `operations_retention_days`, 90 by default | The kind `maintenance`. Nothing deletes a run today, so the note would be false |
 | The step log | Nothing. The progress of a run is an event that nobody stores | The log of [section 5.7][s5.7] and `operations.timeline` |
 | "Read the page again" | Nothing. After its run, the app reads the mailbox and never the page | A read of the page after the run ended. This plan does not build it |
 
 **1 line can stand for many runs.** A QA run counted 1,820 operations after 1 first scan, and 1,815 of them scored 1 job each ([the count][ev-activity]). With 10 lines a page, they would put an application 180 pages down. The mailbox check adds 144 a day. So Runs shows these lines:
 
-- The scores of 1 request are 1 line for each way they ended, such as "Score jobs", "245 jobs", "Done" and "Score jobs", "1,570 jobs", "Stopped". They share a `batch_id`.
+- The scores of 1 request are 1 line for each way they ended, such as "Score jobs", "Jobs: 245", "Done" and "Score jobs", "Jobs: 1,570", "Stopped". They share a `batch_id`. Scores that the candidate asked for 1 by 1 while the request ran are a line of their own, because "Who started it" differs.
 - The mailbox checks that the schedule starts are 1 line for each way they ended, with their number and the time of the newest.
 - Every other run is a line of its own. Forms share a `batch_id` too, and each form is its own line.
 
-2 indexes make it fast: 1 on `operations` over that grouping, and 1 on `apply_runs.operation_id`. On 48,840 made-up operations of 90 days, a page took 11 ms of processor time and the count took 9 ms. Without the index, a grouping by day took over 1 s on the clock of a busy Mac ([both measurements][ev-activity]).
+2 indexes make it fast: 1 on `operations` over that grouping, and 1 on `apply_runs.operation_id`. On 48,840 made-up operations of 90 days, which are 5,942 lines, a page took 20 ms of processor time and the count took 13 ms. Without the index, a grouping by day took over 1 s on the clock of a busy Mac ([the measurements][ev-activity]).
 
 **The 2 actions.** Both are Free and Read, and Casey has them at every level, so it can answer "What did you send today?".
 
 | Action | Input | What it answers with |
 |---|---|---|
 | `sends.list` | `action`, `settled`, `offset`, `limit` | `total`, and for each act: what it was, the job, the company, the person, who started it, when, how it settled, and its proof |
-| `runs.list` | `kinds`, `ended`, `offset`, `limit` | `total`, and for each line: the kind, the number of runs, its job, company, person or chat, who asked, its times, how it ended, the error code, and what its model calls used |
+| `runs.list` | `kinds`, `ended`, `offset`, `limit` | `total`, and for each line: the kind, the number of runs, its job, company, person or chat, who asked, when it started, how long it took, how it ended, the error code, and what its model calls used |
 
 `operations.list` stays as it is, because Discover reads single scans from it.
 
@@ -507,15 +507,19 @@ Status on 2027-01-01: branch 1, `activity-sends`, is built: the screen Activity 
 | Queued, running, or waiting for a limit that ends by itself | "Working" | `acc` |
 | Waiting for something only the candidate can end, such as a refused key | "Needs you" | warn |
 | A form that waits for an answer, or whose page wants a person | "Needs you" | warn |
-| A form past Submit with no proof | "Not confirmed" | `mute` |
+| The same form, once a later run of it started, or once the candidate removed, archived or moved the application | "Stopped" | `mute` |
+| A form past Submit with no proof, once its operation ended | "Not confirmed" | `mute` |
 | A test run of a form | "Test run ended" | `mute` |
 | `succeeded`, or a form that the employer has | "Done" | `good` |
 | `cancelled`, `interrupted` | "Stopped", "Interrupted" | `mute` |
 | `failed`, or a form that did not go in | "Failed" | `bad` |
 
-- "Took" stays empty until the run ends, because no timer may move it (ban B2).
-- "Cost" reuses the words of Usage: dollars, "On your plan" or "Not known". A run with no model call has an empty cell.
-- The filter "Kind" has the groups Discover, Applications, Referrals, Mailbox, Casey and AI models. "How it ended" has Working, Done and "Did not finish", the board's word for all the rest.
+- "Started" has the time of the first score of a request, and of the newest check of the mailbox. A run that has not started shows when somebody asked for it. The lines stand in the order of that time.
+- "Took" stays empty until the run ends, because no timer may move it (ban B2). It also stays empty for an interrupted run. The app writes that end at its next start, so the time between would count the hours in which the app was closed.
+- "Cost" reuses the words of Usage: dollars, "On your plan" or "Not known". A run with no model call has an empty cell, and so has a run whose only call is still on its way. If 1 call has no known cost and no call has a price, both screens read "Not known". Usage read "$0.00" for 1 such call beside 1 call on a plan.
+- An answer of Casey reads "You", because the candidate asked. Its operation says `agent`, which gives it the lane of Casey.
+- A failed line has the words of its error under its name.
+- The filter "Kind" has the groups Discover, Applications, Referrals, Mailbox, Casey and AI models. Job titles from the resume are in Discover. "How it ended" has Working, Done and "Did not finish", the board's word for all the rest.
 
 **The pane.** A press on a line opens it at the right, as the boards draw it. It has the facts, the note and at most 2 buttons. The first opens the application, the referral, the chat or Discover. The second is "Stop" while the run works, and "Try again" for an ended run that `operations.retry` takes, which today is a scan and the sorting of mail. The word that a form went in stays on the card, so the candidate answers it in 1 place.
 
@@ -525,11 +529,12 @@ Status on 2027-01-01: branch 1, `activity-sends`, is built: the screen Activity 
 
 | The board or the spec | This plan | Why |
 |---|---|---|
-| The number of runs in the tab, in the note and in the paging | In the tab and in the paging | The note only repeats it ([`ux-review`][ux-review] section 1, question 2). "Kept for 90 days" comes with branch 4, when it is true |
+| The number of runs in the tab, in the note and in the paging | In the tab and in the paging. The tab of a filtered list has none, because the paging has the number that matches | The note only repeats it ([`ux-review`][ux-review] section 1, question 2). "Kept for 90 days" comes with branch 4, when it is true |
+| "Casey answered" | "Casey's answer" | The line also stands for an answer that Casey still writes, and for one that failed |
 | "Casey asked" | "Needs you" | Casey posts no such question today, and the sidebar and the cards say "Needs you" |
 | "Not confirmed" in warn | `mute` | The app looks for the receipt by itself. The branch `apply-checks-receipt` makes it grey on the card |
 | "Read the page again" and "I know it went in" in the pane | "Open the application" | The app has no such read, and the card has the other button |
-| The tabs "Runs", "Sends" and "Risk" from the start | No tab until branch 2, because 1 tab chooses nothing | The title "Activity" stands over the list of Sends |
+| The tabs "Runs", "Sends" and "Risk" | "Runs" and "Sends" | Risk comes with T2.9 |
 | "Sends" says "61 actions · all kept" | No such note | The paging has the number. Each list keeps every act, and a note about it asks the candidate nothing |
 | The time with its seconds | The day and the minute | No other screen shows seconds, and the order of the lines says which act came first |
 

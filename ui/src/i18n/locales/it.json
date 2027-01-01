@@ -1874,7 +1874,12 @@
       "who": "Chi lo ha avviato",
       "when": "Quando",
       "settled": "Esito",
-      "proof": "Che cosa lo prova"
+      "proof": "Che cosa lo prova",
+      "ran": "Che cosa è stato eseguito",
+      "started": "Inizio",
+      "took": "Durata",
+      "cost": "Costo",
+      "ended": "Com'è finita"
     },
     "proof": {
       "you_sent": "Hai detto che è arrivato.",
@@ -1894,6 +1899,46 @@
     "no_match": "Nulla corrisponde a questi filtri.",
     "range": "{{from}}–{{to}} di {{total}}",
     "older": "Precedenti",
-    "newer": "Più recenti"
+    "newer": "Più recenti",
+    "look": "Che cosa guardare",
+    "tab": {
+      "runs": "Esecuzioni",
+      "sends": "Invii"
+    },
+    "of_kind": "Tipo",
+    "by_schedule": "Una pianificazione",
+    "jobs": "Offerte: {{number}}",
+    "checks": "Controlli: {{number}}",
+    "runs_unread": "L'app non è riuscita a leggere che cosa è stato eseguito",
+    "no_runs": "Non è ancora stato eseguito nulla",
+    "kind": {
+      "chat": "Risposta di Casey",
+      "scan": "Cercare offerte",
+      "score": "Valutare offerte",
+      "tailor": "Adattare il curriculum",
+      "apply": "Compilare e inviare un modulo",
+      "llm_test": "Provare un modello di IA",
+      "titles": "Suggerire titoli di lavoro",
+      "mail_check": "Controllare la posta",
+      "mail": "Ordinare una email",
+      "people_sign_in": "Accedere a {{site}}",
+      "people_check": "Controllare l'accesso a {{site}}",
+      "people_find": "Trovare a chi chiedere",
+      "people_send": "Chiedere una segnalazione",
+      "people_read": "Cercare risposte su {{site}}",
+      "referral_pitch": "Scrivere un messaggio di segnalazione",
+      "referral_reply": "Ordinare una risposta"
+    },
+    "ended": {
+      "working": "In corso",
+      "needs_you": "Serve il tuo aiuto",
+      "not_confirmed": "Non confermato",
+      "tested": "Prova terminata",
+      "done": "Fatto",
+      "stopped": "Fermato",
+      "interrupted": "Interrotto",
+      "failed": "Non riuscito",
+      "unfinished": "Non completato"
+    }
   }
 }

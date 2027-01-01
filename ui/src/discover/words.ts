@@ -99,12 +99,13 @@ export function nextScan(t: Translate, language: string, { scan_every, next_scan
   return next_scan_at === null ? "" : t("discover.next_scan", { when: moment(language, next_scan_at) });
 }
 
-/** How long work took, such as "7 minutes 24 seconds", or "7m 24s" when it is narrow. */
+/** How long work took, such as "7 minutes 24 seconds", or "2h 32m" when it is narrow. */
 export function lasted(language: string, ms: number, unitDisplay: "long" | "narrow" = "long"): string {
   const seconds = Math.max(1, Math.round(ms / 1000));
-  const words = (unit: "minute" | "second", amount: number): string => new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay }).format(amount);
-  const [minutes, rest] = [Math.floor(seconds / 60), seconds % 60];
-  return [minutes > 0 ? words("minute", minutes) : "", rest > 0 ? words("second", rest) : ""].filter((part) => part !== "").join(" ");
+  const hours = Math.floor(seconds / 3600);
+  const words = (unit: "hour" | "minute" | "second", amount: number): string => (amount === 0 ? "" : new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay }).format(amount));
+  const parts = [words("hour", hours), words("minute", Math.floor((seconds % 3600) / 60)), hours === 0 ? words("second", seconds % 60) : ""];
+  return parts.filter((part) => part !== "").join(" ");
 }
 
 /** How long ago a day was, such as "today" or "2 days ago". */

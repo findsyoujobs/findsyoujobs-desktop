@@ -1892,7 +1892,12 @@
       "who": "Kto zaczął",
       "when": "Kiedy",
       "settled": "Wynik",
-      "proof": "Co to potwierdza"
+      "proof": "Co to potwierdza",
+      "ran": "Co działało",
+      "started": "Początek",
+      "took": "Czas",
+      "cost": "Koszt",
+      "ended": "Jak się skończyło"
     },
     "proof": {
       "you_sent": "Potwierdzono ręcznie, że dotarło.",
@@ -1912,6 +1917,46 @@
     "no_match": "Nic nie pasuje do tych filtrów.",
     "range": "{{from}}–{{to}} z {{total}}",
     "older": "Starsze",
-    "newer": "Nowsze"
+    "newer": "Nowsze",
+    "look": "Co pokazać",
+    "tab": {
+      "runs": "Uruchomienia",
+      "sends": "Wysłane"
+    },
+    "of_kind": "Rodzaj",
+    "by_schedule": "Harmonogram",
+    "jobs": "Oferty: {{number}}",
+    "checks": "Sprawdzenia: {{number}}",
+    "runs_unread": "Aplikacja nie mogła odczytać, co działało",
+    "no_runs": "Nic jeszcze nie działało",
+    "kind": {
+      "chat": "Odpowiedź Casey",
+      "scan": "Szukanie ofert",
+      "score": "Ocenianie ofert",
+      "tailor": "Dopasowanie CV do oferty",
+      "apply": "Wypełnienie i wysłanie formularza",
+      "llm_test": "Test modelu AI",
+      "titles": "Propozycje stanowisk",
+      "mail_check": "Sprawdzenie skrzynki",
+      "mail": "Rozpoznanie wiadomości",
+      "people_sign_in": "Logowanie do {{site}}",
+      "people_check": "Sprawdzenie logowania do {{site}}",
+      "people_find": "Szukanie osób, które można zapytać",
+      "people_send": "Prośba o polecenie",
+      "people_read": "Szukanie odpowiedzi na {{site}}",
+      "referral_pitch": "Pisanie wiadomości z prośbą o polecenie",
+      "referral_reply": "Rozpoznanie odpowiedzi"
+    },
+    "ended": {
+      "working": "W toku",
+      "needs_you": "Czeka na Ciebie",
+      "not_confirmed": "Niepotwierdzone",
+      "tested": "Test zakończony",
+      "done": "Gotowe",
+      "stopped": "Zatrzymane",
+      "interrupted": "Przerwane",
+      "failed": "Nieudane",
+      "unfinished": "Niedokończone"
+    }
   }
 }
