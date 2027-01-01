@@ -1005,6 +1005,10 @@ export type NotAsked =
    */
   | "no_invite"
   /**
+   * The site has no page of them any more.
+   */
+  | "person_gone"
+  /**
    * The site takes no message to them.
    */
   | "not_connected"
@@ -6062,7 +6066,7 @@ export function readNoOutput(value: unknown, at: string, fail: Fail): NoOutput {
 }
 
 export function readNotAsked(value: unknown, at: string, fail: Fail): NotAsked {
-  return readOneOf(value, at, fail, ["already_connected", "never", "stopped", "already_invited", "asks_for_email", "no_invite", "not_connected", "draft_in_the_way", "not_there"]);
+  return readOneOf(value, at, fail, ["already_connected", "never", "stopped", "already_invited", "asks_for_email", "no_invite", "person_gone", "not_connected", "draft_in_the_way", "not_there"]);
 }
 
 export function readNotice(value: unknown, at: string, fail: Fail): Notice {

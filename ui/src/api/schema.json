@@ -5459,6 +5459,11 @@
           "type": "string"
         },
         {
+          "const": "person_gone",
+          "description": "The site has no page of them any more.",
+          "type": "string"
+        },
+        {
           "const": "not_connected",
           "description": "The site takes no message to them.",
           "type": "string"

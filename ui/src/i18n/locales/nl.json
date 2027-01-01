@@ -1630,6 +1630,7 @@
       "already_invited": "Je had deze persoon zelf al uitgenodigd.",
       "asks_for_email": "{{site}} vraagt om het e-mailadres van de persoon, dus er ging niets uit.",
       "no_invite": "{{site}} biedt geen uitnodiging aan deze persoon, dus er ging niets uit.",
+      "person_gone": "De pagina van de persoon staat niet meer op {{site}}, dus er ging niets uit.",
       "already_connected": "Jullie zijn al verbonden, dus er ging geen uitnodiging uit.",
       "not_connected": "{{site}} neemt geen bericht aan deze persoon aan, dus er ging niets uit.",
       "draft_in_the_way": "Een bericht van jou aan deze persoon wacht onverstuurd. De app liet het met rust en verstuurde niets.",

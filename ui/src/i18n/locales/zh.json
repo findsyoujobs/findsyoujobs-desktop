@@ -1630,6 +1630,7 @@
       "already_invited": "你自己已经邀请过这个人。",
       "asks_for_email": "{{site}} 要求填写对方的邮箱地址，所以什么也没发出。",
       "no_invite": "{{site}} 不提供邀请这个人的选项，所以什么也没发出。",
+      "person_gone": "对方的页面已不在 {{site}} 上，所以什么也没发出。",
       "already_connected": "你们已经是人脉，所以没有发邀请。",
       "not_connected": "{{site}} 不接受发给这个人的消息，所以什么也没发出。",
       "draft_in_the_way": "你有一条给这个人的消息还没发送。应用没有动它，也没有发送任何内容。",
