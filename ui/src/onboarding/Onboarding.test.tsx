@@ -880,7 +880,9 @@ test("the button of the last step stays in sight below the titles and the filter
 });
 
 test.each([
-  ["wanted", "What you want", false],
+  ["language", "Language and country", false],
+  ["resume", "Your resume", false],
+  ["wanted", "What you want", true],
   ["mailbox", "Job-search mailbox", true],
   ["people", "LinkedIn", true],
 ] as const)("at the step %s, the page scrolls and stays at its end: %s, %s", async (step, title, scrolls) => {

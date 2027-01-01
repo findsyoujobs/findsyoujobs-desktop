@@ -47,6 +47,8 @@ const marks: Readonly<Record<Mark, string>> = {
   blocked: "bg-warnSoft text-warnInk",
 };
 const optional: readonly OpenStep[] = ["mailbox", "people"];
+/** The steps whose body is too tall for what the other rows leave of the window. */
+const tall: readonly OpenStep[] = ["wanted", ...optional];
 const names: Readonly<Record<Mark, string>> = { done: "font-semibold", skipped: "font-semibold text-ink2", failed: "font-semibold", todo: "font-medium text-ink3", here: "font-semibold", open: "", blocked: "" };
 
 const ways: Readonly<Record<Way, string>> = {
@@ -497,7 +499,7 @@ export function Onboarding(props: Props) {
   const number = (value: number): string => count(settings.language, value);
   const skipped = marked("skipped");
   const ready = { done: number(marked("done")), all: number(rows.length) };
-  const isWhole = optional.includes(going.view);
+  const isWhole = tall.includes(going.view);
   return (
     <div ref={sendReady} className="flex h-screen flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 px-6">
