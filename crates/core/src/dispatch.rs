@@ -13,7 +13,7 @@ use findsyoujobs_sources::http::Http;
 use findsyoujobs_sources::job_boards::{self, JobBoard};
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::ops::RequestedBy;
-use findsyoujobs_store::{Store, settings as switches};
+use findsyoujobs_store::{DueAt, Store, settings as switches};
 #[cfg(feature = "schema")]
 use schemars::generate::SchemaSettings;
 #[cfg(feature = "schema")]
@@ -21,7 +21,7 @@ use schemars::{JsonSchema, Schema, schema_for};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use tokio::sync::{broadcast, watch};
+use tokio::sync::{Mutex, broadcast, watch};
 
 use crate::agent::{chats, nudges};
 use crate::app;
@@ -1766,8 +1766,10 @@ pub struct Ctx {
     pub codes: Arc<apply::Codes>,
     /// The job boards that a scan reads in Chrome. The app sets those it ships with, and a test its own.
     pub job_boards: &'static [JobBoard],
-    /// The countries of each job board that the app can't read in all of them yet, by its name.
+    /// The countries where the app can't read a job board yet, by the board's name.
     pub planned_boards: &'static BTreeMap<String, Vec<String>>,
+    /// When a job board with a pace gives its next job. All its sites, and all that read them, share it.
+    pub next_paced_job: Arc<Mutex<Option<DueAt>>>,
     pub mail: Arc<mail::Postbox>,
     pub schedule: Arc<schedule::Signals>,
     /// The module that knows a site of people, when this build has one.
@@ -1806,6 +1808,7 @@ impl Ctx {
             codes: Arc::default(),
             job_boards: job_boards.rows.leak(),
             planned_boards: Box::leak(Box::new(job_boards.planned)),
+            next_paced_job: Arc::default(),
             mail: Arc::default(),
             schedule: Arc::default(),
             people: people::built_in(),

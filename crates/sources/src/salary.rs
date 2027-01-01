@@ -75,6 +75,7 @@ const CODES: &[&str] = &[
 ];
 const MOST: f64 = 1e12;
 const UNSCALED: f64 = 1000.0;
+const LAKH: f64 = 1e5;
 
 static CODE: LazyLock<Regex> = LazyLock::new(|| {
     pattern(&format!(
@@ -143,11 +144,14 @@ impl Salary {
     /// The text is a pay field and never a whole description, so every amount in it counts as pay. The result is
     /// the first range the text states, with its maximum raised to the largest amount in the text. So a pay
     /// floor hides a job only when nothing the job states reaches the floor. A minimum and a maximum stated apart,
-    /// as in "from 120k, up to 150k", are 1 range.
+    /// as in "from 120k, up to 150k", are 1 range. A foreign pay in lakhs is rounded to a whole lakh, so its range is
+    /// the widest that the words can mean.
     pub fn from_text(text: &str) -> Option<Salary> {
         let currency = currency(text);
         let amounts = amounts(text);
         let heading = period(amounts.first()?.before).unwrap_or(Period::Year);
+        let is_rounded = currency.is_some_and(|code| code != "INR")
+            && amounts.iter().any(|amount| amount.scale == Some(LAKH));
         let mut ranges = Vec::new();
         let mut rest = amounts.as_slice();
         while let [one, after @ ..] = rest {
@@ -162,6 +166,13 @@ impl Salary {
                 }
                 None if UP_TO.is_match(one.before) => (None, Some(low)),
                 None => (Some(low), Some(low)),
+            };
+            let (low, high) = match is_rounded {
+                true => (
+                    low.map(least_rounded_to),
+                    high.map(|high| high + LAKH / 2.0),
+                ),
+                false => (low, high),
             };
             rest = &after[usize::from(end.is_some())..];
             let Some(next) = Salary::yearly(low, high, currency, Period::Year) else {
@@ -250,8 +261,13 @@ fn times(scale: &str) -> f64 {
         "k" => 1e3,
         "m" => 1e6,
         "cr" | "crore" | "crores" => 1e7,
-        _ => 1e5,
+        _ => LAKH,
     }
+}
+
+/// The least pay that a site writes as this one. It writes a pay under 1 lakh in thousands.
+fn least_rounded_to(pay: f64) -> f64 {
+    pay.min((pay - LAKH / 2.0).max(LAKH))
 }
 
 fn number(text: &str, is_scaled: bool) -> f64 {
@@ -310,7 +326,7 @@ fn currency(text: &str) -> Option<&'static str> {
 
 fn least(currency: Option<&str>) -> f64 {
     match currency {
-        Some("INR") => 1e5,
+        Some("INR") => LAKH,
         Some("JPY") => 1e6,
         Some("KRW") => 1e7,
         _ => 1e4,
