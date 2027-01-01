@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::app::NoInput;
 use crate::dispatch::Ctx;
 use crate::error::CoreError;
-use crate::jobs::{JobQuery, query};
+use crate::jobs::{JobQuery, after_first_scan, query};
 
 /// The lowest score of a great fit, as `ui/src/discover/Score.tsx` colours it.
 const GREAT: u8 = 85;
@@ -92,6 +92,6 @@ fn best(db: &Connection, mut new: Query, now: i64) -> Result<Option<Found>, Stor
     if let Some(last) = rows::last(db, "new_jobs")? {
         new.new_since = new.new_since.max(last + 1);
     }
-    let number = jobs::list(db, &new)?.0.new;
+    let number = jobs::list(db, &after_first_scan(db, new)?)?.0.new;
     Ok((number > 0).then(|| ("new_jobs", now.to_string(), Nudge::NewJobs { number })))
 }

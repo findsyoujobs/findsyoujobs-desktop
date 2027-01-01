@@ -178,7 +178,7 @@ Per [`ui.md` section 4.8][ui-4.8]: the bubble with its nudge note; the window wi
 
 1. A mail since yesterday that asks for an interview or a test, or makes an offer, if the user has not seen it. A rejection makes no nudge.
 2. The best new job with a score of 85 or more.
-3. The number of jobs since yesterday, or since the last nudge with such a number.
+3. The number of jobs since yesterday, or since the last nudge with such a number. The jobs of the first scan are not in it.
 
 A look with no news leaves the day free, so a later one can still find some.
 

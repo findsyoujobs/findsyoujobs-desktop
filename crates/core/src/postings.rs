@@ -16,8 +16,7 @@ use crate::search;
 /// job now can bring it into the list. When the page gives no text, the app keeps why.
 pub async fn read(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
     let id = input.id.clone();
-    let found = ctx.store.read(move |db| rows::found(db, Some(&id)));
-    let found = found.await?.pop();
+    let found = ctx.store.read(move |db| rows::found(db, &id)).await?;
     if let Some(job) = found.filter(|job| job.description.is_empty()) {
         let (id, company, url) = (
             job.id.clone(),
@@ -50,7 +49,7 @@ pub async fn read(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         let keep = move |db: &_| {
             refresh(db, &scanned(posting, false, now), now)?;
             rows::page_read(db, url.as_deref(), now, None)?;
-            Ok(search::check(db, index, Some(&id)))
+            Ok(search::check_job(db, index, &id))
         };
         ctx.store.write(keep).await??;
     }

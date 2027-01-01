@@ -3396,7 +3396,8 @@ export interface JobList {
   hidden: number;
   jobs: JobRow[];
   /**
-   * How many jobs of this tab are older: posted more than 14 days ago. The closed tab has none.
+   * How many jobs of this tab are older: posted more than 14 days ago. The counts leave them out until the query
+   * shows them. It is 0 for a tab with only older jobs, which shows them all, and for the closed tab.
    */
   older: number;
   /**
@@ -3408,8 +3409,8 @@ export interface JobList {
    */
   to_score: string[];
   /**
-   * How many jobs of this tab, on every page, have an unclear place, also when the query leaves them out. They come
-   * after the sure ones.
+   * How many jobs in sight in this tab, on every page, have an unclear place, also when the query leaves them out.
+   * They come after the sure ones.
    */
   unclear: number;
   /**
@@ -3422,7 +3423,7 @@ export interface JobList {
   unfiltered: number;
 }
 /**
- * How many jobs pass the filters in each tab.
+ * How many jobs each tab shows: those that pass the filters, without the older ones until the query shows them.
  */
 export interface TabCounts {
   all: number;
@@ -3447,7 +3448,7 @@ export interface JobRow {
   is_closed: boolean;
   is_duplicate: boolean;
   /**
-   * The app found it in the last 24 hours, and it is open.
+   * The app found it in the last 24 hours, after its first scan ended, and it is open.
    */
   is_new: boolean;
   is_older: boolean;

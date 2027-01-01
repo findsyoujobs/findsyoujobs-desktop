@@ -131,6 +131,23 @@ async fn r5_35_the_filter_hides_the_unclear_jobs_and_the_counts_say_how_many_the
 }
 
 #[tokio::test]
+async fn r5_35_the_unclear_jobs_of_a_closed_fold_are_not_counted() -> Outcome {
+    let app = of_5_pilots().await?;
+    app.sql("UPDATE jobs SET posted_at = 0 WHERE location_text = 'India'")
+        .await?;
+    for (query, all, unclear) in [
+        (json!({}), 3, 1),
+        (json!({ "shows_older": true }), 4, 2),
+        (json!({ "search": "india", "sort": "newest" }), 1, 0),
+    ] {
+        let list = app.call("jobs.list", query.clone()).await?;
+        let counted = (&list["counts"]["all"], &list["unclear"]);
+        assert_eq!(counted, (&json!(all), &json!(unclear)), "{query}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn r5_37_a_changed_search_marks_the_stored_jobs_again() -> Outcome {
     let app = of_5_pilots().await?;
     let india = json!([{ "geonames_id": 1_269_750, "label": "India", "kind": "country" }]);
