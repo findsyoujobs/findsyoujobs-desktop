@@ -1,10 +1,9 @@
+use std::fmt::Debug;
 use std::fs::{File, Permissions};
-use std::io::{self, Read};
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Duration;
 
@@ -14,7 +13,7 @@ use findsyoujobs_core::browser::{
 use findsyoujobs_core::clock::{Clock, Deadline};
 use tempfile::TempDir;
 
-use crate::crash_handler::end_crash_handlers;
+use crate::chrome_log::Log;
 use crate::site::Site;
 use crate::waits::{Failure, MINUTE, within};
 
@@ -24,44 +23,9 @@ pub type Outcome = Result<(), Failure>;
 /// each one holds a log open, and a log ends when the last of them does.
 pub struct Rig {
     host: Option<Host>,
-    logs: Vec<Log>,
+    logs: Vec<(Log, File)>,
     pub site: Site,
     pub data: TempDir,
-}
-
-struct Log {
-    path: PathBuf,
-    held_open: Option<File>,
-    ended: Receiver<io::Result<String>>,
-}
-
-impl Log {
-    fn new(path: &Path) -> Result<Self, Failure> {
-        let made = Command::new("mkfifo").arg(path).status()?;
-        assert!(made.success(), "mkfifo: {made}");
-        let held_open = File::options().read(true).write(true).open(path)?;
-        let mut read = File::open(path)?;
-        let (sender, ended) = mpsc::channel();
-        thread::spawn(move || {
-            let mut log = String::new();
-            sender.send(read.read_to_string(&mut log).map(|_| log))
-        });
-        Ok(Self {
-            path: path.to_owned(),
-            held_open: Some(held_open),
-            ended,
-        })
-    }
-
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "the wait is on the end of the last process, and a process that stays fails the test instead of hanging it"
-    )]
-    fn wait_until_every_process_is_gone(&mut self) -> Result<String, Failure> {
-        end_crash_handlers(&self.path)?;
-        drop(self.held_open.take());
-        Ok(self.ended.recv_timeout(MINUTE)??)
-    }
 }
 
 /// On Linux, the program that `/usr/bin/google-chrome` starts. That script sends Chrome's log through `cat`,
@@ -117,10 +81,10 @@ impl Rig {
     }
 
     pub async fn at(&self, jar: Jar, path: &str) -> Result<Tab, Failure> {
-        let tab = within(MINUTE, self.host()?.open(jar)).await??;
+        let tab = at_once(within(MINUTE, self.host()?.open(jar)).await?)?;
         let url = self.site.url(path);
         let load = |page: Page| async move { page.navigate(&url).await };
-        within(MINUTE, tab.run(Deadline::PAGE_LOAD, load)).await??;
+        at_once(within(MINUTE, tab.run(Deadline::PAGE_LOAD, load)).await?)?;
         Ok(tab)
     }
 
@@ -128,7 +92,8 @@ impl Rig {
     pub async fn every_chrome_is_gone(&mut self) -> Result<(), Failure> {
         let logs = std::mem::take(&mut self.logs);
         let gone = tokio::task::spawn_blocking(move || {
-            logs.into_iter().try_for_each(|mut log| {
+            logs.into_iter().try_for_each(|(log, held_open)| {
+                drop(held_open);
                 let gone = log.wait_until_every_process_is_gone();
                 gone.map(drop).map_err(|error| error.to_string())
             })
@@ -172,7 +137,8 @@ impl Rig {
 impl Drop for Rig {
     fn drop(&mut self) {
         drop(self.host.take());
-        for log in &mut self.logs {
+        for (log, held_open) in self.logs.drain(..) {
+            drop(held_open);
             let gone = log.wait_until_every_process_is_gone();
             if !thread::panicking() {
                 assert!(gone.is_ok(), "a Chrome process outlived its test: {gone:?}");
@@ -181,14 +147,18 @@ impl Drop for Rig {
     }
 }
 
-/// Runs `action` with the app's own deadline. An error is printed at once, because the rig's own
-/// failure to end Chrome would hide it.
+/// Prints the error of `done` now, because the rig's own failure to end Chrome would hide it.
+fn at_once<T, E: Debug>(done: Result<T, E>) -> Result<T, E> {
+    done.inspect_err(|error| eprintln!("the test met {error:?}"))
+}
+
+/// Runs `action` with the app's own deadline.
 pub async fn act<T, F>(tab: &Tab, action: impl FnOnce(Page) -> F) -> Result<T, Failure>
 where
     F: Future<Output = Result<T, PageError>>,
 {
     let done = within(MINUTE, tab.run(Deadline::PAGE_ACTION, action)).await?;
-    Ok(done.inspect_err(|error| eprintln!("the act failed: {error:?}"))?)
+    Ok(at_once(done)?)
 }
 
 pub async fn refused<T>(

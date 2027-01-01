@@ -23,7 +23,7 @@ use findsyoujobs_core::runner::kinds::{KINDS, KindSpec, OpCtx, Retry};
 use findsyoujobs_core::runner::lanes::{LANES, Lane};
 use findsyoujobs_core::runner::{Runner, dispatch_loop};
 use findsyoujobs_store::ops::{self, RequestedBy, Subject};
-use findsyoujobs_store::{FILE_NAME, Store, StoreError};
+use findsyoujobs_store::{Connection, FILE_NAME, Store, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tempfile::TempDir;

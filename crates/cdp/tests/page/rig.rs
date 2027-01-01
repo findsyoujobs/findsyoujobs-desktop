@@ -53,7 +53,7 @@ impl Rig {
 impl Drop for Rig {
     fn drop(&mut self) {
         drop(self.chrome.take());
-        let gone = self.profile.wait_until_every_process_is_gone();
+        let gone = self.profile.log.wait_until_every_process_is_gone();
         let removed = fs::remove_dir_all(&self.profile.folder);
         if !thread::panicking() {
             assert!(gone.is_ok(), "a Chrome process outlived its test: {gone:?}");
