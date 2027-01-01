@@ -87,6 +87,7 @@ pub(crate) fn of_broke(broke: Broke) -> Fault {
             detail: format!("the site answered {status}"),
         },
         Broke::NoTarget { detail } => Fault::PageChanged { wanted: detail },
+        Broke::HeldBack { detail } => Fault::WrongChat { wanted: detail },
         Broke::TimedOut { detail } => Fault::TimedOut { wanted: detail },
         Broke::Lost { detail } => Fault::Transient { detail },
         Broke::Refused { detail } => Fault::Refused { detail },

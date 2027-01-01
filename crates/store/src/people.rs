@@ -90,7 +90,8 @@ const SENDING: &str =
 const BARE: &str =
     "UPDATE referral_asks SET text = '' WHERE id = ?1 AND state = 'queued' AND kind = 'invite'";
 const SPENT_NOTES: &str = "UPDATE referral_asks SET spent_notes = ?2 WHERE id = ?1";
-const LATER: &str = "UPDATE referral_asks SET due_at = ?2 WHERE id = ?1 AND state = 'queued'";
+const LATER: &str = "UPDATE referral_asks SET due_at = ?2, why = coalesce(?3, why)
+    WHERE id = ?1 AND state = 'queued'";
 const BACK: &str = "UPDATE referral_asks SET state = 'queued', sent_at = NULL, due_at = ?2,
         spent_notes = iif(text = '', spent_notes, NULL)
     WHERE id = ?1 AND state IN ('queued', 'sending')";
@@ -312,6 +313,8 @@ pub enum NotAsked {
     NotConnected,
     /// The name on their page can be another person's.
     AnotherName,
+    /// The chat that opened was not theirs alone, 2 times.
+    WrongChat,
     /// A message of the candidate's own waits in the box.
     DraftInTheWay,
     /// It never showed on the site.
@@ -915,8 +918,13 @@ pub fn spent_notes(db: &Connection, id: &str, most: u32) -> Result<(), StoreErro
 }
 
 /// Keeps an ask that nobody tried to send for a later time.
-pub fn put_off(db: &Connection, id: &str, due_at: i64) -> Result<(), StoreError> {
-    db.execute(LATER, (id, due_at))?;
+pub fn put_off(
+    db: &Connection,
+    id: &str,
+    due_at: i64,
+    why: Option<NotAsked>,
+) -> Result<(), StoreError> {
+    db.execute(LATER, (id, due_at, why.map(|why| why.to_string())))?;
     Ok(())
 }
 

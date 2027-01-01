@@ -310,6 +310,7 @@ const reasons: Readonly<Record<NotAsked, string>> = {
   already_connected: "You are connected already, so no invite went out.",
   not_connected: "LinkedIn takes no message to them, so nothing went out.",
   another_name: "Their LinkedIn profile has another name now, so nothing went out.",
+  wrong_chat: "The app could not be sure that the chat on LinkedIn was with them alone, so nothing went out.",
   draft_in_the_way: "A message of yours to them waits unsent. The app left it alone and sent nothing.",
   not_there: "It never showed on LinkedIn, so nothing went out.",
 };

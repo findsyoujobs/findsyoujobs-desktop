@@ -1019,6 +1019,10 @@ export type NotAsked =
    */
   | "another_name"
   /**
+   * The chat that opened was not theirs alone, 2 times.
+   */
+  | "wrong_chat"
+  /**
    * A message of the candidate's own waits in the box.
    */
   | "draft_in_the_way"
@@ -6077,7 +6081,7 @@ export function readNoOutput(value: unknown, at: string, fail: Fail): NoOutput {
 }
 
 export function readNotAsked(value: unknown, at: string, fail: Fail): NotAsked {
-  return readOneOf(value, at, fail, ["already_connected", "never", "stopped", "already_invited", "asks_for_email", "no_invite", "person_gone", "not_connected", "another_name", "draft_in_the_way", "not_there"]);
+  return readOneOf(value, at, fail, ["already_connected", "never", "stopped", "already_invited", "asks_for_email", "no_invite", "person_gone", "not_connected", "another_name", "wrong_chat", "draft_in_the_way", "not_there"]);
 }
 
 export function readNotice(value: unknown, at: string, fail: Fail): Notice {

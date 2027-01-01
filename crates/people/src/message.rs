@@ -99,7 +99,8 @@ pub enum Act {
     /// The page proves that the last click of this kind sent nothing, so the app takes back what it counted,
     /// the mark and the wait of the next ask. Another one has to follow.
     Unsent,
-    /// Types in the 1 node that a script finds, which has to be empty.
+    /// Types in the 1 node that a script finds, which has to be empty. The script runs again before the page
+    /// gets a key. Once it no longer finds that node alone, or another one has the keyboard, the page gets none.
     Type { find: String, keys: Vec<Stroke> },
     /// Turns the mouse wheel.
     Wheel { turns: Vec<Turn> },
@@ -156,6 +157,8 @@ pub enum Broke {
     Status { status: u16 },
     /// No node, or more than 1, or one that the mouse can't reach.
     NoTarget { detail: String },
+    /// The script found its node, and then something else, so the app stopped in the middle of the act.
+    HeldBack { detail: String },
     /// The page never showed what an [`Act::Await`] waits for.
     TimedOut { detail: String },
     /// The network, the tab or the browser gave way.
@@ -280,6 +283,10 @@ pub enum Fault {
     },
     /// The person's page is closed to the candidate, or gone.
     PersonGone,
+    /// The chat that stands open is not with the person alone. Nothing went out.
+    WrongChat {
+        wanted: String,
+    },
     /// The page has not what it had when the module was written.
     PageChanged {
         wanted: String,

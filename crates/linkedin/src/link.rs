@@ -53,7 +53,7 @@ impl Link {
     }
 
     async fn why(&mut self, broke: Broke) -> Fault {
-        let is_target = matches!(broke, Broke::NoTarget { .. });
+        let is_target = matches!(broke, Broke::NoTarget { .. } | Broke::HeldBack { .. });
         let fault = router::of_broke(broke);
         if !is_target {
             return fault;

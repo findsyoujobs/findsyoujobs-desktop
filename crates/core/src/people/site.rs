@@ -140,7 +140,8 @@ pub(super) async fn ask(
 async fn keep_page(run: &OpCtx, tab: &Tab, fault: &Fault) -> Result<(), CoreError> {
     if !matches!(
         fault,
-        Fault::PageChanged { .. }
+        Fault::WrongChat { .. }
+            | Fault::PageChanged { .. }
             | Fault::TimedOut { .. }
             | Fault::LimitReached { .. }
             | Fault::Restricted { .. }
@@ -238,7 +239,15 @@ impl Browser<'_> {
                 }
             }
             Act::Click { find, path } => self.click(find, path).await,
-            Act::Type { find, keys } => self.type_in(find, keys).await,
+            Act::Type { find, keys } => {
+                let detail = called(&find);
+                match self.type_in(find, keys).await {
+                    Err(BrowserError::Page(PageError::HeldBack)) => {
+                        return Ok(Err(Broke::HeldBack { detail }));
+                    }
+                    typed => typed,
+                }
+            }
             Act::Wheel { turns } => self.wheel(turns).await,
         };
         Ok(done.map_err(broke))
@@ -254,7 +263,7 @@ impl Browser<'_> {
         let Some(id) = self.ask_id.clone() else {
             return Ok(Err(refused("this request sends nothing")));
         };
-        let (run, budgets) = (self.run, self.budgets.clone());
+        let (run, budgets, detail) = (self.run, self.budgets.clone(), called(&find));
         let tab = match self.tab().await {
             Ok(tab) => tab,
             Err(error) => return Ok(Err(broke(error))),
@@ -277,8 +286,8 @@ impl Browser<'_> {
             self.is_committed = true;
         }
         match clicked {
-            Err(changed @ BrowserError::Page(PageError::HeldBack)) => {
-                Ok(self.take_back().await?.and(Err(broke(changed))))
+            Err(BrowserError::Page(PageError::HeldBack)) => {
+                Ok(self.take_back().await?.and(Err(Broke::HeldBack { detail })))
             }
             clicked => Ok(clicked.map(|_| Value::Null).map_err(broke)),
         }
@@ -400,7 +409,7 @@ impl Browser<'_> {
         let limit = Deadline::PAGE_ACTION.plus(plan.duration() * 2);
         let write = |page: Page| async move {
             let node = only(&page, &find).await?;
-            match page.type_text(&node, &plan).await {
+            match page.type_if(&node, &plan, &find).await {
                 Err(PageError::ValueChanged { read }) if words(&read) == words(&plan.text()) => {
                     Ok(read)
                 }
@@ -552,7 +561,6 @@ fn broke(error: BrowserError) -> Broke {
             | PageError::TargetDisabled
             | PageError::ClickBlocked { .. }
             | PageError::ClickNotReceived
-            | PageError::HeldBack
             | PageError::WrongField { .. }
             | PageError::ValueChanged { .. },
         ) => Broke::NoTarget { detail },

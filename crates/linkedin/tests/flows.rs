@@ -128,10 +128,10 @@ impl App {
                 }
                 self.press(&format!("send {meters:?} by"), &find, path.len())
             }
-            Act::Type { keys, .. } => {
+            Act::Type { find, keys } => {
                 let text: String = keys.iter().map(|key| key.character).collect();
                 self.log.push(format!("type {text}"));
-                Ok(Value::Null)
+                self.ended(called(&find).0)
             }
             Act::Unsent => {
                 self.log.push("unsent".to_owned());
@@ -155,9 +155,12 @@ impl App {
                 self.shows.extend(shows);
             }
         }
-        self.broken
-            .get(name)
-            .map_or(Ok(Value::Null), |broke| Err(broke.clone()))
+        self.ended(name)
+    }
+
+    fn ended(&self, name: &str) -> Result<Value, Broke> {
+        let broke = self.broken.get(name).cloned();
+        broke.map_or(Ok(Value::Null), Err)
     }
 
     async fn run(&mut self, ask: Ask) -> Result<Result<Found, Fault>, Box<dyn Error>> {
@@ -481,9 +484,13 @@ async fn a_message_never_goes_into_a_chat_with_someone_else_and_is_never_read_in
         person: rhea(),
         text: "Hi".to_owned(),
     };
-    for (ask, wanted) in [
-        (Ask::Message { person, text }, "ownChat"),
-        (look, "chatWith"),
+    let message = Ask::Message { person, text };
+    let wrong_chat = |wanted| Fault::WrongChat { wanted };
+    let timed_out = |wanted| Fault::TimedOut { wanted };
+    for (ask, wanted, boxes, fault) in [
+        (message.clone(), "ownChat", 1, wrong_chat as fn(_) -> _),
+        (message, "ownChat", 0, timed_out),
+        (look, "chatWith", 1, timed_out),
     ] {
         let mut app = App::new(&[
             profile(1, false),
@@ -495,11 +502,37 @@ async fn a_message_never_goes_into_a_chat_with_someone_else_and_is_never_read_in
                 json!([{ "name": "Rhea N.", "last": "Hi", "is_ours": true }]),
             ),
             ("lines", json!([{ "from": "Asha", "text": "Hi" }])),
+            ("box", json!(vec![Value::Null; boxes])),
         ]);
         app.chat_with = "Dev P.";
-        let wanted = wanted.to_owned();
-        assert_eq!(app.run(ask).await?, Err(Fault::TimedOut { wanted }));
+        assert_eq!(app.run(ask).await?, Err(fault(wanted.to_owned())));
         assert!(!app.has("type") && !app.has("send"), "{:#?}", app.log);
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_a_chat_that_turns_to_another_person_under_the_app_is_a_wrong_chat() -> Test {
+    let message = Ask::Message {
+        person: rhea(),
+        text: "Hi".to_owned(),
+    };
+    let wrong_chat = |wanted| Fault::WrongChat { wanted };
+    let changed = |wanted| Fault::PageChanged { wanted };
+    for (ask, degree, act, fault) in [
+        (message.clone(), 1, "writeIn", wrong_chat as fn(_) -> _),
+        (message, 1, "send", wrong_chat),
+        (invite(None), 2, "invite", changed),
+    ] {
+        let mut app = App::new(&[
+            profile(degree, false),
+            ("invite", json!([null])),
+            ("message", json!([null])),
+            ("ownChat", json!("")),
+        ]);
+        let detail = act.to_owned();
+        app.broken.insert(act, Broke::HeldBack { detail });
+        assert_eq!(app.run(ask).await?, Err(fault(act.to_owned())));
     }
     Ok(())
 }

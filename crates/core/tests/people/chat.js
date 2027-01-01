@@ -32,14 +32,17 @@
     part("ul").replaceChildren(...lines.map(line));
   };
   show(chat);
+  const to = () => (part("h2").textContent === "New message" ? part(".pills").innerText : part("h2").textContent);
+  box.addEventListener("input", () => fetch(`/did/letter?to=${encodeURIComponent(to())}`, { method: "POST", body: box.innerText }));
   part("header button").onclick = () => bubble.remove();
   part("form button").onclick = () => {
-    const [to, text] = [part("h2").textContent === "New message" ? part(".pills").innerText : part("h2").textContent, box.innerText];
-    fetch(`/did/message?to=${encodeURIComponent(to)}`, { method: "POST", body: text });
+    const [with_whom, text] = [to(), box.innerText];
+    fetch(`/did/message?to=${encodeURIComponent(with_whom)}`, { method: "POST", body: text });
     box.replaceChildren();
-    show({ head: to, presence: "Mobile • 43m ago", lines: [{ from: "w82 w83", text }] });
+    show({ head: with_whom, presence: "Mobile • 43m ago", lines: [{ from: "w82 w83", text }] });
   };
   if (chat.becomes) addEventListener("mousemove", () => box.innerText.trim() && show(chat.becomes), { capture: true, once: false });
+  Object.assign(bubble, { box, show });
   const host = document.body.appendChild(document.createElement("div"));
   host.attachShadow({ mode: "open" }).append(bubble);
   return bubble;

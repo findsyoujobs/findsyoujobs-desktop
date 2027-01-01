@@ -11,7 +11,7 @@ const HEADLINE: &str = "w332 & w369 w370 w123 | w371 w230, w372 w373 | w374 w375
 const STRANGER: &str = "w900 w901";
 const MUTUAL: [&str; 2] = ["w224", "w409"];
 const MEMBER_ID: &str = "s380";
-const TEXT: &str = "Hi w368";
+const TEXT: &str = "Hello w368";
 
 fn new_chat(with: &[&str]) -> Value {
     let card = json!({ "name": with[0], "handle": MEMBER_ID, "headline": HEADLINE });
@@ -220,7 +220,13 @@ async fn r12_10_the_profile_gives_the_chat_its_name_and_its_headline_and_no_othe
         "<div><a href='/in/s900/'><img width='20' height='20'></a><div>w900 w901</div></div>",
         "<figure><figcaption>w900 w901</figcaption></figure>",
     ] {
-        let found = opens(&app, &[another.clone()], &on_the_profile(html), "ownChat").await?;
+        let found = opens(
+            &app,
+            std::slice::from_ref(&another),
+            &on_the_profile(html),
+            "ownChat",
+        )
+        .await?;
         assert_eq!(found, 0, "{html}");
     }
     let on_a_line = "document.querySelectorAll('main strong').forEach((name) => { name.style.display = 'block'; });";
@@ -257,50 +263,91 @@ async fn r12_10_both_unicode_forms_of_a_letter_are_1_name() -> Outcome {
     Ok(())
 }
 
-async fn after_an_ask(title: &str, chat: &Value) -> Outcome<(Vec<String>, usize, Value)> {
-    let page = PAGE.replace(NAME, title);
+struct Seen {
+    letters: Vec<String>,
+    messages: Vec<String>,
+    spent: usize,
+    ended: Vec<Value>,
+    person: Value,
+    kept: String,
+}
+
+const OPENS: &str = "const after_3_letters = (change) => {
+        const look = () => {
+            if (bubble.box.innerText.length < 3) return;
+            bubble.box.removeEventListener('input', look);
+            change();
+        };
+        bubble.box.addEventListener('input', look);
+    };";
+
+fn ends(list: &Value) -> Vec<Value> {
+    let all = list["operations"].as_array().into_iter().flatten();
+    let is_over = |one: &&Value| one["kind"] == "people_send" && !one["finished_at"].is_null();
+    let ends = all.filter(is_over).map(|one| one["error_code"].clone());
+    ends.collect()
+}
+
+async fn after_days(days: usize, page: &str, chat: &Value, then: &str) -> Outcome<Seen> {
     let open = format!(
         "<script>document.addEventListener('click', (click) => {{
             if (!click.composedPath().some((node) => node.pathname?.startsWith('/messaging/compose'))) return;
             click.preventDefault();
-            ({CHAT})({chat});
-        }}, true)</script>"
+            const open = {CHAT};
+            const theirs = {};
+            const bubble = open({chat});
+            {OPENS}
+            {then}
+        }}, true)</script>",
+        thread(STRANGER, STRANGER),
     );
-    let server = serving(page + &open, Some(TOP_BAR.to_owned())).await?;
+    let server = serving(format!("{page}{open}"), Some(TOP_BAR.to_owned())).await?;
     let app = on(&server).await?;
     let people = vec![card(HANDLE, NAME, "Staff Engineer", 1)];
     app.site
         .on("people", Says::Now(Ok(Found::People { people })));
-    app.site.on("message", Says::Real);
     app.start().await?;
     app.stand(&[(NAME, "queued")]).await?;
     let say = |db: &Connection| Ok(db.execute("UPDATE referral_asks SET text = ?", [TEXT])?);
     app.ctx.store.write(say).await?;
-    app.seam.run(FIRST);
-    let is_over = |list: &Value| {
-        let mut all = list["operations"].as_array().into_iter().flatten();
-        all.any(|one| one["kind"] == "people_send" && !one["finished_at"].is_null())
-    };
-    app.within(MINUTE, "operations.list", is_over).await?;
+    let mut ended = Vec::new();
+    for day in 1..=days {
+        app.site.on("message", Says::Real);
+        app.seam.run(if day == 1 { FIRST } else { DAY });
+        let is_over = |list: &Value| ends(list).len() == day;
+        ended = ends(&app.within(MINUTE, "operations.list", is_over).await?);
+    }
     let person = app.call("referrals.list", json!({})).await?["jobs"][0]["people"][0].take();
     let now = app.ctx.clock.now();
     let spends = app.ctx.store.read(move |db: &_| spends(db, now)).await?;
     let is_message = |spend: &&Spend| spend.meter == Meter::Messages.name();
-    let spent = spends.iter().filter(is_message).count();
-    let did = server.seen().into_iter();
-    let did = did.filter(|one| one.path.starts_with("/did/"));
-    let did = did
-        .map(|one| format!("{} {}", one.path, one.body))
-        .collect();
+    let of = |kind: &str| -> Vec<String> {
+        let start = format!("/did/{kind}?to=");
+        let seen = server.seen().into_iter();
+        seen.filter_map(|one| Some(format!("{}: {}", one.path.strip_prefix(&start)?, one.body)))
+            .collect()
+    };
+    let kept = app.ctx.data_dir.join("people-pages/people_send.html");
+    let seen = Seen {
+        letters: of("letter"),
+        messages: of("message"),
+        spent: spends.iter().filter(is_message).count(),
+        ended,
+        person,
+        kept: std::fs::read_to_string(kept).unwrap_or_default(),
+    };
     app.end().await?;
-    Ok((did, spent, person))
+    Ok(seen)
 }
 
 #[tokio::test]
 async fn r12_10_a_message_goes_out_in_the_chat_that_the_persons_own_link_opened() -> Outcome {
-    let (did, spent, person) = after_an_ask(NAME, &new_chat(&[NAME])).await?;
-    assert_eq!(did, [format!("/did/message?to=w368%20w82 {TEXT}")]);
-    assert_eq!((spent, &person["standing"]), (1, &json!("message_sent")));
+    let seen = after_days(1, PAGE, &new_chat(&[NAME]), "").await?;
+    assert_eq!(seen.messages, [format!("w368%20w82: {TEXT}")]);
+    assert_eq!(
+        (seen.spent, &seen.person["standing"]),
+        (1, &json!("message_sent"))
+    );
     Ok(())
 }
 
@@ -309,17 +356,68 @@ async fn r12_10_a_chat_that_changes_under_the_mouse_gets_no_press_and_costs_no_m
 {
     let mut chat = new_chat(&[NAME]);
     chat["becomes"] = new_chat(&[STRANGER]);
-    let (did, spent, person) = after_an_ask(NAME, &chat).await?;
-    assert_eq!(did, Vec::<String>::new());
-    assert_eq!((spent, &person["standing"]), (0, &json!("queued")));
+    let seen = after_days(1, PAGE, &chat, "").await?;
+    assert_eq!(seen.messages, Vec::<String>::new());
+    assert_eq!(
+        (seen.spent, &seen.person["standing"]),
+        (0, &json!("queued"))
+    );
+
+    let seen = after_days(2, PAGE, &chat, "").await?;
+    assert_eq!(seen.messages, Vec::<String>::new());
+    assert_eq!(
+        (seen.spent, &seen.person["not_asked"]),
+        (0, &json!("wrong_chat"))
+    );
     Ok(())
 }
 
 #[tokio::test]
 async fn r12_10_a_profile_with_another_name_gets_no_message_and_the_candidate_reads_why() -> Outcome
 {
-    let (did, spent, person) = after_an_ask(STRANGER, &new_chat(&[STRANGER])).await?;
-    assert_eq!(did, Vec::<String>::new());
-    assert_eq!((spent, &person["not_asked"]), (0, &json!("another_name")));
+    let page = PAGE.replace(NAME, STRANGER);
+    let seen = after_days(1, &page, &new_chat(&[STRANGER]), "").await?;
+    assert_eq!(seen.messages, Vec::<String>::new());
+    assert_eq!(
+        (seen.spent, &seen.person["not_asked"]),
+        (0, &json!("another_name"))
+    );
+    Ok(())
+}
+
+const TO_THE_PERSON: [&str; 3] = ["w368%20w82: H", "w368%20w82: He", "w368%20w82: Hel"];
+
+#[tokio::test]
+async fn r12_10_another_chat_that_takes_the_keyboard_gets_no_letter_and_the_second_time_ends_the_ask()
+-> Outcome {
+    let then = "after_3_letters(() => open(theirs).box.focus());";
+    let first = after_days(1, PAGE, &new_chat(&[NAME]), then).await?;
+    assert_eq!(first.letters, TO_THE_PERSON);
+    assert_eq!((first.messages.len(), first.spent), (0, 0));
+    assert_eq!(first.person["standing"], "queued");
+    assert!(
+        first.kept.contains(STRANGER),
+        "the page with the other chat is lost"
+    );
+
+    let second = after_days(2, PAGE, &new_chat(&[NAME]), then).await?;
+    assert_eq!(second.letters, [TO_THE_PERSON, TO_THE_PERSON].concat());
+    assert_eq!((second.messages.len(), second.spent), (0, 0));
+    assert_eq!(second.person["not_asked"], "wrong_chat");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_a_chat_that_turns_to_another_person_gets_no_letter_from_then_on() -> Outcome {
+    for then in [
+        "after_3_letters(() => bubble.show(theirs));",
+        "after_3_letters(() => { bubble.remove(); open(theirs).box.focus(); });",
+        "after_3_letters(() => bubble.querySelector('.pills').append('w900 w901'));",
+    ] {
+        let seen = after_days(1, PAGE, &new_chat(&[NAME]), then).await?;
+        assert_eq!(seen.letters, TO_THE_PERSON, "{then}");
+        assert_eq!((seen.messages.len(), seen.spent), (0, 0), "{then}");
+        assert_eq!(seen.person["standing"], "queued", "{then}");
+    }
     Ok(())
 }

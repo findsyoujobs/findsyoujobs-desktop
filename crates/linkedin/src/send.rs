@@ -72,6 +72,7 @@ pub(crate) async fn invite(
     }
     let why = match through_form(link, name, note).await {
         Err(Fault::Transient { .. } | Fault::TimedOut { .. }) => None,
+        Err(Fault::WrongChat { wanted }) => return Err(Fault::PageChanged { wanted }),
         ended => ended?,
     };
     if let Some(why) = why {
@@ -165,7 +166,12 @@ pub(crate) async fn message(
         return Err(changed("the person's own Message"));
     }
     link.click("message", &[]).await?;
-    let draft: String = link.see("ownChat", &[name]).await?;
+    let draft: String = match link.see("ownChat", &[name]).await {
+        Err(Fault::TimedOut { wanted }) if link.finds("box", &[]).await? => {
+            return Err(Fault::WrongChat { wanted });
+        }
+        seen => seen?,
+    };
     if !one_line(text).starts_with(&one_line(&draft)) {
         return Ok(not_sent(link, Why::DraftInTheWay));
     }

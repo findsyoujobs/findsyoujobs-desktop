@@ -5476,6 +5476,11 @@
           "type": "string"
         },
         {
+          "const": "wrong_chat",
+          "description": "The chat that opened was not theirs alone, 2 times.",
+          "type": "string"
+        },
+        {
           "const": "draft_in_the_way",
           "description": "A message of the candidate's own waits in the box.",
           "type": "string"
