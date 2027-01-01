@@ -161,6 +161,29 @@ async fn r10_13_a_read_that_the_candidate_or_the_network_ends_is_none_of_the_3_t
 }
 
 #[tokio::test]
+async fn r10_13_a_read_that_the_switch_for_the_model_ends_is_none_of_the_3_tries() -> Outcome {
+    let (app, fake, id) = app().await?;
+    app.lets_a_model_read(false).await?;
+    app.receives(2, &receipt())?;
+    app.check().await?;
+    for _ in 0..3 {
+        let (held, reached, _answer) = Reply::stream().hold();
+        fake.script(held);
+        app.lets_a_model_read(true).await?;
+        let limit = Deadline::lasting(Duration::from_secs(30));
+        Clock::start(0).within(limit, reached).await??;
+        app.lets_a_model_read(false).await?;
+        app.settled().await?;
+    }
+    assert_eq!(app.count("SELECT sort_attempts FROM mails").await?, 0);
+    fake.script(streamed(IS_RECEIPT));
+    app.lets_a_model_read(true).await?;
+    app.settled().await?;
+    assert_eq!(app.stage(&id).await?, "applied");
+    Ok(())
+}
+
+#[tokio::test]
 async fn r10_13_a_check_that_breaks_off_before_the_end_still_has_an_unsorted_mail_read() -> Outcome
 {
     let (app, fake, id) = app().await?;
