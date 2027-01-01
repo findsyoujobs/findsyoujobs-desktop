@@ -7,7 +7,52 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: rustup toolchain install
+      - run: pnpm tauri build --no-bundle
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release program
+          path: target/release/findsyoujobs.exe
+          if-no-files-found: error
+  reopen:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        waits: ["0,50", "100,150", "200,300"]
+    name: The release app opens again after ${{ matrix.waits }} ms
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: release program
+          path: program
+      - shell: pwsh
+        run: ./probe/reopen.ps1 -App (Resolve-Path program/findsyoujobs.exe).Path -Waits ${{ matrix.waits }} -Rounds 30
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: release runs ${{ strategy.job-index }}
+          path: runs
+  theme:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: [the same, its own]
+    name: The theme test 60 times, each app with ${{ matrix.folder }} WebView2 folder
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install
@@ -16,36 +61,25 @@ jobs:
           cache-bin: false
           shared-key: rust-${{ hashFiles('Cargo.toml', '.github/workflows/cache.yml') }}
           save-if: false
-      - run: cargo build -p findsyoujobs --bin findsyoujobs
-      - uses: actions/upload-artifact@v7
-        with:
-          name: program
-          path: target/debug/findsyoujobs.exe
-          if-no-files-found: error
-  reopen:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        load: [quiet, busy]
-        waits: ["0,100,250", "500,1000,2000"]
-    name: The app opens again after ${{ matrix.waits }} ms on a ${{ matrix.load }} computer
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
-        with:
-          name: program
-          path: program
+      - if: matrix.folder == 'its own'
+        shell: pwsh
+        run: |
+          $f = 'crates/app/tests/theme.rs'; $t = Get-Content -Raw $f
+          $n = $t.Replace('.env(KEPT, kept)', '.env(KEPT, kept).env("WEBVIEW2_USER_DATA_FOLDER", own.path())').Replace('let screen = Screen::start()?;', 'let screen = Screen::start()?; let own = TempDir::new()?;')
+          if ($n -eq $t) { throw 'nothing replaced' }
+          Set-Content -NoNewline $f $n
+      - run: cargo test -p findsyoujobs --test theme --no-run
       - shell: pwsh
         run: |
-          if ('${{ matrix.load }}' -eq 'busy') {
-            1..([Environment]::ProcessorCount * 2) | ForEach-Object { Start-Process pwsh -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'while ($true) { }' }
+          $refused = 0; $other = 0; $ok = 0
+          New-Item -ItemType Directory -Force runs | Out-Null
+          foreach ($i in 1..60) {
+            cargo test -q -p findsyoujobs --test theme *> "runs/$i.log"
+            if ($LASTEXITCODE -eq 0) { $ok++ } elseif (Select-String -Quiet -Path "runs/$i.log" -Pattern '0x800700AA') { $refused++ } else { $other++; Get-Content "runs/$i.log" -Tail 8 }
           }
-          ./probe/reopen.ps1 -App (Resolve-Path program/findsyoujobs.exe).Path -Waits ${{ matrix.waits }} -Rounds 12
+          Write-Output "RESULT the theme test, ${{ matrix.folder }} folder: $ok passed, $refused refused with 0x800700AA, $other other failures"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: runs ${{ matrix.load }} ${{ strategy.job-index }}
+          name: theme runs ${{ strategy.job-index }}
           path: runs

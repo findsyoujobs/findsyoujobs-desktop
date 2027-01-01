@@ -10,12 +10,14 @@ function Open([string]$log) {
   while (-not $p.HasExited -and $began.ElapsedMilliseconds -lt 60000) {
     $p.Refresh()
     if ($p.MainWindowHandle -ne 0 -and $shown -lt 0) { $shown = $began.ElapsedMilliseconds }
-    if ($shown -ge 0 -and $began.ElapsedMilliseconds -gt $shown + 2500) { break }
+    if ($shown -ge 0 -and $began.ElapsedMilliseconds -gt $shown + 700) { break }
     Start-Sleep -Milliseconds 20
   }
+  $script:shows += $shown
   $p
 }
 New-Item -ItemType Directory -Force runs | Out-Null
+$script:shows = @()
 $first = Open "runs/first.log"
 if ($first.HasExited) { Get-Content runs/first.log; throw "the first start failed" }
 Write-Output "RESULT the window is called '$($first.MainWindowTitle)', with $(Browsers) WebView2 processes"
@@ -39,7 +41,9 @@ foreach ($wait in $Waits) {
     while ((Browsers) -gt 0 -and $clock.ElapsedMilliseconds -lt 30000) { Start-Sleep -Milliseconds 20 }
     $leaves += $clock.ElapsedMilliseconds
   }
+  $slow = ($script:shows | Measure-Object -Maximum -Minimum -Average)
+  $script:shows = @()
   $worst = ($leaves | Measure-Object -Maximum).Maximum
   $end = ($ends | Measure-Object -Maximum).Maximum
-  Write-Output "RESULT wait $wait ms: $refused of $Rounds starts refused with 0x800700AA, $other other failures. The app ended at most $end ms after the close. WebView2 was gone at most $worst ms after the app's end"
+  Write-Output "RESULT wait $wait ms: $refused of $Rounds starts refused with 0x800700AA, $other other failures. The app ended at most $end ms after the close. WebView2 was gone at most $worst ms after the app's end. A window showed $($slow.Minimum) to $($slow.Maximum) ms after the start, on average $([int]$slow.Average) ms"
 }
