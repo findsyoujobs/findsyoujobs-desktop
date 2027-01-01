@@ -10,5 +10,6 @@ export default defineConfig({
   test: {
     setupFiles: [fileURLToPath(new URL("src/tests/setup.ts", import.meta.url))],
     testTimeout: 30_000,
+    css: { include: [/index\.css\?inline$/] },
   },
 });
