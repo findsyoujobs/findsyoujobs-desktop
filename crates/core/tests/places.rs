@@ -103,6 +103,49 @@ async fn r4_12_a_place_is_found_by_its_name_its_other_name_and_what_is_around_it
     Ok(())
 }
 
+/// GeoNames gives each of these names to a second city of the same state too, where more people live. But the city whose
+/// own name is Calcutta is in South Africa.
+#[tokio::test]
+async fn r4_12_a_city_comes_before_a_larger_one_that_goes_by_its_name_too() -> Outcome {
+    let app = start(ACTIONS)?;
+    let visakhapatnam = "Visakhapatnam, Andhra Pradesh, India";
+    for (typed, first) in [
+        ("visakh", visakhapatnam),
+        ("visakhapatnam", visakhapatnam),
+        ("visakhapatnam, india", visakhapatnam),
+        ("secunderabad", "Secunderabad, Telangana, India"),
+        ("new delhi", "New Delhi, Delhi, India"),
+        ("manhattan", "Manhattan, New York, United States"),
+        ("calcutta", "Kolkata, West Bengal, India"),
+    ] {
+        let labels = suggested(&app, typed).await?;
+        let first_label = labels.first().map(String::as_str);
+        assert_eq!(first_label, Some(first), "{labels:?}");
+    }
+    let labels = suggested(&app, "new delhi").await?;
+    assert!(
+        labels.contains(&"Delhi, India".to_owned()),
+        "the larger one comes after it: {labels:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r5_37_a_job_in_visakhapatnam_or_in_the_second_city_of_hyderabad_has_a_sure_place()
+-> Outcome {
+    let index = index().await?;
+    for (asked, place) in [
+        ("visakhapatnam", "Visakhapatnam, Andhra Pradesh, India"),
+        ("visakhapatnam", "Visakhapatnam"),
+        ("hyderabad", "Secunderabad, Telangana, India"),
+        ("hyderabad", "Secunderabad"),
+    ] {
+        let read = read(index, asked, place, Workplace::Unknown);
+        assert_eq!(read, PlaceMatch::Sure, "{place} for {asked}");
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn r4_20_san_jose_lists_both_and_the_users_country_comes_first() -> Outcome {
     let app = start(ACTIONS)?;

@@ -873,7 +873,9 @@
       "board_on": "Jobbörse eingeschaltet",
       "board_off": "Jobbörse ausgeschaltet",
       "board_followed": "Jobbörse gefolgt",
-      "board_unfollowed": "Jobbörse nicht mehr gefolgt"
+      "board_unfollowed": "Jobbörse nicht mehr gefolgt",
+      "feed_followed": "Feed gefolgt",
+      "feed_unfollowed": "Feed nicht mehr gefolgt"
     },
     "plan": {
       "title": "Das ist mein Plan",
