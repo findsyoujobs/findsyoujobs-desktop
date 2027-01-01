@@ -204,6 +204,36 @@ async fn a_key_goes_only_into_the_node_that_the_script_still_gives() -> Outcome 
 }
 
 #[tokio::test]
+async fn a_field_that_has_the_keyboard_between_2_looks_gets_no_letter() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    for (takes, gives_back) in [
+        ("keydown", "keypress"),
+        ("keypress", "beforeinput"),
+        ("beforeinput", "textInput"),
+    ] {
+        done(page.navigate(&rig.site.url("fields.html"))).await?;
+        let borrow = format!(
+            "{{ const own = document.querySelector('#editable');
+                own.textContent = '';
+                const other = document.body.appendChild(document.createElement('div'));
+                other.id = 'other';
+                other.contentEditable = true;
+                own.addEventListener('{takes}', () => other.focus());
+                addEventListener('{gives_back}', () => own.focus(), true); }}"
+        );
+        reads(&page, &borrow).await?;
+        let editable = done(page.find("#editable")).await?;
+        let text = typed("aaa").staying();
+        let typing = page.type_if(&editable, &text, EDITABLE);
+        assert_eq!(done(typing).await?, "aaa", "{takes}");
+        let other = reads(&page, "document.querySelector('#other').innerText").await?;
+        assert_eq!(other, json!(""), "{takes}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_text_goes_whole_into_a_node_that_the_script_gives_to_the_end() -> Outcome {
     let rig = Rig::start().await?;
     let page = rig.at("fields.html").await?;

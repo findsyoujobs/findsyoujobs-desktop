@@ -222,8 +222,7 @@
     },
 
     watchKeys: (node, find) => {
-      const hasKeyboard = (event) => event.composedPath()[0] === node && isInUse(node);
-      globalThis.keys = holdBack(KEYS, node, find, hasKeyboard);
+      globalThis.keys = holdBack(KEYS, node, find, () => isInUse(node));
     },
 
     mayType: (node) => globalThis.keys.mayGo && isInUse(node),
