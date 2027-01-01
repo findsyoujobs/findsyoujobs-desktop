@@ -880,7 +880,9 @@
       "board_on": "Bacheca di lavoro attivata",
       "board_off": "Bacheca di lavoro disattivata",
       "board_followed": "Bacheca di lavoro seguita",
-      "board_unfollowed": "Bacheca di lavoro non più seguita"
+      "board_unfollowed": "Bacheca di lavoro non più seguita",
+      "feed_followed": "Feed seguito",
+      "feed_unfollowed": "Feed non più seguito"
     },
     "plan": {
       "title": "Ecco il mio piano",
@@ -1646,6 +1648,7 @@
       "already_invited": "L'avevi già invitata tu.",
       "asks_for_email": "{{site}} chiede il suo indirizzo email, quindi non è partito nulla.",
       "no_invite": "{{site}} non permette di invitarla, quindi non è partito nulla.",
+      "person_gone": "La sua pagina non è più su {{site}}, quindi non è partito nulla.",
       "already_connected": "Siete già collegati, quindi non è partito nessun invito.",
       "not_connected": "{{site}} non accetta messaggi per questa persona, quindi non è partito nulla.",
       "draft_in_the_way": "Un tuo messaggio a questa persona aspetta non inviato. L'app non l'ha toccato e non ha inviato nulla.",
