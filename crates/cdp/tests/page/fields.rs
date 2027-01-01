@@ -1,4 +1,4 @@
-use findsyoujobs_cdp::page::PageError;
+use findsyoujobs_cdp::page::{PageError, Sent};
 use serde_json::json;
 
 use crate::rig::{Outcome, Rig, done, path, reads, refused, typed};
@@ -131,6 +131,48 @@ async fn a_file_goes_in_a_file_input_and_a_missing_one_goes_nowhere() -> Outcome
     assert_eq!(reads(&page, EVENTS).await?, json!("resume.pdf"));
     let two = refused(page.upload(&one, &[file.clone(), file])).await?;
     assert_eq!(two.code(), "wrong_field", "{two}");
+    Ok(())
+}
+
+/// The page gives up its first request, and then sends the second one.
+#[tokio::test]
+async fn a_page_names_each_request_with_data_that_it_sent_after_a_file_went_in() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    let none = done(page.answered()).await?;
+    assert_eq!(
+        (none.requests, none.last),
+        (0, None),
+        "the app did not listen"
+    );
+    let sends = "document.getElementById('one-file').addEventListener('change', async () => {
+        await fetch('/fields.html');
+        globalThis.request = new AbortController();
+        const post = (signal) => fetch('/never', { method: 'POST', body: 'a resume', signal });
+        await post(request.signal).catch(String);
+        post();
+    })";
+    reads(&page, sends).await?;
+    let file = rig.profile.folder.join("resume.pdf");
+    std::fs::write(&file, "a resume")?;
+    let one = done(page.find("#one-file")).await?;
+    done(page.upload(&one, &[file])).await?;
+    done(page.sends_after(none)).await?;
+    assert!(page.uploads(), "a request to the page's own site runs");
+    reads(&page, "request.abort()").await?;
+    let first = Sent {
+        requests: 1,
+        ..none
+    };
+    done(page.sends_after(first)).await?;
+    assert!(page.uploads(), "the page tries again");
+    done(page.listen(Some(&one))).await?;
+    let sent = done(page.answered()).await?;
+    assert_eq!(
+        (sent.requests, sent.has_failed),
+        (0, false),
+        "it heard of older ones"
+    );
     Ok(())
 }
 

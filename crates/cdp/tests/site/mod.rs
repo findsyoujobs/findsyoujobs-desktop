@@ -3,7 +3,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, copy, sink};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
@@ -72,7 +72,7 @@ async fn answer(stream: TcpStream, held: &watch::Sender<usize>) -> io::Result<()
     let (status, extra, page) = match path {
         "/never" => {
             held.send_modify(|held| *held += 1);
-            stream.read_u8().await?;
+            copy(&mut stream, &mut sink()).await?;
             return Ok(());
         }
         "/moved" => ("302 Found", "Location: /blur.html\r\n", vec![]),

@@ -129,6 +129,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "form_stuck",
     "banner_stays",
     "field_not_filled",
+    "upload_unfinished",
     "submit_refused",
     "submit_unconfirmed",
     "stopped_before_submit",
