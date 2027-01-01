@@ -34,7 +34,7 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 | <a id="r10-3"></a>R10.3 | When mail is off, the app makes no connection to any mail server. Every mail operation re-checks the switch when it starts | Requirement, [`mail-access.md` section 6][mailaccess-6] |
 | <a id="r10-4"></a>R10.4 | The candidate signs in through the provider's OAuth for Google and Microsoft. Any other provider, or a candidate who prefers it, uses IMAP with an app password. The refresh token or app password lives in the keychain (`mail/<provider>`). The database holds the address and a masked hint | Decision, maintainer, [Q-MAIL-ACCESS][q-mail-access], 2026-10-31 |
 | <a id="r10-4b"></a>R10.4b | A setting picks all mail (the default), 1 folder or 1 label. The app reads nothing outside it | Decision, maintainer, [design section 4.9][s4.9] |
-| <a id="r10-4a"></a>R10.4a | The consent screen suggests a fresh mailbox made only for the job search ([section 5.4][s5.4] item 5). A candidate who connects another mailbox picks a folder or a label ([R10.4b][R10.4b]) | Decision, maintainer 2026-10-19, [design section 4.9][s4.9] |
+| <a id="r10-4a"></a>R10.4a | The consent screen suggests a fresh mailbox made only for the job search ([section 5.4][s5.4] item 4). A candidate who connects another mailbox picks a folder or a label ([R10.4b][R10.4b]) | Decision, maintainer 2026-10-19, [design section 4.9][s4.9] |
 | <a id="r10-5"></a>R10.5 | Inside the scope, the app reads mail since its last cursor: Gmail's history id, Microsoft Graph's delta token, or for IMAP the last UID per folder, reset when UIDVALIDITY changes. A Gmail scope of all mail includes Spam | Requirement, `inbox.py`, G5 |
 | <a id="r10-6"></a>R10.6 | It fetches headers first and the body only of mail whose sender domain or subject matches the ATS list ([section 5.3][s5.3]). It never stores a body | Requirement, [`mail-access.md` section 5][mailaccess-5] |
 | <a id="r10-7"></a>R10.7 | Each matched message becomes 1 signal: sender, sender domain, subject, received time, kind, the extracted link or code, and the matched application or apply run with the rule that matched | Requirement, G5 |
@@ -84,11 +84,12 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 
 Settings, Data, Mail (and the same screen from the Applier's first account wall in step 11). The screen says, in this order (from [`mail-access.md` section 6][mailaccess-6]):
 
-1. What's read: the app connects read-only and looks for mail from job-application systems. It reads the full text only of mail that matches. The sign-in allows reading only, or with an app password the app uses only reads.
+1. What's read: the app connects read-only. It sees the sender and the subject of each mail. It reads the full text only of mail from a hiring site or a company the candidate applies to, or with a subject about an application. Step 6 of onboarding says this in the same words. The sign-in allows reading only, or with an app password the app uses only reads.
 2. Where it goes: the sender, subject, a link or code and a status guess, stored on this machine. No server of ours.
 3. What leaves: the connection to the user's mail provider. With LLM classification on (a separate switch), the sender, subject and first 2,000 characters of matched mail go to the user's LLM provider. The line of the switch says which words leave, and its tooltip says that each such mail is 1 call to the AI model and what it likely costs ([the rule][ui-calls]).
-4. Turning it off stops all reading at once. "Sign out" deletes the token or password and every signal, and tells Google to end the sign-in.
-5. Which mailbox: the screen suggests a fresh address made only for the job search. The app reads every ATS mail in it, and the ATS accounts it creates (step 11) use it as their identity. A separate mailbox keeps the user's personal mail out of reach. A candidate who connects another mailbox picks a folder or a label ([R10.4b][R10.4b]).
+4. Which mailbox: the screen suggests a fresh address made only for the job search. The app reads every ATS mail in it, and the ATS accounts it creates (step 11) use it as their identity. A separate mailbox keeps the user's personal mail out of reach. A candidate who connects another mailbox picks a folder or a label ([R10.4b][R10.4b]).
+
+Once a mailbox is connected, "Turn off" stops all reading at once. "Sign out" deletes the token or password and every signal, and tells Google to end the sign-in. Each says so beside its button, and the consent screen does not (the manager, 2027-01-01).
 
 Then the 3 ways to connect: "Sign in with Google", "Sign in with Microsoft" and "Other mailbox". "Other mailbox" asks for the address first. An address at Gmail or Outlook gets the button of that provider, and "Use an app password instead" (Decision, maintainer, 2026-12-30). That choice holds for this provider only. If the user then types an address elsewhere, the server and the password they typed go, so no provider gets the password of another. Every other address gets the fields for the host, the port and the app password, and a link that says how to make one. The app then shows the read setting of R10.4b, and runs 1 check to show what it found.
 
@@ -136,7 +137,7 @@ The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDS
 
 The build differs from this spec in these points:
 
-- In Settings, the app reads nothing until the candidate picks what it may read, all mail or 1 folder. This spec makes all mail the default. Step 6 of onboarding does: it says that the app reads all mail in the mailbox, and the press that connects it agrees to that.
+- In Settings, the app reads nothing until the candidate picks what it may read, all mail or 1 folder. This spec makes all mail the default. Step 6 of onboarding does: it says which mails the app opens, and the press that connects it agrees to that.
 - The sender list and the phrase lists are Rust tables, in `crates/mail/src/senders.rs` and `crates/mail/src/sort.rs`. No TOML file holds them.
 - A loop in `crates/core/src/mail/watch.rs` starts a check every 10 minutes. The app has no table of schedules yet.
 - A mail moves an application only forward: never out of Rejected, never back, and never past a later move of the candidate.

@@ -110,7 +110,7 @@ export function LogForm({ shell: { t }, store, logging: { saving, error } }: Pro
             {t("resume.cancel")}
           </button>
           <button type="submit" disabled={saving || !ready} className="min-h-[38px] rounded-[10px] bg-acc px-[18px] text-13.5 font-bold text-white disabled:opacity-50">
-            {t("applications.form.log")}
+            {t("applications.add")}
           </button>
         </div>
       </form>

@@ -68,7 +68,8 @@ export function limitWords({ t, settings: { language } }: Ready, { day, month }:
   const room = ({ limit_usd, spend_usd }: LimitUse): number => (limit_usd === null ? Infinity : Math.floor((limit_usd - spend_usd) / each + 1e-6) - before);
   const [{ limit_usd }, fits] = room(month) < room(day) ? ([month, room(month)] as const) : ([day, room(day)] as const);
   if (limit_usd === null || calls <= fits) return "";
-  return t("models.all_cost.over", { limit: dollars(language, limit_usd), number: count(language, Math.max(0, fits)), total: count(language, calls) });
+  const limit = dollars(language, limit_usd);
+  return fits > 0 ? t("models.all_cost.over", { limit, number: count(language, fits) }) : t("models.all_cost.over_none", { limit });
 }
 
 /** What the calls of a plan likely cost, by who pays for each kind of its work. Nothing if no call has a known price. */

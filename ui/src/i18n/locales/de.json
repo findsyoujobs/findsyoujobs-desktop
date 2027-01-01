@@ -73,11 +73,10 @@
     },
     "mailbox": {
       "before": "Anmeldecodes, Eingangsbestätigungen und Antworten",
-      "line": "Die App tippt Anmeldecodes für dich ein, bestätigt jede Bewerbung anhand der Eingangsbestätigung und verschiebt sie, wenn der Arbeitgeber antwortet. Wenn du diesen Schritt überspringst, bleibt jede Bewerbung „Nicht bestätigt“, bis du sie markierst.",
+      "line": "Die App tippt Anmeldecodes für dich ein, bestätigt jede Bewerbung anhand der Eingangsbestätigung und verschiebt sie, wenn der Arbeitgeber antwortet.",
       "best": "Am besten: eine neue Adresse nur für deine Jobsuche.",
-      "best_line": "Die App liest alle Mails im Postfach, also halte deine private Post heraus.",
+      "best_resume": "Trag sie auch in deinen Lebenslauf ein, oder melde dich bei {{address}} an, der Adresse, die jetzt darin steht.",
       "make": "Gmail-Adresse anlegen",
-      "resume": "In deinem Lebenslauf steht {{address}}. Melde dich bei diesem Postfach an, damit überall 1 Adresse gilt.",
       "skip_line": "Dann tippst du Anmeldecodes selbst ein und verschiebst jede Bewerbung von Hand.",
       "skipped": "Übersprungen · du tippst Anmeldecodes selbst ein"
     },
@@ -142,7 +141,6 @@
     "folded": "Vor mehr als 14 Tagen veröffentlicht: {{number}}",
     "empty": "Noch keine Jobs",
     "first_look": "Ich suche deine ersten Jobs.",
-    "so_far": "Jobs bisher: {{number}}. Ich suche weiter.",
     "none": "Hier sind keine Jobs",
     "filtered": "Kein Job passt zu deiner Suche und deinen Filtern",
     "hidden": "Von deinen Filtern ausgeblendete Jobs: {{number}}",
@@ -229,7 +227,6 @@
     },
     "follow": {
       "link": "Name einer Firma oder Link zu ihrer Jobseite",
-      "kinds": "Die App liest Jobseiten auf {{boards}}.",
       "now": "Du folgst jetzt {{company}}.",
       "already": "Du folgst {{company}} schon.",
       "stopped": "Du folgst {{company}} nicht mehr. Die Jobs der Firma bleiben in deiner Liste.",
@@ -256,6 +253,7 @@
       "cost": "Jeder Job ist 1 Aufruf deines KI-Modells.",
       "going": "Bewertung läuft, {{done}} von {{total}} Jobs",
       "stop": "Anhalten",
+      "stopped": "Angehalten.",
       "tally": "Bewertet: {{scored}}. Übrig: {{left}}.",
       "resumed": "Die App wurde während dieser Bewertung geschlossen. Sie macht nur mit den Jobs weiter, die du angefordert hast.",
       "gave_up": "Jobs ohne Bewertung nach 3 Versuchen: {{number}}. Öffne einen Job, um es noch einmal zu versuchen, auch mit einem anderen KI-Modell.",
@@ -332,7 +330,6 @@
   },
   "applications": {
     "in_progress": "{{number}} laufen",
-    "none": "noch keine",
     "add": "Bewerbung hinzufügen",
     "search_name": "Bewerbungen nach Titel oder Firma durchsuchen",
     "search": "Suchen",
@@ -407,8 +404,7 @@
       "date": "Gesendet am",
       "notes": "Notizen, falls du welche hast",
       "notes_hint": "Was du dir dazu merken willst.",
-      "local": "Das bleibt auf diesem Computer.",
-      "log": "Eintragen"
+      "local": "Das bleibt auf diesem Computer."
     },
     "score": "Wie gut die Stelle zu dir passt, von 100",
     "next": {
@@ -722,7 +718,8 @@
     },
     "all_cost": {
       "per_call": "Die App kann einen gescheiterten Aufruf wiederholen. Ab insgesamt {{total}} startet sie keinen mehr. Ein laufender Aufruf kann darüber enden.",
-      "over": "Das kann über dein Ausgabenlimit von {{limit}} gehen. Aufrufe, die das Limit bei diesem Preis zulässt: {{number}} von {{total}}."
+      "over": "Dein Limit von {{limit}} reicht für etwa {{number}} davon.",
+      "over_none": "Dein Limit von {{limit}} reicht für keine davon."
     },
     "open_keys": "Schlüssel bei {{name}} öffnen",
     "refused": "{{name}} hat diesen Schlüssel abgelehnt.",
@@ -734,8 +731,6 @@
     "key_hint": "{{hint}}, in deinem Schlüsselbund.",
     "key_kept": "Der Schlüssel ist in deinem Schlüsselbund.",
     "key_none": "Es braucht keinen Schlüssel.",
-    "no_key": "Noch kein Schlüssel.",
-    "no_address": "Noch keine Adresse.",
     "answered": "{{model}} hat in {{time}} geantwortet.",
     "cost": {
       "provider": "Der Test hat laut Anbieter {{cost}} gekostet.",
@@ -987,7 +982,7 @@
     "board_unknown": "Die App kennt keine Jobseite mit diesem Namen oder Link. Öffne 1 Stellenanzeige der Firma und füge ihre Adresse hier ein.",
     "board_closed": "Diese Jobbörse ist geschlossen, oder es gibt sie nicht.",
     "board_unreachable": "Die App konnte diese Jobbörse nicht erreichen.",
-    "board_busy": "Diese Jobbörse hat die App gebeten zu warten. Versuche es später noch einmal.",
+    "board_busy": "Diese Jobbörse hat die App gebeten zu warten.",
     "board_unreadable": "Die App konnte nicht lesen, was diese Jobbörse gesendet hat.",
     "board_timed_out": "Diese Jobbörse hat zu lange nicht geantwortet.",
     "board_refused": "Diese Jobbörse hat die App abgewiesen.",
@@ -1390,13 +1385,11 @@
     "consent": {
       "title": "Lass die App deine Job-Mails lesen",
       "reads": "Was sie liest",
-      "reads_text": "Die App verbindet sich mit deinem Postfach und liest nur. Sie öffnet eine Mail nur, wenn Absender oder Betreff nach einer Antwort auf eine Bewerbung aussehen.",
+      "reads_text": "Die App liest nur. Sie sieht Absender und Betreff jeder Mail und öffnet nur Mails von Bewerbungsportalen, von Firmen, bei denen du dich bewirbst, oder mit einem Betreff zu einer Bewerbung.",
       "keeps": "Was sie behält",
       "keeps_text": "Absender, Betreff, Datum, die Art der Antwort und einen Code oder Link. Das bleibt auf diesem Computer. Den Text einer Mail behält die App nicht.",
       "leaves": "Was diesen Computer verlässt",
       "leaves_text": "Nur die Verbindung zu deinem Mailanbieter. Wenn du zusätzlich die KI unklare Mails einordnen lässt, gehen Absender, Betreff und die ersten 2.000 Zeichen einer solchen Mail an deinen KI-Anbieter.",
-      "stops": "Wie du es beendest",
-      "stops_text": "Schalte es aus, und die App hört sofort auf zu lesen. Abmelden löscht das Passwort oder die Anmeldung und jede Mail, die die App behalten hat.",
       "which": "Welches Postfach",
       "which_text": "Am besten ist eine neue Adresse nur für deine Jobsuche. Wenn du ein anderes Postfach verbindest, wähle 1 Ordner oder Label, das die App lesen darf."
     },

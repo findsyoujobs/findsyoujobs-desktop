@@ -86,7 +86,7 @@ afterEach(() => {
 test("with no account the screen says what the app does with it, what it never does and the risk, and Connect opens the sign-in", async () => {
   const { core, user } = await open(fakeCore());
   const main = within(screen.getByRole("main"));
-  expect(main.getByRole("status").textContent).toBe("LinkedIn is not connected");
+  expect(main.getAllByText("LinkedIn is not connected")).toHaveLength(1);
   const lists = main.getAllByRole("list").map((list) => within(list).getAllByRole("listitem").map(({ textContent }) => textContent));
   expect(lists.map((lines) => lines.length)).toEqual([3, 3]);
   expect(lists[1]).toContain("Sends your LinkedIn sign-in anywhere. It stays on this computer.");
