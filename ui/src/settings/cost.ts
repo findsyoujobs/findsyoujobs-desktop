@@ -29,12 +29,38 @@ export function eachCost(shell: Ready, models: ModelsState, work: Work): string 
   return payer === null ? "" : each(shell, payer, likely[work]);
 }
 
+/** What calls at the price of the core cost the user. `inDollars` says it for each payer but a plan and a model on this computer. */
+function priced(shell: Ready, models: ModelsState, { provider }: CallPrice, usd: number | null, inDollars: (cost: string) => string): string {
+  const payment = paymentOf(shell, models.phase === "kept" ? models.providers.find((known) => known.provider === provider) : undefined);
+  if (payment !== "per_call" && payment !== "unknown") return shell.t(`models.each_cost.${payment}`);
+  return usd === null ? shell.t("wanted.paid.unknown") : inDollars(wholeCents(shell, usd));
+}
+
+function wholeCents({ settings }: Ready, usd: number): string {
+  return dollars(settings.language, Math.ceil(usd * 100 - 1e-6) / 100);
+}
+
+/** `words` with the dollars at which a run starts no more calls. */
+export function withMost(shell: Ready, words: string, usd: number | null): string {
+  return usd === null ? words : shell.t("discover.score.at_most", { words, total: wholeCents(shell, usd) });
+}
+
+/** `words` with what the calls of a press cost together, or that nobody knows it. A plan names no dollars. */
+export function withPrice(shell: Ready, models: ModelsState, words: string, price: CallPrice | null, calls: number): string {
+  if (calls === 0) return words;
+  if (price?.each_usd != null) return withMost(shell, words, price.each_usd * calls);
+  const payer = models.phase === "kept" ? models.providers.find(({ provider }) => provider === price?.provider) : undefined;
+  return payer?.billing === "per_call" ? shell.t("discover.score.unpriced", { words }) : words;
+}
+
 /** What the calls of a press cost the user. Once they cost `total` together, the core starts no more. */
 export function mostCost(shell: Ready, models: ModelsState, price: CallPrice | null, total: number | null): string {
-  if (price === null) return "";
-  const payment = paymentOf(shell, models.phase === "kept" ? models.providers.find(({ provider }) => provider === price.provider) : undefined);
-  if (payment !== "per_call" && payment !== "unknown") return shell.t(`models.each_cost.${payment}`);
-  return total === null ? shell.t("wanted.paid.unknown") : shell.t("models.all_cost.per_call", { total: dollars(shell.settings.language, Math.ceil(total * 100 - 1e-6) / 100) });
+  return price === null ? "" : priced(shell, models, price, total, (cost) => shell.t("models.all_cost.per_call", { total: cost }));
+}
+
+/** What a call at the price of the core likely costs the user. */
+export function oneCost(shell: Ready, models: ModelsState, price: CallPrice): string {
+  return priced(shell, models, price, price.each_usd, (cost) => shell.t("models.each_cost.per_call", { cost }));
 }
 
 /** The spend limit that can stop the calls first and how many it lets through at the price `each`, or nothing if they stay within both. `before` is how many other calls go first. */
@@ -76,6 +102,6 @@ export function checkCost(shell: Ready, payer: Payer): string {
 }
 
 /** Names the call that starts once `known` gets the user's work, and its cost, or nothing if a model was asked to read the kept resume before. */
-export function readsResume(shell: Ready, { resumeWaits }: Kept, known: KnownProvider): string {
-  return resumeWaits ? joined(shell.t(known.connection === null ? "models.connecting_reads" : "models.work_reads"), readCost(shell, known)) : "";
+export function readsResume(shell: Ready, { resumeWaits }: Kept, known: KnownProvider | undefined): string {
+  return resumeWaits ? joined(shell.t("models.reads"), readCost(shell, known)) : "";
 }

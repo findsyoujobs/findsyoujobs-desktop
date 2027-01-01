@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -25,7 +25,9 @@ export function pageNow(): string {
   return `<!doctype html><html lang="${lang}" dir="${dir}"><head>${style.outerHTML}</head>${document.body.outerHTML}</html>`;
 }
 
-/** Lays each window out in the Chrome of this computer. Answers what `measure` says of its page. `measure` runs in that Chrome, so it uses nothing from outside itself. */
+const fonts = process.platform === "win32" ? "/@fs/" : "/@fs";
+
+/** Lays each window out in the Chrome of this computer, with the app's own fonts. Answers what `measure` says of its page. `measure` runs in that Chrome, so it uses nothing from outside itself. */
 export async function laidOut<Measure>(windows: Map<string, Window>, measure: (page: Document, title: string) => Measure): Promise<Map<string, Measure>> {
   const sheet = document.createElement("body");
   for (const [title, { width, height, html }] of windows) {
@@ -33,13 +35,19 @@ export async function laidOut<Measure>(windows: Map<string, Window>, measure: (p
     frame.style.cssText = `width: ${width}px; height: ${height}px; border: 0`;
     sheet.append(frame);
   }
-  const script = `addEventListener("load", () => {
-    const answer = new XMLHttpRequest();
-    answer.open("POST", "/measures", false);
-    answer.send(JSON.stringify([...document.querySelectorAll("iframe")].map((frame) => [frame.title, (${measure})(frame.contentDocument, frame.title)])));
+  const script = `addEventListener("load", async () => {
+    const frames = [...document.querySelectorAll("iframe")];
+    const pages = frames.map((frame) => frame.contentDocument);
+    for (const page of pages) page.body.getBoundingClientRect();
+    await Promise.all(pages.map((page) => page.fonts.ready));
+    const missing = pages.flatMap((page) => [...page.fonts]).find((font) => font.status === "error");
+    if (missing) return fetch("/failed", { method: "POST", body: "The page has no font " + missing.family + " " + missing.weight });
+    return fetch("/measures", { method: "POST", body: JSON.stringify(frames.map((frame) => [frame.title, (${measure})(frame.contentDocument, frame.title)])) });
   })`;
-  const server = createServer((asked, answer) => {
+  const server = createServer(async (asked, answer) => {
+    if (asked.url?.startsWith(fonts)) return answer.end(await readFile(decodeURIComponent(asked.url.slice(fonts.length))));
     if (asked.url === "/measures") server.emit("measures", text(asked));
+    if (asked.url === "/failed") server.emit("error", new Error(await text(asked)));
     answer.setHeader("content-type", "text/html; charset=utf-8");
     answer.end(asked.url === "/" ? `<!doctype html>${sheet.outerHTML}<script>${script}</script>` : "");
   });
