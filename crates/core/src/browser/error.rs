@@ -14,7 +14,7 @@ pub enum BrowserError {
     ProfileInUse,
     /// Chrome ended before its first answer, or did not start.
     LaunchFailed { reason: String },
-    /// Chrome runs and gave no answer since its start, `waited_ms` before.
+    /// Chrome gave no answer since the app first started it, `waited_ms` before.
     NoAnswer { waited_ms: i64 },
     /// Chrome can't show sites the identity that the app asked for.
     IdentityNotApplied { reason: String },
@@ -52,7 +52,7 @@ impl fmt::Display for BrowserError {
             }
             Self::NoAnswer { waited_ms } => write!(
                 formatter,
-                "{}: Chrome gave no answer in the {} s since its start",
+                "{}: Chrome gave no answer in the {} s since its first start",
                 self.code(),
                 waited_ms / 1000
             ),

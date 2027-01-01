@@ -5,7 +5,7 @@ use std::process::Stdio;
 use std::sync::{Arc, OnceLock, Weak};
 
 use findsyoujobs_cdp::commands::browser::{Close, GetVersion, SetDownloadBehavior, Version};
-use findsyoujobs_cdp::{Chrome, Client, LaunchError, Process, launch};
+use findsyoujobs_cdp::{Chrome, Client, LaunchError, Process};
 use tokio::sync::{Mutex, MutexGuard, watch};
 
 use super::held_back::{
@@ -282,34 +282,30 @@ impl Profile {
     /// Starts Chrome. The user agent of the candidate's own Chrome is that of a headless one that visits no site, so an
     /// update of Chrome can't leave the app with an old one.
     async fn start(&self, identity: Identity, is_test_run: bool) -> Result<Running, BrowserError> {
-        let start = async {
-            let is_first = is_test_run && identity == Identity::Headless;
-            let headless = self
-                .launch(Identity::Headless, Vec::new(), is_first)
-                .await?;
-            if identity == Identity::Headless {
-                return Ok(headless);
-            }
-            headless.close().await;
-            let display = self.display.get().ok_or(BrowserError::IdentityNotApplied {
-                reason: "the computer named no main display".to_owned(),
-            })?;
-            let user_agent = headless.user_agent.replace("HeadlessChrome", "Chrome");
-            let flags = display.flags(&user_agent);
-            let chrome = self.launch(identity, flags, is_test_run).await?;
-            if chrome.user_agent != user_agent {
-                chrome.close().await;
-                let reason = format!("Chrome says it is {}", chrome.user_agent);
-                return Err(BrowserError::IdentityNotApplied { reason });
-            }
-            Ok(chrome)
-        };
-        let began = self.clock.running();
-        let started = self.clock.within(Deadline::BROWSER_LAUNCH, start).await;
-        started.unwrap_or_else(|TimedOut| {
-            let waited_ms = self.clock.running() - began;
-            Err(BrowserError::NoAnswer { waited_ms })
-        })
+        let is_first = is_test_run && identity == Identity::Headless;
+        let headless = self
+            .launch(Identity::Headless, Vec::new(), is_first)
+            .await?;
+        if identity == Identity::Headless {
+            return Ok(headless);
+        }
+        headless
+            .close_within(&self.clock, Deadline::BROWSER_QUIT)
+            .await;
+        let display = self.display.get().ok_or(BrowserError::IdentityNotApplied {
+            reason: "the computer named no main display".to_owned(),
+        })?;
+        let user_agent = headless.user_agent.replace("HeadlessChrome", "Chrome");
+        let flags = display.flags(&user_agent);
+        let chrome = self.launch(identity, flags, is_test_run).await?;
+        if chrome.user_agent != user_agent {
+            chrome
+                .close_within(&self.clock, Deadline::BROWSER_QUIT)
+                .await;
+            let reason = format!("Chrome says it is {}", chrome.user_agent);
+            return Err(BrowserError::IdentityNotApplied { reason });
+        }
+        Ok(chrome)
     }
 
     async fn launch(
@@ -318,8 +314,7 @@ impl Profile {
         mut flags: Vec<String>,
         is_test_run: bool,
     ) -> Result<Running, BrowserError> {
-        let chrome = self.installed()?;
-        let log = self.empty_log().map_err(|error| failed(&error))?;
+        let program = self.installed()?;
         let (mut features_off, mut off) = (vec![COPY_OF_ITSELF], Vec::new());
         if identity == Identity::Chrome {
             off.push("AutomationControlled");
@@ -333,36 +328,49 @@ impl Profile {
         if !off.is_empty() {
             flags.push(format!("--disable-blink-features={}", off.join(",")));
         }
-        let flags = self.flags().into_iter().chain(flags);
+        let flags: Vec<String> = self.flags().into_iter().chain(flags).collect();
+        let start = || {
+            let log = self.empty_log().map_err(LaunchError::NotStarted)?;
+            Chrome::start(program, &flags, log)
+        };
         let launch = async {
-            let Chrome { client, child } = launch(chrome, flags, log).await?;
-            let refuse = SetDownloadBehavior::refuse(None);
-            let refused = client.call(None, &refuse).await;
-            refused.map_err(LaunchError::NoAnswer)?;
-            let version = client.call(None, &GetVersion {}).await;
-            let version = version.map_err(LaunchError::NoAnswer)?;
-            let Version {
-                product,
-                user_agent,
-            } = version;
-            let gate = match is_test_run {
-                true => {
-                    client.run_first(NO_CONNECTION_UNSEEN_BY_FETCH);
-                    Some(Gate::of(&client).await.map_err(LaunchError::NoAnswer)?)
+            let mut chrome = start()?;
+            let limit = Deadline::BROWSER_STANDS_STILL;
+            let first = ready(&mut chrome, is_test_run);
+            let (version, gate) = match self.clock.within(limit, first).await {
+                Ok(ready) => ready?,
+                Err(TimedOut) => {
+                    eprintln!(
+                        "Chrome stood still at its start, so the app ends it and starts 1 more"
+                    );
+                    chrome.child.kill().await.map_err(LaunchError::NotStarted)?;
+                    chrome = start()?;
+                    ready(&mut chrome, is_test_run).await?
                 }
-                false => None,
             };
             Ok(Running {
-                client,
-                version: product.split('/').next_back().unwrap_or_default().into(),
+                client: chrome.client,
+                version: version
+                    .product
+                    .split('/')
+                    .next_back()
+                    .unwrap_or_default()
+                    .into(),
                 gate,
                 identity,
-                user_agent,
-                child: Mutex::new(child),
+                user_agent: version.user_agent,
+                child: Mutex::new(chrome.child),
                 tabs: watch::Sender::new(0),
             })
         };
-        let running = launch.await.map_err(|error| self.why_no_start(&error))?;
+        let began = self.clock.running();
+        let launched = self.clock.within(Deadline::BROWSER_LAUNCH, launch).await;
+        let no_answer = |TimedOut| BrowserError::NoAnswer {
+            waited_ms: self.clock.running() - began,
+        };
+        let running = launched
+            .map_err(no_answer)?
+            .map_err(|error| self.why_no_start(&error))?;
         let version = running.version.clone();
         let refusal = match parts(&version) {
             Some(parts) if parts >= OLDEST => return Ok(running),
@@ -422,6 +430,28 @@ impl Profile {
             Err(error) => format!("Chrome's log cannot be read: {error}"),
         }
     }
+}
+
+/// Asks a Chrome that just started for all that the app needs before its first tab.
+async fn ready(
+    chrome: &mut Chrome,
+    is_test_run: bool,
+) -> Result<(Version, Option<Arc<Gate>>), LaunchError> {
+    chrome.answers().await?;
+    let client = &chrome.client;
+    let refuse = SetDownloadBehavior::refuse(None);
+    let refused = client.call(None, &refuse).await;
+    refused.map_err(LaunchError::NoAnswer)?;
+    let version = client.call(None, &GetVersion {}).await;
+    let version = version.map_err(LaunchError::NoAnswer)?;
+    let gate = match is_test_run {
+        true => {
+            client.run_first(NO_CONNECTION_UNSEEN_BY_FETCH);
+            Some(Gate::of(client).await.map_err(LaunchError::NoAnswer)?)
+        }
+        false => None,
+    };
+    Ok((version, gate))
 }
 
 fn failed(reason: &impl ToString) -> BrowserError {
