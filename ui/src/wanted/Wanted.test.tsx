@@ -531,7 +531,7 @@ test("R5.20: the user picks how often the app looks for jobs, and the screen say
   const picks = await screen.findByRole("radiogroup", { name: "Look for new jobs" });
   expect(within(picks).getAllByRole("radio").map((radio) => radio.parentElement?.textContent)).toEqual(["Every hour", "Every 4 hours", "Every day", "On app open", "Never"]);
   expect(within(picks).getByRole<HTMLInputElement>("radio", { name: "Every day" }).checked).toBe(true);
-  expect(await screen.findByText("Next scan: Dec 28, 9:00 AM. The last scan read 19 sources in 7 minutes 24 seconds. New jobs: 23.")).toBeTruthy();
+  expect(await screen.findByText("Next scan: Dec 28, 9:00 AM. The last scan read 19 sources in 7 minutes 24 seconds. Jobs found: 23.")).toBeTruthy();
 
   core.answers.set("sources.list", { sources: [], job_boards: [], company_systems: 0, missing: [], last_scan: read, scan_every: "off", next_scan_at: null });
   await user.click(within(picks).getByRole("radio", { name: "Never" }));

@@ -99,6 +99,7 @@ fn job(title: &str) -> ScannedJob {
 struct App {
     fake: FakeLlm,
     ctx: Ctx,
+    hands: Seam,
     #[cfg_attr(
         windows,
         expect(dead_code, reason = "only the tests in Chrome move it")
@@ -116,13 +117,13 @@ impl App {
         secrets: Secrets,
         chromes: Vec<PathBuf>,
     ) -> Outcome<Self> {
-        let clock = Arc::new(Clock::seam(NOW, 0).0);
+        let (clock, hands) = Clock::seam(NOW, 0);
         let (of_chrome, chrome) = chrome_clock(NOW);
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
             secrets,
             browser: Arc::new(Host::new(chromes, folder.path(), Arc::new(of_chrome))),
-            ..Ctx::new(folder.path().to_owned(), store, clock)?
+            ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
         };
         ctx.runner.recover().await?;
         Ok(Self {
@@ -130,6 +131,7 @@ impl App {
             dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,
             fake,
             ctx,
+            hands,
             chrome,
             folder,
         })
