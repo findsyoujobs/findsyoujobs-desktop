@@ -112,8 +112,8 @@ impl ResumeState {
     }
 }
 
-/// Where the form of an application stands that is not sent yet. Each name but `filling` and
-/// `stopped` waits for the candidate.
+/// Where the form of an application stands that is not sent yet. Each name but `filling`, `stopped` and
+/// `tested` waits for the candidate.
 #[derive(Clone, Copy, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -138,6 +138,8 @@ pub enum FormState {
     NotSent,
     /// The candidate stopped it.
     Stopped,
+    /// A test run ended before Submit.
+    Tested,
 }
 
 impl FormState {
@@ -172,6 +174,7 @@ impl FormState {
                     Some(ErrorCode::AccountNeeded) => Self::Account,
                     Some(ErrorCode::FileNeeded) => Self::File,
                     Some(ErrorCode::PostingClosed) => Self::Closed,
+                    Some(ErrorCode::StoppedBeforeSubmit) => Self::Tested,
                     _ => Self::NotSent,
                 })
             }

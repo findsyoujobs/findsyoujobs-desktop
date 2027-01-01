@@ -80,6 +80,12 @@ export function moment(language: string, at: number): string {
   return new Intl.DateTimeFormat(language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
 }
 
+/** A moment near now, such as "9:00 AM" today and "Dec 25, 9:00 AM" on another day. */
+export function soon(language: string, at: number): string {
+  const isToday = new Date(at).toDateString() === new Date().toDateString();
+  return isToday ? new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(at) : moment(language, at);
+}
+
 /** What the last scan got from a job board, and when. */
 export function lastRead(t: Translate, language: string, read: LastRead | null): string {
   if (read === null) return t("discover.follow.unread");

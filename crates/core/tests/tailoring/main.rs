@@ -1,6 +1,8 @@
 //! A resume for 1 application, written by the real runner: a real store on the disk, a server that
 //! answers as the model would, and the real Chrome that prints it.
 
+#[path = "../common/chrome_clock.rs"]
+mod chrome_clock;
 #[path = "../common/model.rs"]
 mod model;
 
@@ -10,10 +12,12 @@ mod one;
 mod write;
 
 use std::error::Error;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use chrome_clock::chrome_clock;
+use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
@@ -95,17 +99,29 @@ struct App {
     fake: FakeLlm,
     ctx: Ctx,
     seam: Seam,
+    #[cfg_attr(
+        windows,
+        expect(dead_code, reason = "only the tests in Chrome move it")
+    )]
+    chrome: Arc<Seam>,
     dispatcher: Dispatcher,
     queue: JoinHandle<()>,
     folder: TempDir,
 }
 
 impl App {
-    async fn on(folder: TempDir, fake: FakeLlm, secrets: Secrets) -> Outcome<Self> {
+    async fn on(
+        folder: TempDir,
+        fake: FakeLlm,
+        secrets: Secrets,
+        chromes: Vec<PathBuf>,
+    ) -> Outcome<Self> {
         let (clock, seam) = Clock::seam(NOW, 0);
+        let (of_chrome, chrome) = chrome_clock(NOW);
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx {
             secrets,
+            browser: Arc::new(Host::new(chromes, folder.path(), Arc::new(of_chrome))),
             downloads: Some(folder.path().join("Downloads")),
             ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
         };
@@ -116,30 +132,35 @@ impl App {
             fake,
             ctx,
             seam,
+            chrome,
             folder,
         })
     }
 
     async fn empty() -> Outcome<Self> {
         let fake = FakeLlm::start().await?;
-        Self::on(TempDir::new()?, fake, Secrets::in_memory()?).await
+        Self::on(TempDir::new()?, fake, Secrets::in_memory()?, installed_at()).await
+    }
+
+    async fn with(resume: &str) -> Outcome<Self> {
+        Self::empty().await?.ready_with(resume).await
     }
 
     /// With this resume and a model that names no job titles, so each call is about a tailored resume.
-    async fn with(resume: &str) -> Outcome<Self> {
-        let app = Self::empty().await?;
-        connect_to(&app.fake, &app.ctx).await?;
-        app.call("llm.routes.set", json!({ "kind": "extract" }))
+    async fn ready_with(self, resume: &str) -> Outcome<Self> {
+        connect_to(&self.fake, &self.ctx).await?;
+        self.call("llm.routes.set", json!({ "kind": "extract" }))
             .await?;
-        app.save(resume).await?;
-        Ok(app)
+        self.save(resume).await?;
+        Ok(self)
     }
 
     /// Stops the app with its work half done, then starts it again on the same data folder.
     async fn restarted(self) -> Outcome<Self> {
         self.queue.abort();
         self.ctx.store.close()?;
-        Self::on(self.folder, self.fake, self.ctx.secrets.clone()).await
+        let secrets = self.ctx.secrets.clone();
+        Self::on(self.folder, self.fake, secrets, installed_at()).await
     }
 
     async fn call(&self, action: &str, input: Value) -> Result<Value, CoreError> {

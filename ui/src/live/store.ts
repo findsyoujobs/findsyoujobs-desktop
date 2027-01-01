@@ -1,9 +1,9 @@
-import { call, type Frame, frames, type Input, on } from "../api/client";
+import { CoreError, call, type Frame, frames, type Input, on } from "../api/client";
 import type { Hand, LivePage } from "../api/types";
 
 type Shown = Input<"browser.show">;
-/** The pages that runs work on. `drawn` is the page whose picture is on the canvas. */
-export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; failed?: { error: unknown; retry: () => void } | undefined };
+/** The pages that runs work on. `drawn` is the page whose picture is on the canvas, and `withheld` the page of a test run that the candidate asked for. */
+export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; withheld?: number; failed?: { error: unknown; retry: () => void } | undefined };
 export type LiveStore = {
   read: () => LiveState;
   subscribe: (changed: () => void) => () => void;
@@ -76,7 +76,10 @@ export function startLive(): LiveStore {
   }
 
   function drive(page: number, is_taken: boolean): void {
-    inTurn(() => call(is_taken ? "browser.take_control" : "browser.hand_back", { page }).then(load, fail));
+    inTurn(() => call(is_taken ? "browser.take_control" : "browser.hand_back", { page }).then(load, (error: unknown) => {
+      if (error instanceof CoreError && error.code === "stopped_before_submit") show({ withheld: page });
+      else fail(error);
+    }));
   }
 
   async function push(): Promise<void> {

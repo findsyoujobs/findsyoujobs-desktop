@@ -35,4 +35,7 @@ pub enum Event {
     /// site. `referrals.list` has it all.
     #[serde(rename = "people.changed")]
     PeopleChanged,
+    /// The user or an agent changed a setting, and `settings.get` has a new answer.
+    #[serde(rename = "settings.changed")]
+    SettingsChanged,
 }
