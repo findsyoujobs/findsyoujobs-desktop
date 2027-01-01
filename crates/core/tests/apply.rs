@@ -11,7 +11,6 @@ mod processes;
 
 use std::error::Error;
 use std::fs;
-use std::future::pending;
 use std::path::Path;
 use std::pin::pin;
 use std::process::Command;
@@ -46,6 +45,8 @@ const RESTS: Duration = Duration::from_secs(2);
 const RETRIES: Duration = Duration::from_secs(5);
 /// How long the server of a recording takes for a slow answer. An idle app has 1 pause to press too early.
 const A_WHILE: Deadline = Deadline::lasting(Duration::from_secs(7));
+/// A limit that no wait of the app has.
+const ENDLESS: Duration = Duration::MAX;
 const PAGE: [(&str, &str); 1] = [("Content-Type", "text/html; charset=utf-8")];
 const RESUME: &str = "\
 # Asha Verma
@@ -864,7 +865,8 @@ async fn is_signed_today(app: &App, id: &Value) -> Outcome {
     let before = today()?;
     let form = answered_at_cassia(app, id).await?;
     let filled = form["answers"].as_array().cloned().unwrap_or_default();
-    let line = that_asks(&filled, TO_SIGN)?;
+    let line =
+        that_asks(&filled, TO_SIGN).map_err(|error| format!("{error}: {:#}", form["runs"]))?;
     let signed = line["answer"].as_str().unwrap_or_default();
     let day = signed.strip_prefix("Asha Verma, ").unwrap_or_default();
     assert!(day == before || day == today()?, "{line:#}");
@@ -1069,11 +1071,11 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
             let mut waits_for =
                 async |limit| drop(waits.wait_for(|all| all.contains(&limit)).await);
             match path.as_str() {
-                "/slow" | "/failed" => drop(clock.within(A_WHILE, pending::<()>()).await),
+                "/slow" | "/failed" => drop(clock.within(A_WHILE, waits_for(ENDLESS)).await),
                 "/pause" => waits_for(RESTS).await,
                 "/long-pause" => waits_for(RETRIES).await,
                 "/overlap" => drop(came.await),
-                _ => pending().await,
+                _ => waits_for(ENDLESS).await,
             }
             drop(reached.await);
             let_go.send(())
