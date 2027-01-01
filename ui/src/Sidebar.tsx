@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import type { ApplicationCard, LivePage } from "./api/types";
-import { line as lineOf, rowLine, type Standing, standing } from "./applications/needs";
+import { line as lineOf, needsUser, rowLine, type Standing, standing } from "./applications/needs";
 import { type ApplicationsStore, inProgress } from "./applications/tracker";
 import { Avatar } from "./Avatar";
 import { Casey } from "./Casey";
@@ -134,6 +134,8 @@ function Rows({ shell, wide, applications, live, track }: Pick<Props, "shell" | 
 export function Sidebar({ shell, wide, open, jobs, applications, live, waiting, spent, go, track }: Props) {
   const { t, settings } = shell;
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
+  const cards = list.phase === "listed" ? list.cards : [];
+  const needs = needsUser(cards);
 
   function item(screen: Screen, icon: IconName, place: keyof typeof looks, holds = 0, line?: string) {
     const { row, icon: size } = looks[place];
@@ -150,7 +152,10 @@ export function Sidebar({ shell, wide, open, jobs, applications, live, waiting, 
           screen === open ? "bg-navSel font-bold text-accText shadow-navSh" : "font-semibold text-ink2"
         } ${wide ? "justify-start" : "justify-center"}`}
       >
-        <Icon name={icon} size={size} />
+        <span className="relative">
+          <Icon name={icon} size={size} />
+          {!wide && place === "top" && line !== undefined && <span className="absolute -end-1.5 -top-1.5 size-2 rounded-full bg-active" />}
+        </span>
         {wide && <span className="shrink-0">{words}</span>}
         {wide && line !== undefined && <span className="ms-auto min-w-0 text-end text-11.5 leading-1.3 font-medium text-ink3">{line}</span>}
         {wide && holds > 0 && <span className="ms-auto text-12 font-medium text-ink3">{count(settings.language, holds)}</span>}
@@ -166,7 +171,7 @@ export function Sidebar({ shell, wide, open, jobs, applications, live, waiting, 
       </div>
       <div className="mt-3 flex flex-col gap-0.5">
         {item("discover", "search", "top", jobs)}
-        {item("applications", "briefcase", "top", inProgress(list.phase === "listed" ? list.cards : []))}
+        {item("applications", "briefcase", "top", inProgress(cards), wide || needs === 0 ? undefined : t("applications.needs.count", { number: count(settings.language, needs) }))}
         {item("referrals", "people", "top", waiting)}
         {item("resume", "doc", "top")}
       </div>

@@ -189,6 +189,15 @@ test("in Arabic a company with a Latin name stands beside its avatar, like the l
   expect(Math.abs((name ?? 0) - (line ?? 99))).toBeLessThan(2);
 });
 
+test("in a narrow window the icon of Applications has a dot and names the count while something needs the candidate", async () => {
+  const { core, sidebar } = await launch({ width: 1024 });
+  const icon = await sidebar.findByRole("button", { name: "Applications: Needs you: 1" });
+  expect(icon.querySelector(".bg-active")).toBeTruthy();
+  core.answers.set("applications.list", { applications: [fills.card, sent.card] });
+  await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "succeeded", progress: null, progress_note: null, error_code: null });
+  await waitFor(() => expect(sidebar.getByRole("button", { name: "Applications" }).querySelector(".bg-active")).toBeNull());
+});
+
 test("a narrow window shows the avatars of Needs you and Working alone, each with its whole name", async () => {
   const { sidebar } = await launch({ width: 1024 });
   expect(sidebar.getByRole("button", { name: "Lumon Labs: Stopped at a CAPTCHA. Finish it yourself" }).textContent).toBe("L");
