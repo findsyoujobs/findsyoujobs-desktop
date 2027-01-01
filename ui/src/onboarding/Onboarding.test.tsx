@@ -872,7 +872,7 @@ test("when the kept resume does not open, the step offers no upload over it, and
   expect(button("Continue").disabled).toBe(false);
 });
 
-test("the button of the step "What you want" stands below the titles and the filters", async () => {
+test("the button of the step for the job search stands below the titles and the filters", async () => {
   await launch(fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } }));
   await screen.findByText("Job types");
   expect(foot("Continue").previousElementSibling?.contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(true);
