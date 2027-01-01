@@ -306,6 +306,7 @@ const reasons: Readonly<Record<NotAsked, string>> = {
   already_invited: "You had invited them yourself.",
   asks_for_email: "LinkedIn asks for their email address, so nothing went out.",
   no_invite: "LinkedIn offers no invite to them, so nothing went out.",
+  person_gone: "Their page is gone from LinkedIn, so nothing went out.",
   already_connected: "You are connected already, so no invite went out.",
   not_connected: "LinkedIn takes no message to them, so nothing went out.",
   another_name: "Their LinkedIn profile has another name now, so nothing went out.",

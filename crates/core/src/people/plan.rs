@@ -4,8 +4,8 @@ use findsyoujobs_people::{Budget, Meter};
 use findsyoujobs_store::applications::Stage;
 use findsyoujobs_store::ops::{self, State};
 use findsyoujobs_store::people::{
-    self as store, Account, AccountState, Answer, Ask, AskKind, AskState, Company, Employer, Pause,
-    Person, Referral, Reply, Spend, Try,
+    self as store, Account, AccountState, Answer, Ask, AskKind, AskState, Company, Employer,
+    NotAsked, Pause, Person, Referral, Reply, Spend, Try,
 };
 use findsyoujobs_store::{Connection, StoreError};
 use serde::{Deserialize, Serialize};
@@ -22,8 +22,6 @@ pub(super) const LOOK_AGAIN_MS: i64 = 10 * MINUTE_MS;
 const STALE_MS: i64 = 60 * DAY_MS;
 const PICKS_WITHIN_MS: i64 = HOUR_MS;
 const USUAL_GAP_MS: i64 = 5 * MINUTE_MS;
-
-pub(super) const ALREADY_CONNECTED: &str = "already_connected";
 
 pub(super) struct Desk {
     pub account: Account,
@@ -160,7 +158,7 @@ impl Desk {
         is_free
             && !is_invited
             && asks.all(|ask| {
-                ask.state == AskState::NotSent && ask.why.as_deref() == Some(ALREADY_CONNECTED)
+                ask.state == AskState::NotSent && ask.why == Some(NotAsked::AlreadyConnected)
             })
     }
 

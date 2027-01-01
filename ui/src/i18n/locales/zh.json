@@ -1632,6 +1632,7 @@
       "already_invited": "你自己已经邀请过这个人。",
       "asks_for_email": "{{site}} 要求填写对方的邮箱地址，所以什么也没发出。",
       "no_invite": "{{site}} 不提供邀请这个人的选项，所以什么也没发出。",
+      "person_gone": "对方的页面已不在 {{site}} 上，所以什么也没发出。",
       "already_connected": "你们已经是人脉，所以没有发邀请。",
       "not_connected": "{{site}} 不接受发给这个人的消息，所以什么也没发出。",
       "another_name": "对方的 {{site}} 主页现在是另一个名字，所以什么也没发出。",

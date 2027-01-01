@@ -1632,6 +1632,7 @@
       "already_invited": "You had invited them yourself.",
       "asks_for_email": "{{site}} asks for their email address, so nothing went out.",
       "no_invite": "{{site}} offers no invite to them, so nothing went out.",
+      "person_gone": "Their page is gone from {{site}}, so nothing went out.",
       "already_connected": "You are connected already, so no invite went out.",
       "not_connected": "{{site}} takes no message to them, so nothing went out.",
       "another_name": "Their {{site}} profile has another name now, so nothing went out.",
