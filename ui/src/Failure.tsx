@@ -1,6 +1,7 @@
 import { CoreError } from "./api/client";
 import type { ErrorCode } from "./api/types";
 import type { Translate } from "./i18n/i18n";
+import { Hint } from "./Hint";
 import { Icon } from "./icons";
 
 type Props = { t: Translate; title: string; holds?: string; error: unknown; line?: string | undefined; again?: string; retry?: () => void; cost?: string | undefined; isWarning?: boolean };
@@ -20,11 +21,14 @@ export function Failure({ t, title, holds, error, line, again, retry, cost, isWa
       </h2>
       <p className="mt-1.5 text-13.5 leading-1.55">{holds === undefined ? sentence : `${holds} ${sentence}`}</p>
       {retry && (
-        <button type="button" onClick={retry} className="mt-2.5 min-h-[34px] rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white">
-          {again}
-        </button>
+        <Hint words={cost ?? ""}>
+          {(hint) => (
+            <button type="button" aria-describedby={hint} onClick={retry} className="mt-2.5 min-h-[34px] rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white">
+              {again}
+            </button>
+          )}
+        </Hint>
       )}
-      {retry && cost && <p className="mt-2 text-12.5 leading-1.45 text-ink2">{cost}</p>}
       {code && (
         <p className="mt-2.5 font-mono text-11.5 wrap-anywhere text-ink2">
           {oursToFix.has(code) && (

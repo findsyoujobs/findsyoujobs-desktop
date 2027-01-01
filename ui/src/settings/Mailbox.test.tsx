@@ -380,7 +380,7 @@ test("the mailbox asks again who pays each time it opens, because a plan can be 
   const core = connected();
   await pays(core, { connects: { provider: "claude" } });
   const { user } = await launch(core);
-  await screen.findByText(/Each call uses your plan\./);
+  await screen.findByText(/On your plan\./);
   await press(user, "General");
   core.models.usedUp.add("claude");
   await press(user, "Mailbox");
