@@ -11,14 +11,14 @@ use model::{connect_to, streamed, streamed_after};
 
 const FROM: &str = "Tideline Systems <no-reply@us.greenhouse-mail.io>";
 const SUBJECT: &str = "News from Tideline Systems";
-const READS: &str = "SELECT count(*) FROM operations WHERE kind = 'mail'";
+pub(super) const READS: &str = "SELECT count(*) FROM operations WHERE kind = 'mail'";
 const CHECKS: &str =
     "SELECT count(*) FROM operations WHERE kind = 'mail_check' AND state = 'succeeded'";
 const FAILED: &str = "SELECT count(*) FROM operations WHERE kind = 'mail' AND state = 'failed'";
-const IS_RECEIPT: &str = r#"{"kind": "confirmation"}"#;
+pub(super) const IS_RECEIPT: &str = r#"{"kind": "confirmation"}"#;
 
 /// A receipt whose words no rule of the app knows.
-fn receipt() -> Vec<u8> {
+pub(super) fn receipt() -> Vec<u8> {
     let text = "Your papers reached our desk. A person looks at them this week.";
     written("receipt", FROM, SUBJECT, text)
 }
@@ -34,14 +34,14 @@ async fn app() -> Outcome<(App, FakeLlm, String)> {
 }
 
 impl App {
-    async fn lets_a_model_read(&self, may: bool) -> Outcome {
+    pub(super) async fn lets_a_model_read(&self, may: bool) -> Outcome {
         let input = json!({ "uses_model": may });
         self.call("mail.settings.set", input).await?;
         Ok(())
     }
 
     /// Picks 1 folder, or all mail with `null`.
-    async fn picks(&self, folder: Value) -> Outcome {
+    pub(super) async fn picks(&self, folder: Value) -> Outcome {
         let input = json!({ "reads": { "folder": folder } });
         self.call("mail.settings.set", input).await?;
         Ok(())
@@ -55,7 +55,7 @@ impl App {
     }
 
     /// Lets 10 minutes pass, and waits until the check that the app then makes and its reads have ended.
-    async fn checks_by_itself(&self) -> Outcome {
+    pub(super) async fn checks_by_itself(&self) -> Outcome {
         let checks = self.count(CHECKS).await?;
         let goes_on = tokio::spawn(watch(self.ctx.clone()));
         self.seam.run(Duration::from_mins(10));
@@ -78,8 +78,19 @@ impl App {
         Ok(())
     }
 
+    /// Runs a read of the newest mail, as 1 that waited since before a change does.
+    async fn reads_the_newest(&self) -> Outcome {
+        let input = json!({ "id": self.signals().await?[0]["id"] });
+        let (subject, runner) = (Subject::default(), &self.ctx.runner);
+        runner
+            .submit("mail", RequestedBy::App, subject, input)
+            .await?;
+        self.settled().await?;
+        Ok(())
+    }
+
     /// Why the app stopped its tries to sort the newest mail.
-    async fn gave_up_by(&self, id: &str) -> Outcome<Value> {
+    pub(super) async fn gave_up_by(&self, id: &str) -> Outcome<Value> {
         let kept = self.signals().await?[0]["gave_up_by"].clone();
         let application = self.application(id).await?;
         assert_eq!(application["mails"][0]["gave_up_by"], kept);
@@ -324,22 +335,25 @@ async fn r10_5_a_mail_that_the_candidate_put_in_another_folder_or_the_server_num
 }
 
 #[tokio::test]
-async fn r10_13_a_mail_that_the_candidate_deleted_is_looked_for_3_times() -> Outcome {
+async fn r10_13_a_mail_that_the_candidate_deleted_is_read_once_it_is_back() -> Outcome {
     let (app, fake, id) = app().await?;
     app.mail.add_folder("Trash", "\\Trash");
     app.receives(2, &receipt())?;
     app.cancels_a_read(&fake).await?;
     app.mail.move_mails("INBOX", "Trash")?;
-    for _ in 0..5 {
+    for _ in 0..3 {
         app.checks_by_itself().await?;
     }
-    assert_eq!(app.count(READS).await?, 1 + 3);
+    assert_eq!(app.count(READS).await?, 1 + 1);
+    app.check().await?;
+    app.checks_by_itself().await?;
+    assert_eq!(app.count(READS).await?, 1 + 2, "a press looks 1 time");
     assert_eq!(app.gave_up_by(&id).await?, "mail_gone");
     assert_eq!(fake.requests().len(), 1);
 
     app.mail.move_mails("Trash", "INBOX")?;
     fake.script(streamed(IS_RECEIPT));
-    app.check().await?;
+    app.checks_by_itself().await?;
     assert_eq!(app.stage(&id).await?, "applied");
     Ok(())
 }
@@ -369,14 +383,20 @@ async fn r10_13_check_now_gives_a_mail_that_the_app_gave_up_on_1_more_try() -> O
     Ok(())
 }
 
-#[tokio::test]
-async fn r10_13_a_press_of_check_now_while_no_model_may_read_mail_keeps_the_reason() -> Outcome {
+/// The app with 1 mail that 3 answers of a model did not sort.
+async fn gave_up() -> Outcome<(App, FakeLlm, String)> {
     let (app, fake, id) = app().await?;
     app.receives(2, &receipt())?;
+    fake.otherwise(|_| streamed("no idea"));
     for _ in 0..3 {
-        fake.script(streamed("no idea"));
         app.check().await?;
     }
+    Ok((app, fake, id))
+}
+
+#[tokio::test]
+async fn r10_13_a_press_of_check_now_while_no_model_may_read_mail_keeps_the_reason() -> Outcome {
+    let (app, _fake, id) = gave_up().await?;
     app.lets_a_model_read(false).await?;
     app.check().await?;
     assert_eq!(app.gave_up_by(&id).await?, "mail_unparseable");
@@ -496,13 +516,7 @@ async fn r10_4b_a_read_that_waits_from_before_the_new_folder_fetches_no_mail() -
     let (app, fake, _) = beside_a_folder().await?;
     app.picks(json!("Work")).await?;
     app.lets_a_model_read(true).await?;
-    let mail = app.signals().await?[0]["id"].clone();
-    let runner = &app.ctx.runner;
-    let (subject, input) = (Subject::default(), json!({ "id": mail }));
-    runner
-        .submit("mail", RequestedBy::App, subject, input)
-        .await?;
-    app.settled().await?;
+    app.reads_the_newest().await?;
     assert_eq!(app.count(READS).await?, 1);
     assert_eq!(app.opened(), [""; 0]);
     assert_eq!(fake.requests().len(), 0);

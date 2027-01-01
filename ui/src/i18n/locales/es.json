@@ -438,7 +438,7 @@
       "open_link": "Abrir el enlace",
       "link_unopened": "El enlace no se abrió",
       "many": "Este correo encaja con más de 1 candidatura, así que no movió ninguna.",
-      "gave_up": "Tras 3 intentos, la app paró. Si sabes qué dice este correo, mueve tú la candidatura.",
+      "gave_up": "La app ya no lo intenta. Si sabes qué dice este correo, mueve tú la candidatura.",
       "by_model": "Clasificado por tu modelo de IA",
       "caused": "Correo de {{sender}}, {{date}}: {{subject}}"
     },

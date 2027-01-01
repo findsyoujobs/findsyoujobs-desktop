@@ -40,14 +40,14 @@ fn assert_shows(page: &str, words: &[&str]) {
 }
 
 /// 1 run of the app, beside a Google that knows it. `opened` gets each page that the app opens.
-struct AtGoogle {
-    app: App,
-    google: FakeGoogle,
+pub(super) struct AtGoogle {
+    pub(super) app: App,
+    pub(super) google: FakeGoogle,
     opened: tokio::sync::Mutex<UnboundedReceiver<Url>>,
 }
 
 impl AtGoogle {
-    async fn new() -> Outcome<Self> {
+    pub(super) async fn new() -> Outcome<Self> {
         let (_, opening) = channel();
         Self::start(opening, |registered| registered).await
     }
@@ -108,7 +108,7 @@ impl AtGoogle {
 
     /// Signs in as a candidate who says yes, and returns the state of mail and what their browser
     /// showed.
-    async fn signs_in(&self) -> Outcome<(Value, String)> {
+    pub(super) async fn signs_in(&self) -> Outcome<(Value, String)> {
         let yes = async {
             let page = self.page().await?;
             visit(&self.google.says_yes(&page)?).await

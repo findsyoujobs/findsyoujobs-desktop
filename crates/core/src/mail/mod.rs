@@ -233,7 +233,7 @@ pub struct MailSignal {
     pub received_at: i64,
     pub kind: Kind,
     pub sorted_by: SortedBy,
-    /// Why the app stopped after 3 tries of a model to sort it, or null.
+    /// Why the app stopped its tries to sort it, or null.
     pub gave_up_by: Option<ErrorCode>,
     /// A code that finishes an application, until it is used or 7 days old.
     pub code: Option<String>,

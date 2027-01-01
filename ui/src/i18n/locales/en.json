@@ -436,7 +436,7 @@
       "open_link": "Open the link",
       "link_unopened": "The link did not open",
       "many": "This mail fits more than 1 application, so it moved none of them.",
-      "gave_up": "After 3 tries the app stopped. If you know what this mail says, move the application yourself.",
+      "gave_up": "The app stopped trying. If you know what this mail says, move the application yourself.",
       "by_model": "Sorted by your AI model",
       "caused": "Mail from {{sender}}, {{date}}: {{subject}}"
     },

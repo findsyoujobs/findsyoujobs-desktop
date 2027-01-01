@@ -155,7 +155,7 @@ test("R10.13: a kept mail that no try could sort says why, and what the user can
   await launch(connected({}, [mail({ kind: "unknown", gave_up_by: "mail_unparseable" })]));
   const why = "The AI model's answer about this mail was not in the form the app can read.";
   const kept = within(await screen.findByRole("list", { name: "Mail the app kept" }));
-  expect(kept.getByText(`${why} After 3 tries the app stopped. If you know what this mail says, move the application yourself.`)).toBeTruthy();
+  expect(kept.getByText(`${why} The app stopped trying. If you know what this mail says, move the application yourself.`)).toBeTruthy();
 });
 
 test("R10.15: a mailbox that refuses the password says so and offers Reconnect, and no check runs until then", async () => {

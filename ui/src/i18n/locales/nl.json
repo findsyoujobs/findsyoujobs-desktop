@@ -436,7 +436,7 @@
       "open_link": "Link openen",
       "link_unopened": "De link ging niet open",
       "many": "Deze mail past bij meer dan 1 sollicitatie en heeft er daarom geen verplaatst.",
-      "gave_up": "Na 3 pogingen is de app gestopt. Weet je wat er in deze mail staat, verplaats de sollicitatie dan zelf.",
+      "gave_up": "De app probeert het niet meer. Weet je wat er in deze mail staat, verplaats de sollicitatie dan zelf.",
       "by_model": "Ingedeeld door je AI-model",
       "caused": "Mail van {{sender}}, {{date}}: {{subject}}"
     },

@@ -2059,7 +2059,7 @@ export interface MailSignal {
    */
   due_on: string | null;
   /**
-   * Why the app stopped after 3 tries of a model to sort it, or null.
+   * Why the app stopped its tries to sort it, or null.
    */
   gave_up_by: ErrorCode | null;
   id: string;

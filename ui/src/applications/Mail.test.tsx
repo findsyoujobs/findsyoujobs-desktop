@@ -107,7 +107,7 @@ test("a mail that no try could sort says why, and what the user can do", async (
   const { user, card } = await launch(answered({}, mail({ beside, kind: "unknown", gave_up_by: "mail_unparseable" })));
   await user.click(card);
   const why = "The AI model's answer about this mail was not in the form the app can read.";
-  expect(await screen.findByText(`${why} After 3 tries the app stopped. If you know what this mail says, move the application yourself.`)).toBeTruthy();
+  expect(await screen.findByText(`${why} The app stopped trying. If you know what this mail says, move the application yourself.`)).toBeTruthy();
 });
 
 test("an application with no mail shows no mail part, and marks nothing as seen", async () => {

@@ -84,10 +84,12 @@ pub(crate) async fn run(run: OpCtx, input: Unsorted) -> Result<NoOutput, CoreErr
     }
     let sorted = match mail {
         Ok(Some(mail)) => ask_model(&run, &row, &mail).await,
-        Ok(None) => Err(CoreError::new(
-            ErrorCode::MailGone,
-            "the mailbox no longer has it",
-        )),
+        Ok(None) => {
+            let keep = move |db: &Connection| rows::is_outside(db, &input.id);
+            write(ctx, &account, keep).await?;
+            let detail = "its folder no longer holds it";
+            return Err(CoreError::new(ErrorCode::MailGone, detail));
+        }
         Err(error) => Err(error),
     };
     let now = ctx.clock.now();

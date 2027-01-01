@@ -242,7 +242,7 @@ impl Mailbox {
             .collect()
     }
 
-    /// 1 whole mail, or `None` when it is gone.
+    /// 1 whole mail, or `None` when this folder does not hold it now.
     pub async fn mail(&mut self, folder: &str, id: &str) -> Result<Option<Mail>, Failure> {
         let validity = self.examine(folder).await?;
         let Some((_, uid)) = numbers(id).filter(|(known, _)| *known == validity) else {

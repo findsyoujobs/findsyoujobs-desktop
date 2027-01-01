@@ -436,7 +436,7 @@
       "open_link": "Link öffnen",
       "link_unopened": "Der Link ließ sich nicht öffnen",
       "many": "Diese Mail passt zu mehr als 1 Bewerbung und hat deshalb keine verschoben.",
-      "gave_up": "Nach 3 Versuchen hat die App aufgehört. Wenn du weißt, was in dieser Mail steht, verschiebe die Bewerbung selbst.",
+      "gave_up": "Die App versucht es nicht mehr. Wenn du weißt, was in dieser Mail steht, verschiebe die Bewerbung selbst.",
       "by_model": "Von deinem KI-Modell eingeordnet",
       "caused": "Mail von {{sender}}, {{date}}: {{subject}}"
     },

@@ -438,7 +438,7 @@
       "open_link": "Ouvrir le lien",
       "link_unopened": "Le lien ne s'est pas ouvert",
       "many": "Ce mail correspond à plus d'une candidature, il n'en a donc déplacé aucune.",
-      "gave_up": "Après 3 essais, l'app s'est arrêtée. Si vous savez ce que dit ce mail, déplacez vous-même la candidature.",
+      "gave_up": "L'app n'essaie plus. Si vous savez ce que dit ce mail, déplacez vous-même la candidature.",
       "by_model": "Trié par votre modèle d'IA",
       "caused": "Mail de {{sender}}, {{date}} : {{subject}}"
     },

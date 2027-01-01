@@ -440,7 +440,7 @@
       "open_link": "Otwórz link",
       "link_unopened": "Link się nie otworzył",
       "many": "Ta wiadomość pasuje do więcej niż 1 zgłoszenia, więc nie przeniosła żadnego.",
-      "gave_up": "Po 3 próbach aplikacja przestała. Jeśli wiesz, co jest w tej wiadomości, przenieś zgłoszenie samodzielnie.",
+      "gave_up": "Aplikacja już nie próbuje. Jeśli wiesz, co jest w tej wiadomości, przenieś zgłoszenie samodzielnie.",
       "by_model": "Rozpoznana przez Twój model AI",
       "caused": "Wiadomość od {{sender}}, {{date}}: {{subject}}"
     },

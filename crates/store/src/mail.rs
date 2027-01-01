@@ -83,6 +83,10 @@ const RESORT: &str = "UPDATE mails SET kind = ?2, due_on = ?3, sorted_by = 'mode
     WHERE id = ?1 AND kind = 'unknown'";
 const SORT_FAILED: &str =
     "UPDATE mails SET sort_error = ?2, sort_attempts = sort_attempts + 1 WHERE id = ?1";
+const IS_OUTSIDE: &str =
+    "UPDATE mails SET sort_error = 'mail_gone', sort_attempts = 3 WHERE id = ?1";
+const IS_BACK: &str = "UPDATE mails SET sort_error = NULL, sort_attempts = 0
+    WHERE folder = ?1 AND server_id = ?2 AND sort_error = 'mail_gone'";
 const TRY_AGAIN: &str = concat!(
     "UPDATE mails AS m SET sort_attempts = 2 WHERE ",
     is_unsorted!(),
@@ -166,6 +170,8 @@ pub(crate) const STATEMENTS: &[&str] = &[
     TIES,
     RESORT,
     SORT_FAILED,
+    IS_OUTSIDE,
+    IS_BACK,
     TRY_AGAIN,
     UNSORTED,
     PLACE,
@@ -518,7 +524,8 @@ pub struct New {
 }
 
 /// Keeps a mail and moves its application: both or nothing.
-/// Returns whether the mail is new to the app. Of a mail that it has, the app keeps the new place.
+/// Returns whether the mail is new to the app. Of a mail that it has, the app keeps the new place, and a
+/// model may read it again if its folder did not hold it for a while.
 pub fn take(db: &Connection, new: &New, now: i64) -> Result<bool, StoreError> {
     let known_by = (
         &new.folder,
@@ -530,6 +537,7 @@ pub fn take(db: &Connection, new: &New, now: i64) -> Result<bool, StoreError> {
     );
     if db.query_row(HAS, known_by, |row| row.get(0))? {
         db.execute(PLACE, known_by)?;
+        db.execute(IS_BACK, (&new.folder, &new.server_id))?;
         return Ok(false);
     }
     let id = &new.id;
@@ -601,7 +609,13 @@ pub fn sort_failed(db: &Connection, id: &str, error_code: &str) -> Result<(), St
     Ok(())
 }
 
-/// Gives each mail of `reads` that 3 tries could not sort 1 more try.
+/// Keeps that its folder no longer holds a mail. No model reads it until a check finds it again.
+pub fn is_outside(db: &Connection, id: &str) -> Result<(), StoreError> {
+    db.execute(IS_OUTSIDE, [id])?;
+    Ok(())
+}
+
+/// Gives each mail of `reads` whose tries ended 1 more.
 pub fn try_again(db: &Connection, reads: &Reads) -> Result<(), StoreError> {
     db.execute(TRY_AGAIN, [reads.folder()])?;
     Ok(())
@@ -705,7 +719,7 @@ pub struct Mail {
     pub received_at: i64,
     pub kind: Kind,
     pub sorted_by: SortedBy,
-    /// Why the last of 3 tries of a model failed.
+    /// Why no model reads it again.
     pub gave_up_by: Option<String>,
     pub code: Option<String>,
     pub link: Option<String>,
