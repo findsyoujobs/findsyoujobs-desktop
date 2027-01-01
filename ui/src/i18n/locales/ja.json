@@ -8,7 +8,8 @@
     "usage": "利用状況",
     "spent": "7日間で{{spend}}",
     "working": "作業中",
-    "referrals": "紹介"
+    "referrals": "紹介",
+    "activity": "アクティビティ"
   },
   "onboarding": {
     "title": "仕事探しの準備をしましょう。",
@@ -396,7 +397,7 @@
     "by": {
       "user": "自分",
       "agent": "Casey",
-      "app": "アプリ",
+      "app": "自動操縦",
       "mail": "あなたのメール"
     },
     "form": {
@@ -1842,5 +1843,44 @@
       "start": "応募が始まりませんでした",
       "link": "ページを開けませんでした"
     }
+  },
+  "activity": {
+    "action": {
+      "submit": "応募の送信",
+      "invite_with_note": "メモ付きの招待",
+      "invite": "メモなしの招待",
+      "message": "メッセージ"
+    },
+    "settled": {
+      "sent": "送信済み",
+      "not_confirmed": "未確認",
+      "not_sent": "未送信"
+    },
+    "head": {
+      "action": "操作",
+      "who": "開始した人",
+      "when": "日時",
+      "settled": "結果",
+      "proof": "確認できた根拠"
+    },
+    "proof": {
+      "you_sent": "届いたとあなたが答えました。",
+      "you_not_sent": "届いていないとあなたが答えました。",
+      "none": "受付確認はまだありません。",
+      "mail": "受付メール:「{{words}}」",
+      "page": "ページの表示:「{{words}}」",
+      "site": "{{site}}で確認: {{when}}"
+    },
+    "never_twice": "アプリが同じものを2回送ることはありません。",
+    "opens_application": "応募を開きます",
+    "opens_referrals": "紹介を開きます",
+    "sends": "送った内容",
+    "unread": "送った内容を読み取れませんでした",
+    "empty": "まだ何も送信していません",
+    "open_applications": "応募を開く",
+    "no_match": "この条件に合うものはありません。",
+    "range": "{{total}}件中{{from}}〜{{to}}件",
+    "older": "前の記録",
+    "newer": "新しい記録"
   }
 }

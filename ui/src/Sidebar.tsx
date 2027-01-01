@@ -8,7 +8,7 @@ import { Icon, type IconName } from "./icons";
 import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
 
-export type Screen = "discover" | "applications" | "referrals" | "resume" | "usage" | "settings";
+export type Screen = "discover" | "applications" | "referrals" | "resume" | "activity" | "usage" | "settings";
 type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; cards: readonly ApplicationCard[]; waiting: number; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
 
 const looks = {
@@ -67,6 +67,7 @@ export function Sidebar({ shell, wide, open, jobs, cards, waiting, spent, go, tr
         {item("applications", "briefcase", "top", inProgress(cards), needsLine)}
         {item("referrals", "people", "top", waiting)}
         {item("resume", "doc", "top")}
+        {item("activity", "activity", "top")}
       </div>
       {wide && work.length > 0 && (
         <details open className="scroll-pane mt-auto -me-2.5 min-h-0 pt-3">

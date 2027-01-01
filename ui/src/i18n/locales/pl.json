@@ -8,7 +8,8 @@
     "usage": "Zużycie",
     "spent": "{{spend}} w 7 dni",
     "working": "W toku",
-    "referrals": "Polecenia"
+    "referrals": "Polecenia",
+    "activity": "Aktywność"
   },
   "onboarding": {
     "title": "Przygotuj swoje szukanie pracy.",
@@ -400,7 +401,7 @@
     "by": {
       "user": "Ty",
       "agent": "Casey",
-      "app": "Program",
+      "app": "Autopilot",
       "mail": "Twoja poczta"
     },
     "form": {
@@ -1878,5 +1879,44 @@
       "start": "Zgłoszenie się nie zaczęło",
       "link": "Strona się nie otworzyła"
     }
+  },
+  "activity": {
+    "action": {
+      "submit": "Wysłanie formularza",
+      "invite_with_note": "Zaproszenie z notatką",
+      "invite": "Zaproszenie bez notatki",
+      "message": "Wiadomość"
+    },
+    "settled": {
+      "sent": "Wysłano",
+      "not_confirmed": "Niepotwierdzone",
+      "not_sent": "Nie wysłano"
+    },
+    "head": {
+      "action": "Działanie",
+      "who": "Kto zaczął",
+      "when": "Kiedy",
+      "settled": "Wynik",
+      "proof": "Co to potwierdza"
+    },
+    "proof": {
+      "you_sent": "Potwierdzono ręcznie, że dotarło.",
+      "you_not_sent": "Zaznaczono ręcznie, że nie dotarło.",
+      "none": "Nie ma jeszcze potwierdzenia.",
+      "mail": "Mail z potwierdzeniem: „{{words}}”",
+      "page": "Strona podała: „{{words}}”",
+      "site": "Widziane na {{site}}: {{when}}"
+    },
+    "never_twice": "Aplikacja nigdy nie wysyła tego dwa razy.",
+    "opens_application": "Otwiera zgłoszenie",
+    "opens_referrals": "Otwiera Polecenia",
+    "sends": "Co wyszło",
+    "unread": "Aplikacja nie mogła odczytać, co wyszło",
+    "empty": "Nic nie wysłano",
+    "open_applications": "Otwórz Aplikacje",
+    "no_match": "Nic nie pasuje do tych filtrów.",
+    "range": "{{from}}–{{to}} z {{total}}",
+    "older": "Starsze",
+    "newer": "Nowsze"
   }
 }

@@ -8,7 +8,8 @@
     "usage": "用量",
     "spent": "7 天内 {{spend}}",
     "working": "进行中",
-    "referrals": "内推"
+    "referrals": "内推",
+    "activity": "活动"
   },
   "onboarding": {
     "title": "设置你的求职搜索。",
@@ -396,7 +397,7 @@
     "by": {
       "user": "你",
       "agent": "Casey",
-      "app": "应用",
+      "app": "自动驾驶",
       "mail": "你的邮件"
     },
     "form": {
@@ -1842,5 +1843,44 @@
       "start": "申请没有开始",
       "link": "页面没有打开"
     }
+  },
+  "activity": {
+    "action": {
+      "submit": "提交申请",
+      "invite_with_note": "带附言的邀请",
+      "invite": "不带附言的邀请",
+      "message": "消息"
+    },
+    "settled": {
+      "sent": "已发送",
+      "not_confirmed": "未确认",
+      "not_sent": "未发送"
+    },
+    "head": {
+      "action": "操作",
+      "who": "由谁发起",
+      "when": "时间",
+      "settled": "结果",
+      "proof": "凭什么确认"
+    },
+    "proof": {
+      "you_sent": "你说已送达。",
+      "you_not_sent": "你说没有送达。",
+      "none": "还没有回执。",
+      "mail": "回执邮件：“{{words}}”",
+      "page": "页面显示：“{{words}}”",
+      "site": "在 {{site}} 上看到：{{when}}"
+    },
+    "never_twice": "应用从不重复发送。",
+    "opens_application": "打开此申请",
+    "opens_referrals": "打开内推",
+    "sends": "发出了什么",
+    "unread": "应用无法读取发出了什么",
+    "empty": "还没有发送任何内容",
+    "open_applications": "打开求职申请",
+    "no_match": "没有符合这些筛选条件的内容。",
+    "range": "第 {{from}} 到 {{to}} 条，共 {{total}} 条",
+    "older": "更早",
+    "newer": "更新"
   }
 }

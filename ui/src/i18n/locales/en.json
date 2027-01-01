@@ -8,7 +8,8 @@
     "usage": "Usage",
     "spent": "{{spend}} in 7 days",
     "working": "Working",
-    "referrals": "Referrals"
+    "referrals": "Referrals",
+    "activity": "Activity"
   },
   "onboarding": {
     "title": "Set up your job search.",
@@ -396,7 +397,7 @@
     "by": {
       "user": "You",
       "agent": "Casey",
-      "app": "The app",
+      "app": "Autopilot",
       "mail": "Your mail"
     },
     "form": {
@@ -1842,5 +1843,44 @@
       "start": "The application did not start",
       "link": "The page did not open"
     }
+  },
+  "activity": {
+    "action": {
+      "submit": "Submit",
+      "invite_with_note": "Invite with a note",
+      "invite": "Invite, no note",
+      "message": "Message"
+    },
+    "settled": {
+      "sent": "Sent",
+      "not_confirmed": "Not confirmed",
+      "not_sent": "Not sent"
+    },
+    "head": {
+      "action": "Action",
+      "who": "Who started it",
+      "when": "When",
+      "settled": "Settled",
+      "proof": "What proved it"
+    },
+    "proof": {
+      "you_sent": "You said it went in.",
+      "you_not_sent": "You said it did not go in.",
+      "none": "No receipt yet.",
+      "mail": "The receipt mail: “{{words}}”",
+      "page": "The page said: “{{words}}”",
+      "site": "Seen on {{site}}: {{when}}"
+    },
+    "never_twice": "The app never sends it twice.",
+    "opens_application": "Opens the application",
+    "opens_referrals": "Opens Referrals",
+    "sends": "What went out",
+    "unread": "The app could not read what went out",
+    "empty": "Nothing has been sent",
+    "open_applications": "Open Applications",
+    "no_match": "Nothing matches these filters.",
+    "range": "{{from}} to {{to}} of {{total}}",
+    "older": "Older",
+    "newer": "Newer"
   }
 }

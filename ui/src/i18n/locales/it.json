@@ -8,7 +8,8 @@
     "usage": "Utilizzo",
     "spent": "{{spend}} in 7 giorni",
     "working": "In corso",
-    "referrals": "Segnalazioni"
+    "referrals": "Segnalazioni",
+    "activity": "Attività"
   },
   "onboarding": {
     "title": "Prepara la tua ricerca di lavoro.",
@@ -398,7 +399,7 @@
     "by": {
       "user": "Tu",
       "agent": "Casey",
-      "app": "L'app",
+      "app": "Pilota automatico",
       "mail": "Le tue email"
     },
     "form": {
@@ -1860,5 +1861,44 @@
       "start": "La candidatura non è iniziata",
       "link": "La pagina non si è aperta"
     }
+  },
+  "activity": {
+    "action": {
+      "submit": "Invio",
+      "invite_with_note": "Invito con nota",
+      "invite": "Invito senza nota",
+      "message": "Messaggio"
+    },
+    "settled": {
+      "sent": "Inviato",
+      "not_confirmed": "Non confermato",
+      "not_sent": "Non inviato"
+    },
+    "head": {
+      "action": "Azione",
+      "who": "Chi lo ha avviato",
+      "when": "Quando",
+      "settled": "Esito",
+      "proof": "Che cosa lo prova"
+    },
+    "proof": {
+      "you_sent": "Hai detto che è arrivato.",
+      "you_not_sent": "Hai detto che non è arrivato.",
+      "none": "Ancora nessuna ricevuta.",
+      "mail": "L'email di ricevuta: «{{words}}»",
+      "page": "La pagina ha detto: «{{words}}»",
+      "site": "Visto su {{site}}: {{when}}"
+    },
+    "never_twice": "L'app non lo invia mai due volte.",
+    "opens_application": "Apre la candidatura",
+    "opens_referrals": "Apre Segnalazioni",
+    "sends": "Che cosa è partito",
+    "unread": "L'app non è riuscita a leggere che cosa è partito",
+    "empty": "Non è stato inviato nulla",
+    "open_applications": "Apri Candidature",
+    "no_match": "Nulla corrisponde a questi filtri.",
+    "range": "{{from}}–{{to}} di {{total}}",
+    "older": "Precedenti",
+    "newer": "Più recenti"
   }
 }

@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { startActivity } from "./activity/store";
 import { App } from "./App";
 import { startApplicant } from "./applicant/store";
 import { startApplications } from "./applications/tracker";
@@ -41,6 +42,7 @@ createRoot(root).render(
   <StrictMode>
     <App
       store={shell}
+      activity={startActivity()}
       onboarding={startOnboarding(models, resume, wanted, chrome, mailbox, applicant, discover)}
       chrome={chrome}
       discover={discover}

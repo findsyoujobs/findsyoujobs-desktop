@@ -8,7 +8,8 @@
     "usage": "Verbrauch",
     "spent": "{{spend}} in 7 Tagen",
     "working": "In Arbeit",
-    "referrals": "Empfehlungen"
+    "referrals": "Empfehlungen",
+    "activity": "Aktivität"
   },
   "onboarding": {
     "title": "Richte deine Jobsuche ein.",
@@ -396,7 +397,7 @@
     "by": {
       "user": "Du",
       "agent": "Casey",
-      "app": "Die App",
+      "app": "Autopilot",
       "mail": "Deine Mail"
     },
     "form": {
@@ -1842,5 +1843,44 @@
       "start": "Die Bewerbung hat nicht begonnen",
       "link": "Die Seite ließ sich nicht öffnen"
     }
+  },
+  "activity": {
+    "action": {
+      "submit": "Absenden",
+      "invite_with_note": "Einladung mit Notiz",
+      "invite": "Einladung ohne Notiz",
+      "message": "Nachricht"
+    },
+    "settled": {
+      "sent": "Gesendet",
+      "not_confirmed": "Nicht bestätigt",
+      "not_sent": "Nicht gesendet"
+    },
+    "head": {
+      "action": "Aktion",
+      "who": "Wer es gestartet hat",
+      "when": "Wann",
+      "settled": "Ergebnis",
+      "proof": "Beleg"
+    },
+    "proof": {
+      "you_sent": "Du hast gesagt, dass es angekommen ist.",
+      "you_not_sent": "Du hast gesagt, dass es nicht angekommen ist.",
+      "none": "Noch keine Bestätigung.",
+      "mail": "Die Bestätigungsmail: „{{words}}“",
+      "page": "Die Seite sagte: „{{words}}“",
+      "site": "Auf {{site}} gesehen: {{when}}"
+    },
+    "never_twice": "Die App sendet es nie zweimal.",
+    "opens_application": "Öffnet die Bewerbung",
+    "opens_referrals": "Öffnet Empfehlungen",
+    "sends": "Was rausging",
+    "unread": "Die App konnte nicht lesen, was rausging",
+    "empty": "Es wurde noch nichts gesendet",
+    "open_applications": "Bewerbungen öffnen",
+    "no_match": "Nichts passt zu diesen Filtern.",
+    "range": "{{from}} bis {{to}} von {{total}}",
+    "older": "Ältere",
+    "newer": "Neuere"
   }
 }

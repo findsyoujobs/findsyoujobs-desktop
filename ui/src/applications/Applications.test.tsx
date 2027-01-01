@@ -350,7 +350,7 @@ test("R12.23: each reply to a referral ask is 1 row of the history, with who wro
   await user.click(await screen.findByRole("button", { name: "Applications" }));
   const detail = await openCard(user, "Backend Engineer");
   await detail.findByText("Mira K. said yes to a referral");
-  expect(detail.getAllByRole("listitem")[0]?.textContent).toContain('They replied: "Happy to refer you."The app');
+  expect(detail.getAllByRole("listitem")[0]?.textContent).toContain('They replied: "Happy to refer you."Autopilot');
   const history = [
     { ...event, at: 11, reply: { name: "Dev P.", quote: "Which role?", answer: "other" } },
     { ...event, at: 10, reply: { name: "Ada W.", quote: "Sorry, we are not hiring.", answer: "no" } },

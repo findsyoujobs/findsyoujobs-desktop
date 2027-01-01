@@ -371,14 +371,14 @@ Step 2's only schedule is `maintenance` (daily, on). It deletes operations and s
 
 Step 13 adds `chats.list` and `chats.read` ([spec 13 section 5.3][s13-5.3]), and the first run that asks adds `chats.answer` ([section 5.10][s5.10]). Step 9 adds `risk.list` ([R2.27][R2.27]) and `limits.list`, each site's caps, their source and the current pause ([R2.29][R2.29]). Step 11 adds `operations.check` (Free, ReversibleWrite), which queues the settle read of an `unconfirmed` row and never its act, and `operations.confirm` (Free, ReversibleWrite), which ends a row that holds an unsettled step `succeeded` on the candidate's word ([R2.41][R2.41]).
 
-**Reading and settling an `unconfirmed` outcome, for steps 9 to 12.** The outcome of an act lives only on its `operations` row: its state, its `step`, its `act_key` and its result. No other table holds it, and only the runner writes it, in the transactions of [the settle table][s5.3]. These are the calls:
+**Where the outcome of an act lives.** The run of a form or of an ask ends with its operation. What became of the act is on a row of its own, which outlives the operation and which a receipt can still change:
 
-1. `operations.get(id)` and `operations.list` with the filter `state = unconfirmed` read it for a screen and for Casey. The output names the step, the act key and "What the app has read since".
-2. `store::ops::holder(act_key) -> Option<OpRow>` reads the row that holds a key, for code in the core.
-3. `Runner::read_again(act_key, why)` is the only way to queue a settle read. `why` is `Start`, `NetworkBack`, `Mail(mail_id)` or `Candidate`. For an `unconfirmed` row it commits `queued`. For a row in its read it keeps the reason in memory, and the read's end queues 1 more read. For a queued row it changes nothing. `operations.check(id)` calls it with `Candidate`.
-4. Step 10 calls `Runner::read_again(act_key, Mail(mail_id))` when a receipt mail matches an act key, and stores nothing about the outcome itself.
-5. The kind's `settle` reads the page and, from step 10, the mails matched to its act key, and returns `sent` with its proof, `not_sent` with its proof, or `unconfirmed` with its code. Step 9's `Host::settle` answers the kind's `settle` and stores nothing.
-6. `operations.confirm(id)` ends the row `succeeded` on the candidate's word.
+| The act | Its row | Who settles it |
+|---|---|---|
+| A form | `apply_runs`: `status`, `evidence_from`, `evidence`, `code`, `ended_at` | The run reads the page. Later a receipt mail or the candidate's word with `apply.settle` settles it ([step 11][s11-settle]) |
+| An invite or a message | `referral_asks`: `state`, `why`, `reads`, `settled_at` | The run reads the site again, at most 3 times ([step 12][s12-settle]) |
+
+`sends.list` (Free, Read) reads both in 1 list ([section 5.13][s5.13]). An earlier version of this section said "The outcome of an act lives only on its `operations` row". Steps 11 and 12 were built the other way, and real submits run on that code.
 
 Event: `operation.changed { id, kind, state, progress, progress_note, error_code }`. Step 13 adds `chat.changed { id }`, and the window reads the chat and the unread count again.
 
@@ -451,7 +451,7 @@ An `unconfirmed` run's pane lists "What the app has read since" with its count o
 
 ### 5.13 Activity: the plan for Runs and Sends
 
-Status on 2027-01-01: a plan, and no code of it exists. It builds the tabs Runs and Sends of [`ui.md` section 4.10][ui-activity]. The tab Risk stays with T2.9, and the run inbox stays with T2.7. Each choice below with no source is a Decision taken by the agent.
+Status on 2027-01-01: branch 1, `activity-sends`, is built: the screen Activity with the list Sends. The branches after it are a plan. Together they build the tabs Runs and Sends of [`ui.md` section 4.10][ui-activity]. The tab Risk stays with T2.9, and the run inbox stays with T2.7. Each choice below with no source is a Decision taken by the agent.
 
 **The goal.** The candidate opens 1 screen and reads what went out under their name, what proved it, what ran and what it cost. The screen asks nothing and sends no notification, and its nav item has no count. What needs the candidate stays where it is today: on the card and under "Applications" in the sidebar.
 
@@ -459,8 +459,8 @@ Status on 2027-01-01: a plan, and no code of it exists. It builds the tabs Runs 
 
 | What the screen shows | What holds it today | What is missing |
 |---|---|---|
-| Each submit: when, how it settled, what proved it | `apply_runs`: `submitted_at`, `status`, `evidence_from`, `evidence`, `code`, `clicks` | A read over all applications. `apply.get` reads 1 |
-| Each invite and message | `referral_asks`: `kind`, `text`, `state`, `why`, `reads`, `sent_at`, `settled_at` | The same read |
+| Each submit: when, how it settled, what proved it | `apply_runs`: `submitted_at`, `status`, `evidence_from`, `evidence`, `code`, `clicks` | Nothing since branch 1. `sends.list` reads them over all applications |
+| Each invite and message | `referral_asks`: `kind`, `text`, `state`, `why`, `reads`, `sent_at`, `settled_at` | Nothing since branch 1. The same read |
 | Each run: kind, who asked, times, end | `operations` | A title. `operations.list` gives ids, and no job, company or person |
 | The cost of a run | `llm_calls`, by `operation_id` | The sum for each run. `usage.summary` sums by kind and by model |
 | "Kept for 90 days" | The setting `operations_retention_days`, 90 by default | The kind `maintenance`. Nothing deletes a run today, so the note would be false |
@@ -491,7 +491,7 @@ Status on 2027-01-01: a plan, and no code of it exists. It builds the tabs Runs 
 | A form `submitted`, evidence from the page | "Sent" | The words of the page |
 | A form `submitted`, evidence from a mail | "Sent" | The subject of the receipt mail |
 | A form `submitted`, evidence from the candidate | "Sent" | "You said it went in." |
-| A form `submitting` or `unconfirmed` | "Not confirmed" | "No receipt yet" and the time of the last look, in the words of the card |
+| A form `submitting` or `unconfirmed` | "Not confirmed" | "No receipt yet." The branch `apply-checks-receipt` adds the time of the last look, in the words of the card |
 | A form `already_applied` | "Not sent" | "The employer already had an application from you." |
 | A form `not_submitted` or `blocked` | "Not sent" | The words of the page, or the words of its code |
 | An ask `sent` | "Sent" | The site showed it, and the time of that read |
@@ -529,8 +529,9 @@ Status on 2027-01-01: a plan, and no code of it exists. It builds the tabs Runs 
 | "Casey asked" | "Needs you" | Casey posts no such question today, and the sidebar and the cards say "Needs you" |
 | "Not confirmed" in warn | `mute` | The app looks for the receipt by itself. The branch `apply-checks-receipt` makes it grey on the card |
 | "Read the page again" and "I know it went in" in the pane | "Open the application" | The app has no such read, and the card has the other button |
-| [Section 5.8][s5.8]: only the `operations` row holds the outcome of an act | `apply_runs` and `referral_asks` hold it | The code of steps 11 and 12 was built that way, and real submits run on it. Branch 1 corrects section 5.8, if the manager agrees |
-| "Autopilot" for the app's own work ([R2.8][R2.8]) | The same | The history of a card says "The app" for it today. 1 of the 2 words has to go, and that is a finding for the manager |
+| The tabs "Runs", "Sends" and "Risk" from the start | No tab until branch 2, because 1 tab chooses nothing | The title "Activity" stands over the list of Sends |
+| "Sends" says "61 actions · all kept" | No such note | The paging has the number. Each list keeps every act, and a note about it asks the candidate nothing |
+| The time with its seconds | The day and the minute | No other screen shows seconds, and the order of the lines says which act came first |
 
 **The branches.** They go in this order, and each one leaves `main` whole. The sizes are estimates. They count Rust, TypeScript, SQL and the 13 language files, and no tests, docs or generated types.
 
@@ -540,11 +541,11 @@ Status on 2027-01-01: a plan, and no code of it exists. It builds the tabs Runs 
 | 2 | `activity-runs` | The tabs, and Runs with its filters, its paging and the cost. 1 migration with 2 indexes | 720 |
 | 3 | `activity-pane` | The pane on both tabs, with "Stop" and "Try again". From here a press on a line opens the pane | 550 |
 | 4 | `activity-kept` | `maintenance` deletes runs past 90 days of running time ([R2.12][R2.12], [R2.44][R2.44]), and the note says so. It keeps the operation of each form in Sends, which holds who started it | 350 |
-| 5 | `activity-steps` | The step log of a run ([R2.20][R2.20]) | Not sized |
+| 5 | `activity-steps` | The step log of a run ([R2.20][R2.20]), from a small table | Not sized |
 
-Sends comes first because it answers the question that matters most, what went out under the candidate's name. It also needs no migration. Branch 1 starts after `apply-checks-receipt` is in `main`, because both change `dispatch.rs`, the language files and `ui.md`.
+Sends comes first because it answers the question that matters most, what went out under the candidate's name. It also needs no migration. The history of a card says "Autopilot" for the app's own work from branch 1 on, the word of [R2.8][R2.8].
 
-Branch 5 waits for its own "go". [Section 5.7][s5.7] reads the steps back from log files through `tracing`, a new dependency. Its lines are for a developer, and the pane needs words in 13 languages. My recommendation is a table with 1 row a step: the operation, the time, a code and its values.
+Branch 5 waits for its own "go". The manager decided its shape on 2027-01-01: a small table with 1 row a step, and no `tracing`. The steps of an application come from the table that the branch `live-plan-core` stores, so that no second copy of them exists.
 
 **The tests.** Each one fails before its code exists. Each branch adds its J rows to [`docs/test.md`][test-j2].
 
@@ -664,6 +665,8 @@ Each branch also measures its query in the built app, on the 48,840 operations o
 [R11.26]: 11-applier.md#r11-26
 [s13-5.2]: 13-chat-agent.md#52-the-tables
 [s13-5.3]: 13-chat-agent.md#53-actions
+[s11-settle]: 11-applier.md#54-actions
+[s12-settle]: 12-linkedin-plugin.md#54-operations-and-the-plan
 [s01-types]: 01-skeleton.md#53-the-type-contract
 [R2.1]: 02-store-and-runner.md#r2-1
 [R2.10]: 02-store-and-runner.md#r2-10
@@ -759,7 +762,6 @@ Each branch also measures its query in the built app, on the 48,840 operations o
 [s5.10]: #510-caseys-questions-built-with-step-3
 [s5.12]: #512-sleep-and-the-apps-life
 [s5.13]: #513-activity-the-plan-for-runs-and-sends
-[s5.8]: #58-actions-and-events
 [ev-activity]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2027-01-01-activity-plan/README.md
 [ux-review]: ../../.claude/skills/ux-review/SKILL.md
 [test-j2]: ../docs/test.md#112-step-2-store-and-runner

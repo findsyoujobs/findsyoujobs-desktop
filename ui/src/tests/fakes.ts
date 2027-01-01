@@ -10,6 +10,7 @@ import { fakeLive } from "./fake-live";
 import { fakeMail } from "./fake-mail";
 import { fakeModels } from "./fake-models";
 import { fakeReferrals } from "./fake-referrals";
+import { fakeSends } from "./fake-sends";
 import { fakeUsage } from "./fake-usage";
 import { fakeWanted } from "./fake-wanted";
 import { fakeTracker } from "./tracker";
@@ -34,6 +35,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
   const chats = fakeChats();
   const mail = fakeMail();
   const referrals = fakeReferrals();
+  const sends = fakeSends();
   const wanted = fakeWanted(kept.step ?? "done", kept.prefs ?? {});
   const models = fakeModels(() => resume !== null && wanted.prefs().titles_call === null);
   vi.stubGlobal("reportError", (error: unknown) => {
@@ -80,6 +82,8 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
         return { operations: [], total: 0 };
       case "sources.list":
         return { sources: [], job_boards: [], company_systems: 0, missing: [], last_scan: null, scan_every: wanted.prefs().scan_every, next_scan_at: null };
+      case "sends.list":
+        return sends.list(input as Input<"sends.list">);
       case "resume.get":
         return resume;
       case "resume.import": {
@@ -117,6 +121,7 @@ export function fakeCore(kept: { settings?: Partial<Settings>; info?: Partial<Ap
     live,
     mail,
     referrals,
+    sends,
     models,
     wanted,
     usage,

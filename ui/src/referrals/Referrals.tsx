@@ -7,6 +7,7 @@ import { count } from "../discover/words";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import { Segments } from "../Segments";
+import { Pick } from "../Select";
 import type { Ready } from "../shell";
 import { AccountStrip, NoNotes } from "./Account";
 import { AskDialog } from "./AskDialog";
@@ -49,20 +50,6 @@ function Loading() {
       </div>
     </div>
   ));
-}
-
-function Pick({ words, value, pick, children }: { words: string; value: string; pick: (value: string) => void; children: ReactNode }) {
-  return (
-    <label className="relative flex h-9 items-center gap-1.5 rounded-[10px] bg-panel ps-2.5 text-13 text-ink3 shadow-flat">
-      {words}
-      <select value={value} onChange={({ target }) => pick(target.value)} className="h-full max-w-[180px] appearance-none truncate pe-8 font-semibold text-ink">
-        {children}
-      </select>
-      <span className="pointer-events-none absolute inset-y-0 end-2.5 grid place-items-center">
-        <Icon name="down" size={15} />
-      </span>
-    </label>
-  );
 }
 
 function Filters({ shell: { t, settings }, list, shown, set }: { shell: Ready; list: Listed; shown: Shown; set: (shown: Shown) => void }) {

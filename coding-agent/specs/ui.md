@@ -1014,7 +1014,18 @@ A column's tip reads "14: $0.56, so far". The axis line reads "Dollars a day. Th
 
 Activity keeps every run, every send, and each site's risk signals ([step 2 section 5.9][s2-5.9], [design sections 7.8][s7.8] and [7.9][s7.9]). Boards: `Activity`, `ActivityDark`, `ActivityRun`, `ActivityRunDark`, `ActivityFiltered`, `ActivityEmpty`, `ActivityEmptyDark`, `ActivityLoading`, `ActivityLoadingDark`, `ActivityError`, `ActivityNarrow`, `Sends`, `SendsDark`, `SendsOpen`, `SendsEmpty`, `SendsEmptyDark`, `SendsLoading`, `SendsError`, `Risk`, `RiskDark`, `RiskPaused`, `RiskEmpty`, `RiskEmptyDark`, `RiskLoading`, `RiskError`.
 
-Nothing of this screen is built. The plan for Runs and Sends, and each place where it differs from the boards, is [step 2 section 5.13][s2-5.13].
+**What is built.** The list of Sends, as this block describes it. The rest of this section is the boards' word for what comes later. The plan, and each place where it differs from the boards, is [step 2 section 5.13][s2-5.13].
+
+- "Activity" stands in the sidebar under "My resume", with no count. The screen has that title and no tabs, until Runs exists.
+- 2 filters, "Action" and "Settled", look as the filters of [Referrals][s-ref] do. Each one starts at "Any". If nothing matches, the screen says "Nothing matches these filters." with "Clear all".
+- A table has the columns "Action", "Who started it", "When", "Settled" and "What proved it". The second line of "Action" names the company and the job of a form, or the person, the company and the site of an ask.
+- "Who started it" reads "You", "Casey" or "Autopilot". It is empty if the run is not kept any more.
+- "Settled" is a pill: "Sent" in `good`, "Not confirmed" and "Not sent" in `mute`. The hint of "Not confirmed" says "The app never sends it twice."
+- "What proved it" quotes its source: "The page said: “…”", "The receipt mail: “…”", "You said it went in." or "Seen on LinkedIn: 9:43 AM". With no proof yet it reads "No receipt yet." An ask that did not go out says why, in the words of Referrals.
+- A press on the action opens the application, or Referrals for an ask. If the candidate removed the application, the action is plain text.
+- 10 lines make a page. Under a longer list stand "1 to 10 of 61", "Newer" and "Older".
+- The list follows the work by itself: a receipt turns "Not confirmed" into "Sent" on the open screen.
+- Nothing sent: Casey, "Nothing has been sent" and "Open Applications". A list that the app can't read says "The app could not read what went out" with "Try again", and the lines on the screen stay.
 
 The title "Activity" heads the tabs named "What to look at", underlined in `accText`: "Runs" (activity icon, "2,306"), "Sends" (upload, "61") and "Risk" (shield).
 

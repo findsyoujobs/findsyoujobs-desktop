@@ -8,7 +8,8 @@
     "usage": "Verbruik",
     "spent": "{{spend}} in 7 dagen",
     "working": "Bezig",
-    "referrals": "Aanbevelingen"
+    "referrals": "Aanbevelingen",
+    "activity": "Activiteit"
   },
   "onboarding": {
     "title": "Stel je zoektocht naar werk in.",
@@ -396,7 +397,7 @@
     "by": {
       "user": "Jij",
       "agent": "Casey",
-      "app": "De app",
+      "app": "Automatische piloot",
       "mail": "Je mail"
     },
     "form": {
@@ -1842,5 +1843,44 @@
       "start": "De sollicitatie is niet begonnen",
       "link": "De pagina ging niet open"
     }
+  },
+  "activity": {
+    "action": {
+      "submit": "Versturen",
+      "invite_with_note": "Uitnodiging met notitie",
+      "invite": "Uitnodiging zonder notitie",
+      "message": "Bericht"
+    },
+    "settled": {
+      "sent": "Verstuurd",
+      "not_confirmed": "Niet bevestigd",
+      "not_sent": "Niet verstuurd"
+    },
+    "head": {
+      "action": "Actie",
+      "who": "Wie het startte",
+      "when": "Wanneer",
+      "settled": "Resultaat",
+      "proof": "Wat het bewijst"
+    },
+    "proof": {
+      "you_sent": "Je zei dat het is aangekomen.",
+      "you_not_sent": "Je zei dat het niet is aangekomen.",
+      "none": "Nog geen bevestiging.",
+      "mail": "De bevestigingsmail: “{{words}}”",
+      "page": "De pagina zei: “{{words}}”",
+      "site": "Gezien op {{site}}: {{when}}"
+    },
+    "never_twice": "De app verstuurt het nooit twee keer.",
+    "opens_application": "Opent de sollicitatie",
+    "opens_referrals": "Opent Aanbevelingen",
+    "sends": "Wat er uitging",
+    "unread": "De app kon niet lezen wat er uitging",
+    "empty": "Er is niets verstuurd",
+    "open_applications": "Sollicitaties openen",
+    "no_match": "Niets past bij deze filters.",
+    "range": "{{from}} tot {{to}} van {{total}}",
+    "older": "Ouder",
+    "newer": "Nieuwer"
   }
 }

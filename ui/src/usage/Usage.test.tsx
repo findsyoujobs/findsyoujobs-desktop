@@ -53,7 +53,7 @@ async function launch(core: FakeCore = spent(), width = 1280) {
 async function open(core?: FakeCore, width?: number) {
   const { user, ...rest } = await launch(core, width);
   const [sidebar] = screen.getAllByRole("navigation");
-  await user.click(within(sidebar as HTMLElement).getAllByRole("button")[4] as HTMLElement);
+  await user.click(within(sidebar as HTMLElement).getAllByRole("button")[5] as HTMLElement);
   return { user, ...rest };
 }
 

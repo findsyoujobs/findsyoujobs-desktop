@@ -1,4 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
+import { Activity } from "./activity/Activity";
+import type { ActivityStore } from "./activity/store";
 import type { Nudge } from "./api/types";
 import type { ApplicantStore } from "./applicant/store";
 import { Applications } from "./applications/Applications";
@@ -48,11 +50,11 @@ function Waiting({ wide }: { wide: boolean }) {
   );
 }
 
-type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; live: LiveStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; usage: UsageStore; referrals: ReferralsStore };
+type Stores = { activity: ActivityStore; discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; live: LiveStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; usage: UsageStore; referrals: ReferralsStore };
 
 type Place = Exclude<Screen, "settings"> | Section | "live";
 
-function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, ask, wide, place, open, track }: Stores & { shell: Ready; ask: (job: string) => void; wide: boolean; place: Place; open: (place: Place) => void; track: (id: string) => void }) {
+function Main({ shell, activity, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, ask, wide, place, open, track }: Stores & { shell: Ready; ask: (job: string) => void; wide: boolean; place: Place; open: (place: Place) => void; track: (id: string) => void }) {
   switch (place) {
     case "discover":
       return <Discover shell={shell} store={discover} models={models} usage={usage} referrals={referrals} wide={wide} set={open} applications={applications} track={track} ask={ask} />;
@@ -64,6 +66,8 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
       return <Referrals shell={shell} store={referrals} applications={applications} discover={() => open("discover")} settings={() => open("asks")} />;
     case "resume":
       return <MyResume shell={shell} store={resume} />;
+    case "activity":
+      return <Activity shell={shell} store={activity} opens={{ application: track, applications: () => open("applications"), referrals: () => open("referrals") }} />;
     case "usage":
       return <Usage shell={shell} store={usage} open={() => open("discover")} />;
     case "general":
@@ -78,7 +82,7 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
   }
 }
 
-function Screens({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, chats, wide }: Stores & { shell: Ready; chats: ChatsStore; wide: boolean }) {
+function Screens({ shell, activity, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, chats, wide }: Stores & { shell: Ready; chats: ChatsStore; wide: boolean }) {
   const [place, setPlace] = useState<Place>("discover");
   const found = useSyncExternalStore(discover.subscribe, discover.read);
   const tracked = useSyncExternalStore(applications.subscribe, applications.read);
@@ -88,7 +92,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
   const { usage: spend, holds, paidExtra } = useSyncExternalStore(usage.subscribe, usage.read);
   const summary = spend.phase === "shown" ? spend.summary : undefined;
   const behind = place === "live" ? "applications" : place;
-  const screen = behind === "discover" || behind === "applications" || behind === "referrals" || behind === "resume" || behind === "usage" ? behind : "settings";
+  const screen = behind === "discover" || behind === "applications" || behind === "referrals" || behind === "resume" || behind === "activity" || behind === "usage" ? behind : "settings";
 
   function go(screen: Screen): void {
     if (screen === "discover") discover.refresh();
@@ -140,7 +144,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
           <ReferralsBanner shell={shell} store={referrals} open={place === "referrals" ? undefined : () => open("referrals")} />
           <Banners shell={shell} holds={holds} paidExtra={paidExtra} summary={summary} open={open} />
         </div>
-        <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} referrals={referrals} ask={chats.about} wide={wide} place={place} open={open} track={track} />
+        <Main shell={shell} activity={activity} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} referrals={referrals} ask={chats.about} wide={wide} place={place} open={open} track={track} />
       </div>
       <SignInSheet shell={shell} store={referrals} live={live} />
       <CaseyWindow shell={shell} store={chats} models={models} view={viewOf(shell.t, screen, found, tracked)} wide={wide} open={open} follow={follow} />

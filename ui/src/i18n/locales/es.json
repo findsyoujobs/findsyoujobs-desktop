@@ -8,7 +8,8 @@
     "usage": "Uso",
     "spent": "{{spend}} en 7 días",
     "working": "En marcha",
-    "referrals": "Recomendaciones"
+    "referrals": "Recomendaciones",
+    "activity": "Actividad"
   },
   "onboarding": {
     "title": "Prepara tu búsqueda de empleo.",
@@ -398,7 +399,7 @@
     "by": {
       "user": "Tú",
       "agent": "Casey",
-      "app": "La app",
+      "app": "Piloto automático",
       "mail": "Tu correo"
     },
     "form": {
@@ -1860,5 +1861,44 @@
       "start": "La candidatura no empezó",
       "link": "La página no se abrió"
     }
+  },
+  "activity": {
+    "action": {
+      "submit": "Envío",
+      "invite_with_note": "Invitación con nota",
+      "invite": "Invitación sin nota",
+      "message": "Mensaje"
+    },
+    "settled": {
+      "sent": "Enviado",
+      "not_confirmed": "Sin confirmar",
+      "not_sent": "No enviado"
+    },
+    "head": {
+      "action": "Acción",
+      "who": "Quién lo inició",
+      "when": "Cuándo",
+      "settled": "Resultado",
+      "proof": "Qué lo demuestra"
+    },
+    "proof": {
+      "you_sent": "Dijiste que llegó.",
+      "you_not_sent": "Dijiste que no llegó.",
+      "none": "Aún no hay acuse de recibo.",
+      "mail": "El correo de acuse de recibo: «{{words}}»",
+      "page": "La página dijo: «{{words}}»",
+      "site": "Visto en {{site}}: {{when}}"
+    },
+    "never_twice": "La app nunca lo envía dos veces.",
+    "opens_application": "Abre la candidatura",
+    "opens_referrals": "Abre Recomendaciones",
+    "sends": "Qué se envió",
+    "unread": "La app no pudo leer qué se envió",
+    "empty": "No se ha enviado nada",
+    "open_applications": "Abrir Candidaturas",
+    "no_match": "Nada coincide con estos filtros.",
+    "range": "{{from}} a {{to}} de {{total}}",
+    "older": "Anteriores",
+    "newer": "Más recientes"
   }
 }
