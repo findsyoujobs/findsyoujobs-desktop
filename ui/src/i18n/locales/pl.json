@@ -1075,7 +1075,7 @@
     "people_checkpoint": "Serwis chce sprawdzić, że to Ty. Otwórz weryfikację na ekranie Polecenia i przejdź ją samodzielnie.",
     "people_paused": "Prośby o polecenie są wstrzymane, bo serwis pokazał limit. Ekran Polecenia podaje, do kiedy.",
     "person_gone": "Strony tej osoby nie ma już w serwisie.",
-    "site_changed": "Serwis pokazał stronę, której aplikacja nie zna, więc zatrzymała się tam i nic więcej nie wysłała.",
+    "site_changed": "Serwis pokazał stronę, której aplikacja nie zna, więc zatrzymała się tam i nic więcej nie wysłała. Aplikacja czyta serwis tylko po angielsku, więc sprawdź, jaki język jest w nim ustawiony.",
     "ask_is_out": "Ta prośba już wyszła, więc aplikacja nie może jej zatrzymać."
   },
   "tailored": {

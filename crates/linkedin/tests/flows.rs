@@ -558,6 +558,26 @@ async fn r12_10_an_ask_stops_at_a_profile_with_another_name() -> Test {
 }
 
 #[tokio::test]
+async fn r12_10_an_ask_stops_at_a_profile_whose_degree_the_app_cannot_read() -> Test {
+    let message = Ask::Message {
+        person: rhea(),
+        text: "Hi".to_owned(),
+    };
+    for ask in [message, invite(Some(NOTE))] {
+        let unread = json!({ "name": "Rhea N.", "degree": null, "is_invited": false });
+        let mut app = App::new(&[
+            ("profile", unread),
+            ("message", json!([null])),
+            ("invite", json!([null])),
+        ]);
+        let wanted = "the person's degree".to_owned();
+        assert_eq!(app.run(ask).await?, Err(Fault::PageChanged { wanted }));
+        assert_eq!(app.log, ["spend Profiles", "open /in/rhea-n/"]);
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn r12_10_a_middle_name_stops_no_message_and_the_chat_has_to_show_the_new_name() -> Test {
     let mut app = App::new(&[
         profile_of("Dr. Rhea Kiran N.", 1, false),

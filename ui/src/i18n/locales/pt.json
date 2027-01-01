@@ -1069,7 +1069,7 @@
     "people_checkpoint": "O site quer confirmar que é você. Abra a verificação na tela Indicações e faça você mesmo.",
     "people_paused": "Os pedidos de indicação estão pausados, porque o site mostrou um limite. A tela Indicações diz até quando.",
     "person_gone": "A página desta pessoa não está mais no site.",
-    "site_changed": "O site mostrou uma página que o app não conhece, então ele parou ali e não enviou mais nada.",
+    "site_changed": "O site mostrou uma página que o app não conhece, então ele parou ali e não enviou mais nada. O app só lê o site em inglês, então veja em que idioma ele está configurado.",
     "ask_is_out": "Este pedido já foi enviado, então o app não pode pará-lo."
   },
   "tailored": {

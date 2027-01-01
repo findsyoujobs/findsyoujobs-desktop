@@ -38,7 +38,11 @@ async fn profile(link: &mut Link, origin: &str, person: &Person) -> Result<Profi
     link.spend(Meter::Profiles).await?;
     link.open(&format!("{origin}/in/{}/", person.handle))
         .await?;
-    link.see("profile", &[]).await
+    let shown: Profile = link.see("profile", &[]).await?;
+    if shown.degree.is_none() {
+        return Err(changed("the person's degree"));
+    }
+    Ok(shown)
 }
 
 pub(crate) async fn invite(

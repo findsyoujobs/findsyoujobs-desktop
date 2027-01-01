@@ -89,15 +89,9 @@ async fn r12_10_a_chat_is_the_persons_only_if_it_names_them_and_nobody_else() ->
             [1, 1],
         ),
         (
-            "He/Him",
+            "the words of an empty box",
             vec![own.clone()],
-            in_the_head("<span>(He/Him)</span>"),
-            [1, 1],
-        ),
-        (
-            "a day",
-            vec![own.clone()],
-            in_the_head("<time>TODAY</time>"),
+            in_the_head("<span>Write a message…</span>"),
             [1, 1],
         ),
         (
@@ -202,6 +196,61 @@ async fn r12_10_a_chat_is_the_persons_only_if_it_names_them_and_nobody_else() ->
         assert_eq!(found, to_read, "chatWith in {case}");
     }
     app.end().await
+}
+
+fn in_the_list(html: &str) -> String {
+    format!("bubble.querySelector('ul').insertAdjacentHTML('afterbegin', `{html}`);")
+}
+
+#[tokio::test]
+async fn r12_10_pronouns_and_days_stop_no_ask_where_the_site_draws_them_and_stop_it_elsewhere()
+-> Outcome {
+    let server = serving(PAGE.to_owned(), Some(TOP_BAR.to_owned())).await?;
+    let app = on(&server).await?;
+    let beside = |selector: &str, text: &str| {
+        format!(
+            "bubble.querySelector('{selector}').insertAdjacentHTML('afterend', '<span>{text}</span>');"
+        )
+    };
+    let day = |text: &str| in_the_list(&format!("<li><time>{text}</time></li>"));
+    let cases = [
+        (beside(".who", "(He/Him)"), 1),
+        (beside(".who", "(She/Her)"), 1),
+        (beside(".who", "(They/Them)"), 1),
+        (beside(".headline", "(She/Her)"), 0),
+        (beside(".who", "(She/Her w900)"), 0),
+        (beside(".who", "(w900 w901)"), 0),
+        (day("TODAY"), 1),
+        (day("Yesterday"), 1),
+        (day("WEDNESDAY"), 1),
+        (day("DEC 30"), 1),
+        (day("Dec 30, 2025"), 1),
+        (day("Sunday w901"), 0),
+        (day("May"), 0),
+        (day("w900 w901"), 0),
+        (in_the_head("<span>Sunday</span>"), 0),
+    ];
+    for (change, expected) in cases {
+        let found = opens(&app, &[thread(NAME, NAME)], &change, "writeIn").await?;
+        assert_eq!(found, expected, "{change}");
+    }
+    app.end().await
+}
+
+#[tokio::test]
+async fn r12_10_a_site_in_another_language_gets_no_letter_and_the_ask_waits_a_day() -> Outcome {
+    for [first, compose] in [["1.", "Nachricht"], ["1st", "Nachricht"], ["1.", "Message"]] {
+        let page = PAGE
+            .replace("\u{b7} 1st", &format!("\u{b7} {first}"))
+            .replace(">Message<", &format!(">{compose}<"));
+        assert_ne!(page, PAGE);
+        let seen = after_days(1, &page, &new_chat(&[NAME]), "").await?;
+        assert_eq!(seen.letters, Vec::<String>::new(), "{first} {compose}");
+        assert_eq!((seen.messages.len(), seen.spent), (0, 0));
+        assert_eq!(seen.ended, ["site_changed"], "{first} {compose}");
+        assert_eq!(seen.person["standing"], "queued");
+    }
+    Ok(())
 }
 
 #[tokio::test]

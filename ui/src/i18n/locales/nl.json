@@ -1063,7 +1063,7 @@
     "people_checkpoint": "De site wil controleren of jij het bent. Open de controle op het scherm Aanbevelingen en doe die zelf.",
     "people_paused": "Vragen om aanbevelingen staat op pauze, omdat de site een limiet liet zien. Het scherm Aanbevelingen zegt tot wanneer.",
     "person_gone": "De pagina van deze persoon staat niet meer op de site.",
-    "site_changed": "De site liet een pagina zien die de app niet kent. De app is daar gestopt en heeft niets meer verstuurd.",
+    "site_changed": "De site liet een pagina zien die de app niet kent. De app is daar gestopt en heeft niets meer verstuurd. De app leest de site alleen in het Engels. Controleer op welke taal de site staat.",
     "ask_is_out": "Deze vraag is al verstuurd, dus de app kan hem niet meer stoppen."
   },
   "tailored": {

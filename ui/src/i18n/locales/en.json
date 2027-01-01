@@ -1063,7 +1063,7 @@
     "people_checkpoint": "The site wants to check that it is you. Open the check on the Referrals screen and do it yourself.",
     "people_paused": "Referral asks are paused, because the site showed a limit. The Referrals screen says until when.",
     "person_gone": "This person's page is gone from the site.",
-    "site_changed": "The site showed a page the app does not know, so the app stopped there and sent nothing more.",
+    "site_changed": "The site showed a page the app does not know, so the app stopped there and sent nothing more. The app reads the site in English only, so check which language the site is set to.",
     "ask_is_out": "This ask already went out, so the app can't stop it."
   },
   "tailored": {

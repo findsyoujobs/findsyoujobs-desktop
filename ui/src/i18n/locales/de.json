@@ -1063,7 +1063,7 @@
     "people_checkpoint": "Die Seite will prüfen, dass du es bist. Öffne die Prüfung unter Empfehlungen und mach sie selbst.",
     "people_paused": "Die Bitten um Empfehlungen pausieren, weil die Seite eine Grenze gezeigt hat. Unter Empfehlungen steht, bis wann.",
     "person_gone": "Die Seite dieser Person gibt es dort nicht mehr.",
-    "site_changed": "Die Seite hat etwas gezeigt, das die App nicht kennt. Sie hat dort aufgehört und nichts mehr gesendet.",
+    "site_changed": "Die Seite hat etwas gezeigt, das die App nicht kennt. Sie hat dort aufgehört und nichts mehr gesendet. Die App liest die Seite nur auf Englisch. Prüfe, welche Sprache dort eingestellt ist.",
     "ask_is_out": "Diese Bitte ist schon raus, die App kann sie nicht mehr stoppen."
   },
   "tailored": {

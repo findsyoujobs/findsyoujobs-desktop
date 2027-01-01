@@ -1069,7 +1069,7 @@
     "people_checkpoint": "Le site veut vérifier que c'est bien vous. Ouvrez la vérification sur l'écran Recommandations et faites-la vous-même.",
     "people_paused": "Les demandes de recommandation sont en pause, car le site a affiché une limite. L'écran Recommandations dit jusqu'à quand.",
     "person_gone": "La page de cette personne n'est plus sur le site.",
-    "site_changed": "Le site a affiché une page que l'app ne connaît pas. Elle s'est arrêtée là et n'a plus rien envoyé.",
+    "site_changed": "Le site a affiché une page que l'app ne connaît pas. Elle s'est arrêtée là et n'a plus rien envoyé. L'app ne lit le site qu'en anglais. Vérifiez dans quelle langue il est réglé.",
     "ask_is_out": "Cette demande est déjà partie, l'app ne peut donc plus l'arrêter."
   },
   "tailored": {

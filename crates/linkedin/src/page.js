@@ -2,7 +2,10 @@
   const INVITE = 'a[href*="/preload/custom-invite/"]';
   const CHAT = '[class*="msg-overlay-conversation-bubble"], [class*="msg-convo-wrapper"], [class*="msg-thread"]';
   const SAID = "[class*=msg-s-message-list__event], [class*=msg-s-event], [class*=conversation-listitem]";
-  const OF_NOBODY = /^(New message|[123](st|nd|rd)|He\/Him|Mobile|Active now|\d+\w+ ago|TODAY)$/;
+  const LIST = "[class*=msg-s-message-list]";
+  const DAY = /^(today|yesterday|(mon|tues|wednes|thurs|fri|satur|sun)day|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) \d{1,2}(, \d{4})?)$/i;
+  const OF_NOBODY = /^(New message|[123](st|nd|rd)|Mobile|Active now|\d+\w+ ago|Write a message(…|\.{3}))$/;
+  const PRONOUNS = /^(He\/Him|She\/Her|They\/Them)$/;
   const isPage = window === top;
   const words = (text) => (text ?? "").normalize().replace(/\s+/g, " ").trim();
   const isFilled = (name) => name !== "" && !/[{}]/.test(name);
@@ -75,7 +78,11 @@
 
   const partsOf = (text, name) => (text === name ? [name] : text.split(/[•·()]/).map(words).filter(Boolean));
 
-  const isKnown = (text, name) => partsOf(text, name).every((part) => part === name || OF_NOBODY.test(part));
+  const isOfThemAlone = (texts, name, headline) => {
+    const parts = texts.flatMap((text) => (text === headline ? [text] : partsOf(text, name)));
+    const isPronoun = (part, at) => PRONOUNS.test(part) && parts[at - 1] === name;
+    return parts.every((part, at) => part === name || part === headline || OF_NOBODY.test(part) || isPronoun(part, at));
+  };
 
   const headOf = (chat, box) => {
     const inRootOfBox = (node) => (node.getRootNode() === box.getRootNode() ? node : inRootOfBox(node.getRootNode().host));
@@ -83,8 +90,10 @@
     const all = [chat, ...verbs.everyRoot(chat).flatMap((root) => [...root.querySelectorAll("*")])];
     const nodes = all.filter((node) => isOver(node) && !inRootOfBox(node).closest(SAID));
     const ownText = (node) => [...node.childNodes].filter((part) => part.nodeType === Node.TEXT_NODE && isOver(part)).map((part) => part.data);
+    const textOf = (node) => words(node.localName === "input" ? node.value : ownText(node).join(""));
+    const isDay = (node) => inRootOfBox(node).closest(LIST) && DAY.test(textOf(node));
     return {
-      texts: nodes.filter(isSeen).map((node) => words(node.localName === "input" ? node.value : ownText(node).join(""))),
+      texts: nodes.filter((node) => isSeen(node) && !isDay(node)).map(textOf),
       links: nodes.filter((node) => /^\/in\//i.test(node.pathname)),
       pictures: nodes.filter((node) => node.localName === "img").map((picture) => words(picture.alt)),
     };
@@ -104,7 +113,7 @@
     while (block !== card && !degreeOf(words(block.innerText))) block = block.parentElement;
     const lines = block.innerText.split("\n").map(words);
     const next = block.nextElementSibling;
-    return lines.every((line) => isKnown(line, name)) && next?.localName === "p" ? words(next.innerText) : null;
+    return isOfThemAlone(lines, name) && next?.localName === "p" ? words(next.innerText) : null;
   };
 
   const ownMessages = () => {
@@ -123,10 +132,8 @@
     const [person, chat] = [profile(), chatWith(name)];
     if (person?.name !== name || !chat) return null;
     const { texts, links, pictures } = chat.head;
-    const headline = headlineOf(person);
-    const isTheirs = (text) => text === headline || isKnown(text, name);
     const isOfThem = (alt) => alt === "" || alt === name;
-    return texts.every(isTheirs) && links.every(leadsToThem) && pictures.every(isOfThem) ? chat : null;
+    return isOfThemAlone(texts, name, headlineOf(person)) && links.every(leadsToThem) && pictures.every(isOfThem) ? chat : null;
   };
 
   const linesWith = (name) => {

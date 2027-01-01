@@ -1069,7 +1069,7 @@
     "people_checkpoint": "Il sito vuole verificare che sia tu. Apri la verifica dalla schermata Segnalazioni e completala di persona.",
     "people_paused": "Le richieste di segnalazione sono in pausa, perché il sito ha mostrato un limite. La schermata Segnalazioni dice fino a quando.",
     "person_gone": "La pagina di questa persona non è più sul sito.",
-    "site_changed": "Il sito ha mostrato una pagina che l'app non conosce, quindi si è fermata lì e non ha inviato altro.",
+    "site_changed": "Il sito ha mostrato una pagina che l'app non conosce, quindi si è fermata lì e non ha inviato altro. L'app legge il sito solo in inglese, quindi controlla in che lingua è impostato.",
     "ask_is_out": "Questa richiesta è già partita, quindi l'app non può fermarla."
   },
   "tailored": {
