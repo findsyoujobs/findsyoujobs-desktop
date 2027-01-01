@@ -4,6 +4,8 @@
 //! The app has no pipe to Chrome on Windows yet, so these run on macOS and Linux.
 #![cfg(unix)]
 
+#[path = "common/chrome_clock.rs"]
+mod chrome_clock;
 #[path = "common/model.rs"]
 mod model;
 #[path = "common/processes.rs"]
@@ -22,6 +24,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
+use chrome_clock::chrome_clock;
 use findsyoujobs_core::apply::{self, page::OpenPage};
 use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
@@ -124,9 +127,7 @@ impl Waits {
 struct App {
     ctx: Ctx,
     seam: Seam,
-    /// The hands of the clock that limits Chrome itself. No test moves them, because a busy computer needs a
-    /// while to start Chrome, to open a tab or to read a page.
-    chrome: Seam,
+    chrome: Arc<Seam>,
     dispatcher: Dispatcher,
     queue: JoinHandle<()>,
     folder: TempDir,
@@ -140,7 +141,7 @@ impl App {
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let clock = Arc::new(clock);
-        let (of_chrome, chrome) = Clock::seam(NOW, 0);
+        let (of_chrome, chrome) = chrome_clock(NOW);
         let before_chrome = folder.path().join(BEFORE_CHROME);
         let chromes = match before_chrome.exists() {
             true => vec![before_chrome],

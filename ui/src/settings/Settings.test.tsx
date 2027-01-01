@@ -414,7 +414,7 @@ test("R1.16: a theme and a language picked leave nothing in the browser's storag
 test("a value stands in its sentence as the core wrote it, with no HTML escapes", async () => {
   const { user } = await launch(fakeCore({ info: { version: "0.1.0-rc.1+<a&b>" } }));
   await user.click(screen.getByRole("button", { name: "About" }));
-  expect(await screen.findByText("Finds you jobs 0.1.0-rc.1+<a&b>")).toBeTruthy();
+  expect(await screen.findByText("Version 0.1.0-rc.1+<a&b>")).toBeTruthy();
 });
 
 test.each([
@@ -427,11 +427,12 @@ test.each([
   expect(screen.getByRole("list", { name: computer })).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "About" }));
   const about = within(await screen.findByRole("region", { name: "About" }));
-  expect(about.getByText("Finds you jobs 0.1.7")).toBeTruthy();
+  expect(about.getByText("finds you jobs").textContent).toBe("finds you jobs.");
+  expect(about.getByText("Version 0.1.7")).toBeTruthy();
   expect(about.getByText(line)).toBeTruthy();
   expect(about.getByText("Licence")).toBeTruthy();
   expect(about.getByText("AGPL-3.0.")).toBeTruthy();
-  expect(about.getByText("Credits")).toBeTruthy();
+  expect(about.getByText("Fonts and data")).toBeTruthy();
   expect(about.getByText("The 2 fonts are SIL OFL 1.1. Places come from GeoNames and job titles from O*NET, both under CC BY 4.0. The app changed the data.")).toBeTruthy();
   expect(about.getByText("No sign-in, no account and no server of ours.")).toBeTruthy();
   if (os !== "macos") {

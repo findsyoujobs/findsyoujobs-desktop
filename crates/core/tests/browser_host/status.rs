@@ -16,6 +16,7 @@ use tempfile::TempDir;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::TryRecvError;
 
+use crate::chrome_clock::chrome_clock;
 use crate::common::context;
 use crate::processes::chrome_is_gone;
 use crate::program::write_program;
@@ -85,7 +86,7 @@ async fn r9_9_the_status_names_the_chrome_the_app_found_at_its_start() -> Outcom
     } else {
         "google-chrome"
     };
-    let app = App::looking_at(|_| installed_at())?;
+    let app = App::with_clock(chrome_clock(0).0, |_| installed_at())?;
     let status = within(MINUTE, app.status()).await?;
     let status = status.map_err(|code| format!("{code:?}"))?;
     let path = status["chrome"]["path"].as_str().ok_or("no path")?;
@@ -101,7 +102,7 @@ async fn r9_9_the_status_names_the_chrome_the_app_found_at_its_start() -> Outcom
 
 #[tokio::test]
 async fn r9_9_a_chrome_installed_while_the_app_runs_is_found_without_a_press() -> Outcome {
-    let mut app = App::looking_at(|folder| vec![chrome_in(folder)])?;
+    let mut app = App::with_clock(chrome_clock(0).0, |folder| vec![chrome_in(folder)])?;
     let missing = Ok(json!({ "chrome": null }));
     assert_eq!(app.status().await, missing);
     assert_eq!(app.events.try_recv().err(), Some(TryRecvError::Empty));

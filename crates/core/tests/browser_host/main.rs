@@ -1,6 +1,8 @@
 #![cfg(unix)]
 
 mod chrome;
+#[path = "../common/chrome_clock.rs"]
+mod chrome_clock;
 #[path = "../../../cdp/tests/chrome_log/mod.rs"]
 mod chrome_log;
 #[path = "../common/closing.rs"]

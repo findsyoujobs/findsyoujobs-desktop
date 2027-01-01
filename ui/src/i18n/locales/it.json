@@ -96,13 +96,13 @@
     "jobs": "Offerte trovate",
     "scanning": "Ricerca in corso",
     "scanning_of": "Ricerca in corso, {{done}} fonti su {{total}}. Nuove offerte: {{found}}",
-    "never": "Ancora nessuna ricerca",
-    "updated": "Aggiornato: {{when}}",
-    "scan_failed": "Ricerca non riuscita: {{when}}",
+    "never": "Ancora nessuna ricerca.",
+    "last_scan": "Ultima ricerca: {{when}}.",
+    "scan_failed": "Ricerca non riuscita.",
     "next_scan": "Prossima ricerca: {{when}}.",
     "next_open": "La prossima ricerca parte quando apri l'app.",
     "next_press": "La prossima ricerca parte quando premi «{{scan}}».",
-    "by_schedule": "Questa ricerca è partita in base alla pianificazione.",
+    "next": "Prossima: {{when}}.",
     "scan_broke": "La ricerca del {{when}} non è riuscita",
     "interrupted": "L'app si è chiusa durante la ricerca.",
     "no_network": "L'app non è riuscita a raggiungere nessuna bacheca di lavoro. Controlla la tua rete.",
@@ -255,6 +255,8 @@
     "lowest": "Prima il punteggio più basso",
     "score": {
       "to_score": "Offerte da valutare: {{number}}",
+      "at_most": "{{words}}, al massimo circa {{total}}",
+      "unpriced": "{{words}}, costo non noto",
       "now": "Valuta ora",
       "cost": "Ogni offerta è 1 chiamata al tuo modello di IA.",
       "going": "Valutazione in corso, {{done}} offerte su {{total}}",
@@ -310,7 +312,7 @@
     "not_wanted": "Nessuna nuova offerta corrisponde a ciò che cerchi",
     "change_wanted": "Cambia ciò che cerchi",
     "apply": "Inizia candidatura",
-    "apply_line": "«Inizia candidatura» scrive un curriculum per questo lavoro con 1-3 chiamate al tuo modello di IA e lo mette in Candidature. Non invia nulla.",
+    "apply_line": "Scrive un curriculum per questo lavoro. Non invia nulla.",
     "applied": {
       "title": "Candidatura iniziata.",
       "writing": "L'app sta scrivendo un curriculum per questa. Non viene inviato nulla.",
@@ -538,7 +540,7 @@
     "from_resume": "Suggeriti dal tuo curriculum: {{number}}",
     "suggest": "Suggerisci ruoli dal mio curriculum",
     "again": "Suggerisci di nuovo",
-    "one_call": "È 1 chiamata al tuo modello di IA.",
+    "one_call": "1 chiamata IA.",
     "reading": "Il tuo modello di IA sta leggendo il tuo curriculum.",
     "read": "{{model}} ha letto il tuo curriculum.",
     "paid": {
@@ -677,7 +679,7 @@
       "covers": "nessun costo in più",
       "used_up": "esaurito per ora",
       "extra": "esaurito, ogni chiamata ha un costo extra",
-      "no_call": "Fino al rinnovo del tuo piano, \"Prova\" non avvia nessuna chiamata.",
+      "no_call": "Non avvia nessuna chiamata fino al rinnovo del tuo piano.",
       "install": "Come si installa",
       "connect": "Collega",
       "none": "Nessuna app di IA ha l'accesso effettuato su questo computer. Se paghi un piano Claude, configura Claude Code qui sotto. L'app non può ancora usare i piani ChatGPT, Gemini o Grok."
@@ -705,26 +707,25 @@
     "key_optional": "Chiave API, se il tuo server la chiede",
     "address": "Indirizzo",
     "key_note": "La chiave resta nel portachiavi di questo computer. L'app la invia solo a questo fornitore.",
-    "check_note": "Il controllo è 1 piccola chiamata.",
-    "test_note": "\"Prova\" fa 1 piccola chiamata.",
-    "connecting_reads": "Quando colleghi un fornitore, il suo modello legge il tuo curriculum 1 volta per suggerire i ruoli.",
-    "work_reads": "Quando affidi il lavoro a un modello, questo legge il tuo curriculum 1 volta per suggerire i ruoli.",
+    "check_note": "1 piccola chiamata IA.",
+    "few_calls": "Da 1 a 3 chiamate IA.",
+    "reads": "Il modello legge il tuo curriculum 1 volta e suggerisce i ruoli.",
     "call_cost": {
-      "per_call": "Questa chiamata costa probabilmente meno di 2 centesimi.",
-      "small": "Questa chiamata costa una frazione di centesimo.",
-      "plan": "Questa chiamata usa il tuo piano. Costa di più solo se il piano è esaurito.",
-      "plan_only": "Questa chiamata usa il tuo piano. Se il piano è esaurito, l'app ferma la chiamata, e una parte può comunque avere un costo extra.",
+      "per_call": "Costa probabilmente meno di 2 centesimi.",
+      "small": "Costa una frazione di centesimo.",
+      "plan": "Con il tuo piano. Costa di più quando il piano è esaurito.",
+      "plan_only": "Con il tuo piano. Può costare di più quando il piano è esaurito.",
       "covered": "Il tuo piano copre la chiamata.",
-      "free": "Questa chiamata non costa nulla.",
-      "unknown": "Con un piano, questa chiamata costa di più solo se il piano è esaurito. Se paghi ogni chiamata, costa probabilmente meno di 2 centesimi."
+      "free": "Non costa nulla.",
+      "unknown": "Costa probabilmente meno di 2 centesimi, o usa il tuo piano."
     },
     "each_cost": {
       "per_call": "Ogni chiamata costa probabilmente meno di {{cost}}.",
-      "plan": "Ogni chiamata usa il tuo piano. Costa di più solo se il piano è esaurito.",
-      "plan_only": "Ogni chiamata usa il tuo piano. Se il piano è esaurito, l'app ferma la chiamata, e una parte può comunque avere un costo extra.",
+      "plan": "Con il tuo piano. Costa di più quando il piano è esaurito.",
+      "plan_only": "Con il tuo piano. Può costare di più quando il piano è esaurito.",
       "covered": "Il tuo piano copre ogni chiamata.",
       "free": "Ogni chiamata è gratuita.",
-      "unknown": "Con un piano, una chiamata costa di più solo se il piano è esaurito. Se paghi ogni chiamata, costa probabilmente meno di {{cost}}."
+      "unknown": "Ogni chiamata costa probabilmente meno di {{cost}}, o usa il tuo piano."
     },
     "all_cost": {
       "per_call": "L'app può ripetere una chiamata fallita. Da {{total}} in tutto non ne avvia altre. Una chiamata in corso può finire oltre.",
@@ -779,8 +780,8 @@
     "paused_until": "In pausa fino a: {{when}}",
     "waits": "Come attende il lavoro dell'IA",
     "at_once": "Chiamate simultanee",
-    "at_once_line": "Quante offerte l'app valuta insieme. Oltre 8, il tuo fornitore può rifiutare le chiamate e l'app attende.",
-    "at_once_plan": "Quante offerte l'app valuta insieme. Con il tuo piano si fanno al massimo {{most}} chiamate insieme, per tutto il lavoro dell'app.",
+    "at_once_line": "Offerte che l'app valuta insieme. Oltre 8, il tuo fornitore può rifiutare delle chiamate.",
+    "at_once_plan": "Offerte che l'app valuta insieme. Con il tuo piano si fanno al massimo {{most}} chiamate IA insieme.",
     "extra": "Uso extra a pagamento",
     "extra_line": "Quando il tuo piano è esaurito, l'app continua e ogni chiamata costa denaro, se il tuo account lo permette. Finché questa opzione è disattivata, il lavoro aspetta il rinnovo del piano. Le chiamate che lo scoprono possono comunque costare una parte."
   },
@@ -790,7 +791,7 @@
     "retry": "Salva di nuovo"
   },
   "about": {
-    "version": "Finds you jobs {{version}}",
+    "version": "Versione {{version}}",
     "build": {
       "release": "Versione di rilascio.",
       "debug": "Versione di sviluppo."
@@ -802,7 +803,7 @@
     },
     "licence": "Licenza",
     "licence_name": "AGPL-3.0.",
-    "credits": "Riconoscimenti",
+    "sources": "Caratteri e dati",
     "fonts": "I 2 font sono sotto licenza SIL OFL 1.1.",
     "no_server": "Nessun accesso, nessun account e nessun server nostro.",
     "data": "I luoghi vengono da GeoNames e i ruoli da O*NET, entrambi sotto CC BY 4.0. L'app ha modificato i dati."
@@ -1105,7 +1106,6 @@
     "only_yours": "Può usare solo ciò che dice Il mio curriculum. Non aggiunge nulla.",
     "edits_go": "Le tue modifiche non passano alla nuova versione.",
     "write": "Scrivilo",
-    "cost": "Sono da 1 a 3 chiamate al tuo modello di IA.",
     "export": "Esporta PDF",
     "exporting": "Esportazione in corso",
     "exported": "Salvato nella cartella Download come {{file}}",
@@ -1757,8 +1757,7 @@
       "tip_other": "Chiede una segnalazione a {{number}} persone, poi invia la candidatura entro {{days}}",
       "tip_at_once_one": "Chiede una segnalazione a {{number}} persona e invia subito la candidatura",
       "tip_at_once_many": "Chiede una segnalazione a {{number}} di persone e invia subito la candidatura",
-      "tip_at_once_other": "Chiede una segnalazione a {{number}} persone e invia subito la candidatura",
-      "line": "Scrive le richieste con 1-3 chiamate al modello di IA."
+      "tip_at_once_other": "Chiede una segnalazione a {{number}} persone e invia subito la candidatura"
     },
     "banner": {
       "signed_out": "{{site}} ti ha disconnesso, visto: {{when}}.",
