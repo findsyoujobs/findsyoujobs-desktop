@@ -26,16 +26,17 @@ const STANDS_STILL: Duration = Duration::from_secs(15);
 /// A Chrome that answers, and its profile. 2 of 12,482 starts of Chrome on a Mac stood still for good, so this ends
 /// such a Chrome and starts 1 more, as the app does.
 pub async fn started() -> Result<(Profile, Chrome), Failure> {
+    let program = Path::new(CHROME);
     let (profile, stderr) = Profile::new()?;
-    let first = launch(Path::new(CHROME), &profile.flags(), stderr);
-    if let Ok(chrome) = within(STANDS_STILL, first).await {
+    let flags = profile.flags();
+    if let Ok(chrome) = within(STANDS_STILL, launch(program, &flags, stderr)).await {
         return Ok((profile, chrome?));
     }
     profile.log.wait_until_every_process_is_gone()?;
     fs::remove_dir_all(&profile.folder)?;
     let (profile, stderr) = Profile::new()?;
-    let second = launch(Path::new(CHROME), &profile.flags(), stderr);
-    let chrome = within(MINUTE, second).await??;
+    let flags = profile.flags();
+    let chrome = within(MINUTE, launch(program, &flags, stderr)).await??;
     Ok((profile, chrome))
 }
 

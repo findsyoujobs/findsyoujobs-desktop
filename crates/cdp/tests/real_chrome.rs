@@ -8,7 +8,6 @@ mod waits;
 use std::fs::{self, File};
 use std::io;
 use std::os::unix::process::ExitStatusExt;
-use std::path::Path;
 use std::process::{self, ExitStatus};
 use std::thread;
 use std::time::{Duration, Instant};
