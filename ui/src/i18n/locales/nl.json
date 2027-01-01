@@ -1395,7 +1395,7 @@
     "opened": "Het formulier geopend",
     "page": "Pagina {{number}}",
     "filled": "Antwoorden in het formulier: {{number}}",
-    "ready": "Antwoorden klaar: {{number}}",
+    "decided": "Antwoorden klaar: {{number}}",
     "see": "Bekijken",
     "pressed": "Op Verzenden gedrukt",
     "refused": "Het formulier bleef open na het verzenden",
