@@ -305,6 +305,7 @@ fn r11_47_the_heading_over_the_candidates_own_contacts_needs_no_model() {
     let page = "Bewerbung";
     for (first, section, within, is_own) in [
         ("", page, "", true),
+        ("", page, "About you", true),
         ("", page, "Partner", false),
         ("", "Partner", "", false),
         ("Bewerber", page, "Bewerber", true),
