@@ -40,7 +40,7 @@ use program::write_program;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::select;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 use tokio::task::JoinHandle;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
@@ -78,19 +78,17 @@ asha@example.com | +91 98765 43210 | Pune, India
 const TO_SIGN: &str = "(enter your full name and today's date to confirm this)";
 /// The app does nothing for this long before a test takes it to wait for what the page never does.
 const IDLE: Duration = Duration::from_secs(2);
-/// The longest wait for a page: an upload, and the answer to a submit. A test never passes more at once, so
-/// that Chrome stays open for its 5 minutes without a page.
+/// The longest wait for a page: an upload, and the answer to a submit.
 const LONGEST: Duration = Duration::from_mins(1);
-/// The limits of the waits on Chrome itself: the end of a script, of a tab, a new tab or 1 read, 1 act such as
-/// the typing of an answer, and a load. A busy computer needs a while for each, and the app is not idle
-/// meanwhile.
-const OF_CHROME: [Duration; 5] = [
-    Duration::from_millis(500),
+/// The limits of the app's own work, which the page has no part in: the count of a second's pictures, the end
+/// of a cancelled run, and an act of the candidate.
+const OF_THE_APP: [Duration; 3] = [
     Duration::from_secs(1),
+    Duration::from_secs(2),
     Duration::from_secs(10),
-    Duration::from_secs(12),
-    Duration::from_secs(45),
 ];
+/// A wait of a test that lasts this long fails. CI ends a test after 5 minutes and says less.
+const TOO_LONG: Deadline = Deadline::lasting(Duration::from_mins(4));
 /// A program in the data folder that writes down each start of Chrome, for the tests that ask which Chrome started.
 const NOTES_EACH_START: &str = "notes-each-start";
 const PUNE_BY_THE_RESUME: [&str; 3] = [""; 3];
@@ -117,10 +115,29 @@ fn facts() -> Value {
     })
 }
 
+/// The waits of the app that go on now, for a page and for Chrome itself.
+struct Waits {
+    for_a_page: watch::Receiver<Vec<Duration>>,
+    for_chrome: watch::Receiver<Vec<Duration>>,
+}
+
+impl Waits {
+    /// Ends once the app begins another one.
+    async fn begin(&mut self) -> Outcome {
+        select! {
+            begun = self.for_a_page.changed() => Ok(begun?),
+            begun = self.for_chrome.changed() => Ok(begun?),
+        }
+    }
+}
+
 /// 1 run of the app on a data folder, with its queue going.
 struct App {
     ctx: Ctx,
     seam: Seam,
+    /// The hands of the clock that limits Chrome itself. No test moves them, because a busy computer needs a
+    /// while to start Chrome, to open a tab or to read a page.
+    chrome: Seam,
     dispatcher: Dispatcher,
     queue: JoinHandle<()>,
     folder: TempDir,
@@ -134,6 +151,7 @@ impl App {
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
         let clock = Arc::new(clock);
+        let (of_chrome, chrome) = Clock::seam(NOW, 0);
         let notes = folder.path().join(NOTES_EACH_START);
         let chromes = match notes.exists() {
             true => vec![notes],
@@ -141,7 +159,7 @@ impl App {
         };
         let ctx = Ctx {
             secrets,
-            browser: Arc::new(Host::new(chromes, folder.path(), Arc::clone(&clock))),
+            browser: Arc::new(Host::new(chromes, folder.path(), Arc::new(of_chrome))),
             ..Ctx::new(folder.path().to_owned(), store, clock)?
         };
         ctx.runner.recover().await?;
@@ -151,6 +169,7 @@ impl App {
             queue: tokio::spawn(dispatch_loop(ctx.clone())),
             ctx,
             seam,
+            chrome,
             folder,
             llm,
         })
@@ -214,13 +233,13 @@ impl App {
         self.leaves_chrome().await
     }
 
-    /// Closes Chrome as a quit does. The app kills a Chrome that does not close in time, so its clock goes on.
+    /// Closes Chrome as a quit does.
     async fn leaves_chrome(&self) -> Outcome {
         let close = async {
             self.ctx.browser.close().await;
             Ok(())
         };
-        self.soon(true, close).await?;
+        self.soon(false, close).await?;
         chrome_is_gone(self.folder.path()).await
     }
 
@@ -320,7 +339,7 @@ impl App {
 
     /// The form of an application once its record is as `is_it` says.
     async fn recorded(&self, id: &Value, is_it: impl Fn(&Value) -> bool) -> Outcome<Value> {
-        let mut waits = self.seam.waits();
+        let mut waits = self.waits();
         let is_there = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
@@ -330,7 +349,7 @@ impl App {
                 }
                 select! {
                     changed = events.recv() => drop(changed?),
-                    begun = waits.changed() => begun?,
+                    begun = waits.begin() => begun?,
                 }
             }
         };
@@ -402,33 +421,51 @@ impl App {
         self.soon(false, is_out).await
     }
 
-    /// The end of `wait`. Each time the app neither ends it nor begins a wait on its own clock for a
-    /// while, that clock passes the shortest of the app's waits if `passes`, so that the app gives up what
-    /// the page never does. While the app waits for Chrome itself, for nothing, or for more than a page
-    /// gets, the test fails after a minute.
+    fn waits(&self) -> Waits {
+        Waits {
+            for_a_page: self.seam.waits(),
+            for_chrome: self.chrome.waits(),
+        }
+    }
+
+    /// The end of `wait`. Each time the app neither ends it nor begins another wait for a while, the app's clock
+    /// passes the shortest of its waits for the page if `passes`, so that the app gives up what the page never
+    /// does.
     async fn soon<T>(&self, passes: bool, wait: impl Future<Output = Outcome<T>>) -> Outcome<T> {
         let clock = Clock::start(0);
-        let (mut wait, mut waits) = (pin!(wait), self.seam.waits());
-        loop {
-            let shortest = waits.borrow().iter().min().copied();
-            let given_up =
-                shortest.filter(|wait| passes && *wait <= LONGEST && !OF_CHROME.contains(wait));
-            let limit = Deadline::lasting(given_up.map_or(Duration::from_mins(1), |_| IDLE));
-            let step = async {
-                select! {
-                    biased;
-                    done = &mut wait => Ok(Some(done)),
-                    begun = waits.changed() => begun.map(|()| None),
-                }
-            };
-            match (clock.within(limit, step).await, given_up) {
-                (Ok(step), _) => {
+        let (mut wait, mut waits) = (pin!(wait), self.waits());
+        let ends = async {
+            loop {
+                let step = async {
+                    select! {
+                        biased;
+                        done = &mut wait => done.map(Some),
+                        begun = waits.begin() => begun.map(|()| None),
+                    }
+                };
+                if let Ok(step) = clock.within(Deadline::lasting(IDLE), step).await {
                     if let Some(done) = step? {
-                        return done;
+                        return Ok(done);
+                    }
+                } else if passes {
+                    let waits = waits.for_a_page.borrow().clone().into_iter();
+                    let for_the_page =
+                        waits.filter(|wait| *wait <= LONGEST && !OF_THE_APP.contains(wait));
+                    if let Some(shortest) = for_the_page.min() {
+                        self.seam.run(shortest);
                     }
                 }
-                (Err(_), Some(wait)) => self.seam.run(wait),
-                (Err(still), None) => return Err(still.into()),
+            }
+        };
+        match clock.within(TOO_LONG, ends).await {
+            Ok(done) => done,
+            Err(_) => {
+                let waits = self.waits();
+                let (page, chrome) = (waits.for_a_page.borrow(), waits.for_chrome.borrow());
+                Err(
+                    format!("the app still waits for a page {page:?}, for Chrome {chrome:?}")
+                        .into(),
+                )
             }
         }
     }
@@ -1539,7 +1576,8 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
                 "/long-pause" => waits_for(RETRIES).await,
                 "/longest-gap" => {
                     waits_for(RESTS).await;
-                    drop(clock.within(LONGEST_GAP, waits_for(ENDLESS)).await);
+                    let gap = clock.within(LONGEST_GAP, waits_for(ENDLESS));
+                    gap.await.unwrap_or_default();
                 }
                 "/overlap" => drop(came.await),
                 _ => waits_for(ENDLESS).await,
@@ -1998,14 +2036,13 @@ async fn r11_16_a_form_that_sent_nothing_is_put_right_and_gets_a_second_press() 
 }
 
 /// Rillet's form, whose press shows a CAPTCHA. The page also sends the form, by a request that carries no
-/// data, so the app does not hear it. It closes when a person presses a key.
+/// data, so the app does not hear it.
 const SHOWS_A_CAPTCHA: &str = r#"await fetch("/pressed");
   const puzzle = document.createElement("iframe");
   puzzle.src = "/recaptcha/api2/bframe";
   puzzle.title = "recaptcha challenge";
   puzzle.style = "position: fixed; inset: 20px; width: 400px; height: 500px";
-  document.body.append(puzzle);
-  addEventListener("keydown", close);"#;
+  document.body.append(puzzle);"#;
 
 #[derive(Clone, Copy, Debug)]
 enum Breaks {
@@ -2014,15 +2051,20 @@ enum Breaks {
     Chrome,
 }
 
-fn kill_chrome(folder: &Path) -> Outcome {
+/// Kills Chrome, or the processes that draw its pages.
+fn kill(folder: &Path, breaks: Breaks) -> Outcome {
     let listed = Command::new("ps")
         .args(["-axww", "-o", "pid=,command="])
         .output()?;
     let listed = String::from_utf8(listed.stdout)?;
     let flag = format!("--user-data-dir={}", folder.display());
-    let is_ours = |line: &&str| line.contains(&flag) && !line.contains("--type=");
-    let ours = listed.lines().filter(is_ours);
+    let is_it = |line: &&str| match breaks {
+        Breaks::Page => line.contains("--type=renderer"),
+        Breaks::Cancel | Breaks::Chrome => !line.contains("--type="),
+    };
+    let ours = listed.lines().filter(|line| line.contains(&flag));
     let ours: Vec<_> = ours
+        .filter(is_it)
         .filter_map(|line| line.split_whitespace().next())
         .collect();
     let killed = Command::new("kill").arg("-9").args(&ours).status()?;
@@ -2044,15 +2086,7 @@ async fn r11_16_a_form_that_shows_a_captcha_after_the_press_never_goes_out_again
                 let cancel = json!({ "id": operation });
                 app.call("operations.cancel", cancel).await?;
             }
-            Breaks::Page => {
-                let page = app.page_with(|_| true).await?;
-                app.call("browser.take_control", json!({ "page": page }))
-                    .await?;
-                let key = json!({ "type": "key", "down": true, "key": "Escape", "code": "Escape", "key_code": 27 });
-                let press = json!({ "page": page, "events": [key] });
-                drop(app.call("browser.input", press).await);
-            }
-            Breaks::Chrome => kill_chrome(app.folder.path())?,
+            Breaks::Page | Breaks::Chrome => kill(app.folder.path(), breaks)?,
         }
         let form = app.ended(&id).await?;
         let run = &form["runs"][0];
