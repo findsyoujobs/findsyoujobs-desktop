@@ -265,7 +265,7 @@ export function MyResume(props: Props) {
         <h1 className="text-26 font-extrabold tracking-title">{shell.t("nav.resume")}</h1>
         <ImportFile {...props} />
       </div>
-      <div className="flex min-h-0 max-w-[976px] flex-1 scroll-pane flex-col gap-4 ps-7 pe-[18px] pt-4 pb-[26px]">
+      <div className="flex min-h-0 max-w-[976px] flex-1 scroll-pane flex-col gap-4 ps-7 pe-[18px] pt-4 pb-casey">
         <ResumeWork {...props} />
       </div>
     </main>
