@@ -380,6 +380,8 @@ async fn r10_13_check_now_gives_a_mail_that_the_app_gave_up_on_1_more_try() -> O
     app.check().await?;
     assert_eq!(app.gave_up_by(&id).await?, "mail_unparseable");
     app.picks(Value::Null).await?;
+    app.checks_by_itself().await?;
+    assert_eq!(fake.requests().len(), 5);
     fake.script(streamed(IS_RECEIPT));
     app.check().await?;
     assert_eq!(app.stage(&id).await?, "applied");
