@@ -117,8 +117,8 @@ impl ResumeState {
     }
 }
 
-/// Where the form of an application stands that is not sent yet. Each name but `filling` and
-/// `stopped` waits for the candidate.
+/// Where the form of an application stands that is not sent yet. Each name but `filling`, `stopped` and
+/// `tested` waits for the candidate.
 #[derive(Clone, Copy, Serialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -143,6 +143,8 @@ pub enum FormState {
     NotSent,
     /// The candidate stopped it.
     Stopped,
+    /// A test run ended before Submit.
+    Tested,
 }
 
 impl FormState {
@@ -177,6 +179,7 @@ impl FormState {
                     Some(ErrorCode::AccountNeeded) => Self::Account,
                     Some(ErrorCode::FileNeeded) => Self::File,
                     Some(ErrorCode::PostingClosed) => Self::Closed,
+                    Some(ErrorCode::StoppedBeforeSubmit) => Self::Tested,
                     _ => Self::NotSent,
                 })
             }
@@ -338,13 +341,19 @@ fn needs_user(
     }
     let is_unsent = !row.is_sent && matches!(row.stage, Stage::Queued | Stage::SeekingReferral);
     let waits_for_resume =
-        is_unsent && matches!(form, None | Some(FormState::NotSent | FormState::Stopped));
+        is_unsent && matches!(
+            form,
+            None | Some(FormState::NotSent | FormState::Stopped | FormState::Tested)
+        );
     let needs_work = match (resume, form) {
         (Some(ResumeState::Writing), _) if waits_for_resume => false,
         (Some(ResumeState::NotWritten), _) if waits_for_resume => true,
         (_, None) => false,
         (_, Some(form)) => hold.map_or(
-            !matches!(form, FormState::Filling | FormState::Stopped),
+            !matches!(
+                form,
+                FormState::Filling | FormState::Stopped | FormState::Tested
+            ),
             |hold| hold.needs_user,
         ),
     };

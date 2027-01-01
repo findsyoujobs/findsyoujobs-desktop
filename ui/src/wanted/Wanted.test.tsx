@@ -4,6 +4,7 @@ import { fireEvent, screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Resume } from "../api/types";
+import { hintOf } from "../tests/hints";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openSettings } from "../tests/fakes";
 import { amountOf, amountWords } from "./amount";
@@ -432,20 +433,20 @@ test.each(["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh
 });
 
 test.each([
-  [false, "If the plan is used up, the app stops the call, and a part of it can still cost extra."],
-  [true, "It costs extra only if the plan is used up."],
+  [false, "Can cost extra once the plan is used up."],
+  [true, "Costs extra once the plan is used up."],
 ])("the button that asks a plan's model for titles says when the call costs extra, with paid extra usage allowed: %s", async (extra_usage_allowed, words) => {
   const core = fakeCore({ settings: { extra_usage_allowed }, prefs: { titles: ["Cook"], suggested: { titles: ["Cook", "Baker"], is_old: true } } });
   core.models.plans.set("claude", { state: "signed_in" });
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "claude" } });
   await launch(core);
-  expect(await screen.findByText(`This is 1 call to your AI model. This call uses your plan. ${words}`)).toBeTruthy();
+  expect(await screen.findByText(`1 AI call. On your plan. ${words}`)).toBeTruthy();
 });
 
 test("a resume saved after the suggestion offers a new one with its cost, and a tap adds a suggested title", async () => {
   const { core, user } = await launch(fakeCore({ prefs: { titles: ["Cook"], suggested: { titles: ["Cook", "Baker"], is_old: true } } }));
   expect(await screen.findByText("Your resume changed after these suggestions.")).toBeTruthy();
-  expect(screen.getByText("This is 1 call to your AI model. On a plan, this call costs extra only if the plan is used up. If you pay for each call, it likely costs less than 2 cents.")).toBeTruthy();
+  expect(screen.getByText("1 AI call. Likely costs less than 2 cents, or runs on your plan.")).toBeTruthy();
   const suggested = within(screen.getByRole("list", { name: "Suggested from your resume" }));
   expect(suggested.getAllByRole("button").map((chip) => chip.getAttribute("aria-label"))).toEqual(["Add Baker"]);
   await user.click(suggested.getByRole("button"));
@@ -471,8 +472,7 @@ test("titles that failed name the call and its cost beside Try again", async () 
   const core = fakeCore({ prefs: { titles: ["Cook"], titles_call } });
   await core.answer("dispatch", { name: "llm.providers.connect", input: { provider: "openai", key: "sk-test-key-WXYZ" } });
   await launch(core);
-  const cost = "Try againThis is 1 call to your AI model. This call likely costs less than 2 cents.";
-  await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toContain(cost));
+  await vi.waitFor(() => expect(hintOf(screen.getByRole("button", { name: "Try again" }))).toBe("1 AI call. Likely costs less than 2 cents."));
 });
 
 test("More filters keeps how fresh, and the companies and the words to skip", async () => {

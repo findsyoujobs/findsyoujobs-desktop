@@ -5,10 +5,10 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 
 use findsyoujobs_core::browser::{BrowserError, Host, Identity, Jar, Screen, Tab, installed_at};
-use findsyoujobs_core::clock::Clock;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+use crate::chrome_clock::chrome_clock;
 use crate::rig::{Outcome, Rig, read, refused};
 use crate::waits::{Failure, MINUTE, within};
 
@@ -171,7 +171,7 @@ async fn a_chrome_that_keeps_its_own_user_agent_does_not_pass_for_the_users_own(
     );
     fs::write(&deaf, script)?;
     fs::set_permissions(&deaf, fs::Permissions::from_mode(0o755))?;
-    let host = Host::new(vec![deaf], data.path(), Arc::new(Clock::seam(0, 0).0));
+    let host = Host::new(vec![deaf], data.path(), Arc::new(chrome_clock(0).0));
     host.is_on(DISPLAY);
     let refusal = refused(host.set_identity(Identity::Chrome)).await?;
     assert_eq!(refusal.code(), "identity_not_applied");

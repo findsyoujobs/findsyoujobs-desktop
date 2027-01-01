@@ -94,7 +94,7 @@ function Header({ shell: { t }, applications, opened, application: { card, locat
 }
 
 /** The browser of a row while it works, or what the app last had on the screen for it. */
-function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn, failed, last } }: Pick<Props, "shell" | "live" | "applications"> & { page: LivePage | undefined; hand: Hand | undefined; isOpening: boolean; state: LiveState }) {
+function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn, withheld, failed, last } }: Pick<Props, "shell" | "live" | "applications"> & { page: LivePage | undefined; hand: Hand | undefined; isOpening: boolean; state: LiveState }) {
   const { t } = shell;
   const isAtWork = page !== undefined && !page.is_taken;
   const isLoading = (page !== undefined && drawn !== page.id) || isOpening;
@@ -106,6 +106,7 @@ function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn
         {resting && <Address icon="doc" url={resting.is === "picture" ? t("row.picture", { when: timeOf(shell, resting.at) }) : t("tailored.title")} />}
         {hand && <button type="button" title={hand.tip} onClick={hand.go} className={`h-9 shrink-0 rounded-[10px] px-3.5 text-13 font-bold whitespace-nowrap ${page?.is_taken ? "bg-acc text-white" : "bg-fill"}`}>{hand.name}</button>}
       </div>
+      {page && withheld === page.id && <p role="status" className="shrink-0 text-13 leading-1.45 text-ink2">{t("live.withheld")}</p>}
       <div className={`relative min-h-0 flex-1 ${isAtWork ? "at-page" : ""}`}>
         <div className="absolute inset-0 overflow-hidden rounded-xl bg-panel shadow-flat">
           {page && <Picture key={page.id} t={t} store={live} page={page} />}
@@ -151,7 +152,8 @@ export function RowView({ shell, live, applications, wide, go, card: openCard }:
   const isTaken = page?.is_taken === true;
   const step = isOwn ? sending.step : undefined;
   const going = form?.going ?? null;
-  const canTake = page !== undefined && (isTaken || (state.drawn === page.id && page.answers !== null && step !== "sending"));
+  const isWithheld = page !== undefined && state.withheld === page.id;
+  const canTake = page !== undefined && (isTaken || (!isWithheld && state.drawn === page.id && page.answers !== null && step !== "sending"));
   const hand = canTake ? { name: t(isTaken ? "live.hand_back" : "live.take"), tip: t(isTaken ? "live.hand_back_tip" : "live.take_tip"), go: () => live.drive(page.id, !isTaken) } : undefined;
   const steps = application ? stepsOf(shell, { application, form, run: state.steps, step, isTaken }) : [];
   return (

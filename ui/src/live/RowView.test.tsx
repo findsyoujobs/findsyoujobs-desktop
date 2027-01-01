@@ -240,6 +240,23 @@ test("a page that the app does not give says why", async () => {
   await waitFor(() => expect(within(theFrame()).queryByRole("alert")).toBeNull());
 });
 
+test("a test run keeps its page, and the browser says so while the picture goes on", async () => {
+  const { core, user } = await launch(page);
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  core.live.send(7, "the form");
+  core.refusals.set("browser.take_control", { code: "stopped_before_submit", detail: "" });
+  await user.click(await screen.findByRole("button", { name: "Take control" }));
+  const words = "This is a test run. You can't take control, because a click of yours could send the application.";
+  expect(await within(theFrame()).findByText(words)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Take control" })).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  core.live.send(7, "the next frame");
+  await runGoes("filling");
+  expect(screen.getByText(words)).toBeTruthy();
+  expect(core.reported).toEqual([]);
+  expect(await violations()).toEqual([]);
+});
+
 test("what the candidate pastes on the page they have goes to that page, as text", async () => {
   const launched = await launch(page);
   const canvas = await takesControl(launched);
@@ -606,7 +623,7 @@ test("a CAPTCHA after the press on Submit never says that nothing was sent", asy
 
 test("a page that waits for the AI provider says so, and a page that runs does not offer its answers yet", async () => {
   const { core } = await launch(page);
-  core.answers.set("apply.get", formOf(id, { going: { ...going, waits_for: { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: null, waiting: 1 } } }));
+  core.answers.set("apply.get", formOf(id, { going: { ...going, waits_for: { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: null, needs_user: false, waiting: 1 } } }));
   await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "waiting", progress: null, progress_note: null, error_code: null });
   await waitFor(() => expect(shown()[1]).toMatch(/^Page 1 \| Now \| The AI provider got too many requests at once\./));
   expect(screen.queryByRole("button", { name: "See them" })).toBeNull();
@@ -615,7 +632,7 @@ test("a page that waits for the AI provider says so, and a page that runs does n
 test("an application with no resume asks for it before the form, and says nothing of the run before", async () => {
   const { core } = await launch();
   const made = application(id, "Tideline", "queued");
-  core.answers.set("applications.get", { ...made, history: [], card: { ...made.card, origin: "discovered", is_sent: false, resume: "not_written", form: "not_sent" } });
+  core.answers.set("applications.get", { ...made, history: [], card: { ...made.card, origin: "discovered", is_sent: false, needs_user: true, resume: "not_written", form: "not_sent" } });
   core.answers.set("apply.get", formOf(id, { runs: [{ ...run, status: "failed", code: "form_not_found" }] }));
   says(core, []);
   await runGoes(null);

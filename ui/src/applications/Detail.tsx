@@ -9,7 +9,7 @@ import { Avatar } from "../Avatar";
 import { CloseButton } from "./CloseButton";
 import type { Go } from "./CodeCard";
 import { dueDay, shortDay } from "./dates";
-import { type Standing, standing } from "./needs";
+import { outcome, type Standing, standing } from "./needs";
 import { moveOn, Sending } from "./Sending";
 import { ResumeRow } from "./Tailored";
 import { type ApplicationsStore, type Draft, type Opened, stages } from "./tracker";
@@ -178,11 +178,18 @@ function Mails({ shell, store, application: { card, mails } }: { shell: Ready; s
   );
 }
 
+const nowRows = {
+  going: { look: "bg-accSoft text-accText", icon: "refresh" },
+  needs_user: { look: "bg-warnSoft text-warnInk", icon: "alert" },
+  stopped: { look: "bg-fill text-ink2", icon: "stop" },
+} as const;
+
 /** What the application needs now, above everything that happened to it. */
 function NowRow({ now: { is, says, act }, go }: { now: Standing; go: () => void }) {
+  const { look, icon } = nowRows[is];
   return (
-    <li className={`mb-1 flex items-center gap-2.5 rounded-xl px-3 py-[9px] ${is === "going" ? "bg-accSoft text-accText" : "bg-warnSoft text-warnInk"}`}>
-      <Icon name={is === "going" ? "refresh" : "alert"} size={15} />
+    <li className={`mb-1 flex items-center gap-2.5 rounded-xl px-3 py-[9px] ${look}`}>
+      <Icon name={icon} size={15} />
       <p className="min-w-0 flex-1 text-13 leading-1.4 font-semibold">{says}</p>
       {act !== undefined && (
         <button type="button" onClick={go} className="min-h-[30px] rounded-[9px] bg-panel px-3 text-12.5 font-bold text-ink shadow-flat">
@@ -198,7 +205,7 @@ function HistoryRow({ shell: { t, settings }, company, event }: { shell: Ready; 
   const { name, look } = mail ? byMail : makers[made_by];
   const reason = form?.code;
   let title: string;
-  if (form !== null) title = t(`sending.status.${form.status}`);
+  if (form !== null) title = outcome(t, form);
   else if (kind === "stage_change") title = t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage ?? "queued"}`) });
   else if (reply !== null) title = t(`applications.history.replied.${reply.answer}`, { name: reply.name });
   else if (answer !== null) title = t("applications.history.answered", { ...answer });
