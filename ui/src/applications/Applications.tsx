@@ -1,7 +1,8 @@
 import { type ReactNode, useState, useSyncExternalStore } from "react";
-import type { ApplicationCard, ApplicationStage } from "../api/types";
+import type { ApplicationCard, ApplicationStage, MailStatus } from "../api/types";
 import { Casey } from "../Casey";
 import { badgeTone } from "../discover/Score";
+import { count } from "../discover/words";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
 import type { ModelsStore } from "../settings/models";
@@ -12,7 +13,8 @@ import type { Go } from "./CodeCard";
 import { Detail } from "./Detail";
 import { dueDay, shortDay } from "./dates";
 import { LogForm } from "./LogForm";
-import { needsUser, type Standing, standing } from "./needs";
+import { isUnconfirmed, needsUser, type Standing, standing, whyNoMail } from "./needs";
+import { ToMailbox } from "./Sending";
 import { TailoredDialog } from "./Tailored";
 import { type ApplicationsStore, inProgress, type Moved, stages } from "./tracker";
 
@@ -21,7 +23,7 @@ type Props = { shell: Ready; store: ApplicationsStore };
 /** What comes next for an application, or where it stands. */
 function NextStep({ shell: { t, settings }, card: { stage, stage_since, news }, now }: { shell: Ready; card: ApplicationCard; now: Standing | undefined }) {
   const { language } = settings;
-  const next = now?.act ?? (now?.of === "form" ? now.says : undefined);
+  const next = now?.act ?? (now?.of === "form" && now.is !== "stopped" ? now.says : undefined);
   if (next !== undefined) return <span className={`font-bold ${now?.is === "stopped" ? "text-ink2" : "text-warnInk"}`}>{next}</span>;
   const stands = t(`applications.stage.${stage}`);
   if (stage === "interviewing" && news?.kind === "assessment") {
@@ -209,6 +211,18 @@ function MovedLine({ shell: { t }, store, moved: { card, act, error } }: Props &
   );
 }
 
+/** Says once for all unconfirmed applications that the app can't read the mailbox that holds their receipts. */
+function NoMail({ shell: { t, settings }, cards, mail, go }: { shell: Ready; cards: readonly ApplicationCard[]; mail: MailStatus; go: Go }) {
+  const number = count(settings.language, cards.filter(isUnconfirmed).length);
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-warnSoft py-1.5 ps-4 pe-1.5 text-warnInk">
+      <Icon name="alert" size={17} />
+      <p className="min-w-0 flex-[1_1_240px] text-13.5 leading-1.45 font-semibold">{t("applications.no_mail", { number })}</p>
+      <ToMailbox t={t} mail={mail} go={go} />
+    </div>
+  );
+}
+
 function AddButton({ words, add }: { words: string; add: () => void }) {
   return (
     <button type="button" onClick={add} className="flex min-h-[38px] shrink-0 items-center gap-[7px] rounded-[10px] bg-acc px-3.5 text-13.5 font-bold text-white">
@@ -233,7 +247,7 @@ function Screen({ title, line, add, busy, children }: { title: string; line?: st
 
 export function Applications({ shell, store, models, go }: Props & { models: ModelsStore; go: Go }) {
   const { t, settings } = shell;
-  const { list, opened, logging, drafts, moved } = useSyncExternalStore(store.subscribe, store.read);
+  const { list, mail, opened, logging, drafts, moved } = useSyncExternalStore(store.subscribe, store.read);
   const { reading } = useSyncExternalStore(store.tailored.subscribe, store.tailored.read);
   const title = t("nav.applications");
   const addButton = <AddButton words={t("applications.add")} add={store.startLogging} />;
@@ -261,7 +275,7 @@ export function Applications({ shell, store, models, go }: Props & { models: Mod
   const { cards } = list;
   const empty = cards.length === 0;
   const number = (many: number) => new Intl.NumberFormat(settings.language).format(many);
-  const needs = needsUser(shell, cards);
+  const needs = needsUser(shell, cards, mail);
   const going = t("applications.in_progress", { number: number(inProgress(cards)) });
   const some = needs === 0 ? going : `${going} · ${t("applications.needs.count", { number: number(needs) })}`;
   return (
@@ -269,6 +283,11 @@ export function Applications({ shell, store, models, go }: Props & { models: Mod
       {moved && (
         <div className="pt-3 pe-[18px]">
           <MovedLine shell={shell} store={store} moved={moved} />
+        </div>
+      )}
+      {mail && whyNoMail(mail) && (
+        <div className="pt-3 pe-[18px]">
+          <NoMail shell={shell} cards={cards} mail={mail} go={go} />
         </div>
       )}
       {empty ? (

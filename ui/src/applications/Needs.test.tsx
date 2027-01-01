@@ -7,7 +7,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { type Application, type ApplicationCard, type ApplicationForm, type Event, eventChannel, type FormRun, type FormState } from "../api/types";
 import { violations } from "../tests/axe";
 import { formOf } from "../tests/fake-applying";
-import { fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { mail } from "../tests/fake-mail";
+import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { application } from "../tests/tracker";
 
 function queued(company: string, form: FormState | null, more: Partial<ApplicationCard> = {}): Application {
@@ -22,8 +23,9 @@ function run(more: Partial<FormRun>): FormRun {
   };
 }
 
-async function launch(applications: Application[], forms: Partial<ApplicationForm> = {}, wide = true) {
+async function launch(applications: Application[], forms: Partial<ApplicationForm> = {}, wide = true, set: (core: FakeCore) => void = () => undefined) {
   const core = fakeCore({ applications });
+  set(core);
   core.answers.set("apply.get", formOf(applications[0]?.card.id ?? "", forms));
   mockIPC(core.answer, { shouldMockEvents: true });
   fakeDisplay({ width: wide ? 1280 : 1024 });
@@ -58,7 +60,7 @@ const stops: [FormState, string, string, number?][] = [
   ["questions", "It asks you something", "Questions to answer: 8", 8],
   ["captcha", "Stopped at a CAPTCHA", "Finish it yourself"],
   ["email_code", "It wants an email code", "Finish it yourself"],
-  ["unconfirmed", "Was it sent?", "Tell the app"],
+  ["which_mail", "Which mail is it?", "Pick the mail"],
   ["closed", "The posting closed", "Remove"],
 ];
 
@@ -172,7 +174,7 @@ test("an answer reaches the board and the sidebar at once", async () => {
 
 test("the user's word on a form that may have gone out reaches the board and the sidebar at once", async () => {
   const { core, user, sidebar } = await launch([queued("Kelpie Pay", "unconfirmed")], { runs: [run({ status: "unconfirmed", code: "submit_unconfirmed" })], refused: "already_sent" });
-  const { form } = await opened(user, sidebar, "Kelpie Pay");
+  const { form } = await opened(user, await board(user, sidebar), "Engineer at Kelpie Pay");
   core.answers.set("apply.settle", formOf("Engineer at Kelpie Pay", { runs: [run({ status: "not_submitted", code: null, evidence_from: "user" })] }));
   core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "not_sent").card] });
   await user.click(form.getByRole("button", { name: "No, it did not arrive" }));
@@ -221,11 +223,56 @@ test("where the user's word is needed, the first row of the history leads to the
   expect(document.activeElement).toBe(form.getByRole("textbox", { name: "Licence?" }));
 });
 
-test("Tell the app in the history leads to the first answer", async () => {
-  const { user, sidebar } = await launch([queued("Kelpie Pay", "unconfirmed")], { runs: [run({ status: "unconfirmed", code: "submit_unconfirmed" })], refused: "already_sent" });
+test("Pick the mail in the history leads to the first mail", async () => {
+  const receipts = [mail({ kind: "confirmation", subject: "We got your application" })];
+  const { user, sidebar } = await launch([queued("Kelpie Pay", "which_mail")], { runs: [run({ status: "unconfirmed", code: "submit_unconfirmed" })], refused: "already_sent", receipts });
   const { form, dialog } = await opened(user, sidebar, "Kelpie Pay");
-  await user.click(within(dialog.getByRole("region", { name: "History" })).getByRole("button", { name: "Tell the app" }));
-  expect(document.activeElement).toBe(form.getByRole("button", { name: "Yes, they have it" }));
+  await user.click(within(dialog.getByRole("region", { name: "History" })).getByRole("button", { name: "Pick the mail" }));
+  expect(document.activeElement).toBe(form.getByRole("button", { name: /We got your application/ }));
+});
+
+const looked = Date.UTC(2026, 11, 9, 9, 20);
+const notConfirmed = ["Kelpie Pay", "Harbour Co", "Tideline"].map((company) => queued(company, "unconfirmed"));
+
+test("forms that the app pressed and can't confirm ask nothing while the app reads the mailbox", async () => {
+  const { user, sidebar } = await launch(notConfirmed, {}, true, (core) => core.mail.connected({ read_at: looked }));
+  const column = await board(user, sidebar);
+  const card = within(column.getByRole("button", { name: /Kelpie Pay/ }));
+  expect(card.getAllByText("Not confirmed")).toHaveLength(1);
+  expect(screen.queryByText(/Needs you|can't read your mail/)).toBeNull();
+  expect(sidebar.queryByRole("button", { name: /^Kelpie Pay/ })).toBeNull();
+  expect(await violations()).toEqual([]);
+});
+
+test.each<[string, (core: FakeCore) => void, string]>([
+  ["no mailbox", () => undefined, "Connect your mailbox"],
+  ["mail turned off", (core) => core.mail.connected({ read_at: looked }, [], false), "Connect your mailbox"],
+  ["no folder picked", (core) => core.mail.connected({ reads: null }), "Connect your mailbox"],
+  ["a refused sign-in", (core) => core.mail.connected({ error_code: "mail_refused", read_at: looked }), "Sign in again"],
+])("%s: the board says it once for 3 forms, as 1 need, and leads to the mailbox", async (_, set, act) => {
+  const { user, sidebar } = await launch([...notConfirmed, queued("Away Co", "unconfirmed", { is_archived: true })], {}, true, set);
+  expect(await sidebar.findByRole("button", { name: "Applications: Needs you: 1" })).toBeTruthy();
+  await board(user, sidebar);
+  const main = within(screen.getByRole("main"));
+  expect(main.getByText("Not confirmed: 3. The app can't read your mail for the receipts.")).toBeTruthy();
+  expect(main.getByText("3 in progress · Needs you: 1")).toBeTruthy();
+  expect(await violations()).toEqual([]);
+  await user.click(main.getByRole("button", { name: act }));
+  expect(await screen.findByRole("heading", { name: "Mailbox" })).toBeTruthy();
+});
+
+test("a mailbox that can't be read is no need while every form is confirmed", async () => {
+  const { core, sidebar } = await launch([queued("Kelpie Pay", "not_sent")]);
+  await sidebar.findByRole("button", { name: "Applications: Needs you: 1" });
+  expect(sent(core, "mail.status")).toEqual([]);
+  expect(screen.queryByText(/can't read your mail/)).toBeNull();
+});
+
+test("a check of the mailbox that is refused shows on the board at once", async () => {
+  const { core, user, sidebar } = await launch(notConfirmed, {}, true, (core) => core.mail.connected({ read_at: looked }));
+  await board(user, sidebar);
+  await emit(eventChannel, core.mail.end("mail_refused"));
+  expect(await screen.findByRole("button", { name: "Sign in again" })).toBeTruthy();
 });
 
 const hold = { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: Date.UTC(2026, 11, 27, 5, 2), waiting: 1 } as const;

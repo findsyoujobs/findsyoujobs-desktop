@@ -84,7 +84,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
   const tracked = useSyncExternalStore(applications.subscribe, applications.read);
   const { people } = useSyncExternalStore(referrals.subscribe, referrals.read);
   const { jobs } = found;
-  const { list } = tracked;
+  const { list, mail } = tracked;
   const { usage: spend, holds, paidExtra } = useSyncExternalStore(usage.subscribe, usage.read);
   const summary = spend.phase === "shown" ? spend.summary : undefined;
   const behind = place === "live" ? "applications" : place;
@@ -130,6 +130,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
         open={place === "live" ? place : screen}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         cards={list.phase === "listed" ? list.cards : []}
+        mail={mail}
         waiting={people.phase === "listed" ? waitingOnYou(people.list) : 0}
         spent={summary?.last_7_days_usd}
         go={go}

@@ -16,6 +16,10 @@ export type SendingStore = {
   start: () => void;
   stop: (operation: string) => void;
   settle: (run: string, sent: boolean) => void;
+  /** Says that a mail is about this application. */
+  pick: (mail: string) => void;
+  /** Says that none of the mails is about this application, so that the app never asks about them again. */
+  pickNone: (mails: string[]) => void;
   /** Gives the form the code that the employer mailed. */
   code: (code: string) => void;
   /** Keeps the answer to a question of the form. After the last one the core fills and sends it. */
@@ -101,6 +105,18 @@ export function startSending(changed: () => void): SendingStore {
       });
     },
     settle: (run_id, sent) => act("settle", () => call("apply.settle", { run_id, sent })),
+    pick(mail_id) {
+      act("settle", async (id) => {
+        await call("mail.attach", { mail_id, application_id: id });
+        return call("apply.get", { id });
+      });
+    },
+    pickNone(mail_ids) {
+      act("settle", async (id) => {
+        await call("mail.detach", { mail_ids, application_id: id });
+        return call("apply.get", { id });
+      });
+    },
     code: (code) => act("code", (id) => call("apply.code", { id, code })),
     answer(key, words) {
       act("settle", async (id) => {

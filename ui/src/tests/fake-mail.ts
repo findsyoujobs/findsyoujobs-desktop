@@ -71,10 +71,10 @@ export function fakeMail() {
   }
 
   return {
-    /** Mail is on, and 1 mailbox is connected. */
-    connected(mailbox: Partial<MailboxStatus> = {}, kept: MailSignal[] = []): void {
+    /** Mail is on unless `is_on` is false, and 1 mailbox is connected. */
+    connected(mailbox: Partial<MailboxStatus> = {}, kept: MailSignal[] = [], is_on = true): void {
       const whole: MailboxStatus = { provider: "imap", address: "asha@example.com", host: "imap.example.com", port: 993, reads: { folder: null, label: null }, read_at: null, error_code: null };
-      status = { ...status, is_on: true, agreed_at: 0, mailbox: { ...whole, ...mailbox } };
+      status = { ...status, is_on, agreed_at: 0, mailbox: { ...whole, ...mailbox } };
       signals = kept;
     },
     /** Ends a check, and gives the event the core sends for it. */
@@ -129,6 +129,8 @@ export function fakeMail() {
           return { total: signals.length, signals };
         case "mail.attach":
           return attach(input as Input<"mail.attach">);
+        case "mail.detach":
+          return {};
         default:
           return undefined;
       }

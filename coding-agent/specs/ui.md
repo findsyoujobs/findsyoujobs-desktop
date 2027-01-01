@@ -661,17 +661,22 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 | "All answered, not sent yet" | "Send it now". It asks no second question, but it opens "Review and send" when the resume is old | Every question has an answer, and the app did not go on by itself: the resume was not ready or is old, or the candidate finishes the form themselves |
 | "Stopped at a CAPTCHA", "It wants an email code", "It wants an account", "It wants another file" | "Finish it yourself" opens the form in the candidate's browser. "I sent it myself" moves the card to Applied | The page wants what the app does not do yet |
 | "The posting closed" | "Remove" | The form or the job board says so, and nothing was sent |
-| "Was it sent?" | "Tell the app" | The app pressed submit and could not read what became of it |
+| "Not confirmed", in grey, not counted | No action. The app looks for the receipt by itself | The app pressed submit and could not read what became of it |
+| "Which mail is it?" | "Pick the mail" | A mail can be the answer to that form, and it fits another application too ([R10.19][R10.19]) |
 | What the form waits for, such as "The AI provider got too many requests at once." | No action. The header counts it only when the wait needs the candidate, such as after a refused key | A model call of the form waits |
 | "Not sent" | "Try again" opens "Review and send" | The form refused, or the run failed or was cut off |
 | "No resume" | "Write it" | The writing of the resume failed |
 | "Stopped", in grey, not counted | "Try again" | The candidate stopped it |
 
+**A form that no page confirmed.** Its card says "Not confirmed. No receipt yet. Last look: 9:20 AM." A look of another day has its date. "Yes, they have it" and "No, it did not arrive" stand below, and their hint reads "Only if you know. The app looks again every 10 minutes." The mails that only the candidate can tell apart stand under "Which mail is about this application?". Each is a button with its subject, its sender, its time and its kind. "None of these" closes the list, with the hint "The app never asks about these mails again."
+
+If the app can't read a mailbox, 1 line over the board speaks for all these forms: "Not confirmed: 3. The app can't read your mail for the receipts." Its button is "Connect your mailbox", or "Sign in again" after a refused sign-in, and both open Settings, Mailbox. The header counts that line as 1 need, whatever its number.
+
 These parts differ from the boards (Decisions taken by the agent):
 
 - The badge does not say "Casey asked", and the footer does not say "Open live view", because neither is built. The footer names the action.
 - "Resume ready" shows only while the form needs nothing, because a card that is stopped must not look ready.
-- The top of the history holds the state and its action. "Questions to answer" and "Tell the app" go to the first control that takes the answer. Each try to send stands in the history with its reason and the page's own words. So does each reply to a referral ask, such as "Mira K. said yes to a referral" with "They replied:" and its first line, as `AppDetail` draws it. A reply that says neither yes nor no reads "Mira K. wrote back about a referral" ([R12.23][R12.23]).
+- The top of the history holds the state and its action. "Questions to answer" and "Pick the mail" go to the first control that takes the answer. Each try to send stands in the history with its reason and the page's own words. So does each reply to a referral ask, such as "Mira K. said yes to a referral" with "They replied:" and its first line, as `AppDetail` draws it. A reply that says neither yes nor no reads "Mira K. wrote back about a referral" ([R12.23][R12.23]).
 
 ### 4.6 The live view and the Queue
 
@@ -1634,6 +1639,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R9.11]: 09-browser.md#r9-11
 [R10.17]: 10-mail.md#r10-17
 [R10.18]: 10-mail.md#r10-18
+[R10.19]: 10-mail.md#r10-19
 [s10-built]: 10-mail.md#57-what-is-built
 [R11.1]: 11-applier.md#r11-1
 [R11.5]: 11-applier.md#r11-5

@@ -5,10 +5,11 @@ import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { EventOf } from "../api/client";
-import { type Application, type ApplicationCard, type ApplicationForm, type AskedQuestion, eventChannel, type FormRun } from "../api/types";
+import { type Application, type ApplicationCard, type ApplicationForm, type AskedQuestion, eventChannel, type FormRun, type MailboxStatus, type MailSignal } from "../api/types";
 import { hintOf } from "../tests/hints";
 import { violations } from "../tests/axe";
 import { codeOf, formOf } from "../tests/fake-applying";
+import { mail } from "../tests/fake-mail";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { payers, pays } from "../tests/payers";
 import { application } from "../tests/tracker";
@@ -400,12 +401,88 @@ test("a refused answer of several options keeps its ticks, so the user changes o
   expect(ticked).toEqual([true, false, true]);
 });
 
+/** A form that the app pressed and no page confirmed, with `receipts` that only the candidate can tell apart. */
+async function unsure(state: "unconfirmed" | "which_mail", mailbox?: Partial<MailboxStatus>, receipts: MailSignal[] = []) {
+  const core = fakeCore({ applications: [discovered({ form: state })] });
+  if (mailbox) core.mail.connected(mailbox);
+  return launch({ refused: "already_sent", receipts, runs: [run({ status: "unconfirmed", code: "submit_unconfirmed", detail: "the page said nothing in time", evidence: "" })] }, core);
+}
+
+function at(hour: number, minute: number, daysAgo = 0): number {
+  const day = new Date();
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() - daysAgo, hour, minute).getTime();
+}
+
+test("a form that may have gone out says when the app last looked for its receipt, and asks nothing", async () => {
+  const { form } = await unsure("unconfirmed", { read_at: at(0, 0) });
+  expect(form.getByText(/^Not confirmed\. No receipt yet\. Last look: 12:00\sAM\.$/)).toBeTruthy();
+  for (const name of ["Yes, they have it", "No, it did not arrive"]) {
+    expect(hintOf(form.getByRole("button", { name }))).toBe("Only if you know. The app looks again every 10 minutes.");
+  }
+  expect(form.queryByRole("button", { name: "Connect your mailbox" })).toBeNull();
+  expect(await violations()).toEqual([]);
+});
+
+test.each<[string, number | null, RegExp]>([
+  ["of another day has its date", at(9, 20, 2), /^Not confirmed\. No receipt yet\. Last look: [A-Z][a-z]{2} \d+, 9:20\sAM\.$/],
+  ["that never came has no time", null, /^Not confirmed\. No receipt yet\.$/],
+])("a last look %s", async (_, read_at, words) => {
+  const { form } = await unsure("unconfirmed", { read_at });
+  expect(form.getByText(words)).toBeTruthy();
+});
+
+test.each<[string, Partial<MailboxStatus> | undefined, string]>([
+  ["no mailbox", undefined, "Connect your mailbox"],
+  ["a refused sign-in", { error_code: "mail_refused", read_at: at(0, 0) }, "Sign in again"],
+])("with %s, the form says that the app can't look, and leads to the mailbox", async (_, mailbox, act) => {
+  const { user, form } = await unsure("unconfirmed", mailbox);
+  expect(form.getByText("Not confirmed. The app can't read your mail for a receipt.")).toBeTruthy();
+  expect(hintOf(form.getByRole("button", { name: "Yes, they have it" }))).toBe("");
+  await user.click(form.getByRole("button", { name: act }));
+  expect(await screen.findByRole("heading", { name: "Mailbox" })).toBeTruthy();
+});
+
+const fits = [
+  mail({ id: "mail-2", kind: "confirmation", sender_name: "Tideline", subject: "We got your application", received_at: at(9, 20, 2) }),
+  mail({ id: "mail-3", kind: "interview", sender_name: "", sender: "jobs@tideline.example", subject: "Time to talk?", received_at: at(0, 0) }),
+];
+
+test("the candidate picks the mail that is about this job, and the form settles by it", async () => {
+  const { core, user, form } = await unsure("which_mail", { read_at: at(0, 0) }, fits);
+  expect(form.getByText("Which mail is about this application?")).toBeTruthy();
+  const mails = form.getAllByRole("listitem").map(({ textContent }) => textContent);
+  expect(mails[0]).toMatch(/^We got your applicationTideline · [A-Z][a-z]{2} \d+, 9:20\sAM · Receipt$/);
+  expect(mails[1]).toMatch(/^Time to talk\?jobs@tideline\.example · 12:00\sAM · Interview$/);
+  expect(form.queryByRole("button", { name: "Yes, they have it" })).toBeNull();
+  expect(await violations()).toEqual([]);
+  core.answers.set("mail.attach", fits[1]);
+  core.answers.set("apply.get", formOf(id, { refused: "already_sent", runs: [run({ evidence_from: "mail", evidence: "" })] }));
+  core.answers.set("applications.get", discovered({ form: null, is_sent: true, stage: "interviewing" }));
+  await user.click(form.getByRole("button", { name: /Time to talk\?/ }));
+  expect(await form.findByText("Sent. The employer has it.")).toBeTruthy();
+  expect(sent(core, "mail.attach")).toEqual([{ mail_id: "mail-3", application_id: id }]);
+});
+
+test("None of these takes every mail off this application, and the app looks on", async () => {
+  const { core, user, form } = await unsure("which_mail", { read_at: null }, fits);
+  const none = form.getByRole("button", { name: "None of these" });
+  expect(hintOf(none)).toBe("The app never asks about these mails again.");
+  core.refusals.set("mail.detach", { code: "store_failed", detail: "the disk is full" });
+  await user.click(none);
+  const alert = within(await form.findByRole("alert"));
+  expect(alert.getByText("Your answer did not save")).toBeTruthy();
+  core.refusals.clear();
+  core.answers.set("apply.get", formOf(id, { refused: "already_sent", runs: [run({ status: "unconfirmed", code: "submit_unconfirmed", evidence: "" })] }));
+  core.answers.set("applications.get", discovered({ form: "unconfirmed" }));
+  await user.click(alert.getByRole("button"));
+  expect(await form.findByText("Not confirmed. No receipt yet.")).toBeTruthy();
+  const asked = { mail_ids: ["mail-2", "mail-3"], application_id: id };
+  expect(sent(core, "mail.detach")).toEqual([asked, asked]);
+});
+
 test("a form that may have gone out offers no second try, and only the user's word settles it", async () => {
-  const { core, user, form } = await launch({
-    refused: "already_sent",
-    runs: [run({ status: "unconfirmed", code: "submit_unconfirmed", detail: "the page said nothing in time", evidence: "" })],
-  });
-  expect(form.getByText("The app pressed submit and can't tell if it went out.")).toBeTruthy();
+  const { core, user, form } = await unsure("unconfirmed");
+  expect(form.queryByText("The app pressed submit and can't tell if it went out.")).toBeNull();
   expect(form.queryByRole("button", { name: "Review and send" })).toBeNull();
   core.refusals.set("apply.settle", { code: "store_failed", detail: "the disk is full" });
   await user.click(form.getByRole("button", { name: "No, it did not arrive" }));
@@ -415,6 +492,7 @@ test("a form that may have gone out offers no second try, and only the user's wo
   const settled = formOf(id, { runs: [run({ status: "not_submitted", evidence_from: "user", evidence: "" })] });
   core.answers.set("apply.settle", settled);
   core.answers.set("apply.get", settled);
+  core.answers.set("applications.get", discovered({ form: "not_sent" }));
   await user.click(alert.getByRole("button"));
   expect(await form.findByText("Not sent. The employer does not have it.")).toBeTruthy();
   expect(sent(core, "apply.settle")).toEqual([

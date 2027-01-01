@@ -472,7 +472,8 @@
         "account": "Pede uma conta",
         "file": "Pede outro arquivo",
         "closed": "A vaga fechou",
-        "unconfirmed": "Foi enviada?",
+        "unconfirmed": "Não confirmada",
+        "which_mail": "Qual e-mail é?",
         "not_sent": "Não enviada",
         "stopped": "Parada",
         "filling": "Candidatando…"
@@ -480,8 +481,9 @@
       "answer": "Perguntas a responder: {{number}}",
       "send": "Enviar agora",
       "finish": "Termine você",
-      "tell": "Avisar o app"
-    }
+      "pick": "Escolher o e-mail"
+    },
+    "no_mail": "Não confirmadas: {{number}}. O app não consegue ler seu e-mail para achar as confirmações."
   },
   "resume": {
     "import": "Importar um currículo",
@@ -1310,7 +1312,14 @@
       "cancelled": "Não enviado. Você parou.",
       "interrupted": "Não enviado. O app fechou antes de apertar enviar."
     },
-    "was_it_sent": "O app nunca envia este formulário de novo sozinho. Procure uma confirmação no seu e-mail. A empresa recebeu?",
+    "no_receipt": "Não confirmada. Ainda sem confirmação de recebimento.",
+    "last_look": "Última verificação: {{when}}.",
+    "no_mailbox": "Não confirmada. O app não consegue ler seu e-mail para achar uma confirmação.",
+    "looks_again": "Só se você souber. O app verifica de novo a cada 10 minutos.",
+    "sign_in": "Entrar de novo",
+    "which_mail": "Qual e-mail é sobre esta candidatura?",
+    "no_mail": "Nenhum destes",
+    "no_mail_tip": "O app nunca mais pergunta sobre estes e-mails.",
     "it_was": "Sim, recebeu",
     "it_was_not": "Não, não chegou",
     "answers": "O que o app pôs no formulário",

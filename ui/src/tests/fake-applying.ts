@@ -21,7 +21,7 @@ const nothing: Facts = {
 };
 
 export function formOf(id: string, more: Partial<ApplicationForm> = {}): ApplicationForm {
-  return { application_id: id, going: null, code: null, runs: [], questions: [], answers: [], refused: null, is_taken_over: false, ...more };
+  return { application_id: id, going: null, code: null, runs: [], questions: [], answers: [], receipts: [], refused: null, is_taken_over: false, ...more };
 }
 
 /** A code of 8 characters that the site mailed at 9:08, and that the form waits for until 9:28, with no mailbox to read. */

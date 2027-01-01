@@ -470,7 +470,8 @@
         "account": "It wants an account",
         "file": "It wants another file",
         "closed": "The posting closed",
-        "unconfirmed": "Was it sent?",
+        "unconfirmed": "Not confirmed",
+        "which_mail": "Which mail is it?",
         "not_sent": "Not sent",
         "stopped": "Stopped",
         "filling": "Applying…"
@@ -478,8 +479,9 @@
       "answer": "Questions to answer: {{number}}",
       "send": "Send it now",
       "finish": "Finish it yourself",
-      "tell": "Tell the app"
-    }
+      "pick": "Pick the mail"
+    },
+    "no_mail": "Not confirmed: {{number}}. The app can't read your mail for the receipts."
   },
   "resume": {
     "import": "Import a resume file",
@@ -1304,7 +1306,14 @@
       "cancelled": "Not sent. You stopped it.",
       "interrupted": "Not sent. The app closed before it pressed submit."
     },
-    "was_it_sent": "The app never sends this form again by itself. Look in your mail for a receipt. Did the employer get it?",
+    "no_receipt": "Not confirmed. No receipt yet.",
+    "last_look": "Last look: {{when}}.",
+    "no_mailbox": "Not confirmed. The app can't read your mail for a receipt.",
+    "looks_again": "Only if you know. The app looks again every 10 minutes.",
+    "sign_in": "Sign in again",
+    "which_mail": "Which mail is about this application?",
+    "no_mail": "None of these",
+    "no_mail_tip": "The app never asks about these mails again.",
     "it_was": "Yes, they have it",
     "it_was_not": "No, it did not arrive",
     "answers": "What the app put in the form",

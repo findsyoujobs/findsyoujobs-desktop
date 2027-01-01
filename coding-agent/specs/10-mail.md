@@ -42,7 +42,7 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 | <a id="r10-9"></a>R10.9 | Correlation runs in order: a link that holds a job's posting URL or its tenant host; else the sender's domain against the job's ATS board or company domain; else the only application with an apply run started within 2 hours before the mail. An unmatched signal is kept, never dropped | Requirement, G5, G6 |
 | <a id="r10-10"></a>R10.10 | `wait_for_verification(apply_run, deadline)` polls every 10 s until a matching verification signal arrives or the deadline passes (default 180 s), and returns the link or code, or `mail_timeout` | Requirement, G5, `inbox.py` `wait_for` |
 | <a id="r10-11"></a>R10.11 | A receipt matched to an apply run whose submit is unconfirmed settles it as `sent` with mail as its evidence channel | Requirement, G6, [design section 19.7, settle by reading][browser-5] |
-| <a id="r10-12"></a>R10.12 | A rejection, an interview invite, an assessment or an offer matched to 1 application moves that application to Rejected or Interviewing or Offer, and a matched receipt moves it to Applied. The card shows the mail beside the move, and the candidate can undo it by moving the card back. An interview invite, an assessment or an offer sends 1 notification. A receipt or a rejection sends none. If 2 applications match, the mail shows beside both and neither moves | Decision, maintainer, [Q-ALERT-MAIL][q-alert-mail], [design section 4.9][s4.9] |
+| <a id="r10-12"></a>R10.12 | A rejection, an interview invite, an assessment or an offer matched to 1 application moves that application to Rejected or Interviewing or Offer, and a matched receipt moves it to Applied. The card shows the mail beside the move, and the candidate can undo it by moving the card back. An interview invite, an assessment or an offer sends 1 notification. A receipt or a rejection sends none. If more than 1 application matches, [R10.19][R10.19] tells them apart. A mail it can't tell apart shows beside each of them and moves none | Decision, maintainer, [Q-ALERT-MAIL][q-alert-mail], [design section 4.9][s4.9] |
 | <a id="r10-12a"></a>R10.12a | Each job link in an alert mail goes through step 5's deduplication, and a link to a job board's job page is read like any job from that job board | Decision, maintainer, [Q-ALERT-MAIL][q-alert-mail] |
 | <a id="r10-13"></a>R10.13 | Classification is deterministic by default: sender and subject patterns per kind, in the 13 languages where a pattern exists. An optional LLM classification (its own switch, off by default) sends only the sender, subject and the first 2,000 characters of matched mail to the user's configured engine, metered in the ledger. A mail of an application that is still unsorted gets a read at each check, and when the switch goes on. After 3 failed tries the app stops and says why beside the mail | Requirement, [`mail-access.md` section 6][mailaccess-6], phase 3. The reads at each check: Decision, the manager, 2027-01-01. 3 tries are the limit of [R6.7][R6.7] |
 | <a id="r10-14"></a>R10.14 | Logs redact email addresses and anything shaped like an app password (4 groups of 4 letters) | Requirement, [`mail-access.md` section 5][mailaccess-5] |
@@ -50,6 +50,7 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 | <a id="r10-16"></a>R10.16 | The scheduled check runs every 10 minutes while mail is on; a wait runs its own polls | Decision taken by the agent: verification links tolerate minutes ([`mail-access.md` section 9][mailaccess-9]), and the wait covers the case that can't |
 | <a id="r10-17"></a>R10.17 | Mail from a hiring sender that matches no application goes to Activity, under Unmatched mail, with "Attach to an application". Attaching it moves that application as [R10.12][R10.12] says, and the sender joins that application's senders | Requirement, [personas, round 6][personas] |
 | <a id="r10-18"></a>R10.18 | An assessment mail, such as a coding test or a take-home task, shows on its card as "Next step: coding test, due Dec 23", with the due date read from the mail, and its notification names the date. The app never opens or takes the test | Requirement, [personas, round 6][personas] |
+| <a id="r10-19"></a>R10.19 | The app settles an unconfirmed form from the mailbox, and asks the candidate only what no mail says. The job title, the company and the posting link, in the subject first and then in the first 3 sentences, name the job. If more than 1 application still fits, the app takes away each one whose form went out after the mail, with a margin of 5 minutes for 2 clocks that differ, and each one that already has a mail of the same sender and subject of its own. If there are as many such receipts as applications that fit them, each application gets 1, in the order of the presses. An interview, a rejection and an offer are never shared out by their number. What is left stands on the card as a choice between the mails, with "None of these". The app never asks again about a mail that the candidate turned down | Decision, the manager, 2027-01-01, after the director's "the app does not interrupt the candidate" |
 
 ## 5. Design
 
@@ -121,6 +122,7 @@ The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDS
 | `mail.check_now` | Free, Read | Queues `mail_check` |
 | `mail.signals` | Free, Read | The newest 200 mails that the app kept, and how many there are |
 | `mail.attach` | Free, ReversibleWrite | [R10.17][R10.17]: ties a mail to the application the candidate picked, and moves it |
+| `mail.detach` | Free, ReversibleWrite | [R10.19][R10.19]: says that none of the named mails is about the application. `mail.attach` takes it back |
 | `mail.seen` | Free, ReversibleWrite | Takes the mail mark off a card |
 
 `mail.disable`, `mail.disconnect`, `mail.connect`, `mail.sign_in` and a new read setting end the mail work that runs: a check, and a call to the model. They end it before the store has written the change, and no mail work starts until that write ends ([step 2 section 5.3][s2-runner]). Turning off the switch for the model ends the model's call the same way, and the check goes on.
@@ -133,6 +135,7 @@ The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDS
 - **Onboarding, step 6**: the same ways to connect, with the advice of [R4.23][R4.23] ([`ui.md` section 4.2][ui-4.2]).
 - **The card detail** (step 8) gains "From your mail": the signals tied to the card, newest first, each with its kind and received time. A card that mail moved says, for example, "Moved to Rejected: mail from <sender> on <date>". The candidate undoes the move by dragging the card back.
 - **Applications screen**: a card that mail moved shows a small mail mark until the candidate opens it.
+- **A form that no page confirmed**: the card says when the app last looked for the receipt, and asks nothing ([`ui.md` section 4.5][ui-4.5]).
 
 ### 5.7 What is built
 
@@ -141,6 +144,10 @@ The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDS
 **Built on 2026-12-30:** the Gmail API reader, the sign-in with Google, "Sign out", the way from an address to its provider, and step 6 of onboarding. The code is in `crates/mail/src/gmail.rs`, `crates/mail/src/oauth.rs`, `crates/core/src/mail/sign_in.rs`, `ui/src/settings/ConnectMailbox.tsx` and `ui/src/onboarding/MailboxBody.tsx`. `crates/mail/tests/gmail.rs` and `crates/core/tests/mail/google.rs` prove it against a stand-in for Google that runs inside the tests. A sign-in at the real Google reached the consent page and came back, and [ended at the missing client secret][google-run]. No token of the real Google has read a mail yet, so that part is unproven.
 
 **Built on 2027-01-01:** the reads at each check of the mails that are still unsorted, and the 3 tries ([section 5.3][s5.3]). `crates/core/tests/mail/reads_again.rs` proves them against the same stand-ins. No run has read a real mailbox this way.
+
+**Built on 2027-01-01:** the mails that settle an unconfirmed form by themselves, and the choice between those that fit more than 1 application ([R10.19][R10.19]). The code is in `tell_apart` and `detach` of `crates/store/src/mail.rs`, `crates/mail/src/place.rs` and `ui/src/applications/Sending.tsx`. No run has read a real mailbox this way.
+
+"Sign out" deletes every mail, and with them each "None of these". So after a new sign-in the same mails can come back as a choice.
 
 The build differs from this spec in these points:
 
@@ -186,6 +193,8 @@ These parts are not built:
 | An alert with 3 job links, 1 already stored, adds 2 jobs. A malformed alert keeps its signal and adds no job | Rust integration | R10.12a |
 | The consent screen, connect, each account status, the card's mail section with a mail-moved card. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui] |
 | Live: on the maintainer's inbox, read-only, the last 30 days of ATS mail land as signals with the right applications | live, needs the maintainer | G5's exit |
+| Mails that fit more than 1 application: each rule of [R10.19][R10.19] has a case that fails without it, with the margin at its edge, 2 receipts for 2 jobs at 1 company, 2 interviews that no number settles, and mails that the candidate turned down and a later check reads again | Rust integration, [`receipts.rs`](../../crates/store/tests/receipts.rs), [`doubt.rs`](../../crates/core/tests/mail/doubt.rs) | [R10.19][R10.19] |
+| The card of an unconfirmed form: the last look of today and of another day, a mailbox that is missing, off or refused, the choice, and an answer that does not save. 3 such cards are 1 need | UI, [`Sending.test.tsx`](../../ui/src/applications/Sending.test.tsx), [`Needs.test.tsx`](../../ui/src/applications/Needs.test.tsx) | [R10.19][R10.19] |
 
 ## 7. Tasks
 
@@ -216,6 +225,7 @@ These parts are not built:
 [R10.13]: 10-mail.md#r10-13
 [R10.14]: 10-mail.md#r10-14
 [R10.15]: 10-mail.md#r10-15
+[R10.19]: 10-mail.md#r10-19
 [R10.2]: 10-mail.md#r10-2
 [R10.3]: 10-mail.md#r10-3
 [R10.17]: 10-mail.md#r10-17
@@ -244,6 +254,7 @@ These parts are not built:
 [google-expiry]: https://developers.google.com/identity/protocols/oauth2#expiration
 [google-run]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-30-google-sign-in
 [ui-4.2]: ui.md#42-onboarding
+[ui-4.5]: ui.md#45-applications-and-application-detail
 [s4.9]: ../docs/design/finding-jobs.md#49-the-job-search-mailbox
 [s2-runner]: 02-store-and-runner.md#53-the-runner
 [s5.3]: #53-extraction-and-classification

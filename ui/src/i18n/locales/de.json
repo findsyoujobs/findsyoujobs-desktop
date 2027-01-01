@@ -470,7 +470,8 @@
         "account": "Es will ein Konto",
         "file": "Es will eine weitere Datei",
         "closed": "Die Anzeige ist geschlossen",
-        "unconfirmed": "Wurde sie gesendet?",
+        "unconfirmed": "Nicht bestätigt",
+        "which_mail": "Welche Mail ist es?",
         "not_sent": "Nicht gesendet",
         "stopped": "Gestoppt",
         "filling": "Bewirbt sich…"
@@ -478,8 +479,9 @@
       "answer": "Offene Fragen: {{number}}",
       "send": "Jetzt senden",
       "finish": "Selbst fertig machen",
-      "tell": "Der App sagen"
-    }
+      "pick": "Mail auswählen"
+    },
+    "no_mail": "Nicht bestätigt: {{number}}. Die App kann die Bestätigungen in deinen Mails nicht lesen."
   },
   "resume": {
     "import": "Lebenslauf importieren",
@@ -1304,7 +1306,14 @@
       "cancelled": "Nicht gesendet. Du hast es gestoppt.",
       "interrupted": "Nicht gesendet. Die App wurde vor dem Absenden geschlossen."
     },
-    "was_it_sent": "Die App sendet dieses Formular nie von selbst noch einmal. Such in deinen E-Mails nach einer Bestätigung. Hat der Arbeitgeber es bekommen?",
+    "no_receipt": "Nicht bestätigt. Noch keine Eingangsbestätigung.",
+    "last_look": "Zuletzt nachgesehen: {{when}}.",
+    "no_mailbox": "Nicht bestätigt. Die App kann in deinen Mails nicht nach einer Bestätigung suchen.",
+    "looks_again": "Nur wenn du es weißt. Die App sieht alle 10 Minuten wieder nach.",
+    "sign_in": "Wieder anmelden",
+    "which_mail": "Welche Mail gehört zu dieser Bewerbung?",
+    "no_mail": "Keine davon",
+    "no_mail_tip": "Die App fragt nie wieder nach diesen Mails.",
     "it_was": "Ja, er hat es",
     "it_was_not": "Nein, es kam nicht an",
     "answers": "Was die App ins Formular eingetragen hat",

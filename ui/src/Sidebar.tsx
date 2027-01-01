@@ -1,5 +1,5 @@
-import type { ApplicationCard } from "./api/types";
-import { line as lineOf, standing } from "./applications/needs";
+import type { ApplicationCard, MailStatus } from "./api/types";
+import { line as lineOf, needsUser, standing } from "./applications/needs";
 import { inProgress } from "./applications/tracker";
 import { Casey } from "./Casey";
 import { count } from "./discover/words";
@@ -9,21 +9,21 @@ import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
 
 export type Screen = "discover" | "applications" | "referrals" | "resume" | "usage" | "settings";
-type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; cards: readonly ApplicationCard[]; waiting: number; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
+type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; cards: readonly ApplicationCard[]; mail: MailStatus | undefined; waiting: number; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
 
 const looks = {
   top: { row: "min-h-10 text-14", weight: "font-medium", icon: 18 },
   foot: { row: "min-h-[38px] text-13.5", weight: "font-semibold", icon: 17 },
 } as const;
 
-export function Sidebar({ shell, wide, open, jobs, cards, waiting, spent, go, track }: Props) {
+export function Sidebar({ shell, wide, open, jobs, cards, mail, waiting, spent, go, track }: Props) {
   const { t, settings } = shell;
   const work = cards.flatMap((card) => {
     const now = standing(shell, card);
     return now === undefined || now.is === "stopped" ? [] : [{ card, now, waits: now.is === "needs_user" }];
   });
   work.sort((one, other) => Number(other.waits) - Number(one.waits));
-  const needs = work.filter(({ waits }) => waits).length;
+  const needs = needsUser(shell, cards, mail);
   const needsLine = needs === 0 ? undefined : t("applications.needs.count", { number: count(settings.language, needs) });
   const working = `${t("nav.working")}: ${count(settings.language, work.length)}`;
   const runs = needsLine === undefined ? working : `${working}. ${needsLine}`;

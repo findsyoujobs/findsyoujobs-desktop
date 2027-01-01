@@ -2,7 +2,7 @@ import type { Application, ApplicationCard, ApplicationEvent, ApplicationStage, 
 import { Dialog } from "../Dialog";
 import { Failure } from "../Failure";
 import type { Translate } from "../i18n/i18n";
-import { Icon } from "../icons";
+import { Icon, type IconName } from "../icons";
 import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { joined } from "../usage/holds";
@@ -180,11 +180,18 @@ function Mails({ shell, store, application: { card, mails } }: { shell: Ready; s
   );
 }
 
+const nowLooks = {
+  going: { look: "bg-accSoft text-accText", icon: "refresh" },
+  needs_user: { look: "bg-warnSoft text-warnInk", icon: "alert" },
+  stopped: { look: "bg-fill text-ink2", icon: "stop" },
+} as const satisfies Record<Standing["is"], { look: string; icon: IconName }>;
+
 /** What the application needs now, above everything that happened to it. */
 function NowRow({ now: { is, says, act }, go }: { now: Standing; go: () => void }) {
+  const { look, icon } = nowLooks[is];
   return (
-    <li className={`mb-1 flex items-center gap-2.5 rounded-xl px-3 py-[9px] ${is === "going" ? "bg-accSoft text-accText" : "bg-warnSoft text-warnInk"}`}>
-      <Icon name={is === "going" ? "refresh" : "alert"} size={15} />
+    <li className={`mb-1 flex items-center gap-2.5 rounded-xl px-3 py-[9px] ${look}`}>
+      <Icon name={icon} size={15} />
       <p className="min-w-0 flex-1 text-13 leading-1.4 font-semibold">{says}</p>
       {act !== undefined && (
         <button type="button" onClick={go} className="min-h-[30px] rounded-[9px] bg-panel px-3 text-12.5 font-bold text-ink shadow-flat">

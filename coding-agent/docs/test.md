@@ -789,6 +789,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J10.15 | 1 day on the maintainer's application mailbox | Its messages and flags are unchanged after | Live |
 | J10.16 | A rejection arrives from a sender no application knows. Attach it to the Lumen Health application | Before: an Unmatched mail row in Activity, no card moves. After: Lumen Health moves to Rejected, and the next mail from that sender matches it | [R10.17][sp10-17] |
 | J10.17 | A HackerRank invite with "complete by 23 December" arrives for 1 application | The card reads "Next step: coding test, due Dec 23", 1 notification names the date, and the browser log holds no visit to the test link | [R10.18][sp10-18] |
+| J10.18 | 3 forms end unconfirmed, 2 of them for the same title at 1 company, with no mailbox connected. Connect it. 1 receipt arrives for the third job, and 1 that fits the 2 others. Pick it on 1 of them. Then the server refuses the sign-in | First the board has 1 line for all 3, as 1 need. Then each card says when the app last looked, and nothing counts as a need. The third moves to Applied by itself, and the 2 others ask which mail it is. After the pick 1 moves to Applied, and the other asks nothing. At the end the line is back with "Sign in again" | [R10.19][sp10-19] |
 
 ### 11.11 Step 11: the Applier
 
@@ -1501,6 +1502,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp6-25]: ../specs/06-scoring.md#r6-25
 [sp10-17]: ../specs/10-mail.md#r10-17
 [sp10-18]: ../specs/10-mail.md#r10-18
+[sp10-19]: ../specs/10-mail.md#r10-19
 [sp11-39]: ../specs/11-applier.md#r11-39
 [sp11-40]: ../specs/11-applier.md#r11-40
 [sp11-41]: ../specs/11-applier.md#r11-41

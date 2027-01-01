@@ -472,7 +472,8 @@
         "account": "Pide una cuenta",
         "file": "Pide otro archivo",
         "closed": "La oferta se cerró",
-        "unconfirmed": "¿Se envió?",
+        "unconfirmed": "Sin confirmar",
+        "which_mail": "¿Qué correo es?",
         "not_sent": "Sin enviar",
         "stopped": "Parada",
         "filling": "Postulando…"
@@ -480,8 +481,9 @@
       "answer": "Preguntas por responder: {{number}}",
       "send": "Enviar ahora",
       "finish": "Termínala tú",
-      "tell": "Decírselo a la app"
-    }
+      "pick": "Elegir el correo"
+    },
+    "no_mail": "Sin confirmar: {{number}}. La app no puede leer tu correo para buscar los acuses de recibo."
   },
   "resume": {
     "import": "Importar un currículum",
@@ -1310,7 +1312,14 @@
       "cancelled": "No se envió. Lo detuviste.",
       "interrupted": "No se envió. La app se cerró antes de pulsar enviar."
     },
-    "was_it_sent": "La app nunca vuelve a enviar este formulario por su cuenta. Busca un acuse de recibo en tu correo. ¿Lo recibió la empresa?",
+    "no_receipt": "Sin confirmar. Aún no hay acuse de recibo.",
+    "last_look": "Última revisión: {{when}}.",
+    "no_mailbox": "Sin confirmar. La app no puede leer tu correo para buscar un acuse de recibo.",
+    "looks_again": "Solo si lo sabes. La app vuelve a mirar cada 10 minutos.",
+    "sign_in": "Iniciar sesión de nuevo",
+    "which_mail": "¿Qué correo es de esta candidatura?",
+    "no_mail": "Ninguno de estos",
+    "no_mail_tip": "La app no vuelve a preguntar por estos correos.",
     "it_was": "Sí, lo tiene",
     "it_was_not": "No, no llegó",
     "answers": "Lo que la app puso en el formulario",

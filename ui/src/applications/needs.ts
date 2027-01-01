@@ -1,4 +1,4 @@
-import type { ApplicationCard, FormState } from "../api/types";
+import type { ApplicationCard, FormState, MailStatus } from "../api/types";
 import { count } from "../discover/words";
 import type { Ready } from "../shell";
 import { because, needsTheUser } from "../usage/holds";
@@ -13,10 +13,10 @@ const acts = {
   account: "applications.needs.finish",
   file: "applications.needs.finish",
   closed: "applications.put.remove",
-  unconfirmed: "applications.needs.tell",
+  which_mail: "applications.needs.pick",
   not_sent: "failed.retry",
   stopped: "failed.retry",
-} as const satisfies Record<Exclude<FormState, "filling" | "questions">, string>;
+} as const satisfies Record<Exclude<FormState, "filling" | "questions" | "unconfirmed">, string>;
 
 /** Whether a person can finish the form and the app can't. */
 export function isForAPerson(form: FormState | null): boolean {
@@ -36,6 +36,7 @@ export function standing(shell: Ready, { form, waits_for, resume, stage, open_qu
   if (waits_for !== null) return { is: needsTheUser(waits_for) ? "needs_user" : "going", of: "form", says: because(shell, waits_for) };
   const says = t(`applications.needs.is.${form}`);
   if (form === "filling") return { is: "going", of: "form", says };
+  if (form === "unconfirmed") return { is: "stopped", of: "form", says };
   const act = form === "questions" ? t("applications.needs.answer", { number: count(settings.language, open_questions) }) : t(acts[form]);
   return { is: form === "stopped" ? "stopped" : "needs_user", of: "form", says, act };
 }
@@ -45,6 +46,19 @@ export function line({ says, act }: Standing): string {
   return act === undefined ? says : `${says}. ${act}`;
 }
 
-export function needsUser(shell: Ready, cards: readonly ApplicationCard[]): number {
-  return cards.filter((card) => standing(shell, card)?.is === "needs_user").length;
+/** Whether a form went out with no proof of it, which a receipt in the mailbox can still give. */
+export function isUnconfirmed({ form, is_archived }: ApplicationCard): boolean {
+  return form === "unconfirmed" && !is_archived;
+}
+
+/** Why the app reads no mail, or undefined while it does. */
+export function whyNoMail({ is_on, mailbox }: MailStatus): "off" | "refused" | undefined {
+  if (!is_on || mailbox === null || mailbox.reads === null) return "off";
+  return mailbox.error_code === "mail_refused" ? "refused" : undefined;
+}
+
+/** How many applications need the user. All that wait for a mailbox the app can't read are 1 need, because 1 act moves them all on. */
+export function needsUser(shell: Ready, cards: readonly ApplicationCard[], mail: MailStatus | undefined): number {
+  const waits = cards.filter((card) => standing(shell, card)?.is === "needs_user").length;
+  return waits + Number(mail !== undefined && whyNoMail(mail) !== undefined);
 }

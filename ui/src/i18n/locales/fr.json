@@ -472,7 +472,8 @@
         "account": "Il faut un compte",
         "file": "Il faut un autre fichier",
         "closed": "L’offre est fermée",
-        "unconfirmed": "A-t-elle été envoyée ?",
+        "unconfirmed": "Non confirmée",
+        "which_mail": "Quel mail est-ce ?",
         "not_sent": "Pas envoyée",
         "stopped": "Arrêtée",
         "filling": "Candidature en cours…"
@@ -480,8 +481,9 @@
       "answer": "Questions à répondre : {{number}}",
       "send": "Envoyer maintenant",
       "finish": "Terminer vous-même",
-      "tell": "Le dire à l’app"
-    }
+      "pick": "Choisir le mail"
+    },
+    "no_mail": "Non confirmées : {{number}}. L'app ne peut pas lire vos mails pour y trouver les accusés de réception."
   },
   "resume": {
     "import": "Importer un CV",
@@ -1310,7 +1312,14 @@
       "cancelled": "Pas envoyé. Vous l'avez arrêté.",
       "interrupted": "Pas envoyé. L'app s'est fermée avant d'appuyer sur Envoyer."
     },
-    "was_it_sent": "L'app ne renvoie jamais ce formulaire d'elle-même. Cherchez un accusé de réception dans vos e-mails. L'employeur l'a-t-il reçu ?",
+    "no_receipt": "Non confirmée. Pas encore d'accusé de réception.",
+    "last_look": "Dernière vérification : {{when}}.",
+    "no_mailbox": "Non confirmée. L'app ne peut pas lire vos mails pour y trouver un accusé de réception.",
+    "looks_again": "Seulement si vous le savez. L'app regarde à nouveau toutes les 10 minutes.",
+    "sign_in": "Se reconnecter",
+    "which_mail": "Quel mail concerne cette candidature ?",
+    "no_mail": "Aucun de ceux-ci",
+    "no_mail_tip": "L'app ne vous demande plus jamais rien sur ces mails.",
     "it_was": "Oui, il l'a",
     "it_was_not": "Non, il n'est pas arrivé",
     "answers": "Ce que l'app a mis dans le formulaire",

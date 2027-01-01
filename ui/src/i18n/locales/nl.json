@@ -470,7 +470,8 @@
         "account": "Het wil een account",
         "file": "Het wil nog een bestand",
         "closed": "De vacature is gesloten",
-        "unconfirmed": "Is hij verstuurd?",
+        "unconfirmed": "Niet bevestigd",
+        "which_mail": "Welke mail is het?",
         "not_sent": "Niet verstuurd",
         "stopped": "Gestopt",
         "filling": "Solliciteren…"
@@ -478,8 +479,9 @@
       "answer": "Vragen te beantwoorden: {{number}}",
       "send": "Nu versturen",
       "finish": "Maak het zelf af",
-      "tell": "Zeg het de app"
-    }
+      "pick": "Kies de mail"
+    },
+    "no_mail": "Niet bevestigd: {{number}}. De app kan je mail niet lezen om de bevestigingen te vinden."
   },
   "resume": {
     "import": "Een cv importeren",
@@ -1304,7 +1306,14 @@
       "cancelled": "Niet verstuurd. Je hebt het gestopt.",
       "interrupted": "Niet verstuurd. De app sloot voordat ze op verzenden drukte."
     },
-    "was_it_sent": "De app verstuurt dit formulier nooit zelf opnieuw. Zoek in je mail naar een bevestiging. Heeft de werkgever het ontvangen?",
+    "no_receipt": "Niet bevestigd. Nog geen ontvangstbevestiging.",
+    "last_look": "Laatst gekeken: {{when}}.",
+    "no_mailbox": "Niet bevestigd. De app kan je mail niet lezen om een bevestiging te vinden.",
+    "looks_again": "Alleen als je het weet. De app kijkt elke 10 minuten opnieuw.",
+    "sign_in": "Opnieuw inloggen",
+    "which_mail": "Welke mail gaat over deze sollicitatie?",
+    "no_mail": "Geen van deze",
+    "no_mail_tip": "De app vraagt nooit meer naar deze mails.",
     "it_was": "Ja, die heeft het",
     "it_was_not": "Nee, het kwam niet aan",
     "answers": "Wat de app in het formulier zette",

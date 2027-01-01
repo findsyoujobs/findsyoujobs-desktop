@@ -470,7 +470,8 @@
         "account": "需要一个账号",
         "file": "需要另一份文件",
         "closed": "职位已关闭",
-        "unconfirmed": "发送出去了吗？",
+        "unconfirmed": "未确认",
+        "which_mail": "是哪封邮件？",
         "not_sent": "未发送",
         "stopped": "已停止",
         "filling": "正在申请…"
@@ -478,8 +479,9 @@
       "answer": "待回答的问题：{{number}}",
       "send": "立即发送",
       "finish": "自己完成",
-      "tell": "告诉应用"
-    }
+      "pick": "选择邮件"
+    },
+    "no_mail": "未确认：{{number}}。应用无法读取您的邮件来查找回执。"
   },
   "resume": {
     "import": "导入简历文件",
@@ -1304,7 +1306,14 @@
       "cancelled": "未发送。你已停止。",
       "interrupted": "未发送。应用在点击提交前关闭了。"
     },
-    "was_it_sent": "应用绝不会自行再次发送这份申请表。请在邮箱中查找回执。雇主收到了吗？",
+    "no_receipt": "未确认。还没有回执。",
+    "last_look": "上次查看：{{when}}。",
+    "no_mailbox": "未确认。应用无法读取您的邮件来查找回执。",
+    "looks_again": "仅在您知道时选择。应用每 10 分钟会再查看一次。",
+    "sign_in": "重新登录",
+    "which_mail": "哪封邮件是关于这个申请的？",
+    "no_mail": "都不是",
+    "no_mail_tip": "应用不会再询问这些邮件。",
     "it_was": "是的，已收到",
     "it_was_not": "没有收到",
     "answers": "应用在申请表中填了什么",

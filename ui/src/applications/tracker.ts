@@ -1,6 +1,7 @@
 import { call, type Input, on } from "../api/client";
-import type { Application, ApplicationCard, ApplicationStage } from "../api/types";
+import type { Application, ApplicationCard, ApplicationStage, MailStatus } from "../api/types";
 import { startTailored, type TailoredStore } from "./resumes";
+import { isUnconfirmed } from "./needs";
 import { type SendingStore, startSending } from "./forms";
 
 /** The stages, in the order the board shows them. */
@@ -24,6 +25,8 @@ export type Logging = { saving: boolean; error: unknown };
 
 export type ApplicationsState = {
   list: Loading | Unopened | Listed;
+  /** The mailbox that can hold the receipts, while an application waits for one. */
+  mail?: MailStatus | undefined;
   hideRejected: boolean;
   showArchived: boolean;
   moved?: Moved | undefined;
@@ -101,7 +104,8 @@ export function startApplications(putAway: () => void): ApplicationsStore {
   async function load(): Promise<void> {
     try {
       const { applications } = await call("applications.list", {});
-      show({ list: { phase: "listed", cards: applications } });
+      const mail = applications.some(isUnconfirmed) ? await call("mail.status", {}) : undefined;
+      show({ list: { phase: "listed", cards: applications }, mail });
     } catch (error: unknown) {
       reportError(error);
       show({ list: { phase: "unopened", error } });

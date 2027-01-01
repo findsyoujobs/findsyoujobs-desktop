@@ -474,7 +474,8 @@
         "account": "Strona chce konta",
         "file": "Strona chce innego pliku",
         "closed": "Ogłoszenie zamknięto",
-        "unconfirmed": "Czy to wysłano?",
+        "unconfirmed": "Niepotwierdzone",
+        "which_mail": "Która to wiadomość?",
         "not_sent": "Nie wysłano",
         "stopped": "Zatrzymano",
         "filling": "Aplikowanie…"
@@ -482,8 +483,9 @@
       "answer": "Pytania bez odpowiedzi: {{number}}",
       "send": "Wyślij teraz",
       "finish": "Dokończ samodzielnie",
-      "tell": "Powiedz aplikacji"
-    }
+      "pick": "Wybierz wiadomość"
+    },
+    "no_mail": "Niepotwierdzone: {{number}}. Aplikacja nie może czytać twojej poczty, żeby znaleźć potwierdzenia."
   },
   "resume": {
     "import": "Importuj plik CV",
@@ -1316,7 +1318,14 @@
       "cancelled": "Niewysłany. Zatrzymano na Twoje życzenie.",
       "interrupted": "Niewysłany. Aplikacja zamknęła się przed wysłaniem."
     },
-    "was_it_sent": "Aplikacja nigdy sama nie wyśle tego formularza ponownie. Poszukaj potwierdzenia w poczcie. Czy pracodawca go dostał?",
+    "no_receipt": "Niepotwierdzone. Potwierdzenia jeszcze nie ma.",
+    "last_look": "Ostatnie sprawdzenie: {{when}}.",
+    "no_mailbox": "Niepotwierdzone. Aplikacja nie może czytać twojej poczty, żeby znaleźć potwierdzenie.",
+    "looks_again": "Tylko jeśli wiesz. Aplikacja sprawdza ponownie co 10 minut.",
+    "sign_in": "Zaloguj się ponownie",
+    "which_mail": "Która wiadomość dotyczy tego zgłoszenia?",
+    "no_mail": "Żadna z nich",
+    "no_mail_tip": "Aplikacja już nigdy nie zapyta o te wiadomości.",
     "it_was": "Tak, ma go",
     "it_was_not": "Nie, nie dotarł",
     "answers": "Co aplikacja wpisała w formularzu",
