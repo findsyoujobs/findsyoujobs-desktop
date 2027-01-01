@@ -168,7 +168,8 @@ macro_rules! searched {
             SELECT *, may_pass AND NOT (:hide_unclear_places AND doubt = 2) AS passes FROM (SELECT jobs.rowid AS at, id, shown_at, posted_at, score AS listed_score, trashed_at IS NOT NULL AS is_trashed,
                 misses IS NOT NULL AS is_left_out, closed_at IS NOT NULL AS is_closed,
                 closed_at IS NULL AND ingested_at >= :new_since AS is_new,
-                ifnull(posted_at < :older_before, 0) AS is_older, is_place_unread,
+                ifnull(posted_at < :older_before, 0)
+                    AND (trashed_at IS NOT NULL OR closed_at IS NULL AND misses IS NULL) AS is_older, is_place_unread,
                 is_place_unclear * (2 - is_place_unread) AS doubt, is_text_short,
                 NOT has_text AND NOT is_text_short AS is_unread,
                 ",
@@ -192,7 +193,7 @@ macro_rules! searched {
                     WHERE instr(search_text, name) > 0 OR (word, jobs.rowid) IN in_text))
         ), tab AS (
             SELECT at, id, shown_at, posted_at, listed_score, is_new, is_to_score, is_given_up, is_place_unread, doubt, is_text_short,
-                is_older AND :tab NOT IN ('closed', 'left_out') AS is_older
+                is_older
             FROM searched WHERE passes AND ",
             in_tab!(),
             ") "
@@ -208,6 +209,19 @@ macro_rules! in_sight {
     };
 }
 
+/// How many jobs a tab shows: those that `$holds` picks, without the older ones of a closed fold.
+macro_rules! shown_in {
+    ($holds:literal) => {
+        concat!(
+            "ifnull(nullif(count(*) FILTER (WHERE passes AND ",
+            $holds,
+            " AND (:shows_older OR NOT is_older)), 0), count(*) FILTER (WHERE passes AND ",
+            $holds,
+            "))"
+        )
+    };
+}
+
 macro_rules! in_order {
     () => {
         " ORDER BY tab.shown_at IS NULL, tab.shown_at, is_older AND NOT :shows_older, doubt, is_older, :by_score AND tab.listed_score IS NULL,
@@ -218,19 +232,29 @@ macro_rules! in_order {
 
 const COUNTS: &str = concat!(
     searched!(),
-    "SELECT count(*) FILTER (WHERE passes AND NOT is_trashed AND NOT is_closed AND NOT is_left_out),
-        count(*) FILTER (WHERE passes AND NOT is_trashed AND is_new AND NOT is_left_out),
-        count(*) FILTER (WHERE passes AND NOT is_trashed AND is_closed),
-        count(*) FILTER (WHERE passes AND is_trashed),
-        count(*) FILTER (WHERE passes AND NOT is_trashed AND NOT is_closed AND is_left_out),
+    "SELECT ",
+    shown_in!("NOT is_trashed AND NOT is_closed AND NOT is_left_out"),
+    ", ",
+    shown_in!("NOT is_trashed AND is_new AND NOT is_left_out"),
+    ", ",
+    shown_in!("NOT is_trashed AND is_closed"),
+    ", ",
+    shown_in!("is_trashed"),
+    ", ",
+    shown_in!("NOT is_trashed AND NOT is_closed AND is_left_out"),
+    ",
         count(*) FILTER (WHERE NOT passes AND ",
     in_tab!(),
     "),
-        (SELECT count(*) FROM tab WHERE is_older),
+        (SELECT count(*) FROM tab WHERE is_older AND EXISTS (SELECT 1 FROM tab AS other WHERE NOT other.is_older)),
         count(*) FILTER (WHERE may_pass AND doubt = 2 AND ",
+    in_sight!(),
+    " AND ",
     in_tab!(),
     "),
         count(*) FILTER (WHERE may_pass AND doubt = 2 AND is_unread AND ",
+    in_sight!(),
+    " AND ",
     in_tab!(),
     "),
         (SELECT json_group_array(id) FROM (SELECT id FROM tab WHERE is_to_score AND ",
@@ -448,7 +472,7 @@ pub struct Query {
     pub limit: u16,
 }
 
-/// How many jobs pass the filters of a [`Query`], by tab.
+/// How many jobs pass the filters of a [`Query`], by tab, without the older ones of a closed fold.
 #[derive(Clone, Debug)]
 pub struct Counts {
     pub all: u32,
@@ -458,9 +482,9 @@ pub struct Counts {
     pub left_out: u32,
     /// The ones in the tab of the query that match its words and miss a filter.
     pub hidden: u32,
-    /// The older ones in the tab of the query.
+    /// The older ones in the tab of the query, or 0 if it holds no others, so it has no fold.
     pub older: u32,
-    /// The ones in the tab of the query whose place is unclear, with those that the filter hides.
+    /// The ones in sight in the tab of the query whose place is unclear, with those that the filter hides.
     pub unclear: u32,
     /// The unclear ones whose posting the app has not read.
     pub unclear_unread: u32,

@@ -13,7 +13,6 @@ import { count } from "./words";
 
 const quiet = "min-h-[31px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat";
 const link = "min-h-[24px] text-12.5 font-bold text-accText";
-const main = "min-h-[31px] shrink-0 rounded-[9px] bg-acc px-3 text-13 font-bold text-white";
 const small = "text-12.5 leading-1.45";
 
 /** Where the user fixes what made the calls fail, or nothing if another press is all they can do. */
@@ -31,7 +30,7 @@ function Head({ words, isGoing = false, name, hint = "", press }: { words: strin
       {press && (
         <Hint words={hint}>
           {(id) => (
-            <button type="button" aria-describedby={id} onClick={press} className={isGoing ? quiet : main}>
+            <button type="button" aria-describedby={id} onClick={press} className={quiet}>
               {name}
             </button>
           )}
@@ -62,9 +61,11 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
   const most = to_score.length === 0 ? (run?.most_usd ?? null) : price && price.each_usd !== null ? price.each_usd * priced : null;
   const canStart = to_score.length > 0 || hold === null;
   const limit = canStart && spend.phase === "shown" && most !== null ? limitWords(shell, spend.summary, most / priced, calls, before) : "";
+  const isStopped = ended?.error === "cancelled";
+  const end = ended && joined(t(isStopped ? "discover.score.stopped" : ended.error === null ? "wanted.interrupted" : `error.${ended.error}`), t("discover.score.tally", { scored: number(ended.scored), left: number(ended.left) }));
   const warnings = [
     hold && joined(because(shell, hold), goesOn(shell, hold)),
-    ended && joined(t(ended.error === null ? "wanted.interrupted" : `error.${ended.error}`), t("discover.score.tally", { scored: number(ended.scored), left: number(ended.left) })),
+    isStopped ? null : end,
     gaveUp && joined(t("discover.score.gave_up", { number: number(list.gave_up) }), t(`error.${gaveUp}`)),
   ].filter((words) => words !== null);
   const errors = [ended?.error, gaveUp].filter((error) => error != null);
@@ -91,6 +92,7 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
                   press={to_score.length > 0 ? store.score : undefined}
                 />
               )}
+              {isStopped && <p className={`${small} text-ink2`}>{end}</p>}
               {warnings.map((words) => (
                 <p key={words} className={`${small} font-semibold text-warnInk`}>
                   {words}
