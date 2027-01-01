@@ -3,12 +3,11 @@
 use findsyoujobs_store::ops::{self, State, Work};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::sync::broadcast::error::RecvError;
 
 use super::chats::StepState;
 use super::reply::Call;
 use crate::error::{CoreError, ErrorCode};
-use crate::event::Event;
+use crate::event::an_operation_ended;
 use crate::runner::kinds::OpCtx;
 use crate::settings::known;
 
@@ -171,19 +170,7 @@ pub(super) async fn settled(run: &OpCtx, mark: i64) -> Result<Vec<Work>, CoreErr
         {
             return Ok(work);
         }
-        loop {
-            match events.recv().await {
-                Ok(Event::OperationChanged {
-                    state: State::Queued | State::Running,
-                    ..
-                }) => {}
-                Ok(Event::OperationChanged { .. }) | Err(RecvError::Lagged(_)) => break,
-                Ok(_) => {}
-                Err(RecvError::Closed) => {
-                    return Err(CoreError::new(ErrorCode::Cancelled, "the app closes"));
-                }
-            }
-        }
+        an_operation_ended(&mut events).await?;
     }
 }
 
