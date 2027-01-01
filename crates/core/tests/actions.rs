@@ -131,7 +131,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 false
             ),
             ("apply.get", Cost::Free, Reversibility::Read, true),
-            ("apply.picture", Cost::Free, Reversibility::Read, false),
+            ("apply.picture", Cost::Free, Reversibility::Read, true),
             (
                 "apply.settle",
                 Cost::Free,
