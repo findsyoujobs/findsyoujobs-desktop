@@ -278,8 +278,9 @@ async fn r11_46_a_fact_in_applicant_details_is_the_answer_to_the_apps_own_questi
     const VISA: &str = "Only with a visa from the employer";
     let app = Opened::queued().await?;
     let right = own("May you work in this country? (India)", &[ANY, LATER, VISA]);
-    let asks = vec![(own(NOTICE, &[]), None), (right, None)];
+    let asks = vec![(own(NOTICE, &[]), None), (right, None), (degree()?, None)];
     let keys = app.asked(&app.id, asks).await?;
+    app.keeps(&keys[2], "Yes", false).await?;
     let shown = || async {
         let form = app.call("apply.get", &app.id).await?;
         let questions = form["questions"].as_array().cloned().unwrap_or_default();
@@ -293,28 +294,33 @@ async fn r11_46_a_fact_in_applicant_details_is_the_answer_to_the_apps_own_questi
         (
             working,
             "unrestricted".into(),
-            json!(["30", ANY]),
+            json!(["30", ANY, "Yes"]),
             "answered",
         ),
         (
             serving,
             "sponsorship_now".into(),
-            json!(["2027-01-31", VISA]),
+            json!(["2027-01-31", VISA, "Yes"]),
             "answered",
         ),
         (
             json!({ "type": "available" }),
             Value::Null,
-            json!(["0", null]),
+            json!(["0", null, "Yes"]),
             "questions",
         ),
         (
             no_day,
             "sponsorship_later".into(),
-            json!([null, LATER]),
+            json!([null, LATER, "Yes"]),
             "questions",
         ),
-        (Value::Null, Value::Null, json!([null, null]), "questions"),
+        (
+            Value::Null,
+            Value::Null,
+            json!([null, null, "Yes"]),
+            "questions",
+        ),
     ] {
         let mut facts = app.details().await?["facts"].take();
         facts["notice"] = notice;
@@ -326,12 +332,17 @@ async fn r11_46_a_fact_in_applicant_details_is_the_answer_to_the_apps_own_questi
     }
     app.keeps(&keys[0], "2 weeks", false).await?;
     app.keeps(&keys[1], ANY, false).await?;
-    assert_eq!(shown().await?, json!(["14", ANY]));
+    assert_eq!(shown().await?, json!(["14", ANY, "Yes"]));
     let ready = json!(["Kelpie Pay"]);
     assert_eq!(app.in_details(&keys[0]).await?["ready"], ready);
     app.answer(&keys[0], "14").await?;
     let listed = app.details().await?["questions"].take();
-    assert_eq!(listed, json!([]), "each shows in its own field alone");
+    let listed = listed
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|one| &one["key"]);
+    assert_eq!(listed.collect::<Vec<_>>(), [&json!(keys[2])]);
     Ok(())
 }
 

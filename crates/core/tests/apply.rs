@@ -1283,7 +1283,25 @@ async fn r11_46_a_notice_that_the_candidate_takes_out_of_their_details_is_asked_
     let own = "How many days of notice must you give?";
     let app = App::ready().await?;
     let (_employer, id) = application_on(&app, NICE, "Pune, India").await?;
-    app.applied(&id).await?;
+    app.start(&id).await?;
+    let mut details = app.call("applicant.get", json!({})).await?;
+    details["facts"]["notice"] = json!({ "type": "working", "days": 30 });
+    app.call("applicant.save", details["facts"].clone()).await?;
+    let form = app.ended(&id).await?;
+    let mut all = form["questions"].as_array().into_iter().flatten();
+    let is_own = |one: &&Value| {
+        one["label"]
+            .as_str()
+            .is_some_and(|label| label.starts_with(own))
+    };
+    let meanwhile = all.find(is_own).ok_or("the run did not ask")?;
+    assert_eq!(
+        [&meanwhile["is_open"], &meanwhile["answer"]],
+        [&json!(false), &json!("30")]
+    );
+
+    details["facts"]["notice"] = Value::Null;
+    app.call("applicant.save", details["facts"].take()).await?;
     let question = asked(&app, own).await?.ok_or("the app did not ask")?;
     let key = &question["key"];
     let refusal = refusal_of(&app, key, "soon").await;
@@ -1309,19 +1327,6 @@ async fn r11_46_a_notice_that_the_candidate_takes_out_of_their_details_is_asked_
     assert_eq!(
         [&again["is_open"], &again["refused"]],
         [&json!(true), &Value::Null]
-    );
-
-    app.start(&id).await?;
-    let mut kept = app.call("applicant.get", json!({})).await?;
-    kept["facts"]["notice"] = json!({ "type": "working", "days": 30 });
-    app.call("applicant.save", kept["facts"].take()).await?;
-    let form = app.ended(&id).await?;
-    let mut asked = form["questions"].as_array().into_iter().flatten();
-    let meanwhile = asked.find(|one| one["key"] == *key);
-    let meanwhile = meanwhile.ok_or("the run did not ask")?;
-    assert_eq!(
-        [&meanwhile["is_open"], &meanwhile["answer"]],
-        [&json!(false), &json!("30")]
     );
     app.closed().await
 }
