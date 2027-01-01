@@ -177,6 +177,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "form_stuck",
             "banner_stays",
             "field_not_filled",
+            "upload_unfinished",
             "submit_refused",
             "submit_unconfirmed",
             "stopped_before_submit",
