@@ -5,9 +5,11 @@ use std::thread;
 use std::time::Duration;
 
 use findsyoujobs_core::error::{CoreError, ErrorCode};
+use findsyoujobs_core::event::Event;
 use findsyoujobs_fake_llm::{Received, Reply};
 use findsyoujobs_store::Connection;
 use findsyoujobs_store::jobs::{self, ScannedJob};
+use findsyoujobs_store::ops::State;
 use futures_util::FutureExt;
 use serde_json::{Value, json};
 use tokio::runtime::Builder;
@@ -784,6 +786,7 @@ async fn a_stop_while_the_store_is_busy_for_2_s_ends_the_turn_and_its_score_with
     came(reached).await?;
     let asked = Asked::of(&app, chat).await?;
     let mut store = Held::at(&app, ANY)?;
+    let mut events = app.ctx.events.subscribe();
     asked.stop(&app).await?;
     store.reached().await?;
     app.hands.run(Duration::from_secs(2));
@@ -795,6 +798,22 @@ async fn a_stop_while_the_store_is_busy_for_2_s_ends_the_turn_and_its_score_with
     let turn = json!({ "id": asked.turn });
     let turn = app.call("operations.get", turn).await?;
     assert_eq!(turn["error_code"], Value::Null);
+    let heard = within(async {
+        let mut heard = Vec::new();
+        while heard.len() < 2 {
+            let event = events.recv().await?;
+            if let Event::OperationChanged {
+                kind,
+                state: State::Cancelled,
+                ..
+            } = event
+            {
+                heard.push(kind);
+            }
+        }
+        Ok(heard)
+    });
+    assert_eq!(heard.await?, ["score", "chat"]);
     Ok(())
 }
 
