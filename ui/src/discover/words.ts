@@ -64,7 +64,7 @@ export function boardName(source: string): string {
   return name;
 }
 
-/** Each country beside the job boards that the app can't read there yet, such as "Indeed and StepStone". */
+/** Each country beside the job boards that the app can't read there yet, such as "Adzuna and CV-Library". */
 export function unreadBoards(language: Language, missing: readonly MissingBoards[]): { country: string; boards: string }[] {
   const names = new Intl.ListFormat(language);
   return missing.map(({ country, boards }) => ({ country: countryName(language, country), boards: names.format(boards.map(boardName)) }));

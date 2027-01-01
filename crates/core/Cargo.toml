@@ -26,6 +26,7 @@ flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 httpdate = "1"
 keyring-core = "1"
+percent-encoding = "2"
 process-wrap = { version = "11", default-features = false, features = ["job-object", "kill-on-drop", "process-session", "tokio1"] }
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }

@@ -14,7 +14,7 @@ use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_te
 use super::rules::once::Fact;
 use super::rules::{Decision, Fill, Me, Part, SOURCE, Topic, is_phone_code};
 use super::words::{Said, Want, shows};
-use crate::browser::{Answers, BrowserError, PageError, Watched};
+use crate::browser::{Answers, BrowserError, HeldBack, PageError, Watched};
 use crate::clock::Deadline;
 use crate::documents;
 use crate::error::{CoreError, ErrorCode};
@@ -358,7 +358,11 @@ impl Filler {
         for mut spot in spots {
             let wrong = self.wrong.get(&spot.key);
             spot.field.required |= wrong.is_some();
-            let options = self.options(&spot).await?;
+            let Some(options) = self.options_unless_held_back(&spot).await? else {
+                self.keep(&spot, &[], None, Source::LeftEmpty);
+                self.set(&spot.key, AnswerState::Failed, None);
+                continue;
+            };
             let decision = self.me.decide(&spot.key, &spot.field, &options);
             let decision = match (decision, wrong) {
                 (Decision::Fill(fill, source), Some(wrong))
@@ -516,16 +520,19 @@ impl Filler {
         self.plan.insert(spot.key.clone(), planned);
     }
 
-    async fn options(&self, spot: &Spot) -> Result<Vec<String>, Stop> {
+    async fn options_unless_held_back(&self, spot: &Spot) -> Result<Option<Vec<String>>, Stop> {
         let field = &spot.field;
         let is_closed = matches!(
             field.control,
             Control::Combobox | Control::Prompt | Control::Menu
         );
         if !is_closed || field.trap {
-            return Ok(super::rules::shown(&field.choices));
+            return Ok(Some(super::rules::shown(&field.choices)));
         }
-        Ok(self.sheet.offered(spot).await?)
+        let name = spot.key.name_on_its_page();
+        self.sheet.tab.begins(&name);
+        let offered = self.sheet.offered(spot).await?;
+        Ok((!offered.is_empty() || !self.is_held_back(&name)).then_some(offered))
     }
 
     /// A field and what it asks the candidate.
@@ -581,6 +588,7 @@ impl Filler {
 
     /// Puts the planned answer in its field.
     async fn put(&mut self, key: &FieldKey) -> Result<(), Stop> {
+        let name = key.name_on_its_page();
         for tries in 1..=MOST_TRIES {
             let Some(planned) = self.plan.get(key) else {
                 return Ok(());
@@ -597,14 +605,26 @@ impl Filler {
                 self.set(key, AnswerState::Filled, None);
                 return Ok(());
             }
-            match self.act(&spot, &fill).await {
+            let typed = match &fill {
+                Fill::Search(typed, _) => typed,
+                _ => "",
+            };
+            let enters = self.sheet.enters(&spot, typed).await?;
+            let text = match &fill {
+                Fill::Text(_) | Fill::File(_) => said(&fill),
+                _ => String::new(),
+            };
+            self.sheet.tab.begins(&name);
+            self.sheet.tab.writes([&self.me.facts.email, &text]);
+            match self.act(&spot, &fill, enters).await {
                 Ok(Put::Held(held)) => {
                     self.set(key, AnswerState::Filled, Some(held));
                     return Ok(());
                 }
                 Ok(Put::NotOffered) => {
+                    let is_not_offered = !self.is_held_back(&name);
                     if let Some(planned) = self.plan.get_mut(key) {
-                        planned.is_not_offered = true;
+                        planned.is_not_offered = is_not_offered;
                     }
                 }
                 Ok(Put::Lost) => {}
@@ -623,7 +643,52 @@ impl Filler {
                 Err(_) => {}
             }
             self.set(key, AnswerState::Failed, None);
+            if self.is_held_back(&name) {
+                return Ok(());
+            }
         }
+        Ok(())
+    }
+
+    pub fn is_held_back(&self, act: &str) -> bool {
+        let held_back = self.sheet.tab.held_back();
+        let needs_an_answer = |one: &HeldBack| one.kind != "Ping";
+        held_back
+            .iter()
+            .any(|one| one.during == act && needs_an_answer(one))
+    }
+
+    pub fn stop_for_held_back_fields(&self) -> Option<Stop> {
+        let failed = self.plan.iter().filter(|(key, planned)| {
+            planned.state == AnswerState::Failed && self.is_held_back(&key.name_on_its_page())
+        });
+        let mut failed: Vec<_> = failed
+            .map(|(_, planned)| (planned.position, planned.label.as_str()))
+            .collect();
+        failed.sort_unstable();
+        let labels: Vec<_> = failed.iter().map(|(_, label)| *label).collect();
+        if labels.is_empty() {
+            return None;
+        }
+        let filled = self.filled_before + self.count(AnswerState::Filled);
+        let detail = format!(
+            "filled {filled} of {}. A test run held back a request of each other field: {}",
+            filled + labels.len(),
+            labels.join("; ")
+        );
+        let code = ErrorCode::RequestHeldBack;
+        Some(Stop::new(Status::Failed, code, detail))
+    }
+
+    pub async fn keep_held_back(&self) -> Result<(), Stop> {
+        let held_back = self.sheet.tab.held_back();
+        if held_back.is_empty() {
+            return Ok(());
+        }
+        let bad =
+            |error: serde_json::Error| CoreError::new(ErrorCode::FileNotWritten, error.to_string());
+        let list = serde_json::to_vec_pretty(&held_back).map_err(bad)?;
+        documents::keep(self.folder.clone(), "held back", "json", list).await?;
         Ok(())
     }
 
@@ -635,7 +700,7 @@ impl Filler {
         self.tell();
     }
 
-    async fn act(&self, spot: &Spot, fill: &Fill) -> Result<Put, BrowserError> {
+    async fn act(&self, spot: &Spot, fill: &Fill, enters: bool) -> Result<Put, BrowserError> {
         let sheet = &self.sheet;
         let nodes = spot.field.choices.iter().zip(&spot.choices);
         match (spot.field.control, fill) {
@@ -676,7 +741,7 @@ impl Filler {
                         let own = offered.iter().position(|one| one == label);
                         own.or_else(|| SOURCE.among(offered))
                     };
-                    match sheet.pick(spot, "", is_it).await? {
+                    match sheet.pick(spot, "", enters, is_it).await? {
                         Picked::Option(leaf) => held.push(leaf),
                         Picked::NotOffered => return Ok(Put::NotOffered),
                         Picked::Lost => return Ok(Put::Lost),
@@ -689,7 +754,7 @@ impl Filler {
             }
             (_, Fill::Search(typed, want)) => {
                 let picked = sheet
-                    .pick(spot, typed, |offered| want.among(offered))
+                    .pick(spot, typed, enters, |offered| want.among(offered))
                     .await?;
                 return Ok(match picked {
                     Picked::Option(label) => {
@@ -747,7 +812,8 @@ impl Filler {
                 let said = strays.into_iter().filter_map(|key| {
                     let planned = self.plan.get(&key)?;
                     let is_said = planned.source == Source::Candidate;
-                    is_said.then(|| (key, planned.asking.clone()))
+                    let is_open = is_said && !self.is_held_back(&key.name_on_its_page());
+                    is_open.then(|| (key, planned.asking.clone()))
                 });
                 let said: Vec<_> = said.collect();
                 return Err(match said.is_empty() {
@@ -782,9 +848,20 @@ impl Filler {
             self.set(key, AnswerState::Failed, None);
         }
         self.write().await?;
-        let label = keys.first().map(|key| key.label.as_str());
-        let detail = label.unwrap_or_default();
-        Ok(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, detail))
+        let mut others = keys
+            .iter()
+            .filter(|key| !self.is_held_back(&key.name_on_its_page()));
+        match (others.next(), self.stop_for_held_back_fields()) {
+            (None, Some(stop)) => {
+                self.picture().await?;
+                Ok(stop)
+            }
+            (other, _) => {
+                let first = other.or(keys.first()).map(|key| key.label.as_str());
+                let detail = first.unwrap_or_default();
+                Ok(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, detail))
+            }
+        }
     }
 
     /// Keeps each answer that the candidate put in the form while they had it. On a page the app has

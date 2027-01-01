@@ -8,28 +8,39 @@
 mod model;
 #[path = "common/processes.rs"]
 mod processes;
+#[path = "../../cdp/tests/program/mod.rs"]
+mod program;
+#[allow(dead_code, reason = "each test program uses its own part of it")]
+#[path = "../../cdp/tests/waits/mod.rs"]
+mod waits;
 
 use std::error::Error;
+use std::fs;
+use std::path::Path;
 use std::pin::pin;
 use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
-use findsyoujobs_core::apply;
+use findsyoujobs_core::apply::{self, page::OpenPage};
+use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
-use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
+use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Dispatcher, Turn, call};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Received, Reply};
 use findsyoujobs_store::Store;
+use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use model::{connect_to, streamed};
 use processes::chrome_is_gone;
+use program::write_program;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::select;
+use tokio::task::JoinHandle;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -63,6 +74,8 @@ const LONGEST: Duration = Duration::from_mins(1);
 /// How long the app gives 1 act on the page, such as the typing of an answer. A slow computer needs a
 /// while for one, and the app is not idle meanwhile.
 const ACT: Duration = Duration::from_secs(12);
+/// A program in the data folder that writes down each start of Chrome, for the tests that ask which Chrome started.
+const NOTES_EACH_START: &str = "notes-each-start";
 const PUNE_BY_THE_RESUME: [&str; 3] = [""; 3];
 const TAILORED: &str = r#"{"lines":[{"id":1}],"notes":[]}"#;
 
@@ -92,28 +105,57 @@ struct App {
     ctx: Ctx,
     seam: Seam,
     dispatcher: Dispatcher,
+    queue: JoinHandle<()>,
     folder: TempDir,
     llm: FakeLlm,
 }
 
 impl App {
-    /// With a resume, a model that knows no answer, and the facts that forms ask.
-    async fn ready() -> Outcome<Self> {
-        let folder = TempDir::new()?;
+    /// Starts the app as its own launch does: it takes up the work that the last run left, and then its
+    /// queue goes on.
+    async fn on(folder: TempDir, llm: FakeLlm, secrets: Secrets) -> Outcome<Self> {
         let (clock, seam) = Clock::seam(NOW, 0);
         let store = Arc::new(Store::open(folder.path())?);
-        let ctx = Ctx {
-            secrets: Secrets::in_memory()?,
-            ..Ctx::new(folder.path().to_owned(), store, Arc::new(clock))?
+        let clock = Arc::new(clock);
+        let notes = folder.path().join(NOTES_EACH_START);
+        let chromes = match notes.exists() {
+            true => vec![notes],
+            false => installed_at(),
         };
-        tokio::spawn(dispatch_loop(ctx.clone()));
-        let app = Self {
+        let ctx = Ctx {
+            secrets,
+            browser: Arc::new(Host::new(chromes, folder.path(), Arc::clone(&clock))),
+            ..Ctx::new(folder.path().to_owned(), store, clock)?
+        };
+        ctx.runner.recover().await?;
+        apply::recover(&ctx).await?;
+        Ok(Self {
             dispatcher: Dispatcher::start(ACTIONS, || ctx.clone())?,
+            queue: tokio::spawn(dispatch_loop(ctx.clone())),
             ctx,
             seam,
             folder,
-            llm: FakeLlm::start().await?,
-        };
+            llm,
+        })
+    }
+
+    /// Stops the app with its work half done, then starts it again on the same data folder.
+    async fn restarted(self) -> Outcome<Self> {
+        self.queue.abort();
+        self.ctx.store.close()?;
+        self.leaves_chrome().await?;
+        let secrets = self.ctx.secrets.clone();
+        Self::on(self.folder, self.llm, secrets).await
+    }
+
+    /// With a resume, a model that knows no answer, and the facts that forms ask.
+    async fn ready() -> Outcome<Self> {
+        Self::ready_in(TempDir::new()?).await
+    }
+
+    async fn ready_in(folder: TempDir) -> Outcome<Self> {
+        let llm = FakeLlm::start().await?;
+        let app = Self::on(folder, llm, Secrets::in_memory()?).await?;
         connect_to(&app.llm, &app.ctx).await?;
         app.call("llm.routes.set", json!({ "kind": "extract" }))
             .await?;
@@ -125,9 +167,52 @@ impl App {
         Ok(app)
     }
 
+    /// The same, and it writes down each Chrome that it starts.
+    async fn that_notes_each_start() -> Outcome<Self> {
+        let folder = TempDir::new()?;
+        let chrome = installed_at().into_iter().find(|chrome| chrome.is_file());
+        let chrome = chrome.ok_or("this computer has no Google Chrome")?;
+        let notes = format!(
+            "#!/bin/sh\necho \"$*\" >>\"$0.txt\"\nexec '{}' \"$@\"\n",
+            chrome.display()
+        );
+        write_program(&folder.path().join(NOTES_EACH_START), &notes)?;
+        Self::ready_in(folder).await
+    }
+
+    /// Each Chrome that the app started to visit sites, the oldest first.
+    fn started(&self) -> Outcome<Vec<&'static str>> {
+        let visits_sites = format!("--user-data-dir={}/chrome ", self.folder.path().display());
+        let notes = self.folder.path().join(format!("{NOTES_EACH_START}.txt"));
+        let notes = fs::read_to_string(notes)?;
+        let starts = notes.lines().filter(|flags| flags.contains(&visits_sites));
+        let kind = |flags: &str| match flags.contains("BackgroundFetch") {
+            true => "for a test",
+            false => "for a send",
+        };
+        Ok(starts.map(kind).collect())
+    }
+
     async fn closed(self) -> Outcome {
-        self.ctx.browser.close().await;
+        self.leaves_chrome().await
+    }
+
+    /// Closes Chrome as a quit does. The app kills a Chrome that does not close in time, so its clock goes on.
+    async fn leaves_chrome(&self) -> Outcome {
+        let close = async {
+            self.ctx.browser.close().await;
+            Ok(())
+        };
+        self.soon(Some(LIST_OPENS), close).await?;
         chrome_is_gone(self.folder.path()).await
+    }
+
+    async fn stops_before_submit(&self, stops: bool) -> Outcome {
+        let set = json!({ "stops_before_submit": stops });
+        self.call("settings.update", set).await?;
+        let told = self.call("settings.get", json!({})).await?;
+        assert_eq!(told["stops_before_submit"], stops);
+        Ok(())
     }
 
     async fn call(&self, action: &str, input: Value) -> Result<Value, CoreError> {
@@ -242,9 +327,8 @@ impl App {
         self.soon(Some(LIST_OPENS), is_there).await
     }
 
-    /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
-    /// the run says that the form may be out.
-    async fn given_away(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
+    /// The page of the form once the count of its answers is as `is_time` says.
+    async fn page_with(&self, is_time: fn(&Value) -> bool) -> Outcome<Value> {
         let is_read = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
@@ -255,7 +339,31 @@ impl App {
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
             }
         };
-        let page = self.soon(Some(IDLE), is_read).await?;
+        self.soon(Some(IDLE), is_read).await
+    }
+
+    /// Goes to "First Name" of NICE's form as the candidate does, and presses 1 key there.
+    async fn press_in_the_first_name(
+        &self,
+        page: &Value,
+        key: &str,
+        by: u8,
+    ) -> Result<Value, CoreError> {
+        let click = |action: &str, held: bool| json!({ "type": "mouse", "action": action, "x": 0.002, "y": 0.5, "held": held, "wheel": 0.0 });
+        let press = |down: bool, key: &str, by: u8| json!({ "type": "key", "down": down, "key": key, "code": key, "key_code": by });
+        let mut events = vec![click("mousePressed", true), click("mouseReleased", false)];
+        let to_the_first_name = [("Tab", 9); 5];
+        for (key, by) in to_the_first_name.into_iter().chain([(key, by)]) {
+            events.extend([press(true, key, by), press(false, key, by)]);
+        }
+        self.call("browser.input", json!({ "page": page, "events": events }))
+            .await
+    }
+
+    /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
+    /// the run says that the form may be out.
+    async fn given_away(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
+        let page = self.page_with(is_time).await?;
         let drive = json!({ "page": page });
         self.call("browser.take_control", drive).await?;
         let is_out = async {
@@ -377,8 +485,7 @@ async fn r11_15_a_yes_box_and_a_no_box_are_1_question_with_1_answer() -> Outcome
         let held = [&field["source"], &field["answer"], &field["state"]];
         assert_eq!(held, [source, answer, "filled"], "{:#}", form["runs"][0]);
     }
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// The question or the field whose label ends in `words`.
@@ -426,8 +533,7 @@ async fn r11_5_a_kind_of_work_and_a_record_come_from_the_candidate_alone() -> Ou
         let held = [&field["source"], &field["answer"], &field["state"]];
         assert_eq!(held, [source, answer, "filled"], "{:#}", form["runs"][0]);
     }
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -517,8 +623,7 @@ async fn r11_44_2_consent_boxes_next_to_each_other_stay_2_questions() -> Outcome
     assert_eq!(consents, [agrees, declines], "{form:#}");
     let asked = "Years of Experience; Which BI tools have you used hands-on to build reports or dashboards?; Why do you think this role is great for you ?";
     assert_eq!(form["runs"][0]["detail"], asked);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// The date field on IPinfo's JazzHR form drops each letter that a person types.
@@ -541,8 +646,7 @@ async fn r11_9_a_date_goes_in_the_way_jazzhr_writes_one() -> Outcome {
         date.chars().all(|c| c.is_ascii_digit() || c == '-'),
         "{date}"
     );
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -562,8 +666,7 @@ async fn r11_32_a_resume_goes_in_behind_the_button_that_hides_its_field() -> Out
     let resume = answers.iter().find(|one| one["label"] == "Resume");
     let resume = resume.ok_or("the record has no resume")?;
     assert_eq!(resume["state"], "filled", "{:#}", form["runs"][0]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -602,10 +705,14 @@ async fn answering(
     said: &[(&str, &str)],
     other: &str,
 ) -> Outcome<(App, FakeLlm, Value)> {
+    answering_as(ready_to_leave(), form, said, other).await
+}
+
+fn ready_to_leave() -> Value {
     let mut own = facts();
     own["phone"] = json!("+91 9876543210");
     own["notice"] = json!({ "type": "working", "days": 30 });
-    answering_as(own, form, said, other).await
+    own
 }
 
 /// The same for a candidate with the facts `own`.
@@ -616,14 +723,26 @@ async fn answering_as(
     other: &str,
 ) -> Outcome<(App, FakeLlm, Value)> {
     let app = App::ready().await?;
+    let (employer, id) = answered_on(&app, own, form, said, other).await?;
+    Ok((app, employer, id))
+}
+
+/// The same on `app`, whose settings a test may have changed.
+async fn answered_on(
+    app: &App,
+    own: Value,
+    form: &'static str,
+    said: &[(&str, &str)],
+    other: &str,
+) -> Outcome<(FakeLlm, Value)> {
     let resume = RESUME.replace(" | Pune, India", "");
     let resume = json!({ "markdown": resume, "source_format": "typed", "source_filename": null });
     app.call("resume.save", resume).await?;
-    let (employer, id) = application_on(&app, form, "").await?;
+    let (employer, id) = application_on(app, form, "").await?;
     app.call("applicant.save", own).await?;
     app.applied(&id).await?;
     app.candidate_says(said, other).await?;
-    Ok((app, employer, id))
+    Ok((employer, id))
 }
 
 async fn at_nice(skill: &str, has_relatives: &str) -> Outcome<(App, FakeLlm, Value)> {
@@ -631,9 +750,11 @@ async fn at_nice(skill: &str, has_relatives: &str) -> Outcome<(App, FakeLlm, Val
     answering(NICE, &[&relatives[..], &SAID_TO_NICE].concat(), skill).await
 }
 
+/// Many times over, it leaves time to take the page while the app types it.
+const TAKES_LONG_TO_TYPE: &str = "Kafka, ";
+
 fn presses(employer: &FakeLlm) -> usize {
-    let asked = employer.requests().into_iter();
-    asked.filter(|one| one.path.starts_with(NICE_SENDS)).count()
+    asked_for(employer, NICE_SENDS)
 }
 
 #[tokio::test]
@@ -655,8 +776,7 @@ async fn r11_4_a_model_that_puts_dates_in_the_name_of_an_employer_is_asked_again
     };
     let says = |body: &[u8]| String::from_utf8_lossy(body).contains("has no dates");
     assert_eq!([says(&first.body), says(&again.body)], [false, true]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -733,8 +853,7 @@ async fn r11_9_an_answer_of_0_is_typed_before_the_app_presses_submit() -> Outcom
     let form = app.ended(&id).await?;
     let run = &form["runs"][0];
     assert_eq!(presses(&employer), 1, "the app pressed nothing: {run:#}");
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -745,24 +864,14 @@ async fn r11_32_a_menu_that_shows_another_answer_than_the_plan_stops_the_press()
     assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];
     assert_eq!(ended, ["waiting_for_user", "needs_answer", RELATIVES]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
 async fn r11_32_a_required_field_that_the_candidate_emptied_stops_the_press() -> Outcome {
-    let takes_long_to_type = "Kafka, ".repeat(30);
-    let (app, employer, id) = at_nice(&takes_long_to_type, "No").await?;
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
     let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
-    let click = |action: &str, held: bool| json!({ "type": "mouse", "action": action, "x": 0.002, "y": 0.5, "held": held, "wheel": 0.0 });
-    let press = |down: bool, key: &str, by: u8| json!({ "type": "key", "down": down, "key": key, "code": key, "key_code": by });
-    let mut events = vec![click("mousePressed", true), click("mouseReleased", false)];
-    let to_the_first_name = [("Tab", 9); 5];
-    for (key, by) in to_the_first_name.into_iter().chain([("Backspace", 8)]) {
-        events.extend([press(true, key, by), press(false, key, by)]);
-    }
-    let input = json!({ "page": page, "events": events });
-    app.call("browser.input", input).await?;
+    app.press_in_the_first_name(&page, "Backspace", 8).await?;
     app.call("browser.hand_back", json!({ "page": page }))
         .await?;
 
@@ -771,8 +880,7 @@ async fn r11_32_a_required_field_that_the_candidate_emptied_stops_the_press() ->
     assert_eq!(presses(&employer), 0, "the app pressed Submit: {run:#}");
     let ended = [&run["status"], &run["code"], &run["detail"]];
     assert_eq!(ended, ["waiting_for_user", "needs_answer", "First Name"]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 const FORM: &str = include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html");
@@ -804,8 +912,7 @@ async fn r9_5_what_the_candidate_types_in_the_form_stays_after_the_hand_back() -
     };
     assert_eq!(of("First Name"), ["candidate", "k", "filled"]);
     assert_eq!(of("Last Name"), ["applicant", "Verma", "filled"]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 #[tokio::test]
@@ -824,8 +931,349 @@ async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> O
         ends,
         [(&json!("unconfirmed"), &json!("submit_unconfirmed"))]
     );
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
+}
+
+/// NICE's form, and a script of ours that saves each text with a POST, as the form of a portal can, and counts
+/// what goes in a menu with a beacon. The recording has no script, and holds the resume and all answers but the
+/// notice period.
+const NICE_SAVES: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-zero-answer.html"),
+    r#"<script>
+addEventListener("input", ({ target }) =>
+  target.role ? navigator.sendBeacon("/counts") : fetch("/saves", { method: "POST", body: target.value }));
+</script>"#
+);
+
+const NOTICE_PERIOD: &str = "Apply for this job: Notice Period (days)";
+
+fn asked_for(employer: &FakeLlm, path: &str) -> usize {
+    let asked = employer.requests().into_iter();
+    asked.filter(|one| one.path.starts_with(path)).count()
+}
+
+/// A test run fills NICE's form once the candidate answered all that it asks.
+async fn a_test_run_at_nice(form: &'static str, skill: &str) -> Outcome<(App, FakeLlm, Value)> {
+    let app = App::ready().await?;
+    app.stops_before_submit(true).await?;
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let (employer, id) = answered_on(&app, ready_to_leave(), form, &said, skill).await?;
+    Ok((app, employer, id))
+}
+
+/// The last run filled the form of an application, stopped where the app presses Submit, and sent nothing.
+async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Outcome<Value> {
+    let form = app.ended(id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(employer), 0, "the form went out: {run:#}");
+    assert_eq!(asked_for(employer, "/saves"), 0, "an answer went out");
+    let ended = [&run["status"], &run["code"], &run["submitted_at"]];
+    let stopped = [json!("failed"), json!("stopped_before_submit"), Value::Null];
+    assert_eq!(ended, stopped.each_ref(), "{run:#}");
+    assert_eq!(run["screenshots"], 1, "no picture shows the filled form");
+    let application = app.call("applications.get", json!({ "id": id })).await?;
+    let card = &application["card"];
+    assert_eq!(
+        [&card["is_sent"], &card["form"]],
+        [&json!(false), &json!("not_sent")]
+    );
+    Ok(form)
+}
+
+/// What a test run held back, as the folder of its pictures says it.
+fn held_back(run: &Value) -> Outcome<Vec<Value>> {
+    let folder = run["folder"].as_str().ok_or("the run has no folder")?;
+    let list = std::fs::read(Path::new(folder).join("held back.json"))?;
+    Ok(serde_json::from_slice(&list)?)
+}
+
+#[tokio::test]
+async fn r11_46_each_run_stops_until_the_setting_is_off_and_then_the_form_goes_out() -> Outcome {
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, "Kafka").await?;
+    let form = stopped_before_submit(&app, &employer, &id).await?;
+    let held_back = held_back(&form["runs"][0])?;
+    let save = json!({ "during": NOTICE_PERIOD, "method": "POST", "host": "127.0.0.1", "path": "/saves", "kind": "XHR" });
+    assert_eq!(held_back, [save]);
+    app.start(&id).await?;
+    stopped_before_submit(&app, &employer, &id).await?;
+
+    app.stops_before_submit(false).await?;
+    let form = app.applied(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(presses(&employer), 1, "the app pressed nothing: {run:#}");
+    assert!(asked_for(&employer, "/saves") > 0, "no answer went out");
+    assert!(
+        self::held_back(run).is_err(),
+        "a real run has the record of a test"
+    );
+    app.closed().await
+}
+
+/// The setting says of each run, from its start to its end, whether it is a test.
+#[tokio::test]
+async fn r11_46_the_setting_changes_only_while_no_form_is_on_its_way() -> Outcome {
+    let is_refused = |told: Result<Value, CoreError>| {
+        told.is_err_and(|error| error.code().to_string() == "form_on_its_way")
+    };
+    let turn = |stops: bool| json!({ "stops_before_submit": stops });
+    let long = TAKES_LONG_TO_TYPE.repeat(30);
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, &long).await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
+    assert!(is_refused(app.call("settings.update", turn(false)).await));
+    app.call("settings.update", turn(true)).await?;
+    stopped_before_submit(&app, &employer, &id).await?;
+
+    app.stops_before_submit(false).await?;
+    app.start(&id).await?;
+    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+    assert!(is_refused(app.call("settings.update", turn(true)).await));
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    assert_eq!(presses(&employer), 1);
+    app.stops_before_submit(true).await?;
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_46_a_run_that_a_restart_starts_again_is_a_test_from_its_start() -> Outcome {
+    let long = TAKES_LONG_TO_TYPE.repeat(30);
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, &long).await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
+    let app = app.restarted().await?;
+    let form = stopped_before_submit(&app, &employer, &id).await?;
+    assert_eq!(form["runs"].as_array().map(Vec::len), Some(3));
+    assert_eq!(form["runs"][1]["status"], "interrupted");
+    let first = &held_back(&form["runs"][0])?[0];
+    assert_eq!(
+        [&first["during"], &first["path"]],
+        [NOTICE_PERIOD, "/saves"]
+    );
+    app.closed().await
+}
+
+/// A run starts its Chrome before it opens a page. A Chrome for a send would hold nothing back.
+#[tokio::test]
+async fn r11_46_a_test_run_starts_the_chrome_for_a_test_alone() -> Outcome {
+    let app = App::that_notes_each_start().await?;
+    let (_employer, id) = application_on(&app, NICE, "").await?;
+    app.stops_before_submit(true).await?;
+    app.start(&id).await?;
+    assert_eq!(app.started()?, ["for a test"]);
+    let app = app.restarted().await?;
+    app.ended(&id).await?;
+    assert_eq!(app.started()?, ["for a test"; 2]);
+
+    app.stops_before_submit(false).await?;
+    app.applied(&id).await?;
+    assert_eq!(app.started()?, ["for a test", "for a test", "for a send"]);
+    app.closed().await
+}
+
+/// "Submit on autopilot" lets Casey send a form with nobody at the computer.
+#[tokio::test]
+async fn r11_46_a_form_that_casey_starts_on_autopilot_stops_too() -> Outcome {
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, "Kafka").await?;
+    stopped_before_submit(&app, &employer, &id).await?;
+    app.call("settings.update", json!({ "autopilot_apply": true }))
+        .await?;
+    let casey = Turn {
+        operation_id: "a-turn".to_owned(),
+        level: Level::Autopilot,
+        page: OpenPage::default(),
+    };
+    let casey = Ctx {
+        caller: Caller::Agent(casey),
+        ..app.ctx.clone()
+    };
+    call(ACTIONS, casey, "apply.start", json!({ "id": id })).await?;
+    let form = stopped_before_submit(&app, &employer, &id).await?;
+    assert_eq!(form["runs"].as_array().map(Vec::len), Some(3));
+    app.closed().await
+}
+
+/// JazzHR's last button is a link, and its form has no button of the type `submit`.
+#[tokio::test]
+async fn r11_46_a_form_that_a_link_sends_stops_before_that_link() -> Outcome {
+    let form = include_str!("../../../fixtures/apply/jazzhr-attach-resume.html");
+    let (app, employer, id) = posted(form).await?;
+    app.stops_before_submit(true).await?;
+    app.start(&id).await?;
+    stopped_before_submit(&app, &employer, &id).await?;
+    app.stops_before_submit(false).await?;
+    let run = &app.applied(&id).await?["runs"][0];
+    assert!(
+        !run["submitted_at"].is_null(),
+        "the app never presses this link: {run:#}"
+    );
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_46_the_candidate_gets_no_page_while_the_stop_is_on() -> Outcome {
+    let long = TAKES_LONG_TO_TYPE.repeat(30);
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, &long).await?;
+    let page = app.page_with(|answers| answers["left"] == 1).await?;
+    let told = app
+        .call("browser.take_control", json!({ "page": page }))
+        .await;
+    let code = told.err().map(|error| error.code().to_string());
+    assert_eq!(code.as_deref(), Some("stopped_before_submit"));
+    stopped_before_submit(&app, &employer, &id).await?;
+    app.closed().await
+}
+
+/// No recording has a form of 2 pages. So a script of ours calls the Submit of NICE's form "Next" and takes the
+/// "Apply" above the form away. The app takes the first for "Next".
+#[tokio::test]
+async fn r11_46_a_button_that_the_app_takes_for_next_does_not_send_the_form() -> Outcome {
+    const NICE_GOES_ON: &str = concat!(
+        include_str!("../../../fixtures/apply/greenhouse-zero-answer.html"),
+        r#"<script>
+document.querySelector("[type=submit]").textContent = "Next";
+[...document.querySelectorAll("button")].find((button) => button.textContent === "Apply").remove();
+</script>"#
+    );
+    let (app, employer, id) = a_test_run_at_nice(NICE_GOES_ON, "Kafka").await?;
+    let run = &app.ended(&id).await?["runs"][0];
+    assert_eq!(presses(&employer), 0, "the form went out: {run:#}");
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let why = "\"Next\" needs a request that a test run holds back";
+    assert_eq!(ended, ["failed", "request_held_back", why]);
+    let [press] = &held_back(run)?[..] else {
+        return Err("Chrome held back more than the press".into());
+    };
+    let own = [&press["during"], &press["path"], &press["kind"]];
+    assert_eq!(own, ["Next", NICE_SENDS, "Document"]);
+    app.closed().await
+}
+
+/// InMobi's form, which took no resume, and a script of ours in place of the page's own. It uploads the resume
+/// and asks what "Country" offers, each with a POST, and shows the file and the menu once the server answered.
+const ASKS_BY_POST: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-resume-ignored.html"),
+    r#"<script>
+const ask = (at, body) => fetch(at, { method: "POST", body });
+const resume = document.getElementById("resume");
+resume.addEventListener("change", async () => {
+  const [file] = resume.files;
+  await ask("/uploads", file);
+  resume.closest(".file-upload").append(file.name);
+});
+const country = document.getElementById("country");
+const control = country.closest(".select__control");
+const menu = Object.assign(document.createElement("div"), { id: "countries", role: "listbox" });
+const shown = Object.assign(document.createElement("div"), { className: "select__single-value" });
+country.setAttribute("aria-controls", "countries");
+country.addEventListener("keydown", ({ key }) => key === "Escape" && menu.remove());
+control.addEventListener("mousedown", async () => {
+  await ask("/countries", "all");
+  menu.innerHTML = '<div role="option">India +91</div><div role="option">Nepal +977</div>';
+  control.after(menu);
+});
+menu.addEventListener("click", ({ target }) => {
+  shown.textContent = target.textContent;
+  control.querySelector(".select__placeholder").replaceWith(shown);
+  menu.remove();
+});
+</script>"#
+);
+
+#[tokio::test]
+async fn r11_46_a_test_run_names_each_field_that_needs_a_request_it_holds_back() -> Outcome {
+    let (app, employer, id) = posted(ASKS_BY_POST).await?;
+    app.stops_before_submit(true).await?;
+    let form = app.applied(&id).await?;
+    let run = &form["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    let why =
+        "filled 5 of 7. A test run held back a request of each other field: Resume/CV; Country";
+    assert_eq!(ended, ["failed", "request_held_back", why], "{form:#}");
+    assert_eq!(run["screenshots"], 1, "no picture shows the form");
+    for label in ["Country", "Resume/CV"] {
+        assert_eq!(answered(&form, label)[2], "failed");
+    }
+    let held_back = held_back(run)?;
+    let held_back: Vec<_> = held_back
+        .iter()
+        .map(|one| [&one["during"], &one["path"]])
+        .collect();
+    let resume = ["Apply for this job: Resume/CV", "/uploads"];
+    let country = ["Apply for this job: Phone: Country", "/countries"];
+    assert_eq!(held_back, [resume, country]);
+    assert_eq!(
+        [
+            asked_for(&employer, "/uploads"),
+            asked_for(&employer, "/countries")
+        ],
+        [0, 0]
+    );
+
+    app.stops_before_submit(false).await?;
+    let form = app.applied(&id).await?;
+    for label in ["Country", "Resume/CV"] {
+        assert_eq!(answered(&form, label)[2], "filled", "{form:#}");
+    }
+    assert_eq!(asked_for(&employer, "/uploads"), 1);
+    app.closed().await
+}
+
+/// The same form as [`LEVER`]. Lever's own script asks for the places, and this one asks with a POST.
+const LEVER_ASKS_BY_POST: &str = concat!(
+    include_str!("../../../fixtures/apply/lever-open-list.html"),
+    r#"<script>
+const [box, list] = [document.getElementById("location-input"), document.querySelector(".dropdown-results")];
+const places = [...list.children];
+box.addEventListener("input", async () => {
+  list.replaceChildren();
+  await fetch("/places", { method: "POST", body: box.value });
+  list.replaceChildren(...places);
+});
+list.addEventListener("click", ({ target }) => {
+  box.value = target.textContent;
+  list.closest(".dropdown-container").style.display = "none";
+});
+</script>"#
+);
+
+/// The app asks the candidate for another place when a list does not offer theirs. This list never came.
+#[tokio::test]
+async fn r11_46_a_test_run_asks_nobody_about_a_list_that_it_held_back() -> Outcome {
+    let app = App::ready().await?;
+    let home = lives_in(["Puna", "Himachal Pradesh"]);
+    app.stops_before_submit(true).await?;
+    let (_employer, id) = answered_on(&app, home, LEVER_ASKS_BY_POST, &[], "60000").await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(run["code"], "request_held_back", "{run:#}");
+    let detail = run["detail"].as_str().unwrap_or_default();
+    assert!(
+        detail.ends_with("each other field: Current location"),
+        "{detail}"
+    );
+    assert_eq!(open_questions(&app).await?, Vec::<Value>::new());
+
+    app.stops_before_submit(false).await?;
+    let form = app.applied(&id).await?;
+    let place = "Puna, Una, Himachal Pradesh, IND";
+    assert_eq!(
+        answered(&form, "Current location"),
+        ["applicant", place, "filled"]
+    );
+    app.closed().await
+}
+
+/// The menu shows another answer than the candidate gave, and no request has a part in that.
+#[tokio::test]
+async fn r11_46_a_test_run_blames_no_request_for_a_field_that_fails_by_itself() -> Outcome {
+    let app = App::ready().await?;
+    app.stops_before_submit(true).await?;
+    let said = [&[(RELATIVES, "Yes")][..], &SAID_TO_NICE].concat();
+    let (_employer, id) = answered_on(&app, ready_to_leave(), NICE_SAVES, &said, "Kafka").await?;
+    let run = &app.ended(&id).await?["runs"][0];
+    let ended = [&run["status"], &run["code"], &run["detail"]];
+    assert_eq!(ended, ["waiting_for_user", "needs_answer", RELATIVES]);
+    app.closed().await
 }
 
 /// The day on this computer, such as "5 January 2027".
@@ -930,8 +1378,7 @@ async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notic
     let years = ["Start date year", "End date year"].map(|label| answered(&form, label));
     let from_the_resume = ["2013", "2017"].map(|year| ["resume", year, "filled"]);
     assert_eq!(years, from_the_resume, "{:#}", form["answers"]);
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// What each menu of DoorDash's form shows, by the first words of its question.
@@ -966,8 +1413,7 @@ async fn at_doordash(form: &'static str) -> Outcome<Value> {
     own["work_rights"] = json!([{ "country": "US", "right": "sponsorship_now" }]);
     let (app, _employer, id) = answering_as(own, form, &SHOWN_AT_DOORDASH, "").await?;
     let form = app.ended(&id).await?;
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await?;
+    app.leaves_chrome().await?;
     Ok(form)
 }
 
@@ -1036,8 +1482,7 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
     app.start(&id).await?;
     let form = app.call("apply.get", json!({ "id": id })).await?;
     assert_eq!(form["runs"][0]["status"], "filling");
-    app.ctx.browser.close().await;
-    chrome_is_gone(app.folder.path()).await
+    app.closed().await
 }
 
 /// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
@@ -1376,13 +1821,17 @@ document.querySelector(".dropdown-results").addEventListener("mousedown", (press
 );
 
 /// Lever's form for a candidate who lives in a city of India.
-async fn in_india([city, region]: [&str; 2], form: &'static str) -> Outcome<(App, FakeLlm, Value)> {
+async fn in_india(home: [&str; 2], form: &'static str) -> Outcome<(App, FakeLlm, Value)> {
+    answering_as(lives_in(home), form, &[], "60000").await
+}
+
+fn lives_in([city, region]: [&str; 2]) -> Value {
     let mut own = facts();
     own["phone"] = json!("+91 9876543210");
     own["city"] = json!(city);
     own["region"] = json!(region);
     own["country"] = json!("IN");
-    answering_as(own, form, &[], "60000").await
+    own
 }
 
 /// Lever's form for a candidate who lives in the fourth place of its list.
