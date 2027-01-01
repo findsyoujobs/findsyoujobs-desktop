@@ -16,6 +16,9 @@
 mod chat;
 #[path = "common/chrome_clock.rs"]
 mod chrome_clock;
+#[cfg(unix)]
+#[path = "people/invite.rs"]
+mod invite;
 #[path = "common/model.rs"]
 mod model;
 #[cfg(unix)]

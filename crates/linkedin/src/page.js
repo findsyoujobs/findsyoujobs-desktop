@@ -38,7 +38,20 @@
 
   const pressable = (within) => shown("button, a, [role=button], [role=menuitem]").filter((node) => !within || within.contains(node));
   const found = (nodes) => nodes.filter(isOnTop).map((node) => [node, null]);
-  const dialog = () => shown("[role=dialog], [role=alertdialog], dialog, .artdeco-modal")[0];
+  const dialogs = () => shown("[role=dialog], [role=alertdialog], dialog, .artdeco-modal");
+  const nameOfForm = (globalThis.nameOfForm ??= new WeakMap());
+
+  const ownForm = (name, handle) => {
+    const forms = dialogs().filter((node) => words(node.innerText).includes("Add a note to your invitation"));
+    const [form, another] = forms.filter((node) => !forms.some((inner) => inner !== node && node.contains(inner)));
+    if (!form || another) return null;
+    const named = words(form.innerText).match(/Personalize your invitation to (.+?) by adding a note/)?.[1];
+    if (named) nameOfForm.set(form, named);
+    return nameOfForm.get(form) === name && isAt(handle) && profile()?.name === name ? form : null;
+  };
+
+  const buttonIn = (form, label) => (form ? found(pressable(form).filter((node) => reads(node, label))).slice(0, 1) : []);
+  const noteIn = (form) => shown("textarea").filter((node) => form?.contains(node)).slice(0, 1);
 
   const linked = (part, action, isOwn = () => true) => {
     const seen = new Map();
@@ -225,28 +238,31 @@
       return found(pressable().filter((node) => card?.contains(node) && (reads(node, "More") || reads(node, "More actions")))).slice(0, 1);
     },
 
-    form: () => {
-      const form = dialog();
+    form: (name, handle) => {
+      const own = ownForm(name, handle);
+      const form = own ?? dialogs()[0];
       if (!form) return null;
       const bare = pressable(form).find((node) => reads(node, "Send without a note"));
       return {
         text: words(form.innerText).slice(0, 2000),
+        is_theirs: own !== null,
         asks_for_email: verbs.everyRoot(form).some((root) => root.querySelector("input[type=email]")),
         can_send: Boolean(bare) && !bare.matches(":disabled, [aria-disabled=true]"),
         can_note: pressable(form).some((node) => reads(node, "Add a note")),
       };
     },
 
-    noForm: () => (isPage && !dialog() ? true : null),
+    noForm: () => (isPage && dialogs().length === 0 ? true : null),
 
-    button: (label) => {
-      const form = dialog();
-      return form ? found(pressable(form).filter((node) => reads(node, label))).slice(0, 1) : [];
+    button: (label, name, handle) => buttonIn(ownForm(name, handle), label),
+
+    note: (name, handle) => noteIn(ownForm(name, handle)).map((node) => [node, null]),
+
+    sendNote: (name, handle, note) => {
+      const form = ownForm(name, handle);
+      const isWhole = noteIn(form).some((field) => words(field.value) === words(note));
+      return isWhole ? buttonIn(form, "Send") : [];
     },
-
-    note: () => shown("textarea").slice(0, 1).map((node) => [node, null]),
-
-    noteIs: () => shown("textarea").map((node) => [node, node.value]),
 
     invited: () => (location.pathname.includes("/invitation-manager/") ? linked("in", /\bWithdraw\b/).map(({ link, handle }) => [link, handle]) : []),
 

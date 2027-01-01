@@ -27,6 +27,7 @@ struct Written {
 #[derive(Deserialize)]
 struct Form {
     text: String,
+    is_theirs: bool,
     asks_for_email: bool,
     can_send: bool,
     can_note: bool,
@@ -109,35 +110,35 @@ async fn through_form(
     note: Option<&str>,
 ) -> Result<Option<Why>, Fault> {
     link.send(vec![Meter::Invites], "invite", &[handle]).await?;
-    let form: Form = link.see("form", &[]).await?;
+    let form: Form = link.see("form", &[name, handle]).await?;
     if let Some(fault) = router::of_warning(&form.text) {
         return Err(fault);
     }
     if form.asks_for_email {
         return Ok(Some(Why::AsksForEmail));
     }
-    if !form.text.contains(name) {
+    if !form.is_theirs {
         return Err(changed("the person's name in the invite form"));
     }
     link.look().await?;
     match note {
         Some(note) if form.can_note => {
             link.unsent().await?;
-            link.click("button", &["Add a note"]).await?;
+            link.click("button", &["Add a note", name, handle]).await?;
             link.look().await?;
-            let typed = link.type_in("note", &[], note).await?;
+            let typed = link.type_in("note", &[name, handle], note).await?;
             if one_line(&typed) != one_line(note) {
                 return Err(changed("the whole note"));
             }
             link.look().await?;
-            link.send(vec![Meter::Invites, Meter::Notes], "button", &["Send"])
-                .await?;
+            let meters = vec![Meter::Invites, Meter::Notes];
+            link.send(meters, "sendNote", &[name, handle, note]).await?;
         }
         Some(_) => return Err(changed("Add a note")),
         None if form.can_send => {
             link.unsent().await?;
-            link.send(vec![Meter::Invites], "button", &["Send without a note"])
-                .await?;
+            let bare = ["Send without a note", name, handle];
+            link.send(vec![Meter::Invites], "button", &bare).await?;
         }
         None => return Err(changed("Send without a note")),
     }

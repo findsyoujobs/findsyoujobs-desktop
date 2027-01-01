@@ -6,9 +6,9 @@
 use super::recorded::{HANDLE, NAME, PAGE, TOP_BAR, answers_after, on, serving};
 use super::*;
 
-const CHAT: &str = include_str!("chat.js");
+pub(super) const CHAT: &str = include_str!("chat.js");
 const HEADLINE: &str = "w332 & w369 w370 w123 | w371 w230, w372 w373 | w374 w375 | w376 | w377";
-const STRANGER: &str = "w900 w901";
+pub(super) const STRANGER: &str = "w900 w901";
 const NAMESAKE: &str = "namesake";
 const MUTUAL: [&str; 2] = ["w224", "w409"];
 const MEMBER_ID: &str = "s380";
@@ -415,7 +415,7 @@ const OPENS: &str = "const never = () => fetch('/did/never');
         bubble.show(namesake);
     };";
 
-fn ends(list: &Value) -> Vec<Value> {
+pub(super) fn ends(list: &Value) -> Vec<Value> {
     let all = list["operations"].as_array().into_iter().flatten();
     let is_over = |one: &&Value| one["kind"] == "people_send" && !one["finished_at"].is_null();
     let ends = all.filter(is_over).map(|one| one["error_code"].clone());
@@ -584,7 +584,7 @@ async fn astray(page: &str, chat: &Value, runs: &[&str], ends: [&str; 2]) -> Out
     Ok(astray)
 }
 
-const NONE: [String; 0] = [];
+pub(super) const NONE: [String; 0] = [];
 
 #[tokio::test]
 async fn r12_10_a_page_that_moves_to_a_namesake_gets_no_letter_and_no_message() -> Outcome {

@@ -11,6 +11,11 @@ const ADVERTISEMENT: &str = include_str!("../../../../fixtures/linkedin/profile-
 const PICTURE: &str = include_str!("../../../../fixtures/linkedin/profile-frame-1.html");
 pub(super) const TOP_BAR: &str = include_str!("../../../../fixtures/linkedin/profile-frame-2.html");
 const READS: &str = include_str!("../../../linkedin/src/page.js");
+/// The Sent list as the module reads it: the invite that the hand-made form sent, if it sent one.
+const SENT: &str = "<main><h1>Sent</h1><div id=list></div></main><script>
+    const to = localStorage.sent;
+    if (to) document.querySelector('#list').innerHTML = `<a href='/in/${to}/'>w368 w82</a> <button>Withdraw</button>`;
+</script>";
 const MESSAGE: &str = "/messaging/compose/?profileUrn=s379&recipient=s380&s381=s382&screenContext=s383&s384=s410&interop=s386";
 pub(super) const HANDLE: &str = "s356";
 pub(super) const NAME: &str = "w368 w82";
@@ -33,6 +38,7 @@ pub(super) async fn serving(own: String, top_bar: Option<String>) -> Outcome<Ser
             "/profile-frame-0.html" => Some(ADVERTISEMENT),
             "/profile-frame-1.html" => Some(PICTURE),
             "/profile-frame-2.html" => top_bar.as_deref(),
+            "/mynetwork/invitation-manager/sent/" => Some(SENT),
             _ => None,
         };
         match page {

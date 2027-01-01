@@ -30,7 +30,7 @@ struct App {
     chat_with: &'static str,
     leads: HashMap<&'static str, Result<&'static str, Broke>>,
     broken: HashMap<&'static str, Broke>,
-    refuses: Option<(&'static str, Broke)>,
+    refuses: Option<(String, Broke)>,
     after: HashMap<&'static str, Vec<(&'static str, Value)>>,
     fails: u32,
     log: Vec<String>,
@@ -141,8 +141,10 @@ impl App {
                 rest_ms,
             } => {
                 self.rests.push(rest_ms);
-                if let Some((_, refusal)) =
-                    self.refuses.as_ref().filter(|(of, _)| find.ends_with(of))
+                if let Some((_, refusal)) = self
+                    .refuses
+                    .as_ref()
+                    .filter(|(of, _)| find.ends_with(of.as_str()))
                 {
                     return Err(refusal.clone());
                 }
@@ -178,7 +180,7 @@ impl App {
         assert!(steps > 20, "the mouse jumped");
         let (name, arguments) = called(find);
         self.log.push(format!("{how} {name}({arguments}"));
-        let label = arguments.trim_matches(['"', ')']).to_owned();
+        let label = arguments.split('"').nth(1).unwrap_or_default().to_owned();
         for key in [name, label.as_str()] {
             if let Some(shows) = self.after.remove(key) {
                 self.shows.extend(shows);
@@ -246,7 +248,7 @@ fn profile_of(name: &str, degree: u8, is_invited: bool) -> (&'static str, Value)
 fn form(asks_for_email: bool, text: &str) -> (&'static str, Value) {
     (
         "form",
-        json!({ "text": text, "asks_for_email": asks_for_email, "can_send": !asks_for_email, "can_note": true }),
+        json!({ "text": text, "is_theirs": text == FORM, "asks_for_email": asks_for_email, "can_send": !asks_for_email, "can_note": true }),
     )
 }
 
@@ -276,7 +278,7 @@ async fn an_invite_with_a_note_goes_out_by_its_last_click_and_is_settled_on_the_
         form(false, FORM),
     ]);
     app.after
-        .insert("Send", vec![("invited", json!(["someone", "Rhea-N"]))]);
+        .insert("sendNote", vec![("invited", json!(["someone", "Rhea-N"]))]);
     let ended = app.run(invite(Some(NOTE))).await?;
     let Ok(Found::Settled { rest_ms, .. }) = ended else {
         return Err(format!("{ended:?}").into());
@@ -284,15 +286,16 @@ async fn an_invite_with_a_note_goes_out_by_its_last_click_and_is_settled_on_the_
     assert_eq!(app.rests, [rest_ms, rest_ms], "1 run draws 1 rest");
     assert_eq!(outcome(ended)?, Outcome::Sent);
     let typed = format!("type {NOTE}");
+    let sent = format!("send [Invites, Notes] by sendNote(\"Rhea N.\", \"rhea-n\", {NOTE:?})");
     assert_eq!(
         app.log[1..],
         [
             "open /in/rhea-n/",
             CONNECT,
             "unsent",
-            "click button(\"Add a note\")",
+            "click button(\"Add a note\", \"Rhea N.\", \"rhea-n\")",
             typed.as_str(),
-            "send [Invites, Notes] by button(\"Send\")",
+            sent.as_str(),
             "open /mynetwork/invitation-manager/sent/",
         ]
     );
@@ -312,7 +315,7 @@ async fn an_invite_that_hides_in_the_menu_goes_out_bare() -> Test {
             "click more()",
             CONNECT,
             "unsent",
-            "send [Invites] by button(\"Send without a note\")",
+            "send [Invites] by button(\"Send without a note\", \"Rhea N.\", \"rhea-n\")",
         ]
     );
     Ok(())
@@ -414,9 +417,24 @@ async fn an_app_that_refuses_a_click_that_can_send_ends_the_module_there() -> Te
     };
     for (ask, degree, refused, last) in [
         (invite(None), 2, "invite(\"rhea-n\")", "open /in/rhea-n/"),
-        (invite(None), 2, "(\"Send without a note\")", "unsent"),
-        (invite(Some(NOTE)), 2, "(\"Send\")", &format!("type {NOTE}")),
-        (message, 1, "\"Hi\")", "type Hi"),
+        (
+            invite(None),
+            2,
+            "button(\"Send without a note\", \"Rhea N.\", \"rhea-n\")",
+            "unsent",
+        ),
+        (
+            invite(Some(NOTE)),
+            2,
+            &format!("sendNote(\"Rhea N.\", \"rhea-n\", {NOTE:?})"),
+            &format!("type {NOTE}"),
+        ),
+        (
+            message,
+            1,
+            "send(\"Rhea N.\", \"rhea-n\", \"ACo1\", \"Hi\")",
+            "type Hi",
+        ),
     ] {
         let mut app = App::new(&shows);
         app.shows.extend([profile(degree, false)]);
@@ -424,7 +442,7 @@ async fn an_app_that_refuses_a_click_that_can_send_ends_the_module_there() -> Te
         let refusal = Broke::Refused {
             detail: detail.clone(),
         };
-        app.refuses = Some((refused, refusal));
+        app.refuses = Some((refused.to_owned(), refusal));
         assert_eq!(app.run(ask).await?, Err(Fault::Refused { detail }));
         assert_eq!(app.log.last().map(String::as_str), Some(last));
         assert_eq!(app.acts.last().map(|(kind, _)| *kind), Some("send"));
@@ -765,11 +783,11 @@ async fn a_message_that_the_app_typed_before_is_no_draft_of_the_candidate() -> T
         ]);
         let text = "Hi Rhea, thanks for connecting.".to_owned();
         let typed = format!("type {text}");
+        let sent = format!("send [Messages] by send(\"Rhea N.\", \"rhea-n\", \"ACo1\", {text:?})");
         let person = rhea();
         let ended = app.run(Ask::Message { person, text }).await?;
         assert_eq!(outcome(ended)?, Outcome::Unconfirmed, "{left}");
-        assert_eq!(app.log[3], typed);
-        assert!(app.log[4].starts_with("send [Messages] by send("));
+        assert_eq!(app.log[3..], [typed, sent]);
     }
     Ok(())
 }
