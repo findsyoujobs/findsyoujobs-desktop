@@ -598,6 +598,17 @@ test("a page that waits for the AI provider says so, and a page that runs does n
   expect(screen.queryByRole("button", { name: "See them" })).toBeNull();
 });
 
+test("an application with no resume asks for it before the form, and says nothing of the run before", async () => {
+  const { core } = await launch();
+  const made = application(id, "Tideline", "queued");
+  core.answers.set("applications.get", { ...made, history: [], card: { ...made.card, origin: "discovered", is_sent: false, resume: "not_written", form: "not_sent" } });
+  core.answers.set("apply.get", formOf(id, { runs: [{ ...run, status: "failed", code: "form_not_found" }] }));
+  says(core, []);
+  await runGoes(null);
+  await waitFor(() => expect(shown()).toEqual(["No resume", "Open the form", "Press Submit"]));
+  expect(screen.getByRole("button", { name: "Write it" })).toBeTruthy();
+});
+
 test("an application off the board has no form to open", async () => {
   const { core } = await launch();
   const made = application(id, "Tideline", "queued");
