@@ -639,6 +639,44 @@ async fn only_the_american_site_of_indeed_gets_the_state_of_a_wanted_city() -> O
     app.close().await
 }
 
+/// The label of each of these places means another one too: a part of Visakhapatnam, a part of Hyderabad, a state of the
+/// United States, and the city of New York.
+#[tokio::test]
+async fn r5_37_a_scan_searches_the_wanted_place_and_not_another_one_that_its_name_means() -> Outcome
+{
+    let none = |request: &server::Request| recorded(request, &[("/jobs", "indeed-none.html")]);
+    let app = App::in_chrome(&["indeed IN", "indeed US"], none).await?;
+    let wanted = [
+        place(1_253_102, "Visakhapatnam, Andhra Pradesh, India", "city"),
+        place(1_256_922, "Secunderabad, Telangana, India", "city"),
+        place(614_540, "Georgia", "country"),
+        place(5_128_638, "New York, United States", "region"),
+    ];
+    let places: Vec<_> = wanted.iter().map(|wanted| &wanted["places"][0]).collect();
+    app.look_for("Pilot", json!({ "places": places })).await?;
+    app.scan().await?;
+    let mut asked = app.pages_asked();
+    asked.sort();
+    let searches = ["New+York", "Secunderabad", "Visakhapatnam"];
+    assert_eq!(
+        asked,
+        searches.map(|place| format!("/jobs?q=Pilot&l={place}&fromage=7"))
+    );
+    app.close().await
+}
+
+/// The index has no Koregaon Park.
+#[tokio::test]
+async fn a_scan_searches_the_city_that_the_words_of_a_typed_place_name() -> Outcome {
+    let none = |request: &server::Request| recorded(request, &[("/jobs", "indeed-none.html")]);
+    let app = App::in_chrome(&["indeed IN"], none).await?;
+    let typed = json!({ "geonames_id": null, "label": "Koregaon Park, Pune", "kind": "typed" });
+    app.look_for("Pilot", json!({ "places": [typed] })).await?;
+    app.scan().await?;
+    assert_eq!(app.pages_asked(), ["/jobs?q=Pilot&l=Pune&fromage=7"]);
+    app.close().await
+}
+
 /// XING serves Berlin, Reed serves London, and Naukri serves neither.
 #[tokio::test]
 async fn r5_40_a_scan_leaves_out_a_job_board_from_the_moment_the_user_turns_it_off() -> Outcome {
