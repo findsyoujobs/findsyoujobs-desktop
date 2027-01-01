@@ -1038,6 +1038,7 @@
     "form_stuck": "Formularz nie przeszedł do następnej strony.",
     "banner_stays": "Baner z ciasteczkami został na stronie po tym, jak aplikacja nacisnęła jego przycisk.",
     "field_not_filled": "Pole formularza nie zachowało odpowiedzi.",
+    "upload_unfinished": "Strona nie dokończyła przesyłania Twojego pliku, więc aplikacja nie wysłała zgłoszenia. Możesz wysłać je ponownie.",
     "submit_refused": "Strona nie przyjęła zgłoszenia.",
     "submit_unconfirmed": "Aplikacja nacisnęła Wyślij i nie wie, czy zgłoszenie poszło.",
     "stopped_before_submit": "To próba, więc aplikacja nie wysłała zgłoszenia.",
@@ -1332,6 +1333,7 @@
       "referral": "Z poleceń do tej oferty"
     },
     "pictures": "Obrazy wypełnionego formularza są w",
+    "pictures_after": "Obrazy wypełnionego formularza i strony po naciśnięciu Wyślij są w",
     "failed": {
       "start": "Aplikacja nie zaczęła formularza",
       "stop": "Aplikacja się nie zatrzymała",
@@ -1363,7 +1365,7 @@
     "refused": "Strona nie przyjęła ostatniego kodu:",
     "type": "Wpisz kod od {{company}}",
     "send": "Wyślij kod",
-    "meanwhile": "Do {{company}} nic jeszcze nie wysłano. Aplikacja trzyma stronę otwartą do {{time}}."
+    "meanwhile": "Aplikacja trzyma stronę otwartą do {{time}}."
   },
   "live": {
     "open": "Otwórz podgląd na żywo",

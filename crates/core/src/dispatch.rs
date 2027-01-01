@@ -136,6 +136,14 @@ impl Caller {
             Self::Agent(_) => RequestedBy::Agent,
         }
     }
+
+    /// `words` of an employer's page, for the user alone. What Casey reads goes to a model provider.
+    pub fn page_words(&self, words: String) -> String {
+        match self {
+            Self::User => words,
+            Self::Agent(_) => String::new(),
+        }
+    }
 }
 
 /// 1 action: what the UI, Casey and the tests can call through [`Dispatcher::dispatch`].
