@@ -293,7 +293,7 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
             stops_before_submit: patch.stops_before_submit.unwrap_or(old.stops_before_submit),
         };
         settings::set(db, &new)?;
-        let checked = index.map_or(Ok(()), |index| search::check(db, index, None));
+        let checked = index.map_or(Ok(()), |index| search::check(db, index));
         let sets_a_limit =
             patch.spend_limit_month_usd.is_some() || patch.spend_limit_day_usd.is_some();
         let mut freed = match sets_a_limit {

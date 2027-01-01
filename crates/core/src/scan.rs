@@ -180,11 +180,18 @@ pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, Core
         boards = read_boards(&ctx, &search) => boards,
         () = ctx.cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the scan stopped")),
     };
-    let checked =
-        store.write(move |db| Ok((search::check(db, index, None), jobs::open_titles(db)?)));
-    let (checked, open) = checked.await?;
-    checked?;
+    let mut next = Some(String::new());
+    while let Some(last) = next {
+        let clock = Arc::clone(&ctx.core.clock);
+        let some = move |db: &_| {
+            let ends_at = clock.running() + LONGEST_WRITE;
+            let goes_on = || clock.running() < ends_at;
+            Ok(search::check_after(db, index, &last, goes_on))
+        };
+        next = store.write(some).await??;
+    }
     let boards = boards?;
+    let open = store.read(jobs::open_titles).await?;
     Ok(ScanReport {
         titles: found_titles(search.titles(), &boards, &open).await?,
         places: search.places.clone(),

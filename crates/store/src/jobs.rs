@@ -9,6 +9,15 @@ use serde_json::{Value, from_value, json};
 use crate::ops::State;
 use crate::{StoreError, new_id};
 
+macro_rules! found {
+    () => {
+        "SELECT id, canonical_url, board_url, title, company, location_text, workplace,
+        job_types, description, posted_at, ingested_at, salary_min, salary_max, salary_currency,
+        salary_text, misses, is_place_unclear
+    FROM jobs WHERE origin = 'scan' AND brought_back_at IS NULL"
+    };
+}
+
 const INSERT: &str = "INSERT INTO jobs (
         id, canonical_url, fingerprint, title, company, location_text, workplace, description,
         posted_at, posted_text, salary_text, salary_min, salary_max, salary_currency,
@@ -51,10 +60,8 @@ const REFRESH: &str = "UPDATE jobs SET
             OR salary_text <> :salary_text OR job_types <> :job_types
             OR posted_at IS NOT ifnull(:posted_at, posted_at))
     RETURNING id";
-const FOUND: &str = "SELECT id, canonical_url, board_url, title, company, location_text, workplace,
-        job_types, description, posted_at, ingested_at, salary_min, salary_max, salary_currency,
-        salary_text, misses, is_place_unclear
-    FROM jobs WHERE origin = 'scan' AND brought_back_at IS NULL AND id = ifnull(?1, id)";
+const FOUND: &str = concat!(found!(), " AND id = ?1");
+const FOUND_AFTER: &str = concat!(found!(), " AND id > ?1 ORDER BY id LIMIT ?2");
 const OPEN_TITLES: &str =
     "SELECT title FROM jobs WHERE origin = 'scan' AND closed_at IS NULL AND misses IS NULL";
 const SET_FIT: &str = "UPDATE jobs SET misses = ?2, is_place_unclear = ?3 WHERE id = ?1";
@@ -323,6 +330,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     TEXT_FAILED,
     REFRESH,
     FOUND,
+    FOUND_AFTER,
     OPEN_TITLES,
     SET_FIT,
     DROP_UNLISTED,
@@ -769,29 +777,38 @@ pub struct FoundJob {
     pub is_place_unclear: bool,
 }
 
-/// Every job that a scan found, or the 1 with this id, also the closed and the trashed ones. It leaves out a job
-/// that the user brought back, because no search judges it again.
-pub fn found(db: &Connection, id: Option<&str>) -> Result<Vec<FoundJob>, StoreError> {
-    let mut query = db.prepare(FOUND)?;
-    let jobs = query.query_map([id], |row| {
-        Ok(FoundJob {
-            id: row.get("id")?,
-            canonical_url: row.get("canonical_url")?,
-            board_url: row.get("board_url")?,
-            title: row.get("title")?,
-            company: row.get("company")?,
-            location_text: row.get("location_text")?,
-            workplace: row.get("workplace")?,
-            job_types: row.get("job_types")?,
-            description: row.get("description")?,
-            posted_at: row.get("posted_at")?,
-            ingested_at: row.get("ingested_at")?,
-            pay: pay(row)?,
-            misses: row.get("misses")?,
-            is_place_unclear: row.get("is_place_unclear")?,
-        })
-    })?;
+/// The job with this id if a scan found it, also a closed or a trashed one. It is none that the user brought back,
+/// because no search judges such a job again.
+pub fn found(db: &Connection, id: &str) -> Result<Option<FoundJob>, StoreError> {
+    let mut query = db.prepare_cached(FOUND)?;
+    Ok(query.query_row([id], found_job).optional()?)
+}
+
+/// At most `most` of those jobs in the order of their ids, from the first one after the id `last`. A negative
+/// `most` is no limit.
+pub fn found_after(db: &Connection, last: &str, most: i64) -> Result<Vec<FoundJob>, StoreError> {
+    let mut query = db.prepare_cached(FOUND_AFTER)?;
+    let jobs = query.query_map((last, most), found_job)?;
     Ok(jobs.collect::<Result<_, _>>()?)
+}
+
+fn found_job(row: &Row<'_>) -> rusqlite::Result<FoundJob> {
+    Ok(FoundJob {
+        id: row.get("id")?,
+        canonical_url: row.get("canonical_url")?,
+        board_url: row.get("board_url")?,
+        title: row.get("title")?,
+        company: row.get("company")?,
+        location_text: row.get("location_text")?,
+        workplace: row.get("workplace")?,
+        job_types: row.get("job_types")?,
+        description: row.get("description")?,
+        posted_at: row.get("posted_at")?,
+        ingested_at: row.get("ingested_at")?,
+        pay: pay(row)?,
+        misses: row.get("misses")?,
+        is_place_unclear: row.get("is_place_unclear")?,
+    })
 }
 
 /// The title of each open job that a scan found and that fits the user's search.
