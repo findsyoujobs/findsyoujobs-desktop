@@ -1320,7 +1320,6 @@
       "type": "string"
     },
     "ChangedField": {
-      "additionalProperties": false,
       "properties": {
         "stands": {
           "$ref": "#/$defs/ChangeStands"
