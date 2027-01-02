@@ -152,6 +152,11 @@ pub(super) struct FieldKey {
 }
 
 impl FieldKey {
+    /// Whether it is the same question, also under another heading. A page that took the form may change that.
+    pub fn is_same_question(&self, other: &Self) -> bool {
+        (&self.within, &self.label, self.nth) == (&other.within, &other.label, other.nth)
+    }
+
     pub fn name_on_its_page(&self) -> String {
         let words = [&self.section, &self.within, &self.label].into_iter();
         let words = words.filter(|words| !words.is_empty()).map(String::as_str);
@@ -345,11 +350,28 @@ pub(super) struct Sight {
     pub passwords: usize,
     pub challenge: bool,
     pub fields: usize,
-    /// The words of each button pressed since the document came, but for one that opens the form.
-    pub presses: Vec<String>,
+    /// The buttons that were pressed since the document came. `None` is Return, where it writes no new line and
+    /// takes no option. A CAPTCHA has none here.
+    pub presses: Vec<Option<Button>>,
     pub top: bool,
     /// Whether the whole page has come.
     pub ready: bool,
+}
+
+impl Sight {
+    /// The document that the frame shows, for as long as it shows it.
+    pub fn document(&self) -> &str {
+        self.mark.split(' ').next().unwrap_or_default()
+    }
+
+    /// How many of its presses may have sent a form.
+    pub fn sends(&self) -> usize {
+        let may_send = |button: &&Option<Button>| {
+            let button = button.as_ref();
+            button.is_none_or(|button| button.may_send(true))
+        };
+        self.presses.iter().filter(may_send).count()
+    }
 }
 
 /// What became of a choice in a list.

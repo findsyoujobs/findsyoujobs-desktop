@@ -678,7 +678,7 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 | "Stopped at a CAPTCHA", "It wants an email code", "It wants an account", "It wants another file" | "Finish it yourself" opens the form in the candidate's browser. "I sent it myself" moves the card to Applied | The page wants what the app does not do yet |
 | "Stopped at a CAPTCHA", "It wants an email code", while the run waits with the page open | No action on the card. The opened application has the field for the code and "Open live view" | The run goes on once the candidate typed the code, or took the page and handed it back |
 | "The posting closed" | "Remove" | The form or the job board says so, and nothing was sent |
-| "Was it sent?" | "Tell the app" | The app pressed submit and could not read what became of it |
+| "Was it sent?" | "Tell the app" | The form may have gone out, and the app could not read what became of it |
 | What the form waits for, such as "The AI provider got too many requests at once." | No action. The header counts it only when the wait needs the candidate, such as after a refused key | A model call of the form waits |
 | "Not sent" | "Try again" opens "Review and send" | The form refused, or the run failed or was cut off |
 | "No resume" | "Write it" | The writing of the resume failed |
@@ -729,6 +729,8 @@ Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveC
 | In control | "You have control." "Autopilot stopped after the field it was on and kept what you type." | "Hand back" |
 | A code | "Waiting for a code." "Sent to asha.raman.jobs@gmail.com at 9:08:02. The app gives up at 9:11:02." | none |
 | A CAPTCHA | "The app could not pass this one." "Solve it here and hand back. Nothing has been sent." | "Take control" |
+| A form that may be out, while the app reads the page ([R11.16][R11.16]) | "The app checks if the form went out." | none |
+| A form that the candidate may have sent ([R11.16][R11.16]) | "The press on Submit is yours." "Correct what the page marks, then press Submit. The app does not press it, because you may have sent the form." | "Take control" |
 | Blocked | "Cloudflare turned the app away." "Error 1020 came before the form loaded. Nothing was sent." | "Try again now" |
 | Sent | "Sent and confirmed at 9:42:06." "The confirmation page and the receipt mail both proved it." | "Open the application" |
 | Not confirmed | "The click went through. Nothing has proved it yet." "The app never presses Submit a second time." | "Read the page again" |
@@ -1660,6 +1662,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
 [R11.36]: 11-applier.md#r11-36
+[R11.16]: 11-applier.md#r11-16
 [R11.46]: 11-applier.md#r11-46
 [R11.45]: 11-applier.md#r11-45
 [R12.1]: 12-linkedin-plugin.md#r12-1

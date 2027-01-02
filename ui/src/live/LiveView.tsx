@@ -59,7 +59,7 @@ export function LiveView({ shell, store, applications, go }: Props) {
   const url = page?.url ?? (opened?.detail.phase === "found" ? opened.detail.application.url : null);
   const going = form.phase === "shown" ? form.form.going : undefined;
   const isQueued = going?.state === "queued";
-  const isClosed = page === undefined && !isQueued && ["filling", "captcha", "sending", "code"].includes(step ?? "");
+  const isClosed = page === undefined && !isQueued && ["filling", "captcha", "sending", "yours", "code"].includes(step ?? "");
   const isOver = going === null || isClosed;
   const isIdle = isOver && pages.length === 0;
   const isResting = isOver || isQueued;
@@ -67,12 +67,12 @@ export function LiveView({ shell, store, applications, go }: Props) {
   const isWatching = isShown && page.answers !== null;
   const isTaken = page?.is_taken === true;
   const isWithheld = page !== undefined && withheld === page.id;
-  const isPuzzle = !isTaken && step === "captcha";
+  const isAsked = !isTaken && (step === "captcha" || step === "yours");
   const waits = !isOver && !isTaken && card !== undefined && form.phase === "shown" && form.form.code !== null;
   const frames = page?.frames_a_second ?? 0;
   const hand = page && (isTaken || (isWatching && !isWithheld && step !== "sending")) ? { name: t(isTaken ? "live.hand_back" : "live.take"), tip: t(isTaken ? "live.hand_back_tip" : "live.take_tip"), go: () => store.drive(page.id, !isTaken) } : undefined;
   let pill: { tone: keyof typeof tones; words: string } = { tone: "acc", words: t(isWatching ? "live.watching" : "live.opening") };
-  if (isPuzzle) pill = { tone: "warn", words: t("live.asked") };
+  if (isAsked) pill = { tone: "warn", words: t("live.asked") };
   if (waits) pill = { tone: "acc", words: t("code.waiting") };
   if (isTaken) pill = { tone: "good", words: t("live.taken") };
   if (isQueued) pill = { tone: "plain", words: t("applications.stage.queued") };
@@ -87,10 +87,10 @@ export function LiveView({ shell, store, applications, go }: Props) {
     if (run !== undefined) return { ...(ends[run.status] ?? { tone: "plain", icon: "x" }), title: outcome(t, run), act: { name: t("live.application"), go: () => go("applications") } };
     if (isOver) return { tone: "plain", icon: "clock", title: t("live.nothing") };
     if (isQueued) return { tone: "plain", icon: "clock", title: t("live.queued"), line: t("live.turn") };
-    const [title = "", line] = t(isTaken ? "live.taken_strip" : isWithheld ? "live.test_strip" : "live.captcha_strip").split("\n");
+    const [title = "", line] = t(isTaken ? "live.taken_strip" : isWithheld ? "live.test_strip" : step === "yours" ? "live.yours_strip" : "live.captcha_strip").split("\n");
     if (isWithheld) return { tone: "plain", icon: "alert", title, line };
     if (isTaken) return { tone: "good", icon: "eye", title, line, act: hand };
-    if (isPuzzle) return { tone: "warn", icon: "alert", title, line, act: hand };
+    if (isAsked) return { tone: "warn", icon: "alert", title, line, act: hand };
     if (step === "sending") return { tone: "acc", icon: "eye", title: t("sending.step.sending") };
     if (!isWatching || page.answers === null) return { tone: "plain", icon: "clock", title: t("live.form") };
     const { answers } = page;
@@ -120,7 +120,7 @@ export function LiveView({ shell, store, applications, go }: Props) {
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5">
         {!isResting && url !== null && <Address url={url} says={isTaken ? t("live.by_hand") : t(frames === 1 ? "live.frame" : "live.frames", { number: count(settings.language, frames) })} />}
-        <section aria-label={t("live.page")} aria-busy={!isShown && !isResting && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${isResting || isTaken || isPuzzle ? "shadow-flat" : "shadow-glow"}`}>
+        <section aria-label={t("live.page")} aria-busy={!isShown && !isResting && failed === undefined} className={`relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel ${isResting || isTaken || isAsked ? "shadow-flat" : "shadow-glow"}`}>
           {page && <Picture key={page.id} t={t} store={store} page={page} />}
           {!isShown && !isResting && <Skeleton />}
           {isResting && (

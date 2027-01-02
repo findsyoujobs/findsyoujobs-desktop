@@ -794,7 +794,7 @@
       "title": "ApplyEvidence"
     },
     "ApplyStatus": {
-      "description": "Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the\nform went out or may have, and an application has 1 such run at most.",
+      "description": "Where a run is. A run whose form may be out ends as `submitted`, `already_applied` or `unconfirmed`.",
       "oneOf": [
         {
           "enum": [
@@ -823,7 +823,7 @@
         },
         {
           "const": "unconfirmed",
-          "description": "The app clicked submit and cannot tell whether the form went out. It never clicks again.",
+          "description": "The form may be out, and nothing says whether it is. The app never clicks again.",
           "type": "string"
         },
         {

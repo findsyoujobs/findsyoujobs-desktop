@@ -375,8 +375,7 @@ export type ErrorCode =
   | "site_changed"
   | "ask_is_out";
 /**
- * Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the
- * form went out or may have, and an application has 1 such run at most.
+ * Where a run is. A run whose form may be out ends as `submitted`, `already_applied` or `unconfirmed`.
  */
 export type ApplyStatus =
   | "filling"
@@ -397,7 +396,7 @@ export type ApplyStatus =
    */
   | "not_submitted"
   /**
-   * The app clicked submit and cannot tell whether the form went out. It never clicks again.
+   * The form may be out, and nothing says whether it is. The app never clicks again.
    */
   | "unconfirmed"
   /**
