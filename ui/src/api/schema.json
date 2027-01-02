@@ -2037,6 +2037,10 @@
         "id": {
           "type": "string"
         },
+        "is_joined": {
+          "description": "Whether the list shows both as 1 row.",
+          "type": "boolean"
+        },
         "is_tracked": {
           "description": "Whether the user has an application for it, so the list leaves it out.",
           "type": "boolean"
@@ -2058,6 +2062,7 @@
         "source",
         "found_at",
         "is_tracked",
+        "is_joined",
         "same_percent"
       ],
       "title": "Duplicate",

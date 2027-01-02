@@ -290,6 +290,28 @@ impl Index {
         self.located(self.first_in(text)?)
     }
 
+    /// Whether 2 texts say the same place. The app is sure when their words are the same, or when it reads every word of
+    /// both and each names 1 place.
+    pub(crate) fn is_same_place(&self, one: &str, other: &str) -> bool {
+        let said = |text: &str| words(&fold(text), &[]);
+        names_a_place(one)
+            && (said(one) == said(other)
+                || (self.only_in(one)).is_some_and(|place| self.only_in(other) == Some(place)))
+    }
+
+    /// The place of a text whose every other name is a larger place around it, as "Karnataka" and "India" are around
+    /// "Bengaluru".
+    fn only_in(&self, text: &str) -> Option<Spot> {
+        let place = self.first_in(text)?;
+        let named = self.options(text);
+        let is_around = |spot: &Spot| self.holds(*spot, place);
+        let mut names = named.options.iter().flat_map(|option| &option.names);
+        let is_only = names.all(|name| name.spots.iter().any(is_around));
+        let says_more =
+            says(text, &DENIALS) || says(text, &OTHER_PLACES) || says(text, &[LOCATIONS]);
+        (named.is_whole && is_only && !says_more).then_some(place)
+    }
+
     /// Whether the posting's words name a place that the app can't tell: 1 that it does not know, or 1 that may be another
     /// one, such as "Cambridge". An area of several countries is no place.
     pub(crate) fn is_unclear(&self, text: &str) -> bool {
@@ -1064,6 +1086,57 @@ mod tests {
         .map(|(text, place, read)| format!("{text}: {read}, not {place}"))
         .collect();
         assert!(wrong.is_empty(), "{wrong:#?}");
+        Ok(())
+    }
+
+    #[test]
+    fn r5_9_2_texts_say_the_same_place_only_when_the_app_is_sure() -> Result<(), String> {
+        let index = Index::load()?;
+        let city = "Bengaluru, Karnataka, India";
+        for (one, other, is_same) in [
+            (city, city, true),
+            (city, "Bengaluru", true),
+            (city, "Bangalore", true),
+            (city, "India - Bangalore", true),
+            (city, "India (Bengaluru)", true),
+            (city, "Hybrid - Bengaluru", true),
+            ("New York, NY", "New York, New York, United States", true),
+            ("Berlin", "Berlin, Berlin, Germany", true),
+            ("Remote - India", "India", true),
+            ("Whitefield Campus", "whitefield campus", true),
+            (city, "India", false),
+            (city, "Karnataka, India", false),
+            (city, "Mumbai, Maharashtra, India", false),
+            (city, "Bengaluru, Mumbai", false),
+            (city, "Bengaluru; Mumbai", false),
+            (city, "Bengaluru or Mumbai", false),
+            (city, "Bengaluru / Pune", false),
+            (city, "Bengaluru and 2 more", false),
+            (city, "Bengaluru, multiple locations", false),
+            (city, "Whitefield Campus, Bengaluru", false),
+            (city, "India, not Bengaluru", false),
+            (
+                "Cambridge",
+                "Cambridge, Massachusetts, United States",
+                false,
+            ),
+            ("Paris, TX", "Paris, France", false),
+            (city, "", false),
+            (city, "Remote", false),
+            ("", "", false),
+            ("Remote", "Remote", false),
+        ] {
+            assert_eq!(
+                index.is_same_place(one, other),
+                is_same,
+                "{one} and {other}"
+            );
+            assert_eq!(
+                index.is_same_place(other, one),
+                is_same,
+                "{other} and {one}"
+            );
+        }
         Ok(())
     }
 

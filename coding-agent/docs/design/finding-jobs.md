@@ -121,7 +121,7 @@ Every run lasted 1 day on 1 IP, so a daily read for weeks is unmeasured. The ful
 
 **Dead and ghost postings.** A posting can stay up after the role is filled. Before it spends money on tailoring, the app reads the posting once more, and a closed posting ends the run ([spec 11 R11.12][R11.12]).
 
-**Stored once.** The same job arrives from several places. The old app removes duplicates in 4 layers: the source's own job ID, the canonical URL, a content hash, and a near-duplicate text check (SimHash) that marks cross-listings without merging them [[E22]][ev22]. The app keeps the old app's way: it marks a near-duplicate pair, shows the candidate each pair, and never merges ([spec 5 R5.9][R5.9]).
+**Stored once.** The same job arrives from several places. The old app removes duplicates in 4 layers: the source's own job ID, the canonical URL, a content hash, and a near-duplicate text check (SimHash) that marks cross-listings without merging them [[E22]][ev22]. The app marks a near-duplicate pair and keeps both postings. If 2 sites list the job for the same place, the candidate sees 1 row. If the app is not sure, they see both rows ([spec 5 R5.9][R5.9]).
 
 **The posting ID is the only safe key (Fact, 2026-11-09).** Stripe's public Greenhouse board listed 768 jobs on 2026-11-09 ([[E43]][ev43]). Neither the text nor the title marks 1 job:
 

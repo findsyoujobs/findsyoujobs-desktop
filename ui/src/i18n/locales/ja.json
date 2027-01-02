@@ -215,6 +215,7 @@
       "title": "重複。",
       "line": "{{company}} の同じ職種が {{board}} にもあります（{{when}}に発見）。本文の {{percent}} が同じです。",
       "tracked": "{{company}} の同じ職種への応募をすでに記録しています。本文の {{percent}} が同じです。",
+      "joined": "{{board}} にもあります。",
       "other": "もう一方を表示",
       "different": "別の求人です"
     },

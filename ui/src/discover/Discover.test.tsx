@@ -1018,7 +1018,7 @@ test("a trashed job stays open with the way back", async () => {
 
 test("a closed job says when its board dropped it, and a duplicate names the other posting", async () => {
   const core = full();
-  const twin = { id: "2", company: "Kestrel Data", source: "lever", found_at: now - 12 * day, is_tracked: false, same_percent: 93 };
+  const twin = { id: "2", company: "Kestrel Data", source: "lever", found_at: now - 12 * day, is_tracked: false, is_joined: false, same_percent: 93 };
   core.answers.set("jobs.get", job({ closed_at: now, duplicates: [twin] }));
   const { user } = await launch(core);
   expect(await screen.findByText(/no longer found this job on Greenhouse\.$/)).toBeTruthy();
@@ -1030,9 +1030,23 @@ test("a closed job says when its board dropped it, and a duplicate names the oth
   expect(sent(core, "jobs.dismiss_duplicate")).toEqual([{ id: "1", other_id: "2" }]);
 });
 
+test("r5_9_1_row_for_2_sites_names_the_other_site_and_says_no_more", async () => {
+  const core = full();
+  core.answers.set("jobs.get", job({ duplicates: [{ id: "2", company: "Kestrel Data", source: "linkedin", found_at: now, is_tracked: false, is_joined: true, same_percent: 98 }] }));
+  const { user } = await launch(core);
+  const line = await screen.findByText("Also on LinkedIn.");
+  expect(line.parentElement?.textContent?.trim()).toBe("Also on LinkedIn.");
+  expect([screen.queryByText("Duplicate."), screen.queryByText(/98%/)]).toEqual([null, null]);
+
+  core.answers.set("jobs.get", job());
+  await user.click(press("They're different"));
+  await vi.waitFor(() => expect(screen.queryByText("Also on LinkedIn.")).toBeNull());
+  expect(sent(core, "jobs.dismiss_duplicate")).toEqual([{ id: "1", other_id: "2" }]);
+});
+
 test("a job whose twin the user already tracks says so, and offers no other posting", async () => {
   const core = full();
-  core.answers.set("jobs.get", job({ duplicates: [{ id: "2", company: "Kestrel Data", source: "manual", found_at: now, is_tracked: true, same_percent: 93 }] }));
+  core.answers.set("jobs.get", job({ duplicates: [{ id: "2", company: "Kestrel Data", source: "manual", found_at: now, is_tracked: true, is_joined: false, same_percent: 93 }] }));
   await launch(core);
   expect(await screen.findByText(/You track an application for the same role at Kestrel Data\. 93% of the text is the same\./)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Show the other one" })).toBeNull();
@@ -1049,7 +1063,7 @@ test("coming back to Discover asks for the list again, so a job the user now tra
 
 test("Show the other one opens the other posting", async () => {
   const core = full();
-  core.answers.set("jobs.get", job({ duplicates: [{ id: "2", company: "Kestrel Data", source: "lever", found_at: now, is_tracked: false, same_percent: 93 }] }));
+  core.answers.set("jobs.get", job({ duplicates: [{ id: "2", company: "Kestrel Data", source: "lever", found_at: now, is_tracked: false, is_joined: false, same_percent: 93 }] }));
   const { user } = await launch(core);
   await user.click(await screen.findByRole("button", { name: "Show the other one" }));
   await vi.waitFor(() => expect(sent(core, "jobs.get").at(-1)).toEqual({ id: "2" }));
@@ -1098,7 +1112,7 @@ test("a job that does not open leaves the list, and Try again opens it", async (
 test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on any state of Discover in %s", async (language) => {
   const core = full();
   core.answers.set("settings.get", { ...core.settings(), language });
-  core.answers.set("jobs.get", job({ closed_at: now, trashed_at: now, fit: { ...fit, out_of_date: "posting" }, duplicates: [{ id: "2", company: "Kestrel", source: "lever", found_at: now, is_tracked: false, same_percent: 93 }] }));
+  core.answers.set("jobs.get", job({ closed_at: now, trashed_at: now, fit: { ...fit, out_of_date: "posting" }, duplicates: [{ id: "2", company: "Kestrel", source: "lever", found_at: now, is_tracked: false, is_joined: false, same_percent: 93 }] }));
   scans(core, scan("failed", { error_code: "network" }), scan("succeeded", { id: "scan-0" }));
   core.answers.set("jobs.list", list([row("1", "AI Engineer", { score: 86 }), row("2", "Designer", { score: 40, is_score_old: true }), row("3", "Cook", { has_score_failed: true })], { to_score: named(2) }));
   scoring(core, { ended: { scored: 1, left: 2, error: "key_missing" } });
@@ -1820,7 +1834,7 @@ test("SRI-81: Undo beside the started application takes it back, and the job can
 
 test("SRI-81: a role that has an application through another posting can't start a second one", async () => {
   const core = full();
-  core.answers.set("jobs.get", job({ duplicates: [{ id: "9", company: "Halcyon Labs", source: "lever", found_at: now, same_percent: 98, is_tracked: true }] }));
+  core.answers.set("jobs.get", job({ duplicates: [{ id: "9", company: "Halcyon Labs", source: "lever", found_at: now, same_percent: 98, is_tracked: true, is_joined: false }] }));
   await launch(core);
   await screen.findByRole("article", { name: "AI Engineer" });
   expect(press("Start application").disabled).toBe(true);

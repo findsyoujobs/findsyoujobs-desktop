@@ -580,6 +580,7 @@ Open, the pill shows 5 columns: "Found", "Scored", "Resume", "Referral" and "App
 |---|---|---|
 | Closed (clock icon) | "**Closed.** Kestrel Data stopped listing this job on Dec 11." | "Restore listing" |
 | Duplicate (link icon) | "**Duplicate.** The same role at Kestrel Data came from Lever 12 days ago. 93% of the text is the same." | "Show both", "They're different" |
+| 1 row for 2 sites (link icon) | "**Also on LinkedIn.**" ([R5.9][R5.9]) | "Show the other one", "They're different" |
 | Trashed (trash icon) | "**Trashed.** You trashed this job on Dec 11. The next scan will not bring it back.", or "just now" for a job trashed this minute | "Restore this job" |
 
 A job outside autopilot's work (`JobOutside`) shows no progress pill.
@@ -1631,6 +1632,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R4.9]: 04-onboarding.md#r4-9
 [R4.28]: 04-onboarding.md#r4-28
 [R4.19]: 04-onboarding.md#r4-19
+[R5.9]: 05-discovery.md#r5-9
 [R5.29]: 05-discovery.md#r5-29
 [R5.37]: 05-discovery.md#r5-37
 [R5.39]: 05-discovery.md#r5-39

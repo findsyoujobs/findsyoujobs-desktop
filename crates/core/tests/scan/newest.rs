@@ -5,11 +5,11 @@ use super::*;
 use crate::left_out::{berlin, pune};
 
 pub const REMOTIVE: &str = "https://remotive.com";
-const REMOTIVE_API: &str = "remotive.com/api/remote-jobs";
+pub const REMOTIVE_API: &str = "remotive.com/api/remote-jobs";
 const JOBICY: &str = "https://jobicy.com/?feed=job_feed";
 const JOBICY_FEED: &str = "jobicy.com/?feed=job_feed";
 
-fn job(number: u32, title: &str, company: &str, place: &str) -> Value {
+pub fn job(number: u32, title: &str, company: &str, place: &str) -> Value {
     json!({
         "url": format!("https://remotive.com/remote-jobs/software/{number}"),
         "title": title,
@@ -20,7 +20,7 @@ fn job(number: u32, title: &str, company: &str, place: &str) -> Value {
     })
 }
 
-fn list(jobs: &[Value]) -> Page {
+pub fn list(jobs: &[Value]) -> Page {
     Page::Text(json!({ "jobs": jobs }).to_string())
 }
 

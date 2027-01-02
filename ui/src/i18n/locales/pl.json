@@ -223,6 +223,7 @@
       "title": "Duplikat.",
       "line": "Aplikacja znalazła to samo stanowisko w {{company}} na {{board}} {{when}}. {{percent}} tekstu jest takie samo.",
       "tracked": "Śledzisz już aplikację na to samo stanowisko w {{company}}. {{percent}} tekstu jest takie samo.",
+      "joined": "Także na {{board}}.",
       "other": "Pokaż drugą",
       "different": "To różne oferty"
     },

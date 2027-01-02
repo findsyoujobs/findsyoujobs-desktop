@@ -3328,6 +3328,10 @@ export interface Duplicate {
   found_at: number;
   id: string;
   /**
+   * Whether the list shows both as 1 row.
+   */
+  is_joined: boolean;
+  /**
    * Whether the user has an application for it, so the list leaves it out.
    */
   is_tracked: boolean;
@@ -5493,11 +5497,12 @@ export function readDrivePage(value: unknown, at: string, fail: Fail): DrivePage
 }
 
 export function readDuplicate(value: unknown, at: string, fail: Fail): Duplicate {
-  const fields = readFields(value, at, fail, ["company", "found_at", "id", "is_tracked", "same_percent", "source"]);
+  const fields = readFields(value, at, fail, ["company", "found_at", "id", "is_joined", "is_tracked", "same_percent", "source"]);
   return {
     "company": readString(fields["company"], child(at, "company"), fail),
     "found_at": readInteger(fields["found_at"], child(at, "found_at"), fail, -9007199254740991, 9007199254740991),
     "id": readString(fields["id"], child(at, "id"), fail),
+    "is_joined": readBoolean(fields["is_joined"], child(at, "is_joined"), fail),
     "is_tracked": readBoolean(fields["is_tracked"], child(at, "is_tracked"), fail),
     "same_percent": readInteger(fields["same_percent"], child(at, "same_percent"), fail, 0, 255),
     "source": readString(fields["source"], child(at, "source"), fail),

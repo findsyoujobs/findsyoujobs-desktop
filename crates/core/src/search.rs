@@ -78,7 +78,7 @@ pub(crate) struct Search {
     pub places: Vec<WantedPlace>,
     /// The code of the user's country, once they picked it.
     country: Option<String>,
-    index: &'static Index,
+    pub index: &'static Index,
     /// The moment that a posting's age counts to.
     pub now: i64,
     /// The new jobs of every board, those still being read too, so the live count is that of the list.

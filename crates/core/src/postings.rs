@@ -11,6 +11,7 @@ use crate::jobs::{self, Job, JobInput};
 use crate::places;
 use crate::scan::{is_silent, refresh, scanned};
 use crate::search;
+use crate::twins::Twins;
 
 /// The job with its text, which the app reads from the job's own board when it keeps none. What the board says of the
 /// job now can bring it into the list. When the page gives no text, the app keeps why.
@@ -46,8 +47,9 @@ pub async fn read(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         let mut posting = read?;
         posting.company = company;
         let index = places::index().await?;
+        let twins = Twins::new(&ctx, index);
         let keep = move |db: &_| {
-            refresh(db, &scanned(posting, false, now), now)?;
+            refresh(db, &scanned(posting, false, now), twins, now)?;
             rows::page_read(db, url.as_deref(), now, None)?;
             Ok(search::check_job(db, index, &id))
         };
