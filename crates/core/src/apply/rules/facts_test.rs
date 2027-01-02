@@ -24,10 +24,10 @@ pub fn known_well() -> Me {
         github: own("https://github.com/asha"),
         website: own("https://asha.example.com"),
         notice: Some(Notice::Working { days: Some(30) }),
-        current_pay: Some(pay(2_500_000)),
+        current_pay: Some(pay(2_300_000)),
         ..me.facts
     };
-    me.floor = Some((5_000_000, own("INR")));
+    me.floor = Some((4_600_000, own("INR")));
     me.about.degrees = vec![own("B.Tech, Pune Institute, 2013 - 2017")];
     if let Some(place) = &mut me.place {
         place.city = Some(own("Pune"));
@@ -98,7 +98,7 @@ fn r11_4_an_amount_goes_in_with_the_unit_that_the_field_asks() {
             text("Please indicate your desired gross compensation per month (in USD)."),
             "asks once: What is your expected pay a year in USD, before tax? Write the number alone.",
         ),
-        (number("Expected annual salary"), "writes 5000000"),
+        (number("Expected annual salary"), "writes 4600000"),
         (text("What is your current salary range?"), "asks a model"),
     ] {
         assert_eq!(says(&me, &asked, &[]), answer, "{}", asked.label);

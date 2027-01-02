@@ -802,9 +802,9 @@ const SAID_TO_NICE: [(&str, &str); 9] = [
     ("Country", "+91"),
     ("Current Employer Name", "Brightwater"),
     ("Current Location", "India"),
-    ("Current Compensation", "INR 2,500,000"),
+    ("Current Compensation", "INR 2,300,000"),
     ("Notice Period (days)", "0"),
-    ("Expected Compensation", "INR 50 LPA"),
+    ("Expected Compensation", "INR 46 LPA"),
     ("Total relevant experience (in Months)", "96"),
     ("Do you hold any other offers?", "No"),
     (

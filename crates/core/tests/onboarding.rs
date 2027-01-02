@@ -256,9 +256,9 @@ async fn r4_9_the_preferences_start_open_and_a_save_changes_only_what_it_names()
             json!(["contract"]),
         ),
         (
-            json!({ "pay_floor": { "amount": 2_500_000, "currency": "INR" } }),
+            json!({ "pay_floor": { "amount": 2_300_000, "currency": "INR" } }),
             "pay_floor",
-            json!({ "amount": 2_500_000, "currency": "INR" }),
+            json!({ "amount": 2_300_000, "currency": "INR" }),
         ),
         (json!({ "freshness_days": 7 }), "freshness_days", json!(7)),
         (json!({ "scan_every": "hour" }), "scan_every", json!("hour")),
@@ -406,7 +406,7 @@ async fn r4_30_a_new_country_changes_the_default_currency_and_no_pay_the_user_ty
     let app = start(ACTIONS)?;
     let set = |country: &str| app.dispatch("settings.update", json!({ "country": country }));
     set("IN").await?;
-    let floor = json!({ "amount": 2_500_000, "currency": "INR" });
+    let floor = json!({ "amount": 2_300_000, "currency": "INR" });
     app.dispatch("prefs.save", json!({ "pay_floor": floor }))
         .await?;
     set("DE").await?;

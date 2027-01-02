@@ -32,8 +32,8 @@ fn with_own_answers(mut me: Me) -> Me {
     me.facts.work_rights = rights.to_vec();
     me.facts.notice = Some(Notice::Available);
     me.learned = [
-        (EXPECTED, "50,00,000"),
-        (CURRENT, "2500000"),
+        (EXPECTED, "46,00,000"),
+        (CURRENT, "2300000"),
         (IN_DOLLARS, "150000"),
     ]
     .map(|(asked, answer)| answered(once(asked, &[]), answer))
@@ -222,7 +222,7 @@ fn r11_47_a_heading_that_names_a_job_or_an_employer_leaves_the_facts_the_candida
             section: heading.to_owned(),
             ..of("Current CTC", &[])
         };
-        assert_eq!(says(&me, &asked, &[]), "writes INR 2,500,000", "{heading}");
+        assert_eq!(says(&me, &asked, &[]), "writes INR 2,300,000", "{heading}");
     }
 }
 
@@ -359,9 +359,9 @@ fn r11_47_a_model_gets_every_saved_fact_and_reads_which_ones_are_not_known() {
          Right to work in United States: only with a visa from the employer. Needs sponsorship now and later\n\
          Right to work in any other country or region: not known\n\
          Notice: none, 0 days. Can start at once, on 25 December 2026\n\
-         Current pay a year, before tax: INR 2,500,000 (2500000), or INR 208,333 (208333) a month, or 25 lakhs a year (25 LPA)\n\
+         Current pay a year, before tax: INR 2,300,000 (2300000), or INR 191,666 (191666) a month, or 23 lakhs a year (23 LPA)\n\
          Expected pay a year, before tax: AUD 150,000 (150000), or AUD 12,500 (12500) a month\n\
-         Expected pay a year, before tax: INR 5,000,000 (5000000), or INR 416,666 (416666) a month, or 50 lakhs a year (50 LPA)\n\
+         Expected pay a year, before tax: INR 4,600,000 (4600000), or INR 383,333 (383333) a month, or 46 lakhs a year (46 LPA)\n\
          Country of this job: India\n\
          Location: India\n\
          Today: 25 December 2026\n\
@@ -407,6 +407,6 @@ fn r11_47_the_sheet_says_how_long_the_notice_runs_and_the_pay_floor_wins_over_an
         let sheet = me.sheet();
         assert!(sheet.lines().any(|one| one == line), "{sheet}");
         assert!(sheet.contains("Expected pay a year, before tax: INR 6,000,000"));
-        assert!(!sheet.contains("INR 5,000,000"), "{sheet}");
+        assert!(!sheet.contains("INR 4,600,000"), "{sheet}");
     }
 }

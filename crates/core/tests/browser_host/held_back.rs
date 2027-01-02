@@ -15,7 +15,7 @@ const PAGE: [(&str, &str); 1] = [("Content-Type", "text/html; charset=utf-8")];
 const SCRIPT: [(&str, &str); 1] = [("Content-Type", "text/javascript")];
 const FORM: &str = "/the-form";
 const EMAIL: &str = "Asha@X.io";
-const PAY: &str = "INR 2,500,000";
+const PAY: &str = "INR 2,300,000";
 /// It holds the email, and its Submit sends the answers in the body of a POST.
 const WPFORMS: &str = include_str!("../../../../fixtures/apply/wpforms-1-consent-ticked.html");
 const WPFORMS_SENDS: &str = "/templates/direct-deposit-authorization-form-template/";
@@ -209,7 +209,7 @@ async fn r9_16_an_address_that_holds_a_text_of_the_form_stays_however_it_is_writ
             "/asks/picture",
             "new Image().src = '/asks/picture?pay=' + encodeURIComponent(pay)",
         ),
-        ("/asks/INR%202,500,000", "fetch('/asks/' + pay)"),
+        ("/asks/INR%202,300,000", "fetch('/asks/' + pay)"),
         ("/asks/line", "fetch('/asks/line?letter=Dear+team,')"),
         (
             "/asks/twice",
