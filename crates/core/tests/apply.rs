@@ -3193,7 +3193,7 @@ async fn r11_20_with_no_human_in_the_loop_a_captcha_ends_its_run_and_the_next_on
         let plain = rillet_by_hand(NAME, &format!("{BY_FETCH} {THANKS}"), "");
         let (next_employer, next) = application_on(&app, plain, "").await?;
         for id in [&id, &next] {
-            app.start(id).await?;
+            app.call("apply.start", json!({ "id": id })).await?;
         }
         let run = app.ended(&id).await?["runs"][0].clone();
         assert_eq!([&run["status"], &run["code"]], [status, code], "{run:#}");
