@@ -217,7 +217,7 @@ async fn r8_23_the_window_hears_of_each_row_that_settles_by_itself() -> Outcome 
     };
     let day = Duration::from_hours(24);
     let id = app.log(posting(1)).await?;
-    assert_eq!(settled().await?, []);
+    assert_eq!(settled().await?, [0_i64; 0]);
     seam.run(day);
     app.log(posting(2)).await?;
     let moved = json!({ "id": id, "stage": "interviewing" });
@@ -226,7 +226,7 @@ async fn r8_23_the_window_hears_of_each_row_that_settles_by_itself() -> Outcome 
         .map_err(|code| code.to_string())?;
     seam.run(day);
     app.log(posting(3)).await?;
-    assert_eq!(settled().await?, []);
+    assert_eq!(settled().await?, [0_i64; 0]);
     let day_8 = SENT + 8 * 86_400_000;
 
     for (wait, since) in [
