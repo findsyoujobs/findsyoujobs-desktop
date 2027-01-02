@@ -93,7 +93,7 @@ const AROUND: [&str; 40] = [
     "what",
     "your",
 ];
-const NAMES_THE_CANDIDATE: [&str; 37] = [
+const NAMES_THE_CANDIDATE: [&str; 38] = [
     "a",
     "about",
     "address",
@@ -111,6 +111,7 @@ const NAMES_THE_CANDIDATE: [&str; 37] = [
     "data",
     "details",
     "email",
+    "general",
     "home",
     "info",
     "information",
@@ -135,18 +136,22 @@ const NAMES_THE_CANDIDATE: [&str; 37] = [
 /// More words of the headings that live forms put over questions to the candidate. None of them can mean a person,
 /// but a "contact" beside one of them can.
 const OVER_THE_CANDIDATE: &str = "\
-    academic accommodations add adverse agreements annual application apply at authorisation \
-    authorization autofill availability available background college compensation completed \
-    completion contract cover ctc custom cv date degree demographic department descriptions \
-    desired did disability do document education eligibility employment equal expectations \
-    expected experience for form former from full general graduation have hear high history \
-    how identification if interest is job know languages last legal letter links location \
-    most name not notice openings opportunity optional or past period position positions \
-    preliminary previous prior privacy professional qualifications question questionnaire \
-    questions recent recruitment required requirement requirements resume right role s salary \
-    school screening self skills social source specific sponsorship standard start status \
-    subject submit summary survey this to training treatment u university upload us veteran \
-    visa voluntary will work year";
+    academic accommodations add adverse agreements alerts an annual answer application \
+    apply are at authorisation authorization autofill availability available background \
+    based college compensation completed completion consent contract controls cover ctc \
+    custom cv date degree demographic department descriptions desired did disability \
+    disclaimer do document education eligibility employer employment english enter equal \
+    expectations expected experience export following for form former from full \
+    graduation have hear high history how identification if in interest interested is \
+    job know languages last legal legally letter links located location locations more \
+    most motivations name newsletter not notice only openings opportunity optional or \
+    our past period please position positions pre preliminary previous prior privacy \
+    professional qualifications question questionnaire questions re recent recruitment \
+    required requirement requirements resume retain right role roles s salary school \
+    screen screening self signup skills social source specific sponsorship standard \
+    start statement status subject submit subscribe summary survey the this to training \
+    travel treatment u university upload us usa veteran visa voluntary we where will \
+    work year";
 const NAMES_THE_FORM_OR_THE_LAW: [&str; 7] = [
     "application",
     "apply",
@@ -270,60 +275,58 @@ impl Contact {
     }
 }
 
-/// The headings over a field that may name somebody else than the candidate. One that surely does not is empty.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub(super) struct Heading {
-    pub section: String,
-    pub within: String,
-}
-
-impl Heading {
-    fn over(key: &FieldKey, field: &Field) -> Self {
-        let asked = words_asked(key, field);
-        let unsure = |heading: &String| {
-            let said = Said::new(heading);
-            let is_over_the_candidate = |word: &str| {
-                let mut known = OVER_THE_CANDIDATE.split(' ').chain(NAMES_THE_CANDIDATE);
-                word != "contact" && known.any(|known| known == word)
-            };
-            let is_sure = said == asked
-                || numbers_a_job(heading)
-                || said.is_only(&NAMES_THE_CANDIDATE)
-                || said.each().all(is_over_the_candidate);
-            if is_sure {
-                String::new()
-            } else {
-                heading.clone()
-            }
-        };
-        Self {
-            section: unsure(&key.section),
-            within: unsure(&key.within),
-        }
-    }
-
-    fn is_sure(&self) -> bool {
-        *self == Self::default()
-    }
+/// The headings over a field that may name somebody else than the candidate, from the top of the page down.
+fn unsure_headings(key: &FieldKey, field: &Field) -> Vec<String> {
+    let asked = words_asked(key, field);
+    let is_over_the_candidate = |word: &str| {
+        let mut known = OVER_THE_CANDIDATE.split(' ').chain(NAMES_THE_CANDIDATE);
+        word != "contact" && known.any(|known| known == word)
+    };
+    let is_sure = |heading: &&String| {
+        let said = Said::new(heading);
+        said == asked
+            || numbers_a_job(heading)
+            || said.is_only(&NAMES_THE_CANDIDATE) && !said.has("home contact")
+            || said.each().all(is_over_the_candidate)
+    };
+    let headings = field.over.iter().chain([&key.section, &key.within]);
+    let unsure = headings.filter(|heading| !is_sure(heading));
+    unsure.cloned().collect()
 }
 
 /// Whether the candidate's own facts answer nothing in a field. They do not under a heading that may name
 /// somebody else, until a model has read it.
 pub(super) fn is_of_another(key: &FieldKey, field: &Field) -> bool {
     let is_of_another = field.is_of_another;
-    is_of_another.unwrap_or_else(|| !Heading::over(key, field).is_sure())
+    is_of_another.unwrap_or_else(|| !unsure_headings(key, field).is_empty())
 }
 
 /// Marks whom each field asks for, and gives the headings that `named` does not hold, for a model to read. A
-/// contact is the candidate's own in the first group of the form, under a heading that names nobody else, and
-/// where the label says "your". It is not where the form asked for the same one before, and the first group is
-/// not where another group asks for it too.
+/// field is somebody else's where 1 of the headings over it names them. Of the other fields, a contact is the
+/// candidate's own in the first group of the form and where the label says "your". It is not where the form
+/// asked for the same one before, and the first group is not where another group asks for it too.
 pub(super) fn mark_whose(
     mut page: Vec<(&FieldKey, &mut Field)>,
     asked_on_earlier_pages: &[Contact],
-    named: &HashMap<Heading, bool>,
-) -> Vec<Heading> {
+    named: &HashMap<String, bool>,
+) -> Vec<String> {
+    let mut unread: Vec<String> = Vec::new();
+    for (key, field) in &mut page {
+        let mut unsure = unsure_headings(key, field);
+        unsure.retain(|heading| named.get(heading) != Some(&false));
+        field.over.retain(|heading| unsure.contains(heading));
+        field.is_of_another = match unsure.iter().any(|heading| named.contains_key(heading)) {
+            true => Some(true),
+            false if unsure.is_empty() => Some(false),
+            false => None,
+        };
+        if field.is_of_another.is_none() && !field.trap {
+            unsure.retain(|heading| !unread.contains(heading));
+            unread.extend(unsure);
+        }
+    }
     let contacts = page.iter();
+    let contacts = contacts.filter(|(_, field)| field.is_of_another != Some(true));
     let contacts = contacts.filter_map(|(key, field)| Some((Contact::asked_by(key, field)?, *key)));
     let contacts: Vec<(Contact, &FieldKey)> = contacts.collect();
     let first = contacts.first().map(|(_, key)| *key);
@@ -349,30 +352,31 @@ pub(super) fn mark_whose(
     }
     let of_a_second = of_a_second_person(&contacts, &own);
     let after_the_candidate = of_a_person_after_the_candidate(&contacts, &own);
-    let mut unread: Vec<Heading> = Vec::new();
     for (key, field) in &mut page {
         let is_a_contact = contacts.iter().any(|(_, one)| one == key);
         field.may_be_of_another = is_a_contact && !own.contains(key);
         field.stands_with_another = of_a_second.contains(key);
-        let mut heading = Heading::over(key, field);
-        if let Some([section, within]) = sure.map(place_of) {
-            let is_there = key.section == section;
-            if is_there && within.is_empty() {
-                heading.section.clear();
-            } else if is_there && key.within == within {
-                heading = Heading::default();
-            }
-        }
-        field.is_of_another = match after_the_candidate.contains(key) {
-            true => Some(true),
-            false if heading.is_sure() => Some(false),
-            false => named.get(&heading).copied(),
-        };
-        if field.is_of_another.is_none() && !field.trap && !unread.contains(&heading) {
-            unread.push(heading);
+        if after_the_candidate.contains(key) {
+            field.is_of_another = Some(true);
         }
     }
+    count_twins(&mut page);
     unread
+}
+
+/// Counts the fields before each one that ask the same words. Somebody else's is no twin of the candidate's own.
+fn count_twins(page: &mut [(&FieldKey, &mut Field)]) {
+    let asks = page.iter().map(|(_, field)| {
+        let is_theirs = field.is_of_another == Some(true);
+        (Said::new(&field.label), is_theirs)
+    });
+    let asks: Vec<(Said, bool)> = asks.collect();
+    for (at, (_, field)) in page.iter_mut().enumerate() {
+        let (said, is_theirs) = &asks[at];
+        let is_twin =
+            |(one, of_another): &&(Said, bool)| one == said && (*is_theirs || !of_another);
+        field.twins = asks[..at].iter().filter(is_twin).map(|_| 1).sum();
+    }
 }
 
 /// The contacts of a whole other person under the heading over the candidate's own name: a name with an email or a

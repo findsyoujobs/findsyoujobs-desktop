@@ -1,5 +1,6 @@
 use super::super::form::{Control, Field, FieldKey};
-use super::tests::{answered, field, key_of, me, read, says, told};
+use super::contact_test::read;
+use super::tests::{answered, field, key_of, me, says, told};
 use super::{Me, Part};
 use crate::applicant::{Facts, Notice, RightToWork};
 use crate::prefs::PayFloor;

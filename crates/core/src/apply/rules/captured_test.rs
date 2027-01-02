@@ -6,8 +6,9 @@ use std::error::Error;
 use serde::Deserialize;
 
 use super::contact_test::at_home;
+use super::contact_test::{read, read_in_order};
 use super::facts_test::known_well;
-use super::tests::{me, read, read_in_order, says, says_at};
+use super::tests::{me, says, says_at};
 use super::*;
 
 type Outcome = Result<(), Box<dyn Error>>;

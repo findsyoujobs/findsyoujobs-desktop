@@ -7,8 +7,9 @@ use std::error::Error;
 use serde::Deserialize;
 
 use super::super::contact::mark_whose;
+use super::super::form::keyed;
 use super::facts_test::known_well;
-use super::tests::{answered, field, marked, read_in_order, says_at, told};
+use super::tests::{answered, field, says_at, told};
 use super::*;
 
 const OWN: [(&str, &str); 5] = [
@@ -26,6 +27,44 @@ pub(super) fn at_home() -> Me {
     me.facts.city = "Pune".to_owned();
     me.facts.region = "Maharashtra".to_owned();
     me
+}
+
+pub(super) fn keyed_in_order(fields: Vec<Field>) -> Vec<(FieldKey, Field)> {
+    let mut read: Vec<(FieldKey, Field)> = Vec::new();
+    for mut field in fields {
+        let key = keyed(&mut field, read.iter().map(|(key, one)| (key, one)));
+        read.push((key, field));
+    }
+    read
+}
+
+pub(super) fn read_in_order(fields: Vec<Field>) -> Vec<(FieldKey, Field)> {
+    let mut read = keyed_in_order(fields);
+    marked(&mut read, &[], |_| false);
+    read
+}
+
+/// Marks the fields of a page, with `names_another` in place of the model that reads the headings.
+pub(super) fn marked(
+    read: &mut [(FieldKey, Field)],
+    asked_before: &[Contact],
+    names_another: impl Fn(&str) -> bool,
+) {
+    let mut mark = |named: &HashMap<String, bool>| {
+        let page = read.iter_mut().map(|(key, field)| (&*key, field));
+        mark_whose(page.collect(), asked_before, named)
+    };
+    let unread = mark(&HashMap::new()).into_iter();
+    let named = unread.map(|heading| (heading.clone(), names_another(&heading)));
+    mark(&named.collect());
+}
+
+/// A field under a heading that a model read and that names nobody but the candidate.
+pub(super) fn read(field: Field) -> Field {
+    Field {
+        is_of_another: Some(false),
+        ..field
+    }
 }
 
 fn under(section: &str, within: &str, label: &str) -> Field {
@@ -296,37 +335,133 @@ fn r11_4_of_2_people_under_1_heading_only_the_first_is_the_candidate() {
     }
 }
 
-/// Each heading that the model reads here names another person, so a field that gets the candidate's own stands
-/// under a heading that no model reads.
+fn nested(over: &[&str], section: &str, label: &str) -> Field {
+    Field {
+        over: over.iter().map(|&heading| heading.to_owned()).collect(),
+        ..under(section, "", label)
+    }
+}
+
+fn names_a_relative(heading: &str) -> bool {
+    ["Spouse", "Home contact", "Contacto de emergencia"].contains(&heading)
+}
+
+/// What the app says to the fields of a page whose headings a model read, and what it asks for the last one.
+fn read_by_a_model(me: &Me, page: Vec<Field>) -> (Vec<String>, String) {
+    let mut read = keyed_in_order(page);
+    marked(&mut read, &[], names_a_relative);
+    let says = read.iter();
+    let says = says.map(|(key, field)| says_at(me, key, field, &[]));
+    let last = read.last().map(|(key, field)| me.asking(key, field, &[]));
+    (
+        says.collect(),
+        last.map(|asking| asking.label).unwrap_or_default(),
+    )
+}
+
 #[test]
-fn r11_47_the_heading_over_the_candidates_own_contacts_needs_no_model() {
+fn r11_47_a_heading_that_names_another_person_counts_however_far_over_a_field_it_stands() {
     let mut me = at_home();
     me.facts.linkedin = "https://linkedin.com/in/asha-verma".to_owned();
-    let page = "Bewerbung";
-    for (first, section, within, is_own) in [
-        ("", page, "", true),
-        ("", page, "About you", true),
-        ("", page, "Partner", false),
-        ("", "Partner", "", false),
-        ("Bewerber", page, "Bewerber", true),
-        ("Bewerber", page, "", false),
-        ("Bewerber", page, "Partner", false),
+    let own = "writes https://linkedin.com/in/asha-verma";
+    let theirs = "asks the candidate";
+    for (over, section, says, asked) in [
+        (
+            &["Spouse"][..],
+            "Personal details",
+            theirs,
+            "Spouse: Personal details: ",
+        ),
+        (&["Spouse"], "", theirs, "Spouse: "),
+        (
+            &["Home contact"],
+            "Personal details",
+            theirs,
+            "Home contact: Personal details: ",
+        ),
+        (&["Spouse:", "Bewerbung"], "Kontakt", own, ""),
+        (
+            &["Page 2", "Spouse"],
+            "Kontakt",
+            theirs,
+            "Spouse: Kontakt: ",
+        ),
+        (
+            &["Spouse", "Page 2"],
+            "Kontakt",
+            theirs,
+            "Spouse: Kontakt: ",
+        ),
+        (&["Bewerbung", "Personal details"], "Kontakt", own, ""),
+        (&["Bewerbung"], "Spouse", theirs, "Spouse: "),
     ] {
-        let labels = ["Name", "Email"].iter();
-        let mut read: Vec<_> = labels.map(|label| under(page, first, label)).collect();
-        read.push(under(section, within, "LinkedIn profile"));
-        let mut read = read_in_order(read);
-        marked(&mut read, &[], |_| true);
-        let expected = match is_own {
-            true => "writes https://linkedin.com/in/asha-verma",
-            false => "asks the candidate",
+        let (given, question) = read_by_a_model(&me, vec![nested(over, section, "LinkedIn")]);
+        assert_eq!(given, [says], "{over:?} {section}");
+        if says == theirs {
+            assert_eq!(
+                question,
+                format!("{asked}LinkedIn (Kelpie Pay)"),
+                "{over:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn r11_47_the_first_contacts_of_a_form_are_somebody_elses_under_a_heading_that_names_them() {
+    let own = OWN.map(|(_, says)| says);
+    for second in ["Informaci\u{f3}n personal", "Personal Information", ""] {
+        for over in [&[][..], &["Contacto de emergencia"]] {
+            let first = if over.is_empty() {
+                "Contacto de emergencia"
+            } else {
+                "Contact"
+            };
+            let labels = OWN.iter().map(|(label, _)| *label);
+            let mut page: Vec<Field> = labels.map(|label| nested(over, first, label)).collect();
+            let (alone, _) = read_by_a_model(&at_home(), page.clone());
+            assert_eq!(alone, ["asks the candidate"; 5], "{over:?}");
+            page.extend(block(second, ""));
+            let (says, _) = read_by_a_model(&at_home(), page);
+            assert_eq!(says[..5], ["asks the candidate"; 5], "{over:?} {second}");
+            assert_eq!(says[5..], own, "{over:?} {second}");
+        }
+    }
+}
+
+#[test]
+fn r11_47_a_question_on_another_person_leaves_the_plain_one_to_the_candidates_own() {
+    let page = |sections: &[&str]| {
+        let sections = sections.iter();
+        let page = sections.map(|section| under(section, "", "Date of birth"));
+        read_by_a_model(&at_home(), page.collect()).1
+    };
+    assert_eq!(page(&["Spouse", "About you"]), "Date of birth");
+    assert_eq!(
+        page(&["Spouse", "Spouse", "", "About you"]),
+        "Date of birth (2)"
+    );
+    assert_eq!(page(&["", "Spouse"]), "Spouse: Date of birth (Kelpie Pay)");
+    assert_eq!(
+        page(&["Spouse", "Spouse"]),
+        "Spouse: Date of birth (Kelpie Pay) (2)"
+    );
+}
+
+#[test]
+fn r11_47_a_box_under_another_person_that_is_no_consent_goes_to_the_candidate() {
+    for (label, says) in [
+        ("Lives with the applicant", "asks the candidate"),
+        (
+            "I consent to the processing of my personal data",
+            "ticks true",
+        ),
+    ] {
+        let tick = Field {
+            control: Control::Checkbox,
+            ..under("Spouse", "", label)
         };
-        let (key, field) = &read[2];
-        assert_eq!(
-            says_at(&me, key, field, &[]),
-            expected,
-            "{first}: {section} {within}"
-        );
+        assert_eq!(read_by_a_model(&at_home(), vec![tick]).0, [says], "{label}");
     }
 }
 
@@ -337,16 +472,35 @@ fn r11_47_a_model_reads_each_heading_once_and_none_over_a_trap_alone() {
         ..under("Website", "", "Leave this empty")
     };
     let page = vec![
-        under("Partner", "", "Nationality"),
-        under("Partner", "", "Gender"),
+        nested(&["Bewerbung"], "Partner", "Nationality"),
+        nested(&["Bewerbung", "Partner"], "Personal details", "Gender"),
+        nested(&["Bewerbung"], "Kind", "Name"),
+        nested(&["Partner"], "Tante", "Name"),
         under("About you", "", "Gender"),
         trap,
     ];
-    let mut read = read_in_order(page);
-    let page = read.iter_mut().map(|(key, field)| (&*key, field));
-    let sections = mark_whose(page.collect(), &[], &HashMap::new()).into_iter();
-    let sections: Vec<String> = sections.map(|heading| heading.section).collect();
-    assert_eq!(sections, ["Partner"]);
+    let mut read = keyed_in_order(page);
+    let mut unread = |named: &HashMap<String, bool>| {
+        let page = read.iter_mut().map(|(key, field)| (&*key, field));
+        mark_whose(page.collect(), &[], named)
+    };
+    let all = ["Bewerbung", "Partner", "Kind", "Tante"];
+    assert_eq!(unread(&HashMap::new()), all);
+    let named = [("Bewerbung", false), ("Partner", true)];
+    let named = named.map(|(heading, names_another)| (heading.to_owned(), names_another));
+    assert_eq!(unread(&HashMap::from(named)), ["Kind"]);
+}
+
+/// The form says of nobody who they are.
+#[test]
+fn r11_47_each_person_after_the_candidate_has_a_question_of_their_own() {
+    let page = ["Name", "Email"].repeat(3).into_iter();
+    let read = read_in_order(page.map(|label| under("", "", label)).collect());
+    let names = read.iter().filter(|(_, field)| field.label == "Name");
+    let asked = names.map(|(key, field)| at_home().asking(key, field, &[]).label);
+    let asked: Vec<String> = asked.collect();
+    let is_again = |at: usize| asked[..at].contains(&asked[at]);
+    assert!(!(0..asked.len()).any(is_again), "{asked:?}");
 }
 
 /// TLC Nurseries' form asks for the candidate and then for 3 references, and each of its headings is the same.
@@ -396,7 +550,7 @@ fn r11_4_a_question_on_a_reference_is_kept_with_its_heading_and_its_employer()
         let mut read: Vec<_> = read
             .flat_map(|one| read_in_order(one.fields.clone()))
             .collect();
-        marked(&mut read, &[], |heading| heading.section == "References");
+        marked(&mut read, &[], |heading| heading == "References");
         let mut asked = Vec::new();
         for (key, field) in read.iter().filter(|(key, _)| key.section == "References") {
             assert_eq!(says_at(&me, key, field, &[]), says, "{form} {}", key.label);

@@ -77,6 +77,10 @@ pub(super) struct FormError {
 /// 1 question of a form.
 #[derive(Clone, Debug, Deserialize)]
 pub(super) struct Field {
+    /// The other headings over it, from the top of the page down. Once the app has marked whose the field is, only
+    /// the ones that may name somebody else are left.
+    #[serde(default)]
+    pub over: Vec<String>,
     /// The heading above it.
     pub section: String,
     /// The name of the group it is in, such as "From" for a month and a year.
@@ -102,7 +106,7 @@ pub(super) struct Field {
     /// All the words around it.
     pub about: String,
     pub choices: Vec<Choice>,
-    /// How many fields before it on the page ask the same words.
+    /// How many fields before it on the page ask the same words of the same person.
     #[serde(default)]
     pub twins: u32,
     #[serde(default)]
@@ -122,9 +126,6 @@ pub(super) fn keyed<'a>(
     field: &mut Field,
     before: impl Iterator<Item = (&'a FieldKey, &'a Field)> + Clone,
 ) -> FieldKey {
-    let said = Said::new(&field.label);
-    let asks = |(_, one): &(&FieldKey, &Field)| Said::new(&one.label) == said;
-    field.twins = before.clone().filter(asks).map(|_| 1).sum();
     let mut key = FieldKey {
         section: field.section.clone(),
         within: field.within.clone(),
@@ -141,6 +142,16 @@ pub(super) fn keyed<'a>(
 }
 
 impl Field {
+    /// Takes out the first heading from the top of the page down that is the title of the job.
+    fn leave_out(&mut self, title: &Said) {
+        let is_title = |heading: &String| Said::new(heading) == *title;
+        match self.over.iter().position(is_title) {
+            Some(at) => drop(self.over.remove(at)),
+            None if is_title(&self.section) => self.section.clear(),
+            None => {}
+        }
+    }
+
     /// It takes 1 character, as each box for a mailed code does.
     fn is_code_box(&self) -> bool {
         self.control == Control::Text && self.limit == Some(1)
@@ -373,7 +384,7 @@ pub(super) enum Picked {
 pub(super) struct Sheet {
     pub tab: Tab,
     ctx: Ctx,
-    /// The title of the job. A form can draw it over its fields, and there it says nothing about them.
+    /// The title of the job. A form can draw it over its first field, and there it says nothing about them.
     title: Said,
 }
 
@@ -483,11 +494,16 @@ impl Sheet {
             }
         }
         let mut spots: Vec<Spot> = Vec::new();
+        let is_title = |heading: &String| Said::new(heading) == self.title;
+        let has_title = sets.first().is_some_and(|(_, first, _)| {
+            let mut headings = first.over.iter().chain([&first.section]);
+            headings.any(is_title)
+        });
         for (first, set, choices) in sets {
             let mut choices = choices.into_iter();
             for mut field in questions(set) {
-                if Said::new(&field.section) == self.title {
-                    field.section.clear();
+                if has_title {
+                    field.leave_out(&self.title);
                 }
                 let before = spots.iter().map(|spot| (&spot.key, &spot.field));
                 let key = keyed(&mut field, before);
@@ -1087,6 +1103,7 @@ mod banner_tests {
             }),
         });
         Field {
+            over: Vec::new(),
             section: String::new(),
             within: String::new(),
             label: "Please answer".to_owned(),
@@ -1253,6 +1270,8 @@ mod banner_tests {
 #[cfg(test)]
 #[cfg(unix)]
 mod enter_test;
+#[cfg(test)]
+mod headings_test;
 
 #[cfg(test)]
 mod casey_tests {

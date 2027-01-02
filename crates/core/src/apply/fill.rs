@@ -9,7 +9,7 @@ use findsyoujobs_store::applicant::{self, Asking};
 use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status, StepKind};
 
 use super::ask::{self, Given, Material};
-use super::contact::{Contact, Heading, mark_whose};
+use super::contact::{Contact, mark_whose};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, Topic, is_phone_code};
 use super::steps::{Ahead, FieldState, StepField, Then};
@@ -79,6 +79,7 @@ struct Planned {
     label: String,
     /// The field's question, as the app asks the candidate.
     asking: Asking,
+    /// The contact of the candidate that it asks for.
     contact: Option<Contact>,
     required: bool,
     source: Source,
@@ -163,7 +164,7 @@ pub(super) struct Filler {
     /// The contacts of the page that a model called the candidate's own.
     own: HashSet<FieldKey>,
     /// The headings of the form that a model has read, and whether each one may name another person.
-    headings: HashMap<Heading, bool>,
+    headings: HashMap<String, bool>,
     /// The place of each field on the page, in the order they came up.
     places: HashMap<FieldKey, u32>,
     /// What each field held when it came up. The form or the candidate may write in it later.
@@ -462,7 +463,7 @@ impl Filler {
         Ok(spots)
     }
 
-    fn mark_whose(&self, spots: &mut [Spot]) -> Vec<Heading> {
+    fn mark_whose(&self, spots: &mut [Spot]) -> Vec<String> {
         let page = spots.iter_mut().map(|spot| (&spot.key, &mut spot.field));
         let earlier = &self.me.asked_on_earlier_pages;
         let unread = mark_whose(page.collect(), earlier, &self.headings);
@@ -718,7 +719,8 @@ impl Filler {
             section: spot.field.section.clone(),
             label: spot.field.label.clone(),
             asking: self.me.asking(&spot.key, &spot.field, options),
-            contact: Contact::asked_by(&spot.key, &spot.field),
+            contact: Contact::asked_by(&spot.key, &spot.field)
+                .filter(|_| spot.field.is_of_another != Some(true)),
             required: spot.field.required,
             source,
             fill,

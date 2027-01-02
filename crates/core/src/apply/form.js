@@ -3,7 +3,11 @@
   const CONTROL =
     "input, textarea, select, button[aria-haspopup=listbox], [contenteditable=true], [role=radio], [role=checkbox], [role=switch], [role=combobox]:not(input)";
   const OUTSIDE = "header, nav, footer, [role=banner], [role=navigation], [role=search], [role=contentinfo]";
-  const HEADING = "legend, h1, h2, h3, h4, h5, [role=heading], .education--header, .employment-form > .header-row";
+  const NAMES_ITS_BOX = "legend, caption";
+  const TITLE = "h1, h2, h3, h4, h5, h6, [role=heading]";
+  const HEADING = `${NAMES_ITS_BOX}, ${TITLE}, .education--header, .employment-form > .header-row`;
+  const WITH_NO_RANK = 7;
+  const CLOSES = "section, article, fieldset, table, [role=group], [role=region]";
   const WHOLE = "form, main, body, [role=main], [role=dialog], [role=form]";
   const RESULTS = "[class*=dropdown-results], [class*=autocomplete-results]";
   const UNREAD = `input, textarea, select, button, option, script, style, svg, noscript, [role=listbox], [role=option], [role=menu], [aria-live], [class*=dropdown-container], ${RESULTS}`;
@@ -110,22 +114,39 @@
       (node) => typeof node.className === "string" && /(^|[\s_-])required/i.test(node.className),
     );
 
-  const headingOf = (node) => {
+  const isBefore = (one, node) => Boolean(one.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) && !one.contains(node);
+
+  const rankOf = (heading) => Number(heading.getAttribute("aria-level") ?? /^h(\d)$/.exec(heading.localName)?.[1] ?? WITH_NO_RANK);
+
+  const isHigher = (rank, ranks) => rank < Math.min(...ranks) || (rank === WITH_NO_RANK && !ranks.includes(rank));
+
+  const headingsOver = (node, over = []) => {
+    const isClosed = (box) => box !== null && !box.contains(node) && box.querySelector(CONTROL) !== null;
+    const isOver = (heading, up) =>
+      over.length === 0 ||
+      (heading.parentElement === up && heading.matches(NAMES_ITS_BOX)) ||
+      (isHigher(rankOf(heading), over.map(rankOf)) && !isClosed(heading.closest(CLOSES)));
     for (let up = parentOf(node); up; up = parentOf(up)) {
-      const above = [...up.children].filter((child) => child.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING && !child.contains(node));
+      const above = [...up.children].filter((child) => isBefore(child, node));
       for (const child of above.reverse()) {
-        const heading = child.matches(HEADING) ? child : controlsIn(child).length === 0 && [...child.querySelectorAll(HEADING)].at(-1);
-        if (heading && words(heading)) return words(heading);
+        const hasItsOwn = over.length === 0 && controlsIn(child).length > 0;
+        const headings = child.matches(HEADING) ? [child] : [...child.querySelectorAll(HEADING)];
+        if (!hasItsOwn) for (const heading of headings.reverse()) if (words(heading) && isOver(heading, up)) over.push(heading);
       }
       if (up.matches("body")) break;
     }
-    return "";
+    return over;
   };
 
-  const sectionOf = (node, question) => {
-    const inside = [...question.querySelectorAll("h1, h2, h3, h4, h5, [role=heading]")];
-    const above = inside.filter((heading) => heading.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
-    return above.length ? words(above.at(-1)) : headingOf(question);
+  const headingsOf = (node, question) => {
+    const inside = [...question.querySelectorAll(TITLE)].filter((heading) => isBefore(heading, node));
+    return headingsOver(question, inside.slice(-1));
+  };
+
+  const groupsOver = (node) => {
+    const names = [];
+    for (let up = parentOf(node); up; up = parentOf(up)) if (up.matches("[role=group], [role=region]")) names.push(clean(up.getAttribute("aria-label")));
+    return names;
   };
 
   const questionText = (group) => {
@@ -293,8 +314,10 @@
       const asked = at > 0 ? readable(between(question, group[at - 1], one)) : questionText(group).text;
       return asked ? { label: nameOf(asked), required: !OPTIONAL.test(asked) && (required || isMarked([], asked, [])) } : null;
     };
+    const [section = "", ...over] = headingsOf(node, around && !question.contains(box) ? box : question).map((heading) => words(heading));
     return {
-      section: sectionOf(node, around && !question.contains(box) ? box : question),
+      over: [...over, ...groupsOver(question)].filter(Boolean).reverse(),
+      section,
       within: unmarked(around),
       label,
       control,
@@ -447,7 +470,7 @@
           link: node.matches("a:not([href='#'])"),
           outside: node.closest(OUTSIDE) !== null,
           off: node.disabled === true || node.getAttribute("aria-disabled") === "true",
-          section: headingOf(node),
+          section: headingsOver(node).slice(0, 1).map((heading) => words(heading)).join(""),
           over: (() => {
             for (let up = node; up; up = parentOf(up)) {
               if (/^(fixed|sticky)$/.test(getComputedStyle(up).position) || up.matches("[role=dialog], dialog")) return clean(up.innerText).slice(0, 300);

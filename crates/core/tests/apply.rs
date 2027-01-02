@@ -498,8 +498,8 @@ fn told_under(title: &str, request: &Received) -> Option<Vec<Value>> {
 fn of_the_headings(request: &Received, names: fn(&str) -> &'static str) -> Option<Reply> {
     let asked = told_under("HEADINGS", request)?.into_iter();
     let answers = asked.map(|one| {
-        let heading = one["section"].as_str().or(one["part_of"].as_str());
-        json!({ "id": one["id"], "answer": names(heading.unwrap_or_default()) })
+        let heading = one["heading"].as_str().unwrap_or_default();
+        json!({ "id": one["id"], "answer": names(heading) })
     });
     let answers = json!({ "answers": answers.collect::<Vec<_>>() });
     Some(streamed(&answers.to_string()))
@@ -521,6 +521,13 @@ fn block(title: &str, request: &Received) -> Option<String> {
 async fn posted(form: &'static str) -> Outcome<(App, FakeLlm, Value)> {
     let app = App::ready().await?;
     let (employer, id) = application_on(&app, form, "").await?;
+    Ok((app, employer, id))
+}
+
+/// The form of NICE, for the job whose title stands over it.
+async fn posted_at_nice() -> Outcome<(App, FakeLlm, Value)> {
+    let app = App::ready().await?;
+    let (employer, id) = application_as(NICE_TITLE, &app, NICE, "").await?;
     Ok((app, employer, id))
 }
 
@@ -793,6 +800,7 @@ const SAID_TO_NICE: [(&str, &str); 9] = [
 /// The form shows "No" in this menu.
 const RELATIVES: &str = "Do you have any first degree/blood relatives working at NICE?";
 
+const NICE_TITLE: &str = "Specialist Software Engineer, CX";
 const NICE: &str = include_str!("../../../fixtures/apply/greenhouse-zero-answer.html");
 
 /// The app as it fills a recorded form once the candidate answered all that the form asks them: what `said`
@@ -857,7 +865,7 @@ fn presses(employer: &FakeLlm) -> usize {
 
 #[tokio::test]
 async fn r11_4_a_model_that_puts_dates_in_the_name_of_an_employer_is_asked_again() -> Outcome {
-    let (app, _employer, id) = posted(NICE).await?;
+    let (app, _employer, id) = posted_at_nice().await?;
     let named =
         |name: &str| streamed(&json!({ "answers": [{ "id": 1, "answer": name }] }).to_string());
     let (dated, bare) = (
@@ -1103,7 +1111,7 @@ async fn r11_4_a_model_says_whose_contact_it_is_and_the_app_writes_the_candidate
 
 /// The labels of what the app asks the candidate after a run on the form of D.A. Davidson.
 async fn asked_on(app: &App, form: &'static str) -> Outcome<(Value, Vec<String>)> {
-    let (_employer, id) = application_on(app, form, "Pune, India").await?;
+    let (_employer, id) = application_as(COUPA_TITLE, app, form, "Pune, India").await?;
     let form = app.applied(&id).await?;
     let asked = open_questions(app).await?.into_iter();
     let asked = asked.filter_map(|one| Some(one["label"].as_str()?.to_owned()));
@@ -1201,12 +1209,14 @@ async fn r11_4_a_contact_that_an_earlier_page_asked_for_may_be_of_somebody_else(
     app.closed().await
 }
 
+const COUPA_TITLE: &str = "AI Engineer - 11968";
+const NOTICE_AT_COUPA: &str = "For India-based roles: What is your notice period (in days)?";
+
 /// Coupa's form asks for the pay and the notice under "1. India/LATAM".
 #[tokio::test]
 async fn r11_47_nothing_of_the_candidate_goes_in_under_a_heading_that_names_another_person()
 -> Outcome {
     const PAY: &str = "What are your salary expectations (in local currency)?";
-    const NOTICE: &str = "For India-based roles: What is your notice period (in days)?";
     let form = include_str!("../../../fixtures/apply/lever-pronouns.html");
     let for_a_partner: &'static str = form.replace("1. India/LATAM", "Partner").leak();
     let app = App::ready().await?;
@@ -1214,17 +1224,7 @@ async fn r11_47_nothing_of_the_candidate_goes_in_under_a_heading_that_names_anot
     app.call("applicant.save", ready_to_leave()).await?;
     let pay = json!({ "pay_floor": { "amount": 6_000_000, "currency": "INR" } });
     app.call("prefs.save", pay).await?;
-    let names = |heading: &str| match heading {
-        "Partner" => "another person",
-        _ => "no person",
-    };
-    app.model_says(names, |asked| {
-        let asked = questions(asked).unwrap_or_default().into_iter();
-        let notice = asked.filter(|one| one["question"] == NOTICE);
-        let why = "30 days, and has not given notice yet";
-        let answers = notice.map(|one| json!({ "id": one["id"], "answer": "30", "evidence": why }));
-        streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
-    });
+    app.model_says(that_names_a_partner, says_the_notice);
     let under = |form: &Value, label: &str| {
         let answers = form["answers"].as_array().into_iter().flatten();
         let mut of_it = answers.filter(|one| one["label"] == label);
@@ -1239,7 +1239,11 @@ async fn r11_47_nothing_of_the_candidate_goes_in_under_a_heading_that_names_anot
         Some(json!("INR 6,000,000")),
         "{filled:#}"
     );
-    assert_eq!(under(&filled, NOTICE), Some(json!("30")), "{filled:#}");
+    assert_eq!(
+        under(&filled, NOTICE_AT_COUPA),
+        Some(json!("30")),
+        "{filled:#}"
+    );
     let requests = app.llm.requests();
     let of_headings = requests.iter().filter_map(|one| block("HEADINGS", one));
     let runs = filled["runs"].as_array().map(Vec::len);
@@ -1254,7 +1258,7 @@ async fn r11_47_nothing_of_the_candidate_goes_in_under_a_heading_that_names_anot
     app.candidate_says(&[(of_a_pay[0], "USD 90,000")], "")
         .await?;
     let filled = app.ended(&id).await?;
-    let of_a_partner = [under(&filled, PAY), under(&filled, NOTICE)];
+    let of_a_partner = [under(&filled, PAY), under(&filled, NOTICE_AT_COUPA)];
     assert_eq!(
         of_a_partner,
         [Some(json!("USD 90,000")), Some(json!(""))],
@@ -1265,7 +1269,7 @@ async fn r11_47_nothing_of_the_candidate_goes_in_under_a_heading_that_names_anot
 
 /// 2 headings of this form can name somebody. In the first case the first reply calls them no person, and it holds
 /// an answer for a third one. The second reply takes both back. In the second case the first reply leaves both out.
-/// In the third case each reply answers for each of them 2 times.
+/// In the third case each reply answers for each of them 2 times, and in the last case only the first reply does.
 #[tokio::test]
 async fn r11_47_the_second_reply_of_a_model_stands_for_the_whole_first_one() -> Outcome {
     let form = include_str!("../../../fixtures/apply/lever-pronouns.html");
@@ -1274,6 +1278,7 @@ async fn r11_47_the_second_reply_of_a_model_stands_for_the_whole_first_one() -> 
         (&[1, 2, 3][..], &[][..], true),
         (&[], &[1, 2], false),
         (&[1, 1, 2, 2], &[1, 2, 1, 2], true),
+        (&[1, 1, 2, 2], &[1, 2], false),
     ] {
         let app = App::ready().await?;
         app.stops_before_submit(true).await?;
@@ -1294,18 +1299,153 @@ async fn r11_47_the_second_reply_of_a_model_stands_for_the_whole_first_one() -> 
     Ok(())
 }
 
-/// BambooHR draws the title of the job over the fields. Liberty's was "Videographer".
+/// A model that calls each heading no person, and then says nothing that the app can read.
+#[tokio::test]
+async fn r11_47_nothing_goes_in_when_no_model_can_read_the_headings() -> Outcome {
+    for reply in ["No person, as far as I can tell.", ""] {
+        let app = App::ready().await?;
+        app.stops_before_submit(false).await?;
+        app.llm.otherwise(move |_| streamed(reply));
+        let (employer, id) = application_on(&app, COUPA_TELLS, "Pune, India").await?;
+        let form = app.applied(&id).await?;
+        let run = &form["runs"][0];
+        assert_eq!(run["status"], "failed", "{run:#}");
+        assert_eq!(typed(&employer), [""; 0], "{run:#}");
+        app.closed().await?;
+    }
+    Ok(())
+}
+
+/// Coupa's form, and a script of ours that tells the site what goes in the pay and the notice.
+const COUPA_TELLS: &str = concat!(
+    include_str!("../../../fixtures/apply/lever-pronouns.html"),
+    r#"<script>
+const named = (words) => [...document.querySelectorAll(".custom-question")]
+  .find((one) => one.innerText.includes(words)).querySelector("input, textarea");
+const [name, pay, notice] = [document.getElementsByName("name")[0], named("salary"), named("notice")];
+addEventListener("input", ({ target }) => {
+  if (target !== pay && target !== notice) return;
+  const told = new XMLHttpRequest();
+  told.open("GET", `/typed?${target === pay ? "pay" : "notice"}=${target.value}`, false);
+  told.send();
+});
+</script>"#
+);
+
+/// What went in the pay and the notice, in order.
+fn typed(employer: &FakeLlm) -> Vec<String> {
+    let requests = employer.requests().into_iter();
+    let typed = requests.filter_map(|one| Some(one.path.strip_prefix("/typed?")?.to_owned()));
+    typed.collect()
+}
+
+fn that_names_a_partner(heading: &str) -> &'static str {
+    match heading {
+        "Partner" => "another person",
+        _ => "no person",
+    }
+}
+
+/// The model knows the notice of the candidate, and nothing else.
+fn says_the_notice(asked: &Received) -> Reply {
+    let asked = questions(asked).unwrap_or_default().into_iter();
+    let notice = asked.filter(|one| one["question"] == NOTICE_AT_COUPA);
+    let why = "30 days, and has not given notice yet";
+    let answers = notice.map(|one| json!({ "id": one["id"], "answer": "30", "evidence": why }));
+    streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
+}
+
+/// The first page of D.A. Davidson's form asks for an emergency contact here, and the next one for the candidate.
+#[tokio::test]
+async fn r11_47_a_person_on_the_first_page_leaves_the_next_page_to_the_candidate() -> Outcome {
+    let form = REFERENCES_ON_PAGE_2
+        .replace("<form ", "<h2>Bewerbung</h2><form ")
+        .replace("Submit your application</h4>", "Emergency contact</h4>");
+    let app = App::ready().await?;
+    app.stops_before_submit(true).await?;
+    a_model_says_whose(
+        &app,
+        |heading| match heading {
+            "Emergency contact" | "References" => "another person",
+            _ => "no person",
+        },
+        |_| "somebody else",
+    );
+    let (_employer, id) = application_on(&app, form.leak(), "Pune, India").await?;
+    app.applied(&id).await?;
+    let asked = open_questions(&app).await?;
+    let asked: Vec<_> = asked
+        .iter()
+        .filter_map(|one| one["label"].as_str())
+        .collect();
+    let of_each = ["Full name", "Email", "Phone"];
+    assert_eq!(
+        asked,
+        of_each.map(|label| format!("Emergency contact: {label} (InMobi)"))
+    );
+    let before = app.llm.requests().len();
+    app.candidate_says(&[], "Meera Nair").await?;
+    let form = app.ended(&id).await?;
+    let answers = form["answers"].as_array().into_iter().flatten();
+    let own = answers.filter(|one| one["section"] == "Personal Information" && one["answer"] != "");
+    let own: Vec<_> = own
+        .map(|one| [&one["label"], &one["answer"]])
+        .take(2)
+        .collect();
+    assert_eq!(
+        own,
+        [["First name", "Asha"], ["Last name", "Verma"]],
+        "{form:#}"
+    );
+    let requests = app.llm.requests().split_off(before);
+    assert!(
+        requests
+            .iter()
+            .all(|one| told_under("FIELDS", one).is_none())
+    );
+    let read = requests
+        .iter()
+        .filter_map(|one| told_under("HEADINGS", one));
+    let read: Vec<_> = read.flatten().map(|one| one["heading"].clone()).collect();
+    assert_eq!(read, ["Bewerbung", "Emergency contact", "References"]);
+    app.closed().await
+}
+
+/// A script of ours shows the form of a posting only in the tab that "Apply now" opens.
+const IN_A_NEW_TAB: &str = r##"<script>
+if (!location.hash) document.body.innerHTML = '<a href="#form" target="_blank">Apply now</a>';
+</script>"##;
+
+/// BambooHR draws the title of the job over the fields. Liberty's was "Videographer". The model takes each heading
+/// that it reads here for another person.
 #[tokio::test]
 async fn r11_4_the_title_of_the_job_over_a_form_does_not_make_the_contact_somebody_elses() -> Outcome
 {
     let form = include_str!("../../../fixtures/apply/bamboohr-under-the-title.html");
     let app = App::ready().await?;
+    app.model_says(|_| "another person", |_| streamed(r#"{"answers":[]}"#));
     let mut own = facts();
     own["street"] = json!("7 Palm Road");
     own["postal_code"] = json!("411001");
     app.call("applicant.save", own).await?;
-    for title in ["Recruiter", "Referral Coordinator", "Education Coordinator"] {
-        let form = form.replace("Videographer", title).leak();
+    let expected = [
+        ["First Name", "Asha"],
+        ["Last Name", "Verma"],
+        ["Email", "asha@example.com"],
+        ["Phone", "+91 98765 43210"],
+        ["Address", "7 Palm Road"],
+        ["City", "Pune"],
+        ["ZIP", "411001"],
+    ];
+    for (title, heading, script, filled) in [
+        ("Recruiter", "Recruiter", "", 7),
+        ("Referral Coordinator", "Referral Coordinator", "", 7),
+        ("Recruiter", "Recruiter", IN_A_NEW_TAB, 7),
+        ("Partner", "Partner details", "", 0),
+    ] {
+        let form = [&form.replace("Videographer", heading), script]
+            .concat()
+            .leak();
         let (_employer, id) = application_as(title, &app, form, "Pune, India").await?;
         let form = app.applied(&id).await?;
         let answers = form["answers"].as_array().into_iter().flatten();
@@ -1313,16 +1453,12 @@ async fn r11_4_the_title_of_the_job_over_a_form_does_not_make_the_contact_somebo
             .filter(|one| one["answer"] != "")
             .map(|one| [&one["label"], &one["answer"]])
             .collect();
-        let expected = [
-            ["First Name", "Asha"],
-            ["Last Name", "Verma"],
-            ["Email", "asha@example.com"],
-            ["Phone", "+91 98765 43210"],
-            ["Address", "7 Palm Road"],
-            ["City", "Pune"],
-            ["ZIP", "411001"],
-        ];
-        assert_eq!(answers, expected, "{title}: {:#}", form["runs"][0]);
+        assert_eq!(
+            answers,
+            expected[..filled],
+            "{heading}: {:#}",
+            form["runs"][0]
+        );
     }
     app.closed().await
 }
@@ -1576,7 +1712,7 @@ async fn r9_5_the_steps_wait_while_the_candidate_has_the_page() -> Outcome {
 
 #[tokio::test]
 async fn r9_5_no_answer_is_being_written_while_the_candidate_has_the_page() -> Outcome {
-    let (app, _employer, id) = posted(NICE).await?;
+    let (app, _employer, id) = posted_at_nice().await?;
     let (never, asked, _open) = Reply::nothing().hold();
     app.llm.script(never);
     app.start(&id).await?;
@@ -1590,7 +1726,7 @@ async fn r9_5_no_answer_is_being_written_while_the_candidate_has_the_page() -> O
 
 #[tokio::test]
 async fn r11_25_the_record_holds_what_the_app_decided_before_a_model_answers() -> Outcome {
-    let (app, _employer, id) = posted(NICE).await?;
+    let (app, _employer, id) = posted_at_nice().await?;
     let (never, asked, _open) = Reply::nothing().hold();
     app.llm.script(never);
     app.start(&id).await?;
@@ -1889,7 +2025,7 @@ async fn r9_5_a_form_that_the_candidate_takes_before_the_app_read_it_begins_at_p
 
 #[tokio::test]
 async fn r11_25_a_run_that_stops_to_ask_keeps_what_it_decided_and_what_it_asks() -> Outcome {
-    let (app, employer, id) = posted(NICE).await?;
+    let (app, employer, id) = posted_at_nice().await?;
     let one = json!({ "answers": [{ "id": 1, "answer": "Brightwater" }] });
     app.llm.script(streamed(&one.to_string()));
     let form = app.applied(&id).await?;
