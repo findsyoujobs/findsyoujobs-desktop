@@ -51,8 +51,8 @@ macro_rules! sends {
 const COUNT: &str = concat!("SELECT count(*) FROM ", sends!());
 const LIST: &str = concat!(
     "SELECT page.id, iif(application.removed_at IS NULL, application.id, NULL) AS application_id,
-        job.title, job.company, contact.name AS person, action, started_by, sent_at, settled_at,
-        settled, status, evidence_from, words, code, why, page.accepted_at
+        job.title, job.company, contact.name AS person, action, started_by, sent_at, page.settled_at,
+        settled, page.status, evidence_from, words, code, why, page.accepted_at
     FROM (SELECT * FROM ",
     sends!(),
     " ORDER BY sent_at DESC, id DESC LIMIT :limit OFFSET :offset) AS page
