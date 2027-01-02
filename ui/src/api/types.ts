@@ -4541,6 +4541,11 @@ export interface Settings {
    * plan to reset.
    */
   extra_usage_allowed: boolean;
+  /**
+   * Whether a run waits for the user at a CAPTCHA. While it is false, the run ends there and the next
+   * one goes on.
+   */
+  human_in_the_loop: boolean;
   language: Language;
   log_retention_days: 7 | 30 | 90 | null;
   operations_retention_days: 30 | 90 | 365 | null;
@@ -4570,6 +4575,7 @@ export interface SettingsPatch {
   autopilot_apply?: boolean;
   country?: string;
   extra_usage_allowed?: boolean;
+  human_in_the_loop?: boolean;
   language?: Language;
   log_retention_days?: 7 | 30 | 90 | null;
   operations_retention_days?: 30 | 90 | 365 | null;
@@ -7030,11 +7036,12 @@ export function readSetRoute(value: unknown, at: string, fail: Fail): SetRoute {
 }
 
 export function readSettings(value: unknown, at: string, fail: Fail): Settings {
-  const fields = readFields(value, at, fail, ["autopilot_apply", "country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "stops_before_submit", "theme"]);
+  const fields = readFields(value, at, fail, ["autopilot_apply", "country", "extra_usage_allowed", "human_in_the_loop", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "stops_before_submit", "theme"]);
   return {
     "autopilot_apply": readBoolean(fields["autopilot_apply"], child(at, "autopilot_apply"), fail),
     "country": (fields["country"] === null ? null : readString(fields["country"], child(at, "country"), fail)),
     "extra_usage_allowed": readBoolean(fields["extra_usage_allowed"], child(at, "extra_usage_allowed"), fail),
+    "human_in_the_loop": readBoolean(fields["human_in_the_loop"], child(at, "human_in_the_loop"), fail),
     "language": readLanguage(fields["language"], child(at, "language"), fail),
     "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]),
     "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]),
@@ -7047,11 +7054,12 @@ export function readSettings(value: unknown, at: string, fail: Fail): Settings {
 }
 
 export function readSettingsPatch(value: unknown, at: string, fail: Fail): SettingsPatch {
-  const fields = readFields(value, at, fail, ["autopilot_apply", "country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "stops_before_submit", "theme"]);
+  const fields = readFields(value, at, fail, ["autopilot_apply", "country", "extra_usage_allowed", "human_in_the_loop", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "stops_before_submit", "theme"]);
   return {
     ...(fields["autopilot_apply"] === undefined ? {} : { "autopilot_apply": readBoolean(fields["autopilot_apply"], child(at, "autopilot_apply"), fail) }),
     ...(fields["country"] === undefined ? {} : { "country": readString(fields["country"], child(at, "country"), fail) }),
     ...(fields["extra_usage_allowed"] === undefined ? {} : { "extra_usage_allowed": readBoolean(fields["extra_usage_allowed"], child(at, "extra_usage_allowed"), fail) }),
+    ...(fields["human_in_the_loop"] === undefined ? {} : { "human_in_the_loop": readBoolean(fields["human_in_the_loop"], child(at, "human_in_the_loop"), fail) }),
     ...(fields["language"] === undefined ? {} : { "language": readLanguage(fields["language"], child(at, "language"), fail) }),
     ...(fields["log_retention_days"] === undefined ? {} : { "log_retention_days": readOneOf(fields["log_retention_days"], child(at, "log_retention_days"), fail, [7, 30, 90, null]) }),
     ...(fields["operations_retention_days"] === undefined ? {} : { "operations_retention_days": readOneOf(fields["operations_retention_days"], child(at, "operations_retention_days"), fail, [30, 90, 365, null]) }),
