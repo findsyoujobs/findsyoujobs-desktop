@@ -29,7 +29,7 @@ impl App {
 
 fn two_jobs() -> [Value; 2] {
     let published = "2026-12-20T00:00:00Z";
-    ["Engineer", "Designer"]
+    ["Engineer", "Product Designer"]
         .map(|title| greenhouse_job(title.len() as u32, title, "Pune", published))
 }
 
