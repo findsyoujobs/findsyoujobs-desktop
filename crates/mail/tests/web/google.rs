@@ -337,11 +337,12 @@ impl FakeGoogle {
     pub fn app(&self) -> Outcome<App> {
         Ok(App {
             id: ID.to_owned(),
-            secret: SECRET.to_owned(),
+            secret: Some(SECRET.to_owned()),
             consent: self.server.url("o/oauth2/v2/auth")?,
             tokens: self.server.url("token")?,
-            revoke: self.server.url("revoke")?,
+            revoke: Some(self.server.url("revoke")?),
             api: self.api()?,
+            ..App::google(ID, SECRET)?
         })
     }
 

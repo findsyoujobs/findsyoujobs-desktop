@@ -317,6 +317,7 @@ pub enum Provider {
     Google,
     /// Any other one, over IMAP.
     Imap,
+    Microsoft,
 }
 
 /// The 1 mailbox of the app. Its password or its token is in the keychain.

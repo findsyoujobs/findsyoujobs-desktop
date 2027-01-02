@@ -1,6 +1,6 @@
-use findsyoujobs_mail::gmail;
 use findsyoujobs_mail::mailbox::Failure;
 use findsyoujobs_mail::oauth::{App, Browser, SignIn};
+use findsyoujobs_mail::{gmail, graph};
 use findsyoujobs_store::mail::{self as rows, Provider};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
@@ -15,9 +15,10 @@ use crate::error::{CoreError, ErrorCode};
 use crate::link::{OpenExternal, open_external};
 use crate::secrets::Secret;
 
-/// The app's own registration at Google. The build reads it from its environment.
+/// The app's own registration at Google and at Microsoft. The build reads each from its environment.
 const GOOGLE_ID: Option<&str> = option_env!("FINDSYOUJOBS_GOOGLE_CLIENT_ID");
 const GOOGLE_SECRET: Option<&str> = option_env!("FINDSYOUJOBS_GOOGLE_CLIENT_SECRET");
+const MICROSOFT_ID: Option<&str> = option_env!("FINDSYOUJOBS_MICROSOFT_CLIENT_ID");
 
 /// A provider with a sign-in of its own.
 #[derive(Clone, Copy, Deserialize)]
@@ -26,6 +27,15 @@ const GOOGLE_SECRET: Option<&str> = option_env!("FINDSYOUJOBS_GOOGLE_CLIENT_SECR
 pub enum SignInAt {
     Google,
     Microsoft,
+}
+
+impl From<SignInAt> for Provider {
+    fn from(at: SignInAt) -> Self {
+        match at {
+            SignInAt::Google => Self::Google,
+            SignInAt::Microsoft => Self::Microsoft,
+        }
+    }
 }
 
 /// The input of `mail.sign_in`.
@@ -86,23 +96,34 @@ impl Goodbye {
     }
 }
 
-pub(super) fn google(ctx: &Ctx) -> Result<App, CoreError> {
-    if let Some(app) = &ctx.mail.google {
+/// The app as the provider knows it.
+pub(super) fn app(ctx: &Ctx, at: SignInAt) -> Result<App, CoreError> {
+    let stand_in = match at {
+        SignInAt::Google => &ctx.mail.google,
+        SignInAt::Microsoft => &ctx.mail.microsoft,
+    };
+    if let Some(app) = stand_in {
         return Ok(app.clone());
     }
-    let id = built_with("FINDSYOUJOBS_GOOGLE_CLIENT_ID", GOOGLE_ID)?;
-    let secret = built_with("FINDSYOUJOBS_GOOGLE_CLIENT_SECRET", GOOGLE_SECRET)?;
-    Ok(App::google(id, secret)?)
+    Ok(match at {
+        SignInAt::Google => App::google(
+            built_with("FINDSYOUJOBS_GOOGLE_CLIENT_ID", GOOGLE_ID)?,
+            built_with("FINDSYOUJOBS_GOOGLE_CLIENT_SECRET", GOOGLE_SECRET)?,
+        )?,
+        SignInAt::Microsoft => App::microsoft(built_with(
+            "FINDSYOUJOBS_MICROSOFT_CLIENT_ID",
+            MICROSOFT_ID,
+        )?)?,
+    })
 }
 
-/// The value of a build setting that Google needs.
+/// The value of a build setting that a provider needs.
 fn built_with(name: &str, value: Option<&'static str>) -> Result<&'static str, CoreError> {
     let value = value.filter(|value| !value.is_empty());
-    value.ok_or_else(|| unregistered(&format!("this build of the app has no {name}")))
-}
-
-fn unregistered(detail: &str) -> CoreError {
-    CoreError::new(ErrorCode::MailUnregistered, detail)
+    value.ok_or_else(|| {
+        let detail = format!("this build of the app has no {name}");
+        CoreError::new(ErrorCode::MailUnregistered, detail)
+    })
 }
 
 /// Opens the provider's page in the candidate's own browser, waits for their answer, and keeps the
@@ -111,10 +132,7 @@ pub async fn sign_in(ctx: Ctx, input: SignInMailbox) -> Result<MailStatus, CoreE
     if !ctx.store.read(rows::settings).await?.is_on {
         return Err(off());
     }
-    let app = match input.provider {
-        SignInAt::Google => google(&ctx)?,
-        SignInAt::Microsoft => return Err(unregistered("the app has no reader for Microsoft yet")),
-    };
+    let app = app(&ctx, input.provider)?;
     let ended = ctx.mail.wait();
     let waiting = SignIn::start(&app).await?;
     let url = waiting.page(input.address.as_deref()).into();
@@ -130,11 +148,19 @@ pub async fn sign_in(ctx: Ctx, input: SignInMailbox) -> Result<MailStatus, CoreE
     };
     let signed_in = tokio::select! {
         () = ended.cancelled() => Err(cancelled()),
-        signed_in = redeem(&ctx, &waiting, app.api.clone(), code) => signed_in,
+        signed_in = redeem(&ctx, &waiting, input.provider, app.api.clone(), code) => signed_in,
     };
     let kept = match signed_in {
         Ok((address, refresh)) => {
-            keep(&ctx, Provider::Google, address, None, refresh, input.reads).await
+            keep(
+                &ctx,
+                input.provider.into(),
+                address,
+                None,
+                refresh,
+                input.reads,
+            )
+            .await
         }
         Err(error) => Err(error),
     };
@@ -146,6 +172,7 @@ pub async fn sign_in(ctx: Ctx, input: SignInMailbox) -> Result<MailStatus, CoreE
 async fn redeem(
     ctx: &Ctx,
     waiting: &SignIn<'_>,
+    at: SignInAt,
     api: Url,
     code: Result<String, Failure>,
 ) -> Result<(String, String), CoreError> {
@@ -154,8 +181,19 @@ async fn redeem(
     let refresh = tokens.refresh.ok_or_else(|| {
         Failure::Unreadable("it gave no token that outlives this hour".to_owned())
     })?;
-    let mailbox = gmail::Mailbox::new(&trust, api, tokens.access)?;
-    Ok((answered(ctx, mailbox.address()).await?, refresh))
+    let address = match at {
+        SignInAt::Google => {
+            let mailbox = gmail::Mailbox::new(&trust, api, tokens.access)?;
+            answered(ctx, mailbox.address()).await?
+        }
+        SignInAt::Microsoft => {
+            let mailbox = graph::Mailbox::new(&trust, api, tokens.access)?;
+            answered(ctx, mailbox.has_inbox()).await?;
+            let unnamed = || Failure::Unreadable("it did not name the account".to_owned());
+            tokens.address.ok_or_else(unnamed)?
+        }
+    };
+    Ok((address, refresh))
 }
 
 /// Ends a sign-in that waits for the candidate's answer.
@@ -164,13 +202,13 @@ pub async fn cancel_sign_in(ctx: Ctx, input: NoInput) -> Result<MailStatus, Core
     status(ctx, input).await
 }
 
-/// Tells Google that the app no longer needs its access. The candidate waits for nothing here: the
-/// app forgot the token already.
+/// Tells Google that the app no longer needs its access. Microsoft has no address for that. The candidate waits
+/// for nothing here: the app forgot the token already.
 pub(super) fn revoke(ctx: &Ctx, token: Secret) {
     let ctx = ctx.clone();
     tokio::spawn(async move {
         let end = async {
-            let (app, trust) = (google(&ctx)?, trust(&ctx)?);
+            let (app, trust) = (app(&ctx, SignInAt::Google)?, trust(&ctx)?);
             answered(&ctx, app.revoke(&trust, token.expose())).await
         };
         if let Err(error) = end.await {
@@ -184,7 +222,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn r10_4_a_build_without_a_setting_of_google_names_it() {
+    fn r10_4_a_build_without_a_setting_of_a_provider_names_it() {
         assert_eq!(built_with("AN_ID", Some("an-id")).ok(), Some("an-id"));
         for missing in [None, Some("")] {
             let refused = built_with("A_SECRET", missing).err();

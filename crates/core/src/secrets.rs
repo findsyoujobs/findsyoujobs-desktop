@@ -1,7 +1,7 @@
 //! The secrets the candidate gives the app, in the operating system's keychain
 //! (`coding-agent/specs/02-store-and-runner.md` section 5.6). No action returns one.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use keyring_core::{CredentialStore, Entry, Error};
 
@@ -27,6 +27,9 @@ impl Secret {
         &self.0
     }
 }
+
+/// Held during each use of the keychain, so that a secret is the same from the look at it to the change.
+static IN_USE: Mutex<()> = Mutex::new(());
 
 /// Where the secrets are.
 #[derive(Clone)]
@@ -75,6 +78,16 @@ impl Secrets {
             .await
     }
 
+    /// Keeps `new` in the place of `old`. A secret that changed or went meanwhile stays so.
+    pub async fn renew(&self, account: String, old: Secret, new: Secret) -> Result<(), CoreError> {
+        self.use_entry(account, move |entry| match entry.get_password() {
+            Ok(kept) if kept == old.expose() => entry.set_password(new.expose()),
+            Ok(_) | Err(Error::NoEntry) => Ok(()),
+            Err(error) => Err(error),
+        })
+        .await
+    }
+
     /// Removes a secret. One that is not there is removed already.
     pub async fn delete(&self, account: String) -> Result<(), CoreError> {
         self.use_entry(account, |entry| match entry.delete_credential() {
@@ -92,6 +105,7 @@ impl Secrets {
     ) -> Result<T, CoreError> {
         let place = self.0.clone();
         tokio::task::spawn_blocking(move || {
+            let _alone = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
             Entry::new_in_store(&place.open()?, &service(), &account).and_then(work)
         })
         .await

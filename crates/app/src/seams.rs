@@ -16,7 +16,7 @@ use findsyoujobs_core::mail::Postbox;
 use findsyoujobs_mail::oauth::App;
 use findsyoujobs_mail::trust::Trust;
 
-pub use findsyoujobs_core::seams::{CHROME, CLOCK, GOOGLE, LINKS, MAIL_AUTHORITY};
+pub use findsyoujobs_core::seams::{CHROME, CLOCK, GOOGLE, LINKS, MAIL_AUTHORITY, MICROSOFT};
 
 #[derive(Debug)]
 pub enum SeamError {
@@ -76,21 +76,36 @@ pub fn clock(real: Clock, start: Option<i64>, lines: impl BufRead + Send + 'stat
 }
 
 /// The mail seam. `file` is the value of `FINDSYOUJOBS_MAIL_AUTHORITY`: the certificate, as DER, of the
-/// only authority whose mail server the app trusts. `google` is the value of `FINDSYOUJOBS_GOOGLE`: the
-/// address of the program that stands in for Google, with a slash at its end.
-pub fn postbox(file: &OsStr, google: Option<String>) -> Result<Postbox, Box<dyn error::Error>> {
-    let postbox = Postbox::trusting(Trust::only(&fs::read(file)?)?);
-    let Some(google) = google else {
-        return Ok(postbox);
-    };
-    Ok(postbox.at_google(App {
-        id: "an-app.apps.googleusercontent.com".to_owned(),
-        secret: "an-app-secret".to_owned(),
-        consent: format!("{google}o/oauth2/v2/auth").parse()?,
-        tokens: format!("{google}token").parse()?,
-        revoke: format!("{google}revoke").parse()?,
-        api: format!("{google}gmail/v1/users/me/").parse()?,
-    }))
+/// only authority whose mail server the app trusts. `google` and `microsoft` are the values of
+/// `FINDSYOUJOBS_GOOGLE` and `FINDSYOUJOBS_MICROSOFT`: the address of the program that stands in for each,
+/// with a slash at its end.
+pub fn postbox(
+    file: &OsStr,
+    google: Option<String>,
+    microsoft: Option<String>,
+) -> Result<Postbox, Box<dyn error::Error>> {
+    let mut postbox = Postbox::trusting(Trust::only(&fs::read(file)?)?);
+    if let Some(google) = google {
+        let app = App::google("an-app.apps.googleusercontent.com", "an-app-secret");
+        postbox = postbox.at_google(App {
+            consent: format!("{google}o/oauth2/v2/auth").parse()?,
+            tokens: format!("{google}token").parse()?,
+            revoke: Some(format!("{google}revoke").parse()?),
+            api: format!("{google}gmail/v1/users/me/").parse()?,
+            ..app?
+        });
+    }
+    if let Some(microsoft) = microsoft {
+        let app = App::microsoft("11112222-bbbb-3333-cccc-4444dddd5555");
+        let at = format!("{microsoft}common/oauth2/v2.0");
+        postbox = postbox.at_microsoft(App {
+            consent: format!("{at}/authorize?prompt=select_account").parse()?,
+            tokens: format!("{at}/token").parse()?,
+            api: format!("{microsoft}v1.0/me/").parse()?,
+            ..app?
+        });
+    }
+    Ok(postbox)
 }
 
 /// The link seam. `listener` is the value of `FINDSYOUJOBS_LINKS`: the address of the program that

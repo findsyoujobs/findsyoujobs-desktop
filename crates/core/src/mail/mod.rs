@@ -12,7 +12,7 @@ use std::sync::{Mutex, PoisonError};
 use findsyoujobs_mail::imap::{self, SignIn};
 use findsyoujobs_mail::mailbox::{Failure, Holds, Mailbox};
 use findsyoujobs_mail::oauth::App;
-use findsyoujobs_mail::{gmail, trust::Trust};
+use findsyoujobs_mail::{gmail, graph, trust::Trust};
 use findsyoujobs_store::applications::Stage;
 use findsyoujobs_store::mail::{self as rows, Attached, Kind, Provider, SortedBy};
 use findsyoujobs_store::ops;
@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
+use url::Url;
 
 use crate::app::{NoInput, NoOutput};
 use crate::applications::ApplicationInput;
@@ -34,6 +35,7 @@ use crate::secrets::Secret;
 use crate::settings::known;
 
 pub(crate) use check::run as run_check;
+use sign_in::SignInAt;
 pub use sign_in::{SignInMailbox, cancel_sign_in, sign_in};
 pub(crate) use sort::run as run_sort;
 pub use wait::wait_for_verification;
@@ -51,8 +53,9 @@ const MOST_SIGNALS: u16 = 200;
 pub struct Postbox {
     /// The authority of a test's mail server. The app trusts those of the operating system.
     trust: Option<Trust>,
-    /// The app at a test's Google. A build knows its own.
+    /// The app at a test's Google and at a test's Microsoft. A build knows its own.
     google: Option<App>,
+    microsoft: Option<App>,
     /// Something changed that says when the next check comes.
     changed: Notify,
     /// It ends the sign-in that waits for the candidate.
@@ -73,6 +76,15 @@ impl Postbox {
     pub fn at_google(self, app: App) -> Self {
         Self {
             google: Some(app),
+            ..self
+        }
+    }
+
+    #[cfg(feature = "test-seams")]
+    #[must_use]
+    pub fn at_microsoft(self, app: App) -> Self {
+        Self {
+            microsoft: Some(app),
             ..self
         }
     }
@@ -160,7 +172,7 @@ impl MailScope {
 fn label(provider: Provider, name: &str) -> String {
     match provider {
         Provider::Imap => imap::label(name),
-        Provider::Google => name.to_owned(),
+        Provider::Google | Provider::Microsoft => name.to_owned(),
     }
 }
 
@@ -433,7 +445,7 @@ pub async fn disconnect(ctx: Ctx, input: NoInput) -> Result<MailStatus, CoreErro
 /// one behind that no screen shows.
 async fn forget(ctx: &Ctx) -> Result<(), CoreError> {
     let token = ctx.secrets.get(secret_of(Provider::Google)).await?;
-    for provider in [Provider::Google, Provider::Imap] {
+    for provider in [Provider::Google, Provider::Imap, Provider::Microsoft] {
         ctx.secrets.delete(secret_of(provider)).await?;
     }
     ctx.store.write(rows::disconnect).await?;
@@ -585,20 +597,21 @@ async fn open(ctx: &Ctx, account: &rows::Account) -> Result<Mailbox, CoreError> 
         let detail = "the keychain has no password for the mailbox";
         CoreError::new(ErrorCode::MailRefused, detail)
     })?;
-    let secret = secret.expose();
     match (account.provider, &account.server) {
         (Provider::Google, _) => {
-            let (app, trust) = (sign_in::google(ctx)?, trust(ctx)?);
-            let tokens = answered(ctx, app.refresh(&trust, secret)).await?;
-            let mailbox = gmail::Mailbox::new(&trust, app.api, tokens.access)?;
-            Ok(Mailbox::Gmail(mailbox))
+            let (trust, api, token) = sign_in_again(ctx, SignInAt::Google, secret).await?;
+            Ok(Mailbox::Gmail(gmail::Mailbox::new(&trust, api, token)?))
+        }
+        (Provider::Microsoft, _) => {
+            let (trust, api, token) = sign_in_again(ctx, SignInAt::Microsoft, secret).await?;
+            Ok(Mailbox::Graph(graph::Mailbox::new(&trust, api, token)?))
         }
         (Provider::Imap, Some((host, port))) => {
             let sign_in = SignIn {
                 host: host.clone(),
                 port: *port,
                 address: account.address.clone(),
-                password: secret.to_owned(),
+                password: secret.expose().to_owned(),
             };
             over_imap(ctx, &sign_in).await
         }
@@ -607,6 +620,22 @@ async fn open(ctx: &Ctx, account: &rows::Account) -> Result<Mailbox, CoreError> 
             "the mailbox has no server",
         )),
     }
+}
+
+/// What reads a mailbox for about 1 hour: whom the app trusts, where the mail is, and the token. The provider may
+/// give a newer token for the next time, and the app keeps that one.
+async fn sign_in_again(
+    ctx: &Ctx,
+    at: SignInAt,
+    last: Secret,
+) -> Result<(Trust, Url, String), CoreError> {
+    let (app, trust) = (sign_in::app(ctx, at)?, trust(ctx)?);
+    let tokens = answered(ctx, app.refresh(&trust, last.expose())).await?;
+    if let Some(next) = tokens.refresh {
+        let account = secret_of(at.into());
+        ctx.secrets.renew(account, last, Secret::new(next)).await?;
+    }
+    Ok((trust, app.api, tokens.access))
 }
 
 async fn over_imap(ctx: &Ctx, sign_in: &SignIn) -> Result<Mailbox, CoreError> {
@@ -643,6 +672,7 @@ impl From<Failure> for CoreError {
             Failure::Unreachable(_) => ErrorCode::MailUnreachable,
             Failure::Refused => ErrorCode::MailRefused,
             Failure::Denied => ErrorCode::MailDenied,
+            Failure::NoInbox => ErrorCode::MailNoInbox,
             Failure::AppRefused(_) => ErrorCode::MailAppRefused,
             Failure::Unreadable(_) => ErrorCode::MailUnreadable,
         };

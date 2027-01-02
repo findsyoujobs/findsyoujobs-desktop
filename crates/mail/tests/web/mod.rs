@@ -2,6 +2,7 @@
 //! the page where a candidate says yes is not here, so a test says it for them.
 
 pub mod google;
+pub mod microsoft;
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -25,6 +26,8 @@ pub struct Request {
     /// The path with its question.
     pub path: String,
     pub token: Option<String>,
+    /// How the app wants the answer.
+    pub prefer: Option<String>,
     pub form: HashMap<String, String>,
 }
 
@@ -148,6 +151,7 @@ async fn serve(stream: TcpStream, tls: TlsAcceptor, respond: &Respond) -> io::Re
         method: first.next().unwrap_or_default(),
         path: first.next().unwrap_or_default(),
         token: named("authorization").and_then(|it| Some(it.strip_prefix("Bearer ")?.to_owned())),
+        prefer: named("prefer"),
         form: form_urlencoded::parse(&bytes[head + 4..])
             .into_owned()
             .collect(),
