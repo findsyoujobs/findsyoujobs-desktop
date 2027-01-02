@@ -11,7 +11,7 @@ A row of the sidebar opens in the main area. Its steps stand on one side, and it
 - `live-watching` shows the form, and each value as the app types it.
 - `live-left` stops the pictures when the user opens another screen, and the app goes on with the form.
 - `live-around` shows the page's address, "Live", and a blue ring around the page while the app works on it.
-- `live-stop` closes the form and leaves it unsent.
+- `live-stop` closes the form and leaves it unsent. Once a press of yours or a last "Continue" may have sent it, the hint of the button says so, and the card then asks "Was it sent?".
 - `live-control` gives the page to the user. Their clicks and keys go to the form, and the app waits.
 - `live-back` gives the page back. The app keeps what the user typed and fills the rest.
 - `live-captcha` shows that the form has a CAPTCHA, which only the user can solve.

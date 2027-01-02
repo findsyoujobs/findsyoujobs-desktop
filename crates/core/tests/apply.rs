@@ -1074,13 +1074,19 @@ async fn r9_5_a_form_may_be_out_from_the_first_press_of_the_candidate_on() -> Ou
     let (app, _employer, id) = posted(FORM).await?;
     app.start(&id).await?;
     let page = app.given_away(&id, Value::is_object).await?;
+    let mut events = app.ctx.events.subscribe();
     app.clicks_at(&page, 0.002, 0.5).await?;
-    let is_kept = async {
-        let form = json!({ "id": id });
-        while app.call("apply.get", form.clone()).await?["runs"][0]["submitted_at"].is_null() {}
-        Ok(())
+    let is_told = async {
+        loop {
+            while !matches!(events.recv().await?, Event::PagesChanged) {}
+            let steps = app.call("apply.steps", json!({ "id": id })).await?;
+            if steps["may_be_out"] == true {
+                return Ok(steps);
+            }
+        }
     };
-    app.soon(false, is_kept).await?;
+    let steps = app.soon(false, is_told).await?;
+    assert_eq!(said_of(&steps).last(), Some(&("taken", "waiting")));
     apply::recover(&app.ctx).await?;
     let form = app.call("apply.get", json!({ "id": id })).await?;
     let runs = form["runs"].as_array().cloned().unwrap_or_default();

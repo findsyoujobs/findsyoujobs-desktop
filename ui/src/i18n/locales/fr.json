@@ -1387,6 +1387,7 @@
     "failed": "La page ne s'est pas affichée",
     "stop": "Arrêter cette candidature",
     "stop_tip": "Ferme le formulaire sans l'envoyer",
+    "stop_out_tip": "Ferme le formulaire. Il est peut-être déjà parti.",
     "queued": "En attente du pilote automatique.",
     "turn": "Le pilote automatique remplit 1 formulaire à la fois.",
     "take": "Prendre la main",

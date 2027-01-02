@@ -1387,6 +1387,7 @@
     "failed": "La pagina non è apparsa",
     "stop": "Ferma questa candidatura",
     "stop_tip": "Chiude il modulo senza inviarlo",
+    "stop_out_tip": "Chiude il modulo. Forse è già partito.",
     "queued": "In coda per il pilota automatico.",
     "turn": "Il pilota automatico compila 1 modulo alla volta.",
     "take": "Prendi il controllo",

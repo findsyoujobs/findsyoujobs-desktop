@@ -705,7 +705,7 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 
 | Control | When | Its hint |
 |---|---|---|
-| "Stop this application" | While a run of this application waits or works. Not after the press on Submit | "Close the form and leave it unsent" |
+| "Stop this application" | While a run of this application waits or works. Not after the app's press on Submit | "Close the form and leave it unsent". Once another press may have sent the form, "Close the form. It may have gone out." |
 | The stage | Always. It changes the stage | |
 | "Open the posting" | When the posting has an address | Its name |
 | "Mark as settled", or "Move back to Working" on a settled row | Always ([R8.23][R8.23]) | Its name |

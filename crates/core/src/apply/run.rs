@@ -556,9 +556,6 @@ async fn through(
         let is_clicked = matches!(press, Press::Click(_));
         let is_by_hand = matches!(press, Press::Hands);
         if is_by_hand {
-            if tries.is_theirs {
-                filler.then = Then::Nothing;
-            }
             filler.lets_go();
         }
         if is_clicked || is_by_hand && !tries.before.wants_code {

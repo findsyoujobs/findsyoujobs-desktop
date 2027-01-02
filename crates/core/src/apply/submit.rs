@@ -697,7 +697,8 @@ async fn handed_back(form: &Submit, own: &Shown) -> Result<Back, CoreError> {
         }
         let (id, now) = (form.run_id.clone(), form.run.core.clock.now());
         let press = move |db: &_| apply::submitting(db, &id, now, false);
-        form.run.core.store.write(press).await
+        let kept = form.run.core.store.write(press).await;
+        kept.inspect(|_| form.run.core.live.changed())
     };
     let has_page = goes_on(form, pressed).await;
     keeps_a_press().await?;

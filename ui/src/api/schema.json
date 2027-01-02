@@ -7487,6 +7487,10 @@
             "null"
           ]
         },
+        "may_be_out": {
+          "description": "Whether the app or the candidate pressed something that may have sent the form.",
+          "type": "boolean"
+        },
         "steps": {
           "description": "What it did, then what it does now, then what it does next. A step is done only once the code\nthat did it said so, and a planned one is there only because the code will do it. The step that an\nended try was at says how it was left.",
           "items": {
@@ -7497,6 +7501,7 @@
       },
       "required": [
         "ended_at",
+        "may_be_out",
         "steps"
       ],
       "title": "RunSteps",

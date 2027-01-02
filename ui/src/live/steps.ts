@@ -72,7 +72,6 @@ function didOf(shell: Ready, { form, run, step, isTaken }: Known): Step[] {
   const { t } = shell;
   if (run === undefined) return [];
   const isLive = run.ended_at === null;
-  const mayBeOut = !run.steps.some(({ state }) => state === "planned");
   const filled = run.steps.flatMap(({ fields }) => fields).filter(({ state }) => state === "filled");
   const lastPage = run.steps.filter(({ kind }) => kind === "page").at(-1);
   const hold = form?.going?.waits_for;
@@ -86,7 +85,7 @@ function didOf(shell: Ready, { form, run, step, isTaken }: Known): Step[] {
       return [{ says: t("row.page", { number: page }), is, at, fields: is === "done" ? fields : [], line: is === "done" ? undefined : hold ? joined(because(shell, hold), goesOn(shell, hold)) : does }];
     }
     if (!isNamed(kind)) return [];
-    const line = { opening: starting(t, step), pressed: t("sending.step.sending"), puzzle: t(mayBeOut ? "error.submit_unconfirmed" : "live.captcha_strip") };
+    const line = { opening: starting(t, step), pressed: t("sending.step.sending"), puzzle: t(run.may_be_out ? "error.submit_unconfirmed" : "live.captcha_strip") };
     const isAsking = is === "ask" && !isTaken;
     return [{
       says: t(titles[kind]), is, at, asksCode: isAsking && kind === "code_asked", act: isAsking && kind === "puzzle" ? { name: t("live.take"), of: "page" } : undefined,

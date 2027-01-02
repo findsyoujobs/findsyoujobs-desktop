@@ -26,6 +26,8 @@ pub struct RunSteps {
         schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
     )]
     pub ended_at: Option<i64>,
+    /// Whether the app or the candidate pressed something that may have sent the form.
+    pub may_be_out: bool,
     /// What it did, then what it does now, then what it does next. A step is done only once the code
     /// that did it said so, and a planned one is there only because the code will do it. The step that an
     /// ended try was at says how it was left.
@@ -152,8 +154,6 @@ pub(crate) enum Then {
     Unknown,
     NextPage,
     Submit,
-    /// The form may be out, so the next press is the candidate's.
-    Nothing,
 }
 
 /// What a run does on the page that it fills, as the run itself says.
@@ -245,7 +245,6 @@ fn rest(then: Then, sends: bool) -> Vec<RunStep> {
         (Then::Unknown, false) => vec![StepKind::NextPageOrStop],
         (Then::NextPage, _) => vec![StepKind::NextPage, last],
         (Then::Submit, _) => vec![last],
-        (Then::Nothing, _) => Vec::new(),
     };
     let planned = kinds.into_iter();
     planned
@@ -276,10 +275,9 @@ fn list(
         let after = &did[at..];
         !after.iter().any(|step| goes_on.contains(&step.kind))
     });
-    let is_taken = last == DidKind::Taken;
     let has_next = live.as_ref().map(|ahead| ahead.then) == Some(Then::NextPage);
     let is_turning = has_next && run.status == Status::Submitting && last == DidKind::Page;
-    let may_be_out = pressed.is_some() || !is_taken && !is_turning && run.submitted_at.is_some();
+    let may_be_out = pressed.is_some() || !is_turning && run.submitted_at.is_some();
     let may_have_sent = newest(DidKind::HandedBack).max(newest(DidKind::CodeTyped));
     let own = pressed.or(run.submitted_at.and(may_have_sent).max(page));
     let waits = [DidKind::Taken, DidKind::Puzzle, DidKind::CodeAsked].contains(&last);
@@ -341,16 +339,21 @@ pub async fn steps(ctx: Ctx, input: ApplicationInput) -> Result<RunSteps, CoreEr
                 let sends = going.input["sends"] == true && !stops;
                 opening(None, RunStepState::Now, sends)
             });
-            return Ok(Some((None, steps.unwrap_or_default())));
+            return Ok(Some(RunSteps {
+                ended_at: None,
+                may_be_out: false,
+                steps: steps.unwrap_or_default(),
+            }));
         };
         let (did, fields) = (apply::steps(db, &run.id)?, fields(db, &run.id)?);
-        let steps = list(&run, &did, &fields, live, stops);
-        Ok(Some((run.ended_at, steps)))
+        Ok(Some(RunSteps {
+            ended_at: run.ended_at,
+            may_be_out: run.submitted_at.is_some(),
+            steps: list(&run, &did, &fields, live, stops),
+        }))
     };
-    let found = ctx.store.read(read).await?;
     let unknown = || CoreError::new(ErrorCode::UnknownApplication, input.id);
-    let (ended_at, steps) = found.ok_or_else(unknown)?;
-    Ok(RunSteps { ended_at, steps })
+    ctx.store.read(read).await?.ok_or_else(unknown)
 }
 
 #[cfg(test)]

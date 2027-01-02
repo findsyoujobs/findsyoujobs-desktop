@@ -71,7 +71,7 @@ function StepRow({ shell, step: { says, is, at, line, fields = [], act, other, a
   );
 }
 
-function Header({ shell: { t }, applications, opened, application: { card, location, url }, stop, open }: { shell: Ready; applications: ApplicationsStore; opened: Opened; application: Application; stop: (() => void) | undefined; open: () => void }) {
+function Header({ shell: { t }, applications, opened, application: { card, location, url }, stop, mayBeOut, open }: { shell: Ready; applications: ApplicationsStore; opened: Opened; application: Application; stop: (() => void) | undefined; mayBeOut: boolean; open: () => void }) {
   const [more, setMore] = useState<Place>();
   const away = card.is_archived ? "restore" : card.is_sent ? "archive" : "remove";
   const settle: { icon: IconName; name: string } = card.is_settled ? { icon: "up", name: t("row.reopen") } : { icon: "check", name: t("nav.settle") };
@@ -82,7 +82,7 @@ function Header({ shell: { t }, applications, opened, application: { card, locat
         <h1 title={card.title} className="flex text-18 font-extrabold tracking-panel"><bdi className="truncate">{card.title}</bdi></h1>
         <p className="flex text-12.5 text-ink3"><bdi className="truncate">{[card.company, location].filter(Boolean).join(" · ")}</bdi></p>
       </div>
-      {stop && <Hint words={t("live.stop_tip")}>{(hint) => <button type="button" aria-describedby={hint} onClick={stop} className={quiet}>{t("live.stop")}</button>}</Hint>}
+      {stop && <Hint words={t(mayBeOut ? "live.stop_out_tip" : "live.stop_tip")}>{(hint) => <button type="button" aria-describedby={hint} onClick={stop} className={quiet}>{t("live.stop")}</button>}</Hint>}
       <StagePicker t={t} stage={opened.moving ?? card.stage} move={(stage) => applications.move(card.id, stage)} />
       {url !== null && <button type="button" aria-label={t("applications.detail.open_posting")} title={t("applications.detail.open_posting")} onClick={() => applications.openLink(card.id, url, "posting")} className={tool}><Icon name="external" size={16} /></button>}
       <button type="button" aria-label={settle.name} title={settle.name} onClick={() => applications.settle(card.id, !card.is_settled)} className={tool}><Icon name={settle.icon} size={16} /></button>
@@ -170,7 +170,7 @@ export function RowView({ shell, live, applications, wide, go, card: openCard }:
   const steps = application ? stepsOf(shell, { application, form, run: state.steps, step, isTaken }) : [];
   return (
     <main ref={follow} className="flex min-h-0 min-w-0 flex-col">
-      {application ? <Header shell={shell} applications={applications} opened={opened} application={application} open={() => openCard(id)} stop={going && step !== "sending" ? () => applications.sending.stop(going.operation_id) : undefined} /> : <div className="h-16 shrink-0 border-b border-line" />}
+      {application ? <Header shell={shell} applications={applications} opened={opened} application={application} open={() => openCard(id)} mayBeOut={state.steps?.may_be_out === true} stop={going && step !== "sending" ? () => applications.sending.stop(going.operation_id) : undefined} /> : <div className="h-16 shrink-0 border-b border-line" />}
       <div className={`grid min-h-0 flex-1 ${wide ? "grid-cols-[372px_minmax(0,1fr)]" : "grid-cols-[320px_minmax(0,1fr)]"}`}>
         <section aria-label={t("applications.history.title")} aria-busy={opened.detail.phase === "loading"} className="flex min-h-0 flex-col border-e border-line">
           <div tabIndex={0} role="group" aria-label={t("applications.history.title")} className="scroll-pane flex min-h-0 flex-1 flex-col gap-3 ps-4 pe-1.5 pt-4 pb-2 outline-offset-[-2px]">

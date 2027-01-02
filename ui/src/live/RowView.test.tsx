@@ -5,7 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Input } from "../api/client";
-import { eventChannel, type FormRun, type FormState, type Hand, type LivePage, type RunStep, type StepField } from "../api/types";
+import { eventChannel, type FormRun, type FormState, type Hand, type LivePage, type RunStep, type RunSteps, type StepField } from "../api/types";
 import { violations } from "../tests/axe";
 import { codeOf, formOf, runOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
@@ -44,8 +44,8 @@ const written = {
 const email = field("Email", "filled", "asha@example.com");
 const filling = [step("opened"), step("page", "now", { page: 1, fields: [email, field("Why us?", "writing")] }), step("next_page_or_submit", "planned")];
 
-function says(core: FakeCore, steps: readonly RunStep[], ended_at: number | null = null): void {
-  core.answers.set("apply.steps", { ended_at, steps });
+function says(core: FakeCore, steps: readonly RunStep[], more: Partial<RunSteps> = {}): void {
+  core.answers.set("apply.steps", { ended_at: null, may_be_out: false, steps, ...more });
 }
 
 /** Opens the row of an application whose run stands at `step` already. */
@@ -88,7 +88,7 @@ async function runGoes(step: string | null): Promise<void> {
 }
 
 async function runEnds(core: FakeCore, steps: readonly RunStep[], ...runs: FormRun[]): Promise<void> {
-  says(core, steps, at(9, 42));
+  says(core, steps, { ended_at: at(9, 42) });
   core.answers.set("apply.get", formOf(id, { runs }));
   await pagesChange(core);
   await runGoes(null);
@@ -492,6 +492,15 @@ test("Stop this application cancels the run, a stop that fails says so, and the 
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("once the candidate may have sent the form, the hint of Stop no longer says that it stays unsent", async () => {
+  const { core } = await launch({ ...page, is_taken: true });
+  const stop = await screen.findByRole("button", { name: "Stop this application" });
+  expect(hintOf(stop)).toBe("Close the form and leave it unsent");
+  says(core, [step("opened"), step("page", "waiting", { page: 1, fields: [email] }), step("taken", "waiting")], { may_be_out: true });
+  await pagesChange(core, { ...page, is_taken: true });
+  await waitFor(() => expect(hintOf(stop)).toBe("Close the form. It may have gone out."));
+});
+
 test("after the press on Submit nothing stops or takes the form any more", async () => {
   const { core } = await launch(page);
   core.live.send(7, "the form");
@@ -669,7 +678,7 @@ test("a form that shows a CAPTCHA asks the candidate to solve it, and goes on af
 
 test("a CAPTCHA after the press on Submit never says that nothing was sent", async () => {
   const { core } = await launch(page);
-  says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("pressed"), step("puzzle", "waiting")]);
+  says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("pressed"), step("puzzle", "waiting")], { may_be_out: true });
   await runGoes("captcha");
   await waitFor(() => expect(shown().at(-1)).toBe("Stopped at a CAPTCHA | 9:38 AM | The app can't tell if the application went out."));
   expect(screen.queryByText(/Nothing has been sent/)).toBeNull();

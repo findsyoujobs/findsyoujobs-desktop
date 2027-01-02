@@ -343,19 +343,20 @@ fn past_the_press_nothing_is_planned_until_the_form_wants_more() {
     );
 }
 
-/// The store says that a form may be out from the moment the candidate takes its page.
 #[test]
-fn a_page_that_the_candidate_has_plans_the_press_unless_they_pressed_before() {
+fn a_page_that_the_candidate_has_plans_the_press_until_they_press_themselves() {
     let taken = [OPENED, PAGE_1, (DidKind::Taken, 0)];
-    for (then, planned) in [
-        (Then::Submit, &[StepKind::Submit][..]),
-        (Then::Nothing, &[]),
+    for (submitted_at, status, planned) in [
+        (None, Status::Filling, &[StepKind::Submit][..]),
+        (Some(9), Status::Submitting, &[]),
+        (Some(9), Status::Filling, &[]),
     ] {
-        let pressed = Run {
-            submitted_at: Some(9),
-            ..run(Status::Submitting)
+        let run = Run {
+            submitted_at,
+            ..run(status)
         };
-        let steps = list(&pressed, &did(&taken), &[], Some(page(1, then)), false);
+        let live = Some(page(1, Then::Submit));
+        let steps = list(&run, &did(&taken), &[], live, false);
         let waits = [StepKind::Page, StepKind::Taken].map(|kind| (kind, RunStepState::Waiting));
         let planned = planned.iter().map(|&kind| (kind, RunStepState::Planned));
         let wanted: Vec<_> = waits.into_iter().chain(planned).collect();

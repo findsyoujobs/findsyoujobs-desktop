@@ -1387,6 +1387,7 @@
     "failed": "La página no se mostró",
     "stop": "Detener esta candidatura",
     "stop_tip": "Cierra el formulario y lo deja sin enviar",
+    "stop_out_tip": "Cierra el formulario. Puede que ya haya salido.",
     "queued": "En cola para el piloto automático.",
     "turn": "El piloto automático rellena 1 formulario a la vez.",
     "take": "Tomar el control",

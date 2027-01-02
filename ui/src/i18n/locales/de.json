@@ -1379,6 +1379,7 @@
     "failed": "Die Seite wurde nicht angezeigt",
     "stop": "Diese Bewerbung anhalten",
     "stop_tip": "Schließt das Formular, ohne es zu senden",
+    "stop_out_tip": "Schließt das Formular. Es ist vielleicht schon rausgegangen.",
     "queued": "Wartet auf den Autopiloten.",
     "turn": "Der Autopilot füllt 1 Formular nach dem anderen aus.",
     "take": "Übernehmen",

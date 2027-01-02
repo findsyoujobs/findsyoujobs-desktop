@@ -1379,6 +1379,7 @@
     "failed": "De pagina verscheen niet",
     "stop": "Deze sollicitatie stoppen",
     "stop_tip": "Sluit het formulier zonder het te versturen",
+    "stop_out_tip": "Sluit het formulier. Het is misschien al verstuurd.",
     "queued": "In de wachtrij voor de automatische piloot.",
     "turn": "De automatische piloot vult 1 formulier tegelijk in.",
     "take": "Overnemen",

@@ -2486,6 +2486,10 @@ export interface RunSteps {
    */
   ended_at: number | null;
   /**
+   * Whether the app or the candidate pressed something that may have sent the form.
+   */
+  may_be_out: boolean;
+  /**
    * What it did, then what it does now, then what it does next. A step is done only once the code
    * that did it said so, and a planned one is there only because the code will do it. The step that an
    * ended try was at says how it was left.
@@ -6886,9 +6890,10 @@ export function readRunStepState(value: unknown, at: string, fail: Fail): RunSte
 }
 
 export function readRunSteps(value: unknown, at: string, fail: Fail): RunSteps {
-  const fields = readFields(value, at, fail, ["ended_at", "steps"]);
+  const fields = readFields(value, at, fail, ["ended_at", "may_be_out", "steps"]);
   return {
     "ended_at": (fields["ended_at"] === null ? null : readInteger(fields["ended_at"], child(at, "ended_at"), fail, 0, 9007199254740991)),
+    "may_be_out": readBoolean(fields["may_be_out"], child(at, "may_be_out"), fail),
     "steps": readList(fields["steps"], child(at, "steps"), fail, (item, at) => readRunStep(item, at, fail)),
   };
 }
