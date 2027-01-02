@@ -380,6 +380,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, apply::get),
     },
     ActionSpec {
+        name: "apply.picture",
+        description: "The last picture that the app took of the form of 1 application, as a PNG file in base64, or none",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::Excluded("it is a picture for the window, and apply.get has the words"),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::LastPicture>,
+        call: |ctx, input| json_call(ctx, input, apply::picture),
+    },
+    ActionSpec {
         name: "apply.settle",
         description: "Keeps the user's word on whether the employer has an application that the app sent and could not confirm. If they say no, the app may send it again",
         cost: Cost::Free,
