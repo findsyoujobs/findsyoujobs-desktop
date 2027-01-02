@@ -10,7 +10,7 @@ import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { midnight, nothingUsed } from "../tests/fake-usage";
 
 const broke = { code: "store_failed", detail: "the disk is full" };
-const dayLimit: Hold = { reason: "spend_limit_day", provider: null, model: null, detail: "$3.02 of $3.00", until: midnight, waiting: 63 };
+const dayLimit: Hold = { reason: "spend_limit_day", provider: null, model: null, detail: "$3.02 of $3.00", until: midnight, needs_user: true, waiting: 63 };
 
 function spent(): FakeCore {
   const core = fakeCore();
@@ -223,11 +223,11 @@ test("a hidden message stays away until another hold opens", async () => {
 });
 
 test.each<[Hold, string]>([
-  [{ reason: "credits_out", provider: "openrouter", model: null, detail: "402", until: null, waiting: 3 }, "Your credits at the AI provider ran out. OpenRouter. Work that waits: 3."],
-  [{ reason: "auth_failed", provider: "openrouter", model: null, detail: "401", until: midnight, waiting: 0 }, "The AI provider refused your key or sign-in. OpenRouter. Next try: Dec 26, 12:00 AM."],
-  [{ reason: "model_unavailable", provider: "openrouter", model: "open/small", detail: "404", until: null, waiting: 1 }, "This AI model is not available. OpenRouter, open/small. Work that waits: 1."],
+  [{ reason: "credits_out", provider: "openrouter", model: null, detail: "402", until: null, needs_user: true, waiting: 3 }, "Your credits at the AI provider ran out. OpenRouter. Work that waits: 3."],
+  [{ reason: "auth_failed", provider: "openrouter", model: null, detail: "401", until: midnight, needs_user: true, waiting: 0 }, "The AI provider refused your key or sign-in. OpenRouter. Next try: Dec 26, 12:00 AM."],
+  [{ reason: "model_unavailable", provider: "openrouter", model: "open/small", detail: "404", until: null, needs_user: true, waiting: 1 }, "This AI model is not available. OpenRouter, open/small. Work that waits: 1."],
   [
-    { reason: "extra_usage_off", provider: "claude", model: null, detail: "", until: midnight, waiting: 9 },
+    { reason: "extra_usage_off", provider: "claude", model: null, detail: "", until: midnight, needs_user: true, waiting: 9 },
     "Your plan at the AI provider is used up for now, and paid extra usage is off. Claude Code. Your plan resets: Dec 26, 12:00 AM. Work that waits: 9.",
   ],
 ])("a hold that needs the user names the provider and leads to AI models: %#", async (hold, line) => {
@@ -280,7 +280,7 @@ test("a hidden notice of paid extra usage comes back the next time a plan is use
 
 test("a hold that ends by itself raises no banner", async () => {
   const core = spent();
-  core.usage.hold({ reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: midnight, waiting: 2 });
+  core.usage.hold({ reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: midnight, needs_user: false, waiting: 2 });
   await launch(core);
   await screen.findByRole("button", { name: "Usage: $4.12 in 7 days" });
   expect(screen.queryByRole("alert")).toBeNull();

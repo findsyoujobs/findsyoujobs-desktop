@@ -1,10 +1,11 @@
 use rusqlite::Connection;
 use rusqlite::functions::FunctionFlags;
+use uuid::Uuid;
 
 /// The most signs that `job_split_text` holds as 1 word. A longer word is a phrase of them.
 const LONGEST_RUN: usize = 4;
 
-/// Adds the SQL functions `split_signs` and `split_word`. The triggers of `jobs` call the first, so a connection
+/// Adds the SQL functions `split_signs`, `split_word` and `made_at`. The triggers of `jobs` call the first, so a connection
 /// that writes a job needs it.
 pub fn add_functions(db: &Connection) -> rusqlite::Result<()> {
     let flags = FunctionFlags::SQLITE_UTF8
@@ -15,7 +16,16 @@ pub fn add_functions(db: &Connection) -> rusqlite::Result<()> {
     })?;
     db.create_scalar_function("split_word", 1, flags, |context| {
         Ok(split_word(&context.get::<String>(0)?))
+    })?;
+    db.create_scalar_function("made_at", 1, flags, |context| {
+        Ok(made_at(&context.get::<String>(0)?))
     })
+}
+
+/// When the app made an id, in milliseconds since the Unix epoch. Only a UUIDv7 says it.
+fn made_at(id: &str) -> Option<i64> {
+    let (seconds, nanos) = Uuid::parse_str(id).ok()?.get_timestamp()?.to_unix();
+    i64::try_from(seconds * 1_000 + u64::from(nanos / 1_000_000)).ok()
 }
 
 /// What `job_split_text` holds of a text: each sign outside ASCII as a word of its own, so "Pythonの実践" holds
