@@ -403,6 +403,29 @@ async fn a_form_that_asks_for_an_email_sends_nothing() -> Test {
 }
 
 #[tokio::test]
+async fn r12_10_a_form_with_an_unknown_text_ends_the_invite_and_gives_its_count_back() -> Test {
+    let strange = || ("strange", json!(["Invite Dev P. to connect"]));
+    let (profile, connect) = (profile(2, false), ("invite", json!([null])));
+    let shows = [profile, connect, form(false, FORM)];
+    let mut first = App::new(&shows);
+    first.shows.extend([strange()]);
+    let mut late = App::new(&shows);
+    late.after.insert("note", vec![strange()]);
+    let detail = "sendNote".to_owned();
+    late.broken.insert("sendNote", Broke::HeldBack { detail });
+    let typed = format!("type {NOTE}");
+    for (mut app, before) in [(first, CONNECT), (late, typed.as_str())] {
+        let text = "Invite Dev P. to connect".to_owned();
+        let ended = app.run(invite(Some(NOTE))).await?;
+        assert_eq!(ended, Err(Fault::UnknownText { text }));
+        let back = app.log.iter().filter(|act| *act == "unsent");
+        assert_eq!(back.count(), 1, "{:#?}", app.log);
+        assert!(app.has(before), "{:#?}", app.log);
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn an_app_that_refuses_a_click_that_can_send_ends_the_module_there() -> Test {
     let shows = [
         profile(2, false),

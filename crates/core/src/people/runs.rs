@@ -363,6 +363,7 @@ fn coded(fault: &Fault) -> CoreError {
         Fault::WrongChat { wanted }
         | Fault::PageChanged { wanted }
         | Fault::TimedOut { wanted } => (ErrorCode::SiteChanged, wanted.as_str()),
+        Fault::UnknownText { text } => (ErrorCode::SiteChanged, text.as_str()),
         Fault::Transient { detail } => (ErrorCode::Network, detail.as_str()),
         Fault::Refused { detail } => (ErrorCode::PeoplePaused, detail.as_str()),
         Fault::Cancelled => (ErrorCode::Cancelled, "the run was cancelled"),
@@ -380,6 +381,10 @@ fn keep_fault(
         let state = store::get_ask(db, &ask.id)?.map(|ask| ask.state);
         Ok::<_, StoreError>(state == Some(AskState::Sending))
     };
+    let ends = |why| match ask {
+        Some(ask) if !is_out(ask)? => store::not_sent(db, &ask.id, why, now),
+        _ => Ok(()),
+    };
     match fault {
         Fault::SignedOut => become_state(db, AccountState::SignedOut, now)?,
         Fault::Checkpoint => become_state(db, AccountState::Checkpoint, now)?,
@@ -394,13 +399,8 @@ fn keep_fault(
                 store::put_back(db, &ask.id, now)?;
             }
         }
-        Fault::PersonGone => {
-            if let Some(ask) = ask
-                && !is_out(ask)?
-            {
-                store::not_sent(db, &ask.id, NotAsked::PersonGone, now)?;
-            }
-        }
+        Fault::PersonGone => ends(NotAsked::PersonGone)?,
+        Fault::UnknownText { .. } => ends(NotAsked::UnknownText)?,
         Fault::WrongChat { .. } => {
             if let Some(ask) = ask
                 && !is_out(ask)?

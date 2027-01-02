@@ -94,13 +94,22 @@ pub(crate) async fn invite(
     }
     let why = match through_form(link, name, handle, note).await {
         Err(Fault::Transient { .. } | Fault::TimedOut { .. }) => None,
-        Err(Fault::WrongChat { wanted }) => return Err(Fault::PageChanged { wanted }),
+        Err(Fault::WrongChat { wanted } | Fault::PageChanged { wanted }) => {
+            let unknown = unknown_text(link).await?;
+            return Err(unknown.unwrap_or(Fault::PageChanged { wanted }));
+        }
         ended => ended?,
     };
     if let Some(why) = why {
         return Ok(not_sent(link, why));
     }
     is_invited(link, origin, person).await
+}
+
+async fn unknown_text(link: &mut Link) -> Result<Option<Fault>, Fault> {
+    let strange: Vec<String> = link.read("strange", &[]).await?;
+    let text = strange.join("\n");
+    Ok((!text.is_empty()).then_some(Fault::UnknownText { text }))
 }
 
 async fn through_form(
@@ -116,6 +125,10 @@ async fn through_form(
     }
     if form.asks_for_email {
         return Ok(Some(Why::AsksForEmail));
+    }
+    if let Some(unknown) = unknown_text(link).await? {
+        link.unsent().await?;
+        return Err(unknown);
     }
     if !form.is_theirs {
         return Err(changed("the person's name in the invite form"));

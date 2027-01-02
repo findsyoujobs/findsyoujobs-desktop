@@ -319,6 +319,8 @@ pub enum NotAsked {
     TextChanged,
     /// The chat that opened was not theirs alone, 2 times.
     WrongChat,
+    /// The invite form showed a text that no known form has.
+    UnknownText,
     /// A message of the candidate's own waits in the box.
     DraftInTheWay,
     /// It never showed on the site.

@@ -6,6 +6,22 @@
   const DAY = /^(today|yesterday|(mon|tues|wednes|thurs|fri|satur|sun)day|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) \d{1,2}(, \d{4})?)$/i;
   const OF_NOBODY = /^(New message|[123](st|nd|rd)|Mobile|Active now|\d+\w+ ago|Write a message(…|\.{3}))$/;
   const PRONOUNS = /^(He\/Him|She\/Her|They\/Them)$/;
+  const INVITEE = /Personalize your invitation to (.+?) by adding a note\./g;
+  const OF_A_FORM = new RegExp(
+    [
+      "Dialog content (?:start|end)[.]",
+      "Add a note to your invitation[?]?",
+      "LinkedIn members are more likely to accept invitations that include a note[.]",
+      "[0-9]+ personalized invitations? remaining for this month[.]",
+      "Please limit personal note to [0-9]+ characters[.]",
+      "[0-9]+/[0-9]+",
+      "Add a note",
+      "Send without a note",
+      "Cancel",
+      "Send",
+    ].join("|"),
+    "g",
+  );
   const isPage = window === top;
   const words = (text) => (text ?? "").normalize().replace(/\s+/g, " ").trim();
   const isFilled = (name) => name !== "" && !/[{}]/.test(name);
@@ -43,28 +59,41 @@
   const shownByForm = (globalThis.shownByForm ??= new WeakMap());
 
   const keep = (form) => {
-    const { names, fields } = shownByForm.get(form);
-    const name = words(form.innerText).match(/Personalize your invitation to (.+?) by adding a note/)?.[1];
-    if (name) names.add(name);
-    const field = fieldIn(form);
-    if (field) fields.add(field);
+    const { names, strange, fields } = shownByForm.get(form);
+    const roots = verbs.everyRoot(form);
+    const drawnIn = (selector) => roots.flatMap((root) => [...root.querySelectorAll(selector)]).filter(verbs.drawn);
+    const shownIn = roots.flatMap((root) => (root === form ? [form] : [...root.children].filter(verbs.drawn)));
+    const offers = drawnIn("a, button").map((node) => words(node.innerText)).filter((text) => /\bPremium\b/.test(text));
+    const text = offers.reduce((rest, offer) => rest.replace(offer, "\n"), words(shownIn.map((node) => node.innerText).join(" ")));
+    for (const [, name] of text.matchAll(INVITEE)) names.add(name);
+    const unknown = text.replace(INVITEE, "\n").replace(OF_A_FORM, "\n");
+    for (const part of unknown.split("\n").map(words).filter(Boolean)) strange.add(part);
+    drawnIn("textarea").slice(0, 1).forEach((field) => fields.add(field));
   };
 
   const everShownBy = (form) => {
     if (!shownByForm.has(form)) {
-      shownByForm.set(form, { names: new Set(), fields: new Set() });
+      shownByForm.set(form, { names: new Set(), strange: new Set(), fields: new Set() });
       new MutationObserver(() => keep(form)).observe(form, { subtree: true, childList: true, characterData: true, attributes: true });
+      const inEachFrame = () => {
+        keep(form);
+        requestAnimationFrame(inEachFrame);
+      };
+      requestAnimationFrame(inEachFrame);
     }
     keep(form);
     return shownByForm.get(form);
   };
 
+  const isInviteForm = (dialog) => words(dialog.innerText).includes("Add a note to your invitation");
+
   const ownForm = (name, handle) => {
-    const forms = dialogs().filter((node) => words(node.innerText).includes("Add a note to your invitation"));
+    const forms = dialogs().filter(isInviteForm);
     const [form, another] = forms.filter((node) => !forms.some((inner) => inner !== node && node.contains(inner)));
     if (!form || another) return null;
-    const [named, alsoNamed] = everShownBy(form).names;
-    return named === name && !alsoNamed && isAt(handle) && profile()?.name === name ? form : null;
+    const { names, strange } = everShownBy(form);
+    const [named, alsoNamed] = names;
+    return named === name && !alsoNamed && strange.size === 0 && isAt(handle) && profile()?.name === name ? form : null;
   };
 
   const buttonIn = (form, label) => (form ? found(pressable(form).filter((node) => reads(node, label))).slice(0, 1) : []);
@@ -262,19 +291,25 @@
       const own = ownForm(name, handle);
       const form = own ?? dialogs()[0];
       if (!form) return null;
+      const { names, strange } = everShownBy(form);
       const bare = pressable(form).find((node) => reads(node, "Send without a note"));
+      const canNote = pressable(form).some((node) => reads(node, "Add a note"));
+      const isLoaded = own ? Boolean(bare) || canNote : strange.size > 0 || [...names].some((one) => one !== name);
+      if (!isLoaded) return null;
       return {
         text: words(form.innerText).slice(0, 2000),
         is_theirs: own !== null,
         asks_for_email: verbs.everyRoot(form).some((root) => root.querySelector("input[type=email]")),
         can_send: Boolean(bare) && !bare.matches(":disabled, [aria-disabled=true]"),
-        can_note: pressable(form).some((node) => reads(node, "Add a note")),
+        can_note: canNote,
       };
     },
 
     noForm: () => (isPage && dialogs().length === 0 ? true : null),
 
     button: (label, name, handle) => buttonIn(ownForm(name, handle), label),
+
+    strange: () => dialogs().filter(isInviteForm).flatMap((form) => [...everShownBy(form).strange].map((text) => [form, text.slice(0, 300)])),
 
     fields: (name, handle) => {
       const form = ownForm(name, handle);

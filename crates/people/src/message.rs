@@ -292,6 +292,10 @@ pub enum Fault {
     WrongChat {
         wanted: String,
     },
+    /// The invite form shows a text that no known form has. Nothing went out.
+    UnknownText {
+        text: String,
+    },
     /// The page has not what it had when the module was written.
     PageChanged {
         wanted: String,

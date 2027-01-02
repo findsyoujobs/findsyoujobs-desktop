@@ -141,6 +141,7 @@ async fn keep_page(run: &OpCtx, tab: &Tab, fault: &Fault) -> Result<(), CoreErro
     if !matches!(
         fault,
         Fault::WrongChat { .. }
+            | Fault::UnknownText { .. }
             | Fault::PageChanged { .. }
             | Fault::TimedOut { .. }
             | Fault::LimitReached { .. }

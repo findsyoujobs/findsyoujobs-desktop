@@ -12,13 +12,17 @@
   const did = (kind) => fetch(`/did/${kind}?to=${form.to}`, { method: "POST", body: note()?.value ?? "" });
   const names = (name, handle) => {
     form.to = handle;
-    words.textContent = `Personalize your invitation to ${name} by adding a note. Members are more likely to accept invitations that include a note.`;
+    words.textContent = `Personalize your invitation to ${name} by adding a note. LinkedIn members are more likely to accept invitations that include a note.`;
   };
   const takes_a_note = (text = "") => {
     heading.textContent = "Add a note to your invitation";
     words.textContent = "3 personalized invitations remaining for this month. Please limit personal note to 300 characters.";
-    field.innerHTML = '<textarea rows="4" cols="40"></textarea>0/200';
+    field.innerHTML = `<textarea rows="4" cols="40"></textarea><span></span>
+      <button type="button">Send unlimited, longer invites with Premium. Subscribers have 250 more connections on average by month 3. Reactivate Premium</button>`;
+    const counts = () => (field.querySelector("span").textContent = `${note().value.length}/200`);
     note().value = text;
+    counts();
+    note().addEventListener("input", counts);
     note().addEventListener("input", () => did("letter"));
     label("Cancel", "Send");
   };

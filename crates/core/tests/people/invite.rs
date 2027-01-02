@@ -24,7 +24,9 @@ struct Seen {
     letters: Vec<String>,
     spent: usize,
     ended: Vec<Value>,
+    detail: Option<String>,
     standing: Value,
+    why: Value,
 }
 
 /// 1 invite to the person of the recorded profile. `then` runs in the page once the form stands open.
@@ -56,6 +58,13 @@ async fn invited(notes: u32, then: &str) -> Outcome<Seen> {
                 setTimeout(back, 300);
             }};
             const named = form.querySelector('p').textContent.replace('{NAME}', stranger[0]);
+            const adds = (text) => {{
+                const line = Object.assign(document.createElement('p'), {{ textContent: text, className: 'added' }});
+                form.append(line);
+                return line;
+            }};
+            const styled = (rules) => document.head.append(Object.assign(document.createElement('style'), {{ textContent: rules }}));
+            const turns = (node) => [() => node.classList.add('turned'), () => node.classList.remove('turned')];
             const as_the_mouse = (does, change) => after(10, () => addEventListener(does, change, {{ capture: true, once: true }}));
             {then}
         }}, true)</script>"
@@ -76,6 +85,12 @@ async fn invited(notes: u32, then: &str) -> Outcome<Seen> {
     let is_over = |list: &Value| !ends(list).is_empty();
     let ended = ends(&app.within(MINUTE, "operations.list", is_over).await?);
     let list = app.call("referrals.list", json!({})).await?;
+    let person = &list["jobs"][0]["people"][0];
+    let detail = |db: &Connection| {
+        let of = "SELECT error_detail FROM operations WHERE kind = 'people_send'";
+        Ok(db.query_row(of, [], |row| row.get(0))?)
+    };
+    let detail = app.ctx.store.read(detail).await?;
     let now = app.ctx.clock.now();
     let spends = app.ctx.store.read(move |db: &_| spends(db, now)).await?;
     let is_invite = |spend: &&Spend| spend.meter == Meter::Invites.name();
@@ -90,7 +105,9 @@ async fn invited(notes: u32, then: &str) -> Outcome<Seen> {
         letters: of("letter"),
         spent: spends.iter().filter(is_invite).count(),
         ended,
-        standing: list["jobs"][0]["people"][0]["standing"].clone(),
+        detail,
+        standing: person["standing"].clone(),
+        why: person["not_asked"].clone(),
     };
     app.end().await?;
     Ok(seen)
@@ -166,6 +183,79 @@ async fn r12_10_a_form_that_named_another_person_between_2_looks_gets_no_key_and
         "after_the_note(() => for_a_moment(() => form.names(...stranger), () => form.takes_a_note('Hello w368')));",
     ];
     assert_eq!(astray(3, &runs, (0, "queued")).await?, NONE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_a_form_that_shows_another_name_by_its_style_or_in_a_second_line_gets_no_invite()
+-> Outcome {
+    let by_a_class =
+        "styled('.added { display: none } .turned .added { display: block }'); adds(named);";
+    let of_the_body =
+        format!("{by_a_class} in_the_pause(300, () => for_a_moment(...turns(document.body)));");
+    let of_the_box = format!(
+        "{by_a_class} const box = document.createElement('div'); form.replaceWith(box); box.append(form);
+        in_the_pause(300, () => for_a_moment(...turns(box)));"
+    );
+    let after_the_note =
+        format!("{by_a_class} after_the_note(() => for_a_moment(...turns(document.body)));");
+    let runs = [
+        "setTimeout(() => for_a_moment(() => (form.other = adds(named)), () => form.other.remove()), 200);",
+        &of_the_body,
+        &of_the_box,
+        &after_the_note,
+        "styled('.added { visibility: hidden } .turned .added { visibility: visible; transition: visibility 0s 0.2s }');
+        adds(named);
+        in_the_pause(300, () => for_a_moment(...turns(form)));",
+    ];
+    assert_eq!(astray(3, &runs, (0, "queued")).await?, NONE);
+    assert_eq!(astray(0, &runs[..1], (0, "queued")).await?, NONE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_an_unknown_text_in_the_form_ends_that_invite_and_the_run_keeps_the_text() -> Outcome
+{
+    let text = format!("Invite {STRANGER} to connect");
+    let (adds, goes) = (
+        format!("form.other = adds('{text}')"),
+        "form.other.remove()",
+    );
+    let runs = [
+        format!("{adds};"),
+        format!("in_the_pause(300, () => for_a_moment(() => ({adds}), () => {goes}));"),
+        format!("after_the_note(() => for_a_moment(() => ({adds}), () => {goes}));"),
+    ];
+    for then in runs {
+        let seen = invited(3, &then).await?;
+        assert_eq!((seen.invites, seen.spent), (vec![], 0), "{then}");
+        assert_eq!(seen.ended, ["site_changed"], "{then}");
+        assert_eq!(seen.detail.as_ref(), Some(&text), "{then}");
+        assert_eq!(
+            (seen.standing, seen.why),
+            (json!("found"), json!("unknown_text"))
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_a_form_that_loads_in_parts_and_another_offer_stop_no_invite() -> Outcome {
+    let runs = [
+        "const parts = [...form.childNodes];
+        for (const many of [0, 1, 2, 3]) setTimeout(() => form.replaceChildren(...parts.slice(0, many)), many * 200);
+        setTimeout(() => form.replaceChildren(...parts), 800);",
+        "in_the_pause(0, () => (form.querySelector('.field button').textContent = 'w900 and millions of other members use Premium'));",
+    ];
+    for then in runs {
+        let seen = invited(3, then).await?;
+        assert_eq!(
+            seen.invites,
+            [format!("{HANDLE}: {NOTE}")],
+            "{then}: {:?}",
+            seen.detail
+        );
+    }
     Ok(())
 }
 
