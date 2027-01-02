@@ -201,6 +201,18 @@ test("at the pause the step waits for the candidate, who may leave the row and t
   await waitFor(() => expect(sent(core, "browser.hand_back")).toEqual([{ page: 7 }]));
 });
 
+test.each(["no", "asked"] as const)("while the form waits for a mailed code the step promises no pause (%s)", async (pause) => {
+  const given = filling({ pause, answers: { filled: 21, left: 0 } });
+  const steps: RunStep[] = [
+    { kind: "code_asked", state: "waiting", at: 3, page: null, fields: [] },
+    { kind: "submit", state: "planned", at: null, page: null, fields: [] },
+  ];
+  await launch({ ...given, steps, card: { ...given.card, run_wants: "email_code", needs_user: true } });
+  expect(await screen.findByText("Press Submit")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /pause/i })).toBeNull();
+  expect(screen.queryByText("The app stops here and waits for you.")).toBeNull();
+});
+
 test("a run that stops before Submit by itself offers no pause", async () => {
   const given = filling();
   await launch({ ...given, steps: given.steps?.map((one) => (one.kind === "submit" ? { ...one, kind: "stop_before_submit" } : one)) ?? [] });
