@@ -78,11 +78,11 @@ impl App {
         Ok(self.dispatcher.dispatch("apply.get", input).await?["code"].take())
     }
 
-    /// What the run wants from the candidate, as the card says it.
-    async fn needs(&self) -> Outcome<Value> {
+    /// What the card says of the run and of the candidate.
+    async fn needs(&self) -> Outcome<[Value; 3]> {
         let input = json!({ "id": self.id });
-        let mut application = self.dispatcher.dispatch("applications.get", input).await?;
-        Ok(application["card"]["run_wants"].take())
+        let application = self.dispatcher.dispatch("applications.get", input).await?;
+        Ok(["run_wants", "needs_user", "is_settled"].map(|name| application["card"][name].clone()))
     }
 
     async fn types(&self, id: &str, code: &str) -> Result<Value, ErrorCode> {
@@ -154,23 +154,30 @@ async fn a_cancelled_run_takes_its_question_away() -> Outcome {
     wait.abort();
     assert!(wait.await.is_err_and(|error| error.is_cancelled()));
     assert_eq!(app.code().await?, Value::Null);
-    assert_eq!(app.needs().await?, Value::Null);
+    assert_eq!(
+        app.needs().await?,
+        [json!(null), json!(false), json!(false)]
+    );
     Ok(())
 }
 
 #[tokio::test]
 async fn r8_23_a_form_needs_the_candidate_for_as_long_as_it_asks_them_for_a_code() -> Outcome {
     let app = App::new().await?;
-    assert_eq!(app.needs().await?, Value::Null);
+    let nothing = [json!(null), json!(false), json!(false)];
+    assert_eq!(app.needs().await?, nothing);
     let mut events = app.ctx.events.subscribe();
     let wait = app.waits(None).await?;
-    assert_eq!(app.needs().await?, "email_code");
+    assert_eq!(
+        app.needs().await?,
+        [json!("email_code"), json!(true), json!(false)]
+    );
     assert!(matches!(events.try_recv()?, Event::ApplicationsChanged));
     app.types(&app.id, "hQ7rTz2M")
         .await
         .map_err(|code| code.to_string())?;
     wait.await??;
-    assert_eq!(app.needs().await?, Value::Null);
+    assert_eq!(app.needs().await?, nothing);
     assert!(matches!(events.try_recv()?, Event::ApplicationsChanged));
     Ok(())
 }
