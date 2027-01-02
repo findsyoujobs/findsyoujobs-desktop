@@ -3656,6 +3656,8 @@ async fn r11_16_a_last_continue_that_may_have_sent_the_form_is_pressed_once() ->
     let leaves = r#"document.getElementById("form").innerHTML = "<p>We have your details.</p>";"#;
     let adds = r#"document.body.insertAdjacentHTML("beforeend", "<p>We have your details.</p>");"#;
     let refused = r#"await post("/application/refused", "the form");"#;
+    let slow = r#"const sent = post("/slow", "the form");
+  document.body.insertAdjacentHTML("beforeend", "<p>Saving your answers.</p>"); await sent;"#;
     let (marks, next) = (MARKS_THE_PHONE, NEXT_PAGE);
     for (sends, says, status, forms, what) in [
         (BY_FETCH, "", "unconfirmed", 1, "200 and the same page"),
@@ -3672,6 +3674,13 @@ async fn r11_16_a_last_continue_that_may_have_sent_the_form_is_pressed_once() ->
         (LOST, "", "unconfirmed", 1, "the connection broke off"),
         (BY_FETCH, next, "submitted", 2, "200 and the next page"),
         (FAILED, next, "submitted", 2, "500 and the next page"),
+        (
+            slow,
+            next,
+            "submitted",
+            1,
+            "a slow answer and the next page",
+        ),
         (refused, marks, "submitted", 2, "422 and a new error"),
         ("", marks, "submitted", 1, "no request and a new error"),
         ("", "", "submitted", 1, "no request and the same page"),
@@ -3691,6 +3700,25 @@ async fn r11_16_a_last_continue_that_may_have_sent_the_form_is_pressed_once() ->
         let again = again.map_err(|error| error.code()).err();
         assert_eq!(again, Some(ErrorCode::AlreadySent), "{what}");
     }
+    app.closed().await
+}
+
+/// Chrome holds back what "Continue" sends, so the form of a test run is never out.
+#[tokio::test]
+async fn r11_46_a_test_run_goes_on_after_a_continue_that_sent_nothing() -> Outcome {
+    let app = App::ready().await?;
+    app.stops_before_submit(true).await?;
+    let press = format!(
+        r#"if (globalThis.isPressed) {{ {NEXT_PAGE} return; }}
+  globalThis.isPressed = true; await post("/application", "the form").catch(String); {MARKS_THE_PHONE}"#
+    );
+    let form = rillet_by_hand(NAME, &press, CONTINUES);
+    let (employer, id) = application_on(&app, form, "").await?;
+    let run = app.applied(&id).await?["runs"][0].clone();
+    let ended = [&run["status"], &run["code"], &run["submitted_at"]];
+    let wanted = [json!("failed"), json!("request_held_back"), Value::Null];
+    assert_eq!(ended, wanted.each_ref(), "{run:#}");
+    assert_eq!(forms_at(&employer), 0);
     app.closed().await
 }
 

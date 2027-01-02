@@ -262,6 +262,8 @@ fn r9_5_only_the_page_itself_ends_the_wait_for_a_form_that_may_be_out() {
 fn r9_5_a_click_that_the_candidate_forestalled_pressed_nothing() {
     assert!(proves_no_press(&PageError::TakenOver.into()));
     assert!(!proves_no_press(&PageError::ClickNotReceived.into()));
+    let cause = "the page took it out".to_owned();
+    assert!(!proves_no_press(&PageError::NodeGone { cause }.into()));
 }
 
 /// What Ashby's forms of UiPath and BJAK showed after a press in the lab on 2026-11-04.
