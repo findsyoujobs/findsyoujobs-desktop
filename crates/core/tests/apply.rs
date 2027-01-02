@@ -2511,7 +2511,8 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
             match path.as_str() {
                 "/slow" | "/failed" => drop(clock.within(A_WHILE, waits_for(ENDLESS)).await),
                 "/after-a-minute" => {
-                    drop(clock.within(PAST_A_MINUTE, waits_for(ENDLESS)).await);
+                    let minute = clock.within(PAST_A_MINUTE, waits_for(ENDLESS));
+                    minute.await.unwrap_or_default();
                 }
                 "/pause" => waits_for(RESTS).await,
                 "/long-pause" => waits_for(RETRIES).await,
