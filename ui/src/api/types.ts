@@ -465,6 +465,39 @@ export type ReplyAnswer =
  */
 export type SortedBy = "rule" | "model";
 /**
+ * What became of a change.
+ */
+export type ChangeStands =
+  | "no_such_field"
+  /**
+   * The form holds the new answer.
+   */
+  | "in_form"
+  /**
+   * The field takes no such answer, so it keeps the one it had.
+   */
+  | "not_offered"
+  /**
+   * The app puts it in before it presses Submit. It is busy with another answer, or the candidate has the page.
+   */
+  | "waits"
+  /**
+   * Somebody pressed Submit before, so the form is on its way without it.
+   */
+  | "on_its_way"
+  /**
+   * The app fills another page of the form now.
+   */
+  | "page_is_done"
+  /**
+   * More than 1 field of the page has this label.
+   */
+  | "several_fields"
+  /**
+   * No run fills the form now.
+   */
+  | "no_run";
+/**
  * Where an answer in a form came from.
  */
 export type AnswerSource =
@@ -1381,6 +1414,10 @@ export interface Contract {
       input: AnswerQuestion;
       output: Answered;
     };
+    "applicant.change": {
+      input: ChangeFacts;
+      output: Applicant;
+    };
     "applicant.get": {
       input: NoInput;
       output: Applicant;
@@ -1424,6 +1461,10 @@ export interface Contract {
     "applications.update": {
       input: ApplicationNotes;
       output: Application;
+    };
+    "apply.change": {
+      input: ChangeField;
+      output: ChangedField;
     };
     "apply.code": {
       input: TypedCode;
@@ -2003,6 +2044,39 @@ export interface FormQuestion {
   sends: string[];
 }
 /**
+ * A fact it leaves out stays as it is.
+ */
+export interface ChangeFacts {
+  city?: string;
+  /**
+   * ISO 3166-1 alpha-2.
+   */
+  country?: string;
+  /**
+   * The pay a year in the job they have.
+   */
+  current_pay?: PayFloor | null;
+  email?: string;
+  first_name?: string;
+  github?: string;
+  last_name?: string;
+  linkedin?: string;
+  notice?: Notice | null;
+  /**
+   * With its country code, such as `+91 98765 43210`.
+   */
+  phone?: string;
+  postal_code?: string;
+  preferred_name?: string;
+  /**
+   * A state or a province.
+   */
+  region?: string;
+  street?: string;
+  website?: string;
+  work_rights?: WorkRight[];
+}
+/**
  * The input of `applications.add_manual`: an application the candidate sent outside the app. It
  * needs a link to the posting or the posting's text.
  */
@@ -2298,6 +2372,30 @@ export interface SettleApplication {
 export interface ApplicationNotes {
   id: string;
   notes: string;
+}
+/**
+ * The input of `apply.change`.
+ */
+export interface ChangeField {
+  /**
+   * What goes in. For a list, the words of the option. For a box, Yes or No.
+   */
+  answer: string;
+  /**
+   * The application whose form the app fills now.
+   */
+  id: string;
+  /**
+   * The label of the field, as `apply.steps` has it.
+   */
+  label: string;
+  /**
+   * The section of the field, as `apply.steps` has it. Only 2 fields with the same label need it.
+   */
+  section?: string | null;
+}
+export interface ChangedField {
+  stands: ChangeStands;
 }
 /**
  * The input of `apply.code`. It has no `Debug`, because it holds the code.
@@ -5275,8 +5373,51 @@ export function readCausingMail(value: unknown, at: string, fail: Fail): Causing
   };
 }
 
+export function readChangeFacts(value: unknown, at: string, fail: Fail): ChangeFacts {
+  const fields = readFields(value, at, fail, ["city", "country", "current_pay", "email", "first_name", "github", "last_name", "linkedin", "notice", "phone", "postal_code", "preferred_name", "region", "street", "website", "work_rights"]);
+  return {
+    ...(fields["city"] === undefined ? {} : { "city": readString(fields["city"], child(at, "city"), fail) }),
+    ...(fields["country"] === undefined ? {} : { "country": readString(fields["country"], child(at, "country"), fail) }),
+    ...(fields["current_pay"] === undefined ? {} : { "current_pay": (fields["current_pay"] === null ? null : readPayFloor(fields["current_pay"], child(at, "current_pay"), fail)) }),
+    ...(fields["email"] === undefined ? {} : { "email": readString(fields["email"], child(at, "email"), fail) }),
+    ...(fields["first_name"] === undefined ? {} : { "first_name": readString(fields["first_name"], child(at, "first_name"), fail) }),
+    ...(fields["github"] === undefined ? {} : { "github": readString(fields["github"], child(at, "github"), fail) }),
+    ...(fields["last_name"] === undefined ? {} : { "last_name": readString(fields["last_name"], child(at, "last_name"), fail) }),
+    ...(fields["linkedin"] === undefined ? {} : { "linkedin": readString(fields["linkedin"], child(at, "linkedin"), fail) }),
+    ...(fields["notice"] === undefined ? {} : { "notice": (fields["notice"] === null ? null : readNotice(fields["notice"], child(at, "notice"), fail)) }),
+    ...(fields["phone"] === undefined ? {} : { "phone": readString(fields["phone"], child(at, "phone"), fail) }),
+    ...(fields["postal_code"] === undefined ? {} : { "postal_code": readString(fields["postal_code"], child(at, "postal_code"), fail) }),
+    ...(fields["preferred_name"] === undefined ? {} : { "preferred_name": readString(fields["preferred_name"], child(at, "preferred_name"), fail) }),
+    ...(fields["region"] === undefined ? {} : { "region": readString(fields["region"], child(at, "region"), fail) }),
+    ...(fields["street"] === undefined ? {} : { "street": readString(fields["street"], child(at, "street"), fail) }),
+    ...(fields["website"] === undefined ? {} : { "website": readString(fields["website"], child(at, "website"), fail) }),
+    ...(fields["work_rights"] === undefined ? {} : { "work_rights": readList(fields["work_rights"], child(at, "work_rights"), fail, (item, at) => readWorkRight(item, at, fail)) }),
+  };
+}
+
+export function readChangeField(value: unknown, at: string, fail: Fail): ChangeField {
+  const fields = readFields(value, at, fail, ["answer", "id", "label", "section"]);
+  return {
+    "answer": readString(fields["answer"], child(at, "answer"), fail),
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "label": readString(fields["label"], child(at, "label"), fail),
+    ...(fields["section"] === undefined ? {} : { "section": (fields["section"] === null ? null : readString(fields["section"], child(at, "section"), fail)) }),
+  };
+}
+
+export function readChangeStands(value: unknown, at: string, fail: Fail): ChangeStands {
+  return readOneOf(value, at, fail, ["no_such_field", "in_form", "not_offered", "waits", "on_its_way", "page_is_done", "several_fields", "no_run"]);
+}
+
 export function readChanged(value: unknown, at: string, fail: Fail): Changed {
   return readOneOf(value, at, fail, ["posting", "resume"]);
+}
+
+export function readChangedField(value: unknown, at: string, fail: Fail): ChangedField {
+  const fields = readFields(value, at, fail, ["stands"]);
+  return {
+    "stands": readChangeStands(fields["stands"], child(at, "stands"), fail),
+  };
 }
 
 export function readChanges(value: unknown, at: string, fail: Fail): Changes {
@@ -7506,6 +7647,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "app.open_external": (value, fail) => readOpenedLink(value, "", fail),
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
   "applicant.answer": (value, fail) => readAnswered(value, "", fail),
+  "applicant.change": (value, fail) => readApplicant(value, "", fail),
   "applicant.get": (value, fail) => readApplicant(value, "", fail),
   "applicant.save": (value, fail) => readApplicant(value, "", fail),
   "applications.add_manual": (value, fail) => readApplication(value, "", fail),
@@ -7517,6 +7659,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "applications.restore": (value, fail) => readApplication(value, "", fail),
   "applications.set_settled": (value, fail) => readApplication(value, "", fail),
   "applications.update": (value, fail) => readApplication(value, "", fail),
+  "apply.change": (value, fail) => readChangedField(value, "", fail),
   "apply.code": (value, fail) => readApplicationForm(value, "", fail),
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
   "apply.picture": (value, fail) => readLastPicture(value, "", fail),

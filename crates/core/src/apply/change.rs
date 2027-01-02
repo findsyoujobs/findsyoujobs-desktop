@@ -25,7 +25,6 @@ pub struct ChangeField {
     /// The label of the field, as `apply.steps` has it.
     pub label: String,
     /// The section of the field, as `apply.steps` has it. Only 2 fields with the same label need it.
-    #[serde(default)]
     pub section: Option<String>,
     /// What goes in. For a list, the words of the option. For a box, Yes or No.
     pub answer: String,

@@ -1136,6 +1136,162 @@
       "title": "CausingMail",
       "type": "object"
     },
+    "ChangeFacts": {
+      "additionalProperties": false,
+      "description": "A fact it leaves out stays as it is.",
+      "properties": {
+        "city": {
+          "type": "string"
+        },
+        "country": {
+          "description": "ISO 3166-1 alpha-2.",
+          "type": "string"
+        },
+        "current_pay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PayFloor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pay a year in the job they have."
+        },
+        "email": {
+          "type": "string"
+        },
+        "first_name": {
+          "type": "string"
+        },
+        "github": {
+          "type": "string"
+        },
+        "last_name": {
+          "type": "string"
+        },
+        "linkedin": {
+          "type": "string"
+        },
+        "notice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Notice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phone": {
+          "description": "With its country code, such as `+91 98765 43210`.",
+          "type": "string"
+        },
+        "postal_code": {
+          "type": "string"
+        },
+        "preferred_name": {
+          "type": "string"
+        },
+        "region": {
+          "description": "A state or a province.",
+          "type": "string"
+        },
+        "street": {
+          "type": "string"
+        },
+        "website": {
+          "type": "string"
+        },
+        "work_rights": {
+          "items": {
+            "$ref": "#/$defs/WorkRight"
+          },
+          "type": "array"
+        }
+      },
+      "title": "ChangeFacts",
+      "type": "object"
+    },
+    "ChangeField": {
+      "additionalProperties": false,
+      "description": "The input of `apply.change`.",
+      "properties": {
+        "answer": {
+          "description": "What goes in. For a list, the words of the option. For a box, Yes or No.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The application whose form the app fills now.",
+          "type": "string"
+        },
+        "label": {
+          "description": "The label of the field, as `apply.steps` has it.",
+          "type": "string"
+        },
+        "section": {
+          "description": "The section of the field, as `apply.steps` has it. Only 2 fields with the same label need it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "answer"
+      ],
+      "title": "ChangeField",
+      "type": "object"
+    },
+    "ChangeStands": {
+      "description": "What became of a change.",
+      "oneOf": [
+        {
+          "enum": [
+            "no_such_field"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "in_form",
+          "description": "The form holds the new answer.",
+          "type": "string"
+        },
+        {
+          "const": "not_offered",
+          "description": "The field takes no such answer, so it keeps the one it had.",
+          "type": "string"
+        },
+        {
+          "const": "waits",
+          "description": "The app puts it in before it presses Submit. It is busy with another answer, or the candidate has the page.",
+          "type": "string"
+        },
+        {
+          "const": "on_its_way",
+          "description": "Somebody pressed Submit before, so the form is on its way without it.",
+          "type": "string"
+        },
+        {
+          "const": "page_is_done",
+          "description": "The app fills another page of the form now.",
+          "type": "string"
+        },
+        {
+          "const": "several_fields",
+          "description": "More than 1 field of the page has this label.",
+          "type": "string"
+        },
+        {
+          "const": "no_run",
+          "description": "No run fills the form now.",
+          "type": "string"
+        }
+      ],
+      "title": "ChangeStands"
+    },
     "Changed": {
       "description": "What makes a score old.",
       "enum": [
@@ -1144,6 +1300,19 @@
       ],
       "title": "Changed",
       "type": "string"
+    },
+    "ChangedField": {
+      "additionalProperties": false,
+      "properties": {
+        "stands": {
+          "$ref": "#/$defs/ChangeStands"
+        }
+      },
+      "required": [
+        "stands"
+      ],
+      "title": "ChangedField",
+      "type": "object"
     },
     "Changes": {
       "description": "What a tailored resume does differently from the candidate's own.",
@@ -9675,6 +9844,22 @@
           ],
           "type": "object"
         },
+        "applicant.change": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChangeFacts"
+            },
+            "output": {
+              "$ref": "#/$defs/Applicant"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "applicant.get": {
           "additionalProperties": false,
           "properties": {
@@ -9843,6 +10028,22 @@
             },
             "output": {
               "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.change": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ChangeField"
+            },
+            "output": {
+              "$ref": "#/$defs/ChangedField"
             }
           },
           "required": [
@@ -11617,6 +11818,7 @@
         "app.open_external",
         "app.ready",
         "applicant.answer",
+        "applicant.change",
         "applicant.get",
         "applicant.save",
         "applications.add_manual",
@@ -11628,6 +11830,7 @@
         "applications.restore",
         "applications.set_settled",
         "applications.update",
+        "apply.change",
         "apply.code",
         "apply.get",
         "apply.picture",
