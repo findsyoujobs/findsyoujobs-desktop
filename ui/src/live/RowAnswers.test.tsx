@@ -231,9 +231,11 @@ test("what a button opens in its step comes onto the screen with its own buttons
   const again = steps.getByRole("button", { name: "Try again" });
   const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
   await user.click(again);
-  expect(scrolled.mock.contexts).toContain(steps.getByRole("region", { name: "Send this application?" }));
+  const sheet = steps.getByRole("region", { name: "Send this application?" });
+  expect(scrolled.mock.contexts.slice(-2), "the end of a sheet that is higher than the list comes last").toEqual([sheet, within(sheet).getByRole("button", { name: /^Send to/ })]);
   await user.click(steps.getByRole("button", { name: "Write it again" }));
-  expect(scrolled.mock.contexts).toContain((await steps.findByRole("form", { name: "Write it again" })).parentElement);
+  const guidance = await steps.findByRole("form", { name: "Write it again" });
+  expect(scrolled.mock.contexts.slice(-2)).toEqual([guidance.parentElement, within(guidance).getByRole("button", { name: "Write it" })]);
 });
 
 test("an old resume is written again from the step that sends the form, and the step shuts with the row", async () => {

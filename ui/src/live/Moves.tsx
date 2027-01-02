@@ -16,6 +16,12 @@ type Press = { name: string; isStrong: boolean };
 
 const sheet = "flex flex-col gap-3 rounded-xl bg-panel p-3 shadow-cardSh";
 
+/** A sheet that is higher than the list shows its end, because its buttons stand there. */
+function opened(what: HTMLElement | null): void {
+  intoView(what);
+  intoView([...(what?.querySelectorAll("button") ?? [])].at(-1) ?? null);
+}
+
 function look(isStrong: boolean): string {
   return `min-h-9 rounded-[9px] px-3.5 text-13 font-bold ${isStrong ? "bg-acc text-white" : "bg-fill"}`;
 }
@@ -43,7 +49,7 @@ function Writing({ shell, store: { tailored: store }, models, application: { car
       {resume?.failed && <NotWritten shell={shell} cost={cost} failed={resume.failed} kept={resume.document !== null} again={undefined} />}
       {resume?.refused && <p className="text-13 leading-1.45">{t("tailored.refused")} {t(`error.${resume.refused}`)}</p>}
       {resume && resume.refused === null && resume.writing === null && (
-        <div ref={intoView}>
+        <div ref={opened}>
           <Guidance
             shell={shell}
             name={t(resume.document === null ? "tailored.write" : "tailored.again")}
@@ -83,7 +89,7 @@ export function SendIt({ name, isStrong, form: { refused }, ...what }: Props & P
     <div ref={shut} className="mt-2">
       {reading && <Writing {...what} />}
       {!reading && isReviewing && (
-        <section ref={intoView} aria-label={t("sending.review.title")} className={sheet}>
+        <section ref={opened} aria-label={t("sending.review.title")} className={sheet}>
           <h2 className="text-13.5 font-bold">{t("sending.review.title")}</h2>
           <GoesOut shell={shell} cost={cost} card={card} url={url} again={() => tailored.open(card, true)} send={sending.start} close={() => sending.review(false)} />
         </section>
