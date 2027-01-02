@@ -57,6 +57,9 @@ const MOVED: [(&str, &str, &str); 4] = [
     ),
 ];
 
+/// The columns that a later migration dropped, because nothing reads them any more.
+const DROPPED: [(&str, &str); 1] = [("applications", "was_needed")];
+
 type Note = (i64, String, Option<f64>, Option<Vec<u8>>);
 type Edge = (i64, &'static str, Option<f64>, Option<&'static [u8]>);
 type Rows = BTreeMap<String, Vec<Vec<Value>>>;
@@ -136,6 +139,7 @@ fn reads(db: &Connection, table: &str, column: &str) -> rusqlite::Result<String>
     let moved = MOVED.iter().find(|one| (one.0, one.1) == (table, column));
     Ok(match moved {
         Some((_, _, now)) if !db.column_exists(None, table, column)? => (*now).to_owned(),
+        _ if DROPPED.contains(&(table, column)) => "NULL".to_owned(),
         _ => column.to_owned(),
     })
 }

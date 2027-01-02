@@ -168,6 +168,7 @@ async fn the_last_answer_sends_the_form_and_no_earlier_one_does() -> Outcome {
         (&json!("questions"), &json!(2))
     );
     app.stands_after_years(true).await?;
+    app.settle(false).await?;
     assert_eq!(app.answer(&keys[0], "In 3 weeks").await?, json!([]));
     assert!(app.on_the_way().await?.is_empty());
     assert_eq!(app.application().await?["card"]["open_questions"], 1);
@@ -253,10 +254,7 @@ async fn no_answer_sends_a_form_that_is_the_candidates_or_whose_application_move
             app.call("applications.archive", &app.id).await?;
         }
         if moved == "settled" {
-            let mark = json!({ "id": app.id, "is_settled": true });
-            app.dispatcher
-                .dispatch("applications.set_settled", mark)
-                .await?;
+            app.settle(true).await?;
         }
         if moved == "behind the resume" {
             for markdown in ["# Asha", "# Asha Verma"] {
@@ -272,6 +270,19 @@ async fn no_answer_sends_a_form_that_is_the_candidates_or_whose_application_move
         findsyoujobs_core::apply::recover(&app.ctx).await?;
         assert!(app.on_the_way().await?.is_empty(), "{moved}, and a restart");
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_23_a_form_that_the_candidate_starts_after_the_mark_goes_out_with_its_last_answer()
+-> Outcome {
+    let app = Opened::queued().await?;
+    app.write(|db, id| applications::set_settled(db, id, true, 1))
+        .await?;
+    app.call("apply.start", &app.id).await?;
+    assert_eq!(app.application().await?["card"]["is_settled"], false);
+    let keys = app.asked(&app.id, vec![(non_compete()?, None)]).await?;
+    assert_eq!(app.named(&keys[0]).await?, json!(["Kelpie Pay"]));
     Ok(())
 }
 

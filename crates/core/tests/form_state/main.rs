@@ -132,9 +132,13 @@ impl Opened {
             [&json!(needs), &json!(!needs)],
             "{card}"
         );
-        let mark = json!({ "id": self.id, "is_settled": true });
+        self.settle(true).await
+    }
+
+    async fn settle(&self, is_settled: bool) -> Outcome {
+        let mark = json!({ "id": self.id, "is_settled": is_settled });
         let marked = self.dispatcher.dispatch("applications.set_settled", mark);
-        assert_eq!(marked.await?["card"]["is_settled"], true);
+        assert_eq!(marked.await?["card"]["is_settled"], is_settled);
         Ok(())
     }
 
@@ -277,12 +281,12 @@ async fn r8_23_the_mark_ends_work_that_waits_for_the_candidate() -> Outcome {
     })
     .await?;
     assert_eq!(app.application().await?["card"]["needs_user"], true);
-    let mark = json!({ "id": app.id, "is_settled": true });
-    let marked = app.dispatcher.dispatch("applications.set_settled", mark);
-    assert_eq!(marked.await?["card"]["is_settled"], true);
-    let operation = json!({ "id": "an-operation" });
-    let ended = app.dispatcher.dispatch("operations.get", operation).await?;
-    assert_eq!(ended["state"], "cancelled");
+    for (is_settled, state) in [(false, "waiting"), (true, "cancelled")] {
+        app.settle(is_settled).await?;
+        let operation = json!({ "id": "an-operation" });
+        let operation = app.dispatcher.dispatch("operations.get", operation).await?;
+        assert_eq!(operation["state"], state);
+    }
     assert_eq!(app.application().await?["card"]["is_settled"], true);
     Ok(())
 }
