@@ -79,6 +79,8 @@ struct Planned {
     label: String,
     /// The field's question, as the app asks the candidate.
     asking: Asking,
+    /// Whether the headings over the field named somebody else.
+    is_of_another: Option<bool>,
     /// The contact of the candidate that it asks for.
     contact: Option<Contact>,
     required: bool,
@@ -106,6 +108,12 @@ impl Planned {
         let is_place = matches!(self.fill, Some(Fill::Search(_, Want::Place(_))));
         let is_missed = self.is_not_offered && self.state == AnswerState::Failed;
         is_missed && (self.source == Source::Candidate || self.required && is_place)
+    }
+
+    /// Whether the headings over the field say something else now. What the candidate put in by hand stays.
+    fn has_moved(&self, field: &Field) -> bool {
+        let is_by_hand = self.state == AnswerState::Filled && self.filled_at.is_none();
+        !is_by_hand && self.is_of_another != field.is_of_another
     }
 
     /// Whether the page shows the answer. The words that search a list are none, when no option took them. A
@@ -426,6 +434,7 @@ impl Filler {
                 spots = self.fields().await?;
             }
             self.read_headings(&mut spots).await?;
+            self.forget_what_moved(&spots);
             self.me.has_code_apart |= spots.iter().any(|spot| is_phone_code(&spot.field));
             for spot in &spots {
                 let first = self.first.entry(spot.key.clone());
@@ -482,6 +491,26 @@ impl Filler {
             self.mark_whose(spots);
         }
         Ok(())
+    }
+
+    /// Forgets what it planned for each field whose headings say something else now, so the field is a new one. A
+    /// text that the app typed there counts as its own, which goes out again unless it fits there too.
+    fn forget_what_moved(&mut self, spots: &[Spot]) {
+        for spot in spots {
+            let is_gone = |key: &FieldKey| !spots.iter().any(|one| one.key == *key);
+            let holds_it = |(key, planned): &(&FieldKey, &Planned)| match **key == spot.key {
+                true => planned.has_moved(&spot.field),
+                false => {
+                    let is_typed = planned.filled_at.is_some() && planned.is_shown(&spot.field);
+                    is_typed && key.label == spot.key.label && is_gone(key)
+                }
+            };
+            let moved = self.plan.iter().find(holds_it);
+            if let Some(key) = moved.map(|(key, _)| key.clone()) {
+                self.plan.remove(&key);
+                self.first.entry(spot.key.clone()).or_default();
+            }
+        }
     }
 
     /// Presses "Add" until the page has room for every job and every degree of the resume.
@@ -719,6 +748,7 @@ impl Filler {
             section: spot.field.section.clone(),
             label: spot.field.label.clone(),
             asking: self.me.asking(&spot.key, &spot.field, options),
+            is_of_another: spot.field.is_of_another,
             contact: Contact::asked_by(&spot.key, &spot.field)
                 .filter(|_| spot.field.is_of_another != Some(true)),
             required: spot.field.required,
@@ -802,11 +832,16 @@ impl Filler {
             let Some(fill) = planned.fill.clone() else {
                 return Ok(());
             };
-            let spots = self.sheet.seen_fields().await?;
+            let mut spots = self.sheet.seen_fields().await?;
+            self.mark_whose(&mut spots);
             let Some(spot) = spots.into_iter().find(|spot| spot.key == *key) else {
                 self.set(key, AnswerState::Failed, None);
                 return Ok(());
             };
+            if planned.has_moved(&spot.field) {
+                self.plan.remove(key);
+                return Ok(());
+            }
             if planned.is_shown(&spot.field) {
                 self.set(key, AnswerState::Filled, None);
                 return Ok(());

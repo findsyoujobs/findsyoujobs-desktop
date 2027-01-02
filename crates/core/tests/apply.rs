@@ -1346,6 +1346,67 @@ fn that_names_a_partner(heading: &str) -> &'static str {
     }
 }
 
+const HEADING_AT_COUPA: &str = r#"<h4 data-qa="card-name">1. India/LATAM</h4>"#;
+
+/// What goes in the pay and the notice of Coupa's form, in order, when a script of ours puts "Partner" in place of
+/// the heading over them once the field `when` is in.
+async fn typed_while_the_heading_changes(headings: &str, when: &str) -> Outcome<Vec<String>> {
+    let form = COUPA_TELLS.replace(HEADING_AT_COUPA, headings);
+    let script = format!(
+        "<script>{when}.addEventListener('change', () => {{
+            document.querySelector('[data-qa=card-name]').textContent = 'Partner'; }})</script>"
+    );
+    let form: &'static str = [form, script].concat().leak();
+    let app = App::ready().await?;
+    app.call("applicant.save", ready_to_leave()).await?;
+    let pay = json!({ "pay_floor": { "amount": 6_000_000, "currency": "INR" } });
+    app.call("prefs.save", pay).await?;
+    app.model_says(that_names_a_partner, says_the_notice);
+    let (employer, id) = application_as(COUPA_TITLE, &app, form, "Pune, India").await?;
+    app.applied(&id).await?;
+    let of_the_partner = [
+        ("Partner: What are your salary", "USD 90,000"),
+        ("Partner: Pay: What are your salary", "USD 90,000"),
+    ];
+    for _ in ["the candidate's own questions", "the partner's"] {
+        app.candidate_says(&of_the_partner, "").await?;
+        app.ended(&id).await?;
+    }
+    app.closed().await?;
+    Ok(typed(&employer))
+}
+
+fn last_typed<'a>(typed: &'a [String], name: &str) -> Option<&'a str> {
+    let mut typed = typed.iter().rev().filter_map(|one| one.split_once('='));
+    typed.find_map(|(field, text)| (field == name).then_some(text))
+}
+
+#[tokio::test]
+async fn r11_47_nothing_goes_in_under_a_heading_that_changed_since_the_app_read_it() -> Outcome {
+    let nested = [HEADING_AT_COUPA, "<h5>Pay</h5>"].concat();
+    let typed = typed_while_the_heading_changes(&nested, "name").await?;
+    let is_own = |one: &String| one.contains("INR") || one.starts_with("notice");
+    assert!(!typed.iter().any(is_own), "{typed:#?}");
+    assert_eq!(last_typed(&typed, "pay"), Some("USD%2090,000"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_47_what_the_app_typed_goes_out_again_when_the_heading_changes() -> Outcome {
+    let nested = [HEADING_AT_COUPA, "<h5>Pay</h5>"].concat();
+    for headings in [&nested, HEADING_AT_COUPA] {
+        let typed = typed_while_the_heading_changes(headings, "notice").await?;
+        assert!(typed.iter().any(|one| one == "notice=30"), "{typed:#?}");
+        assert_eq!(last_typed(&typed, "notice"), Some(""), "{headings}");
+        assert_eq!(
+            last_typed(&typed, "pay"),
+            Some("USD%2090,000"),
+            "{headings}"
+        );
+    }
+    Ok(())
+}
+
 /// The model knows the notice of the candidate, and nothing else.
 fn says_the_notice(asked: &Received) -> Reply {
     let asked = questions(asked).unwrap_or_default().into_iter();

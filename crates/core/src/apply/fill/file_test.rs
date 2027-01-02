@@ -52,6 +52,7 @@ async fn r11_32_a_resume_that_waits_goes_in_once_and_one_that_is_in_stays() -> O
             options: Vec::new(),
             nth: 0,
         },
+        is_of_another: Some(false),
         contact: None,
         required: true,
         source: Source::Resume,

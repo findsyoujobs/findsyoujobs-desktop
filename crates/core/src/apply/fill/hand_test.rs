@@ -29,6 +29,7 @@ fn planned(fill: Option<Fill>, state: AnswerState) -> Planned {
             options: Vec::new(),
             nth: 0,
         },
+        is_of_another: None,
         contact: None,
         required: true,
         source: Source::Applicant,
@@ -68,6 +69,22 @@ fn r9_5_what_a_field_holds_reads_back_as_an_answer_that_it_holds() -> Outcome {
         let blank = field(control, "", &json!([{ "label": "Yes", "on": false }]))?;
         assert!(held(&blank).is_none(), "{control}");
     }
+    Ok(())
+}
+
+#[test]
+fn r11_47_what_the_candidate_put_in_stays_when_the_heading_over_it_changes() -> Outcome {
+    let under_another = Field {
+        is_of_another: Some(true),
+        ..field("text", "30 days", &json!([]))?
+    };
+    let by_the_candidate = planned(Some(Fill::Text("30 days".to_owned())), AnswerState::Filled);
+    assert!(!by_the_candidate.has_moved(&under_another));
+    let by_the_app = Planned {
+        filled_at: Some(1),
+        ..by_the_candidate
+    };
+    assert!(by_the_app.has_moved(&under_another));
     Ok(())
 }
 
