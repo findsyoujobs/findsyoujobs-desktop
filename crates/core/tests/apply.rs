@@ -1166,6 +1166,28 @@ async fn listed(app: &App, id: &Value, is_it: impl Fn(&Value) -> bool) -> Outcom
     app.soon(true, is_there).await
 }
 
+/// Waits until the app tells the window that the run of `id` wants `wants` from the candidate. Its row needs
+/// them for that long and no longer.
+async fn wants(app: &App, id: &Value, wants: Value) -> Outcome {
+    let is_there = async {
+        loop {
+            let mut events = app.ctx.events.subscribe();
+            let application = app.call("applications.get", json!({ "id": id })).await?;
+            let card = &application["card"];
+            if card["run_wants"] == wants {
+                let stands = [&card["form"], &card["needs_user"], &card["is_settled"]];
+                assert_eq!(
+                    stands,
+                    [&json!("filling"), &json!(!wants.is_null()), &json!(false)]
+                );
+                return Ok(());
+            }
+            while !matches!(events.recv().await?, Event::ApplicationsChanged) {}
+        }
+    };
+    app.soon(true, is_there).await
+}
+
 /// The number of each page of a run and the labels of its fields.
 fn pages_of(steps: &Value) -> Vec<(u64, Vec<String>)> {
     let steps = steps["steps"].as_array().into_iter().flatten();
@@ -1241,6 +1263,7 @@ async fn r11_25_the_list_has_each_thing_that_a_form_wants_after_the_press() -> O
     ];
     let waits = [("code_asked", "waiting"), ("submit", "planned")];
     assert_eq!(said_of(&steps), [&wanted[..], &waits].concat());
+    wants(&app, &id, json!("email_code")).await?;
 
     let code = json!({ "id": id, "code": "hQ7rTz42" });
     app.call("apply.code", code).await?;
@@ -1250,11 +1273,13 @@ async fn r11_25_the_list_has_each_thing_that_a_form_wants_after_the_press() -> O
     let steps = listed(&app, &id, is_shown).await?;
     wanted.extend(["code_asked", "code_typed", "pressed"].map(|kind| (kind, "done")));
     assert_eq!(said_of(&steps), [&wanted[..], &[puzzle]].concat());
+    wants(&app, &id, json!("captcha")).await?;
 
     let live = app.call("browser.pages", json!({})).await?;
     let page = live["pages"][0]["id"].clone();
     let drive = json!({ "page": page });
     app.call("browser.take_control", drive.clone()).await?;
+    wants(&app, &id, Value::Null).await?;
     clicks(&app, &page, 0.5, 0.5).await?;
     app.call("browser.hand_back", drive).await?;
     let form = app.ended(&id).await?;
@@ -1262,6 +1287,43 @@ async fn r11_25_the_list_has_each_thing_that_a_form_wants_after_the_press() -> O
     let steps = app.call("apply.steps", json!({ "id": id })).await?;
     wanted.extend(["puzzle", "taken", "handed_back"].map(|kind| (kind, "done")));
     assert_eq!(said_of(&steps), wanted);
+    app.closed().await
+}
+
+/// NICE's form, a frame of ours in the place of a CAPTCHA from the first answer on, which goes at a click of the
+/// candidate, and a script of ours in the place of its server.
+const NICE_SHOWS_A_PUZZLE: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-zero-answer.html"),
+    r##"<script>
+const form = document.getElementById("application-form");
+form.addEventListener("input", () => {
+  const frame = Object.assign(document.createElement("iframe"), { title: "recaptcha", srcdoc: "<html onclick='parent.solved()'>A puzzle" });
+  frame.style.cssText = "position: fixed; right: 0; bottom: 0; width: 300px; height: 150px; background: white";
+  document.body.append(frame);
+  window.solved = () => frame.remove();
+}, { once: true });
+form.addEventListener("submit", (event) => { event.preventDefault(); document.body.innerHTML = "<h1>Thank you for applying.</h1>"; });
+</script>"##
+);
+
+#[tokio::test]
+async fn r8_23_a_captcha_before_the_press_needs_the_candidate_until_they_take_the_page() -> Outcome
+{
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let (app, _employer, id) = answering(NICE_SHOWS_A_PUZZLE, &said, "Kafka").await?;
+    wants(&app, &id, json!("captcha")).await?;
+    let live = app.call("browser.pages", json!({})).await?;
+    let drive = json!({ "page": live["pages"][0]["id"] });
+    app.call("browser.take_control", drive.clone()).await?;
+    wants(&app, &id, Value::Null).await?;
+    clicks(&app, &drive["page"], 0.95, 0.95).await?;
+    app.call("browser.hand_back", drive).await?;
+    let form = app.ended(&id).await?;
+    assert_eq!(
+        form["runs"][0]["status"], "submitted",
+        "{:#}",
+        form["runs"][0]
+    );
     app.closed().await
 }
 

@@ -12,6 +12,7 @@ mod run;
 mod steps;
 mod submit;
 mod unsent;
+mod waits;
 mod words;
 
 use findsyoujobs_store::applications::{self, Stage};
@@ -40,6 +41,7 @@ pub(crate) use run::run;
 pub(crate) use steps::Ahead;
 pub use steps::{FieldState, RunStep, RunStepState, RunSteps, StepField, StepKind, steps};
 pub(crate) use unsent::may_send;
+pub use waits::{RunWants, Waits};
 
 /// The kind of operation that fills and sends 1 form.
 pub const KIND: &str = "apply";

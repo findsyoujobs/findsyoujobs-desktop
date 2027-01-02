@@ -332,6 +332,17 @@
           ],
           "description": "Where its tailored resume stands, or null when nobody asked for one."
         },
+        "run_wants": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunWants"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What its run waits for the candidate to do on the open page of its form, or null when it waits for\nnothing from them."
+        },
         "score": {
           "description": "How well its job fits the candidate, from 0 to 100.",
           "format": "uint8",
@@ -383,6 +394,7 @@
         "is_settled",
         "resume",
         "form",
+        "run_wants",
         "waits_for",
         "open_questions",
         "news",
@@ -2440,6 +2452,19 @@
           "properties": {
             "type": {
               "const": "browser.status_changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The row of an application stands in another place: its run began to wait for the candidate or goes on,\nor its 7 days ended. `applications.list` has it.",
+          "properties": {
+            "type": {
+              "const": "applications.changed",
               "type": "string"
             }
           },
@@ -7431,6 +7456,23 @@
       ],
       "title": "RunSteps",
       "type": "object"
+    },
+    "RunWants": {
+      "description": "What a run wants from the candidate before it goes on.",
+      "oneOf": [
+        {
+          "enum": [
+            "captcha"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "email_code",
+          "description": "The code that the site mailed, when the app can't read it in a mailbox.",
+          "type": "string"
+        }
+      ],
+      "title": "RunWants"
     },
     "SaveResume": {
       "additionalProperties": false,

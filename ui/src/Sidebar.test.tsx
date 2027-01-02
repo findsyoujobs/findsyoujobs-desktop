@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { type Application, type ApplicationCard, eventChannel, type LivePage } from "./api/types";
+import { type Application, type ApplicationCard, type Event, eventChannel, type LivePage } from "./api/types";
 import { violations } from "./tests/axe";
 import { fakeCore, fakeDisplay, openPage } from "./tests/fakes";
 import { laidOut, pageNow } from "./tests/laid-out";
@@ -129,6 +129,25 @@ test("while the candidate has the page, its row says so and has no ring", async 
   const held = await sidebar.findByRole("button", { name: "Brightloop: You have control" });
   expect(held.textContent).toContain("You have control");
   expect(ringed(sidebar, "Brightloop")).toBe(false);
+});
+
+test.each([["email_code", "It wants an email code"], ["captcha", "Stopped at a CAPTCHA"]] as const)("a row whose run waits for the candidate at the open page moves to Needs you with its reason, and goes back: %s", async (run_wants, reason) => {
+  const mail = { has_new_mail: true, mail_to_answer: "interview" } as const;
+  const { core, user, sidebar } = await launch({ applications: [waits, fills], pages: [page("Brightloop")] });
+  await waitFor(() => expect(ringed(sidebar, "Brightloop")).toBe(true));
+  core.answers.set("applications.list", { applications: [waits.card, { ...fills.card, ...mail, run_wants, needs_user: true }] });
+  await emit(eventChannel, { type: "applications.changed" } satisfies Event);
+  await waitFor(() => expect(companies(group(sidebar, "Needs you"))).toContain("Brightloop"));
+  const moved = sidebar.getByRole("button", { name: `Brightloop: ${reason}` });
+  expect(moved.textContent).toContain(reason);
+  expect(moved.querySelector(".bg-active")).not.toBeNull();
+  expect(ringed(sidebar, "Brightloop")).toBe(false);
+  await user.click(sidebar.getByRole("button", { name: "Applications" }));
+  expect(await screen.findByText("2 in progress · Needs you: 2")).toBeTruthy();
+  core.answers.set("applications.list", { applications: [waits.card, fills.card] });
+  await emit(eventChannel, { type: "applications.changed" } satisfies Event);
+  await waitFor(() => expect(companies(group(sidebar, "Working"))).toEqual(["Brightloop"]));
+  expect(ringed(sidebar, "Brightloop")).toBe(true);
 });
 
 test("a press on a row opens its application", async () => {
