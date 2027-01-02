@@ -1,5 +1,6 @@
 //! The `apply` operation, from a queued application to a settled one.
 
+use std::mem;
 use std::sync::Arc;
 
 use findsyoujobs_docs::about;
@@ -553,10 +554,12 @@ async fn through(
             found = Ok(Press::Hands);
         }
         let mut press = found?;
-        let is_paused = matches!(press, Press::Click(_)) && filler.pauses().await?;
-        if is_paused {
-            press = Press::Hands;
-        }
+        let is_paused =
+            matches!(press, Press::Click(_) | Press::Code(_)) && filler.pauses().await?;
+        let mut held = match is_paused.then(|| mem::replace(&mut press, Press::Hands)) {
+            Some(Press::Code(code)) => Some(code),
+            _ => None,
+        };
         let is_clicked = matches!(press, Press::Click(_));
         let is_by_hand = matches!(press, Press::Hands);
         if is_by_hand {
@@ -588,7 +591,9 @@ async fn through(
             tries.before = Shown::before(&filler.sheet).await?;
             let id = filler.run_id.clone();
             let run = filler.run.core.store.read(move |db| apply::get(db, &id));
-            tries.is_theirs = run.await?.is_some_and(|run| run.submitted_at.is_some());
+            let is_theirs = run.await?.is_some_and(|run| run.submitted_at.is_some());
+            held = held.filter(|_| is_theirs == tries.is_theirs);
+            tries.is_theirs = is_theirs;
             if is_by_hand {
                 tries.has_solved |= is_puzzle;
                 filler.adopt().await?;
@@ -602,7 +607,9 @@ async fn through(
                     filler.did(StepKind::Refused).await?;
                 }
                 filler.put_right(fields, tries.clicks == MOST_CLICKS);
+                code = held;
             }
+            Clicked::Code(None) if held.is_some() => code = held,
             Clicked::Code(refused) => {
                 filler.did(StepKind::CodeAsked).await?;
                 select! {
