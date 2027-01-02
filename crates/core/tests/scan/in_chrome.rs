@@ -1444,6 +1444,16 @@ async fn the_candidate_can_watch_the_page_that_a_scan_reads_and_not_control_it()
         }
     };
     Clock::start(0).within(HANGS, asks_for("/jobs?")).await??;
+    let live = app.call("browser.pages", json!({})).await?;
+    assert_eq!(live["pages"], json!([]), "the page shows nothing yet");
+    results.0.notify_one();
+    Clock::start(0).within(HANGS, asks_for(REED[0].0)).await??;
+    let steps = app.steps_at(&mut events, reads("job")).await?;
+    let title = steps["boards"][0]["reading"]["title"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(title.contains("AI Software Engineer"), "{title}");
+
     let live = app.call("browser.pages", json!({})).await?["pages"].take();
     assert_eq!(live.as_array().map(Vec::len), Some(1), "{live}");
     assert_eq!(live[0]["board"], board["url"]);
@@ -1466,13 +1476,6 @@ async fn the_candidate_can_watch_the_page_that_a_scan_reads_and_not_control_it()
     );
     assert!(app.dispatcher.frames().borrow().is_none(), "nobody watches");
 
-    results.0.notify_one();
-    Clock::start(0).within(HANGS, asks_for(REED[0].0)).await??;
-    let steps = app.steps_at(&mut events, reads("job")).await?;
-    let title = steps["boards"][0]["reading"]["title"]
-        .as_str()
-        .unwrap_or_default();
-    assert!(title.contains("AI Software Engineer"), "{title}");
     job.0.notify_one();
     let report = app
         .report_of(&ended(&mut ends, &asked["id"]).await?)
@@ -1490,32 +1493,37 @@ async fn the_candidate_can_watch_the_page_that_a_scan_reads_and_not_control_it()
     app.close().await
 }
 
-/// The scan reads 8 boards at once. The first one fails, and waits for its second turn while the other 8 hang.
+/// The scan reads 8 boards at once. The first one fails at its second page of results, and waits for its second turn
+/// while the other 8 hang.
 #[tokio::test]
 async fn the_page_of_a_read_that_failed_is_not_live_while_its_board_waits() -> Outcome {
-    let names = [&["xing"][..], &["reed"; 8]].concat();
-    let app = App::in_chrome(&names, |request| match request.host.starts_with("xing") {
-        true => reply(503, &[], b"later"),
-        false => Answer::After(Arc::default(), Vec::new()),
+    let names = [&["reed"][..], &["xing"; 8]].concat();
+    let app = App::in_chrome(&names, |request| match &request.path {
+        _ if request.host.starts_with("xing") => Answer::After(Arc::default(), Vec::new()),
+        path if path.ends_with("&pageno=2") => reply(503, &[], b"later"),
+        _ => reed_on_2_pages(request),
     })
     .await?;
     let places = json!({ "places": [berlin()["places"][0], london()["places"][0]] });
-    app.look_for("Software Engineer", places).await?;
+    app.look_for("Software Developer", places).await?;
     let mut events = app.ctx.events.subscribe();
     let mut ends = app.ctx.events.subscribe();
     let asked = app.call("scan.run", json!({})).await?;
-    let xing_is = |state: &'static str| {
+    let reed_is = |state: &'static str| {
         move |steps: &Value| {
             let mut boards = steps["boards"].as_array().into_iter().flatten();
-            boards.any(|board| board["source"] == "xing" && board["state"] == state)
+            boards.any(|board| board["source"] == "reed" && board["state"] == state)
         }
     };
-    app.steps_at(&mut events, xing_is("now")).await?;
-    app.steps_at(&mut events, xing_is("waiting")).await?;
+    app.steps_at(&mut events, reed_is("now")).await?;
+    let waits = app.steps_at(&mut events, reed_is("waiting")).await?;
+    let boards = waits["boards"].as_array().into_iter().flatten();
+    let found: u64 = boards.filter_map(|board| board["new_jobs"].as_u64()).sum();
+    assert_ne!(found, 0, "the page loaded before it failed");
     let live = app.call("browser.pages", json!({})).await?;
     let mut pages = live["pages"].as_array().into_iter().flatten();
     assert!(
-        pages.all(|page| !page["board"].to_string().contains("xing")),
+        pages.all(|page| !page["board"].to_string().contains("reed")),
         "{live}"
     );
     app.call("operations.cancel", json!({ "id": asked["id"] }))

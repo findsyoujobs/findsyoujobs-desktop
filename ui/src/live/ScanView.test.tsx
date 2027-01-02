@@ -120,15 +120,14 @@ test("the picture moves on to the board that the app still reads", async () => {
   expect(steps()).toEqual(["Company job boards", "Indeed | New: 3", "XING | Reading the AI Engineer results"]);
 });
 
-test("a board whose page is still empty leaves the view to the next one, and the view waits for the first page", async () => {
-  const blank = { ...page, url: "about:blank" };
+test("a board that still loads its page leaves the view to the next one, and the view waits for the first page", async () => {
   const second = board("xing", { url: xing, state: "now", reading: { what: "results", title: "AI Engineer" } });
   const scan = { ...going, boards: [reads, second] };
-  const { core } = await opened({ scan, pages: [blank] });
+  const { core } = await opened({ scan, pages: [] });
   expect(screen.getByRole("region", { name: "The page the app is working on" }).getAttribute("aria-busy")).toBe("true");
-  expect(screen.queryByText("about:blank")).toBeNull();
+  expect(screen.queryByText("Company job boards need no browser.")).toBeNull();
   expect(core.live.shown()).toBeUndefined();
-  await goesOn(core, scan, blank, { ...page, id: 10, board: xing, url: xing });
+  await goesOn(core, scan, { ...page, id: 10, board: xing, url: xing });
   await waitFor(() => expect(core.live.shown()?.page).toBe(10));
   await goesOn(core, scan, page, { ...page, id: 10, board: xing, url: xing });
   await waitFor(() => expect(core.live.shown()?.page).toBe(9));
@@ -166,7 +165,7 @@ test("while the app reads company boards, the view says why it has no page", asy
 });
 
 test("once the company boards are read, the view says no more that they need no browser", async () => {
-  await opened({ pages: [] });
+  await opened({ scan: { ...going, boards: [board("naukri")] }, pages: [] });
   expect(screen.queryByText("Company job boards need no browser.")).toBeNull();
   expect(screen.getByText("Nothing to show.")).toBeTruthy();
 });

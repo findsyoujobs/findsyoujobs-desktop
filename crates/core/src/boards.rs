@@ -178,7 +178,7 @@ pub(crate) struct InChrome {
     shown: Option<String>,
     /// The tab that shows it. A failed read ends its tab, because a job can still lie over the results there.
     tab: Option<Tab>,
-    /// Whether a scan reads the board, which the candidate can watch. Then `live` shows the tab.
+    /// Whether a scan reads the board, which the candidate can watch. Then `live` shows the tab from its first results on.
     is_scan: bool,
     live: Option<Watched>,
 }
@@ -323,9 +323,6 @@ impl InChrome {
         };
         let opened = ctx.browser.open(jar).await;
         let opened = opened.map_err(|broken| self.unread(broken))?;
-        if self.is_scan {
-            self.live = Some(ctx.live.watch_board(&self.board.url, opened.page()));
-        }
         Ok(self.tab.insert(opened).identity())
     }
 
@@ -340,7 +337,11 @@ impl InChrome {
         let url = self.shown.clone().unwrap_or_default();
         let clock = &ctx.clock;
         let load = |page: Page, _| async move { Shown { url: &url, clock }.load(&page).await };
-        self.run("load its results", load).await
+        self.run("load its results", load).await?;
+        if let (true, None, Some(tab)) = (self.is_scan, &self.live, &self.tab) {
+            self.live = Some(ctx.live.watch_board(&self.board.url, tab.page()));
+        }
+        Ok(())
     }
 
     async fn run<T, F>(
