@@ -1648,6 +1648,7 @@
       "profile_moved": "Het profiel op {{site}} heeft nu een ander adres, dus er ging niets uit.",
       "text_changed": "De tekst in de chat op {{site}} is veranderd, dus er ging niets uit.",
       "wrong_chat": "De app wist niet zeker of de chat op {{site}} alleen met deze persoon was, dus er ging niets uit.",
+      "unknown_text": "{{site}} toont iets nieuws. Neem het over en verstuur het zelf.",
       "draft_in_the_way": "Een bericht van jou aan deze persoon wacht onverstuurd. De app liet het met rust en verstuurde niets.",
       "not_there": "Het verscheen nooit op {{site}}, dus er ging niets uit."
     },

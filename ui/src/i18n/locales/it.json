@@ -1660,6 +1660,7 @@
       "profile_moved": "Il suo profilo {{site}} ha ora un altro indirizzo, quindi non è partito nulla.",
       "text_changed": "Il testo nella chat su {{site}} è cambiato, quindi non è partito nulla.",
       "wrong_chat": "L'app non era sicura che la chat su {{site}} fosse solo con questa persona, quindi non è partito nulla.",
+      "unknown_text": "{{site}} mostra qualcosa di nuovo. Prendi il controllo e invialo tu.",
       "draft_in_the_way": "Un tuo messaggio a questa persona aspetta non inviato. L'app non l'ha toccato e non ha inviato nulla.",
       "not_there": "Non è mai apparsa su {{site}}, quindi non è partito nulla."
     },

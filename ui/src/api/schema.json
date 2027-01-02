@@ -5530,6 +5530,11 @@
           "type": "string"
         },
         {
+          "const": "unknown_text",
+          "description": "The invite form showed a text that no known form has.",
+          "type": "string"
+        },
+        {
           "const": "draft_in_the_way",
           "description": "A message of the candidate's own waits in the box.",
           "type": "string"

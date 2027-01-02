@@ -1660,6 +1660,7 @@
       "profile_moved": "O perfil da pessoa no {{site}} tem agora outro endereço, então nada saiu.",
       "text_changed": "O texto no chat do {{site}} mudou, então nada saiu.",
       "wrong_chat": "O app não teve certeza de que o chat no {{site}} era só com esta pessoa, então nada saiu.",
+      "unknown_text": "{{site}} mostra algo novo. Assuma o controle e envie você mesmo.",
       "draft_in_the_way": "Uma mensagem sua para esta pessoa espera sem envio. O app não mexeu nela e não enviou nada.",
       "not_there": "Nunca apareceu no {{site}}, então nada saiu."
     },

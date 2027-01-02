@@ -1040,6 +1040,10 @@ export type NotAsked =
    */
   | "wrong_chat"
   /**
+   * The invite form showed a text that no known form has.
+   */
+  | "unknown_text"
+  /**
    * A message of the candidate's own waits in the box.
    */
   | "draft_in_the_way"
@@ -6120,7 +6124,7 @@ export function readNoOutput(value: unknown, at: string, fail: Fail): NoOutput {
 }
 
 export function readNotAsked(value: unknown, at: string, fail: Fail): NotAsked {
-  return readOneOf(value, at, fail, ["already_connected", "never", "stopped", "already_invited", "asks_for_email", "no_invite", "person_gone", "not_connected", "another_name", "profile_moved", "text_changed", "wrong_chat", "draft_in_the_way", "not_there"]);
+  return readOneOf(value, at, fail, ["already_connected", "never", "stopped", "already_invited", "asks_for_email", "no_invite", "person_gone", "not_connected", "another_name", "profile_moved", "text_changed", "wrong_chat", "unknown_text", "draft_in_the_way", "not_there"]);
 }
 
 export function readNotice(value: unknown, at: string, fail: Fail): Notice {
