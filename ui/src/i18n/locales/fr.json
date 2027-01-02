@@ -1071,7 +1071,7 @@
     "people_off": "Aucun compte n'est connecté pour les recommandations, ou les demandes sont désactivées. Changez-le dans Réglages, sous Recommandations.",
     "people_signed_out": "Le site où l'app demande des recommandations vous a déconnecté. Reconnectez-vous sur l'écran Recommandations.",
     "people_checkpoint": "Le site veut vérifier que c'est bien vous. Ouvrez la vérification sur l'écran Recommandations et faites-la vous-même.",
-    "people_paused": "Les demandes de recommandation sont en pause, car le site a affiché une limite. L'écran Recommandations dit jusqu'à quand.",
+    "people_paused": "Une limite arrête cela pour l'instant. L'écran Recommandations en dit plus.",
     "person_gone": "La page de cette personne n'est plus sur le site.",
     "site_changed": "Le site a affiché une page que l'app ne connaît pas. Elle s'est arrêtée là et n'a plus rien envoyé. L'app ne lit le site qu'en anglais. Vérifiez dans quelle langue il est réglé.",
     "ask_is_out": "Cette demande est déjà partie, l'app ne peut donc plus l'arrêter."
@@ -1525,17 +1525,18 @@
       "messages": "Messages"
     },
     "span": {
-      "day": "{{used}} sur {{most}} aujourd'hui",
-      "week": "{{used}} sur {{most}} cette semaine",
-      "month": "{{used}} sur {{most}} ce mois-ci"
+      "day": "{{used}} sur {{most}} en 24 heures",
+      "week": "{{used}} sur {{most}} en 7 jours",
+      "month": "{{used}} sur {{most}} en 31 jours"
     },
     "remaining": "reste {{number}}",
     "none_remain": "plus aucune",
+    "meter_paused": "en pause",
     "next_free": "prochaine : {{when}}",
     "next_search": "Prochaine recherche : {{when}}",
     "limits": "D'où viennent ces limites",
     "no_notes": "Plus de note d'invitation jusqu'au : {{when}}.",
-    "no_notes_line": "Votre compte en a {{number}} par mois. D'ici là, chaque invitation part sans note et la demande suit l'acceptation.",
+    "no_notes_line": "L'app en envoie au plus {{number}} par mois. D'ici là, chaque invitation part sans note et la demande suit l'acceptation.",
     "view": "Affichage des recommandations",
     "people_tab": "Personnes",
     "asks_tab": "Demandes",
@@ -1787,8 +1788,11 @@
       "until_invites": "Les invitations sont en pause jusqu'au : {{when}}.",
       "until_messages": "Les messages sont en pause jusqu'au : {{when}}.",
       "until_searches": "L'app ne cherche plus de nouvelles personnes jusqu'au : {{when}}.",
+      "over_invites": "Les invitations reprennent dès que l'app peut lire {{site}}.",
+      "over_messages": "Les messages reprennent dès que l'app peut lire {{site}}.",
+      "over_searches": "L'app cherche de nouvelles personnes dès qu'elle peut lire {{site}}.",
       "for_good": "{{site}} n'annonce aucune fin, donc l'app n'y fait plus rien. Les candidatures continuent de partir.",
-      "then": "Ensuite, l'app envoie au plus {{number}} invitations par jour.",
+      "then": "Ensuite, l'app envoie à nouveau des invitations, au plus {{number}} par jour.",
       "details": "Voir les détails"
     },
     "sheet": {
@@ -1823,7 +1827,7 @@
       "membership": "Votre abonnement {{site}}",
       "membership_line": "Les limites de l'app en dépendent.",
       "notes": "Notes d'invitation par mois",
-      "notes_line": "{{site}} en autorise {{number}} par mois sur votre compte. Ensuite, une invitation part sans note et la demande suit l'acceptation.",
+      "notes_line": "L'app en envoie au plus {{number}} par mois. Ensuite, une invitation part sans note et la demande suit l'acceptation.",
       "used": "{{used}} sur {{most}} utilisées",
       "risk": "Le risque pour votre compte",
       "back_off": "Ralentir après un signal",
@@ -1849,6 +1853,7 @@
       },
       "estimate": "L'app estime {{number}}.",
       "own": "Votre propre nombre. Videz le champ, et l'estimation de l'app compte à nouveau.",
+      "lowered": "Pour l'instant, l'app s'arrête à {{number}}, car {{site}} a affiché une limite.",
       "limit_wrong": "Saisissez un nombre entier de 1 à {{most}}.",
       "none": "Cette version de l'app n'a aucun site où demander."
     },

@@ -145,7 +145,10 @@ pub enum PeopleMeter {
 pub struct MeterUse {
     pub meter: PeopleMeter,
     pub windows: Vec<WindowUse>,
-    /// When the account may do the next one, or null when it may now.
+    /// Whether a signal of the site stops it. It goes on once the app has read the site after the pause.
+    pub is_paused: bool,
+    /// When the account may do the next one. Null says that it may now, or with `is_paused` that nobody
+    /// knows yet.
     #[cfg_attr(
         feature = "schema",
         schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
@@ -158,7 +161,10 @@ pub struct MeterUse {
 pub struct WindowUse {
     pub span: PeopleWindow,
     pub used: u32,
+    /// How many the app does now.
     pub most: u32,
+    /// How many it does while no signal of the site has lowered the number.
+    pub usual: u32,
     /// The number that the candidate set by hand, which takes the place of the app's estimate.
     pub own: Option<u32>,
 }
@@ -280,6 +286,18 @@ pub struct OwnLimit {
     pub most: Option<u32>,
 }
 
+impl LimitOn {
+    const ALL: [Self; 3] = [Self::Invites, Self::Messages, Self::Searches];
+
+    fn meter(self) -> Meter {
+        match self {
+            Self::Invites => Meter::Invites,
+            Self::Messages => Meter::Messages,
+            Self::Searches => Meter::Searches,
+        }
+    }
+}
+
 impl PeopleMeter {
     const ALL: [Self; 3] = [Self::Notes, Self::Invites, Self::Messages];
 
@@ -342,14 +360,22 @@ fn changed(ctx: &Ctx) {
     }
 }
 
-fn uses(desk: &Desk, budgets: &[Budget], own: &[Budget], now: i64) -> Vec<MeterUse> {
+fn uses(
+    desk: &Desk,
+    usual: &[Budget],
+    budgets: &[Budget],
+    own: &[Budget],
+    now: i64,
+) -> Vec<MeterUse> {
     let uses = PeopleMeter::ALL.map(|meter| {
         let of = meter.meter();
-        let windows = budgets.iter().filter(|budget| budget.meter == of);
-        let windows = windows.map(|budget| WindowUse {
+        let windows = budgets.iter().zip(usual);
+        let windows = windows.filter(|(budget, _)| budget.meter == of);
+        let windows = windows.map(|(budget, usual)| WindowUse {
             span: budget.window.into(),
             used: limits::used(of, budget.window, &desk.spends, now),
             most: budget.most,
+            usual: usual.most,
             own: own
                 .iter()
                 .find(|own| (own.meter, own.window) == (of, budget.window))
@@ -358,7 +384,8 @@ fn uses(desk: &Desk, budgets: &[Budget], own: &[Budget], now: i64) -> Vec<MeterU
         MeterUse {
             meter,
             windows: windows.collect(),
-            free_at: limits::free_at(of, budgets, &desk.spends, now).filter(|at| *at > now),
+            is_paused: desk.stops(of).next().is_some(),
+            free_at: desk.free_at(of, budgets, now).filter(|at| *at > now),
         }
     });
     uses.into_iter()
@@ -379,7 +406,7 @@ fn next_opening(desk: &Desk, budgets: &[Budget], now: i64) -> Option<i64> {
     all.filter(|at| *at > now).min()
 }
 
-fn pauses_now(desk: &Desk, now: i64) -> Vec<SitePause> {
+fn pauses_now(desk: &Desk) -> Vec<SitePause> {
     let shown = |pause: &Pause, meter| SitePause {
         signal: pause.signal,
         meter,
@@ -389,17 +416,9 @@ fn pauses_now(desk: &Desk, now: i64) -> Vec<SitePause> {
     if let Some(pause) = limits::stops_all(&desk.pauses) {
         return vec![shown(pause, None)];
     }
-    let kinds = [
-        (Meter::Invites, LimitOn::Invites),
-        (Meter::Messages, LimitOn::Messages),
-        (Meter::Searches, LimitOn::Searches),
-    ];
-    let limits = kinds.into_iter().filter_map(|(meter, on)| {
-        let pause = limits::stops_meter(&desk.pauses, meter)?;
-        let is_over = pause.until_at.is_some_and(|until| until <= now);
-        (!is_over).then(|| shown(pause, Some(on)))
-    });
-    limits.collect()
+    limits::limits(&desk.pauses)
+        .map(|(on, pause)| shown(pause, Some(on)))
+        .collect()
 }
 
 fn settings(account: &Account) -> Result<PeopleSettings, CoreError> {
@@ -428,10 +447,13 @@ async fn account_of(ctx: &Ctx, desk: &Desk) -> Result<PeopleAccount, CoreError> 
     let module = ctx.people.as_ref();
     let (meters, next_search_at) = match module {
         Some(_) => {
-            let own = limits::choices(&desk.account)?.overrides;
-            let budgets = site::budgets(ctx).await?;
-            let next_search_at = desk.searches_at(&budgets, now);
-            (uses(desk, &budgets, &own, now), next_search_at)
+            let choices = limits::choices(&desk.account)?;
+            let own = choices.overrides.clone();
+            let usual = site::usual_budgets(ctx, choices).await?;
+            let back_off = desk.account.back_off;
+            let budgets = limits::lowered(usual.clone(), &desk.pauses, back_off, now)?;
+            let next_search_at = desk.free_at(Meter::Searches, &budgets, now);
+            (uses(desk, &usual, &budgets, &own, now), next_search_at)
         }
         None => (Vec::new(), None),
     };
@@ -449,7 +471,7 @@ async fn account_of(ctx: &Ctx, desk: &Desk) -> Result<PeopleAccount, CoreError> 
         name: account.name.clone(),
         checked_at: account.checked_at,
         read_at: account.read_at,
-        pauses: pauses_now(desk, now),
+        pauses: pauses_now(desk),
         next_search_at: next_search_at.filter(|at| *at > now),
         meters,
         settings: settings(account)?,
@@ -884,7 +906,7 @@ mod tests {
         let both = |db: &Connection| {
             store::pause(db, &pause(Signal::Limit, Some(Meter::Invites)))?;
             let named = |db| {
-                let named = pauses_now(&Desk::read(db, NOW)?, NOW).into_iter();
+                let named = pauses_now(&Desk::read(db, NOW)?).into_iter();
                 Ok::<_, StoreError>(named.map(|one| one.signal).collect::<Vec<_>>())
             };
             let before = named(db)?;

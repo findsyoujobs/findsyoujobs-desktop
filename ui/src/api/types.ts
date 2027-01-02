@@ -2787,13 +2787,21 @@ export interface PeopleAccount {
  */
 export interface MeterUse {
   /**
-   * When the account may do the next one, or null when it may now.
+   * When the account may do the next one. Null says that it may now, or with `is_paused` that nobody
+   * knows yet.
    */
   free_at: number | null;
+  /**
+   * Whether a signal of the site stops it. It goes on once the app has read the site after the pause.
+   */
+  is_paused: boolean;
   meter: PeopleMeter;
   windows: WindowUse[];
 }
 export interface WindowUse {
+  /**
+   * How many the app does now.
+   */
   most: number;
   /**
    * The number that the candidate set by hand, which takes the place of the app's estimate.
@@ -2801,6 +2809,10 @@ export interface WindowUse {
   own: number | null;
   span: PeopleWindow;
   used: number;
+  /**
+   * How many it does while no signal of the site has lowered the number.
+   */
+  usual: number;
 }
 /**
  * What the site showed, and until when the app stays away from it.
@@ -6052,9 +6064,10 @@ export function readMailboxStatus(value: unknown, at: string, fail: Fail): Mailb
 }
 
 export function readMeterUse(value: unknown, at: string, fail: Fail): MeterUse {
-  const fields = readFields(value, at, fail, ["free_at", "meter", "windows"]);
+  const fields = readFields(value, at, fail, ["free_at", "is_paused", "meter", "windows"]);
   return {
     "free_at": (fields["free_at"] === null ? null : readInteger(fields["free_at"], child(at, "free_at"), fail, 0, 9007199254740991)),
+    "is_paused": readBoolean(fields["is_paused"], child(at, "is_paused"), fail),
     "meter": readPeopleMeter(fields["meter"], child(at, "meter"), fail),
     "windows": readList(fields["windows"], child(at, "windows"), fail, (item, at) => readWindowUse(item, at, fail)),
   };
@@ -7089,12 +7102,13 @@ export function readWantedWorkplace(value: unknown, at: string, fail: Fail): Wan
 }
 
 export function readWindowUse(value: unknown, at: string, fail: Fail): WindowUse {
-  const fields = readFields(value, at, fail, ["most", "own", "span", "used"]);
+  const fields = readFields(value, at, fail, ["most", "own", "span", "used", "usual"]);
   return {
     "most": readInteger(fields["most"], child(at, "most"), fail, 0, 4294967295),
     "own": (fields["own"] === null ? null : readInteger(fields["own"], child(at, "own"), fail, 0, 4294967295)),
     "span": readPeopleWindow(fields["span"], child(at, "span"), fail),
     "used": readInteger(fields["used"], child(at, "used"), fail, 0, 4294967295),
+    "usual": readInteger(fields["usual"], child(at, "usual"), fail, 0, 4294967295),
   };
 }
 

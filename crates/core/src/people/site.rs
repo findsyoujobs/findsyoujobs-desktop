@@ -5,8 +5,8 @@ use std::time::Duration;
 use findsyoujobs_cdp::pace;
 use findsyoujobs_cdp::page::{MousePath, Page, PathStep, WheelTurn};
 use findsyoujobs_people::{
-    Act, Arrival, Ask, Broke, Budget, Fault, Found, FromModule, Meter, ModuleEnd, Move, Request,
-    Stroke, ToModule, Turn, Who, channel,
+    Act, Arrival, Ask, Broke, Budget, Choices, Fault, Found, FromModule, Meter, ModuleEnd, Move,
+    Request, Stroke, ToModule, Turn, Who, channel,
 };
 use findsyoujobs_store::people as store;
 use findsyoujobs_store::{Connection, StoreError};
@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use tokio::select;
 
 use super::limits;
+use super::plan::{Desk, Work};
 use crate::browser::{
     BrowserError, Jar, Keystroke, Leave, Node, PageError, Tab, TypingPlan, Watched,
 };
@@ -71,7 +72,6 @@ pub fn built_in() -> Option<Module> {
 struct Browser<'r> {
     run: &'r OpCtx,
     ask_id: Option<String>,
-    budgets: Vec<Budget>,
     tab: Option<(Tab, Option<Watched>)>,
     is_committed: bool,
 }
@@ -85,7 +85,6 @@ pub(super) async fn ask(
     let mut browser = Browser {
         run,
         ask_id,
-        budgets: budgets(&run.core).await?,
         tab: None,
         is_committed: false,
     };
@@ -192,14 +191,17 @@ pub(super) fn module(ctx: &Ctx) -> Result<&Module, CoreError> {
 }
 
 pub(super) async fn budgets(ctx: &Ctx) -> Result<Vec<Budget>, CoreError> {
-    let module = module(ctx)?;
     let read = |db: &_| Ok((store::account(db)?, store::pauses(db)?));
     let (account, pauses) = ctx.store.read(read).await?;
+    let usual = usual_budgets(ctx, limits::choices(&account)?).await?;
+    limits::lowered(usual, &pauses, account.back_off, ctx.clock.now())
+}
+
+pub(super) async fn usual_budgets(ctx: &Ctx, choices: Choices) -> Result<Vec<Budget>, CoreError> {
+    let module = module(ctx)?;
     let request = Request {
         origin: module.origin.clone(),
-        ask: Ask::Budgets {
-            choices: limits::choices(&account)?,
-        },
+        ask: Ask::Budgets { choices },
     };
     let (mut app, end) = channel();
     let (said, ()) = tokio::join!(app.from_module.recv(), (module.serve)(request, end));
@@ -207,7 +209,59 @@ pub(super) async fn budgets(ctx: &Ctx) -> Result<Vec<Budget>, CoreError> {
         let detail = format!("the {} module names no budgets", module.name);
         return Err(CoreError::new(ErrorCode::RunPanicked, detail));
     };
-    limits::lowered(budgets, &pauses, account.back_off, ctx.clock.now())
+    Ok(budgets)
+}
+
+type Counted = Result<Result<(), Broke>, CoreError>;
+
+async fn counted(
+    ctx: &Ctx,
+    meters: Vec<Meter>,
+    count: impl Fn(&Connection, &Desk, &[Budget], i64) -> Result<Counted, StoreError>
+    + Clone
+    + Send
+    + 'static,
+) -> Counted {
+    loop {
+        let account = ctx.store.read(store::account).await?;
+        let choices = limits::choices(&account)?;
+        let usual = usual_budgets(ctx, choices.clone()).await?;
+        let (meters, count, now) = (meters.clone(), count.clone(), ctx.clock.now());
+        let count = move |db: &Connection| {
+            let desk = Desk::read(db, now)?;
+            let budgets = match budgets_for(&desk, &choices, usual, now) {
+                Ok(Some(budgets)) => budgets,
+                Ok(None) => return Ok(None),
+                Err(error) => return Ok(Some(Err(error))),
+            };
+            for meter in meters {
+                match desk.allows(Work::Spend(meter), &budgets, now) {
+                    Ok(()) => {}
+                    Err(error) if error.code() == ErrorCode::PeoplePaused => {
+                        return Ok(Some(Ok(Err(refused(meter.name())))));
+                    }
+                    Err(error) => return Ok(Some(Err(error))),
+                }
+            }
+            count(db, &desk, &budgets, now).map(Some)
+        };
+        if let Some(counted) = ctx.store.write(count).await? {
+            return counted;
+        }
+    }
+}
+
+fn budgets_for(
+    desk: &Desk,
+    choices: &Choices,
+    usual: Vec<Budget>,
+    now: i64,
+) -> Result<Option<Vec<Budget>>, CoreError> {
+    let account = &desk.account;
+    if limits::choices(account)? != *choices {
+        return Ok(None);
+    }
+    limits::lowered(usual, &desk.pauses, account.back_off, now).map(Some)
 }
 
 impl Browser<'_> {
@@ -263,14 +317,14 @@ impl Browser<'_> {
         let Some(id) = self.ask_id.clone() else {
             return Ok(Err(refused("this request sends nothing")));
         };
-        let (run, budgets, detail) = (self.run, self.budgets.clone(), called(&find));
+        let (run, detail) = (self.run, called(&find));
         let tab = match self.tab().await {
             Ok(tab) => tab,
             Err(error) => return Ok(Err(broke(error))),
         };
         let mut marked = None;
         let may = async {
-            marked = Some(mark_as_going_out(&run.core, id, meters, budgets, rest_ms).await);
+            marked = Some(mark_as_going_out(&run.core, id, meters, rest_ms).await);
             matches!(marked, Some(Ok(Ok(()))))
         };
         let (path, limit) = way(path);
@@ -310,21 +364,12 @@ impl Browser<'_> {
     }
 
     async fn spend(&self, meter: Meter) -> Result<Result<Value, Broke>, CoreError> {
-        let (budgets, now) = (self.budgets.clone(), self.run.core.clock.now());
-        let spend = move |db: &_| {
-            let spends = store::spends(db, now)?;
-            let is_out = limits::first_spent(&[meter], &budgets, &spends, now).is_some();
-            if !is_out {
-                store::spend(db, meter.name(), None, now)?;
-            }
-            Ok(is_out)
+        let spend = move |db: &_, _: &_, _: &_, now| {
+            store::spend(db, meter.name(), None, now)?;
+            Ok(Ok(Ok(())))
         };
-        let is_out = self.run.core.store.write(spend).await?;
-        Ok(if is_out {
-            Err(refused(meter.name()))
-        } else {
-            Ok(Value::Null)
-        })
+        let spent = counted(&self.run.core, vec![meter], spend).await?;
+        Ok(spent.map(|()| Value::Null))
     }
 
     async fn tab(&mut self) -> Result<&Tab, BrowserError> {
@@ -442,40 +487,26 @@ fn way(path: Vec<Move>) -> (MousePath, Deadline) {
     (path, limit)
 }
 
-async fn mark_as_going_out(
-    ctx: &Ctx,
-    id: String,
-    meters: Vec<Meter>,
-    budgets: Vec<Budget>,
-    rest_ms: u64,
-) -> Result<Result<(), Broke>, CoreError> {
-    let now = ctx.clock.now();
-    let mark = move |db: &_| {
-        if !store::account(db)?.asks_people() {
-            return Ok(None);
+async fn mark_as_going_out(ctx: &Ctx, id: String, meters: Vec<Meter>, rest_ms: u64) -> Counted {
+    let of = meters.clone();
+    let mark = move |db: &Connection, desk: &Desk, budgets: &[Budget], now| {
+        if !desk.asks_people() {
+            let detail = "asking was turned off before the ask went out";
+            return Ok(Err(CoreError::new(ErrorCode::PeopleOff, detail)));
         }
-        let spends = store::spends(db, now)?;
-        if let Some(out) = limits::first_spent(&meters, &budgets, &spends, now) {
-            return Ok(Some(Err(refused(out.name()))));
-        }
-        let names: Vec<_> = meters.iter().map(|meter| meter.name()).collect();
+        let names: Vec<_> = of.iter().map(|meter| meter.name()).collect();
         if !store::sending(db, &id, &names, now)? {
-            return Ok(Some(Err(refused(
-                "the ask went out before, or was stopped",
-            ))));
+            return Ok(Ok(Err(refused("the ask went out before, or was stopped"))));
         }
-        if meters.contains(&Meter::Notes)
-            && let Some((most, 1)) = limits::notes_left(&budgets, &spends, now)
+        if of.contains(&Meter::Notes)
+            && let Some((most, 1)) = limits::notes_left(budgets, &desk.spends, now)
         {
             store::spent_notes(db, &id, most)?;
         }
         rest(db, rest_ms, now)?;
-        Ok(Some(Ok(())))
+        Ok(Ok(Ok(())))
     };
-    ctx.store.write(mark).await?.ok_or_else(|| {
-        let detail = "asking was turned off before the ask went out";
-        CoreError::new(ErrorCode::PeopleOff, detail)
-    })
+    counted(ctx, meters, mark).await
 }
 
 pub(super) fn rest(db: &Connection, ms: u64, now: i64) -> Result<(), StoreError> {

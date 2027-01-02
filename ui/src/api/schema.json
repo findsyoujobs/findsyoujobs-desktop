@@ -5262,7 +5262,7 @@
       "description": "How much of 1 meter is used.",
       "properties": {
         "free_at": {
-          "description": "When the account may do the next one, or null when it may now.",
+          "description": "When the account may do the next one. Null says that it may now, or with `is_paused` that nobody\nknows yet.",
           "format": "int64",
           "maximum": 9007199254740991,
           "minimum": 0,
@@ -5270,6 +5270,10 @@
             "integer",
             "null"
           ]
+        },
+        "is_paused": {
+          "description": "Whether a signal of the site stops it. It goes on once the app has read the site after the pause.",
+          "type": "boolean"
         },
         "meter": {
           "$ref": "#/$defs/PeopleMeter"
@@ -5284,6 +5288,7 @@
       "required": [
         "meter",
         "windows",
+        "is_paused",
         "free_at"
       ],
       "title": "MeterUse",
@@ -8985,6 +8990,7 @@
     "WindowUse": {
       "properties": {
         "most": {
+          "description": "How many the app does now.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -9005,12 +9011,19 @@
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
+        },
+        "usual": {
+          "description": "How many it does while no signal of the site has lowered the number.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
         "span",
         "used",
         "most",
+        "usual",
         "own"
       ],
       "title": "WindowUse",

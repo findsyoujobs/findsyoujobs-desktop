@@ -19,6 +19,8 @@ mod chrome_clock;
 #[cfg(unix)]
 #[path = "people/invite.rs"]
 mod invite;
+#[path = "people/limits.rs"]
+mod limits;
 #[path = "common/model.rs"]
 mod model;
 #[cfg(unix)]
@@ -333,6 +335,11 @@ const BLANK: &str = "() => [[document.body, null]]";
 
 fn after_a_send(meters: &[Meter], answer: Result<Found, Fault>) -> Says {
     Says::After(vec![send(meters, BLANK)], answer)
+}
+
+fn limit_after_a_send(meters: &[Meter]) -> Says {
+    let limit = Err(Fault::LimitReached { for_ms: None });
+    Says::After(vec![send(meters, BLANK), Act::Unsent], limit)
 }
 
 fn it_is_out() -> Result<Found, Fault> {
@@ -1368,8 +1375,7 @@ async fn r12_6_an_invite_given_back_at_its_form_stays_in_when_another_takes_the_
 async fn r12_6_a_limit_gives_the_invite_back_and_stops_invites_for_7_days() -> Outcome {
     let app = App::in_chrome().await?;
     app.site.on("people", two_people());
-    let limit = Err(Fault::LimitReached { for_ms: None });
-    app.site.on("invite", after_a_send(NOTED, limit));
+    app.site.on("invite", limit_after_a_send(NOTED));
     app.start().await?;
     app.stand(&[("Omar S.", "queued")]).await?;
     app.seam.run(FIRST);
@@ -1763,6 +1769,7 @@ async fn r12_7_a_pause_of_all_work_and_a_limit_on_searches_both_end_before_the_n
             let press = app.refused("referrals.discover", json!({ "id": id }));
             assert_eq!(press.await?, ErrorCode::PeoplePaused);
             assert_eq!(app.site.times("people"), 2);
+            app.until_no_run_goes_on().await?;
             app.seam.run(next - HOUR);
         }
         app.until("people.get", |_| app.site.times("people") == 3)
@@ -1806,20 +1813,31 @@ async fn r12_7_a_sign_in_during_a_pause_leaves_the_pause() -> Outcome {
 }
 
 #[tokio::test]
-async fn r12_7_a_limit_that_is_over_has_no_line_also_while_the_site_does_not_answer() -> Outcome {
+async fn r12_7_a_limit_that_is_over_stays_until_the_site_answers() -> Outcome {
     let app = App::connected().await?;
-    a_stopped_search(&app, limit(Some(DAY))).await?;
+    let start = app.ctx.clock.now();
+    let id = a_stopped_search(&app, limit(Some(DAY))).await?;
     let detail = "no network".to_owned();
     app.site
         .on("session", Says::Now(Err(Fault::Transient { detail })));
-    app.site.on("people", nobody());
     app.seam.run(DAY);
     app.failed("people_check").await?;
     let account = app.call("people.get", json!({})).await?;
-    assert_eq!(account["pauses"], json!([]));
+    let until = start + i64::try_from(DAY.as_millis())?;
+    let over = json!({ "signal": "limit", "meter": "searches", "since": start, "until": until });
+    assert_eq!(account["pauses"], json!([over]));
     assert_eq!(account["next_search_at"], Value::Null);
+    let press = app.refused("referrals.discover", json!({ "id": id }));
+    assert_eq!(press.await?, ErrorCode::PeoplePaused);
+    assert_eq!(app.site.times("people"), 2);
+
+    app.site.on("session", signed_in());
+    app.site.on("people", nobody());
+    app.seam.run(HOUR);
     app.until("people.get", |_| app.site.times("people") == 3)
         .await?;
+    let account = app.call("people.get", json!({})).await?;
+    assert_eq!(account["pauses"], json!([]));
     Ok(())
 }
 
@@ -1960,7 +1978,7 @@ async fn r12_7_a_restriction_lowers_the_limit_on_invites() -> Outcome {
     let account = app
         .until("people.get", |account| account["pauses"] == json!([]))
         .await?;
-    let invites = json!({ "span": "day", "used": 10, "most": 8, "own": null });
+    let invites = json!({ "span": "day", "used": 10, "most": 8, "usual": 13, "own": null });
     assert_eq!(account["meters"][1]["windows"], json!([invites]));
     let job = app.stand(&[("Omar S.", "queued")]).await?;
     let day = i64::try_from(DAY.as_millis())?;
@@ -2210,11 +2228,11 @@ async fn r12_5_a_limit_set_by_hand_stands_until_it_is_emptied_or_the_plan_change
     let app = App::connected().await?;
     let limit = |meter: &str, span: &str, most: Value| json!({ "limit": { "meter": meter, "span": span, "most": most } });
     let invites = |account: &Value| account["meters"][1]["windows"][0].clone();
-    let estimate = json!({ "span": "day", "used": 0, "most": 13, "own": null });
+    let estimate = json!({ "span": "day", "used": 0, "most": 13, "usual": 13, "own": null });
     assert_eq!(invites(&app.call("people.get", json!({})).await?), estimate);
     for most in [5, 20] {
         let set = app.call("people.set", limit("invites", "day", json!(most)));
-        let own = json!({ "span": "day", "used": 0, "most": most, "own": most });
+        let own = json!({ "span": "day", "used": 0, "most": most, "usual": most, "own": most });
         assert_eq!(invites(&set.await?), own);
     }
     let set = app.call("people.set", limit("messages", "day", json!(9)));

@@ -127,6 +127,21 @@ test("R12.5: a number typed in a limit takes the place of the app's estimate, an
   expect(await screen.findByText("The app's estimate is 13.")).toBeTruthy();
 });
 
+test("R12.5: a limit typed for 1 week is saved for the week", async () => {
+  const { core, user } = await launch(connected());
+  await user.type(screen.getByRole("spinbutton", { name: "Messages in 1 week" }), "40{Enter}");
+  await waitFor(() => expect(sent(core, "people.set")).toEqual([{ limit: { meter: "messages", span: "week", most: 40 } }]));
+});
+
+test("R12.5: a limit that the site's signal lowered says where the app stops now, beside the estimate and beside an own number", async () => {
+  const core = connected();
+  const day = { span: "day", used: 10, usual: 13, own: null } as const;
+  core.referrals.change({ meters: [{ meter: "invites", windows: [{ ...day, most: 10 }], is_paused: false, free_at: null }, { meter: "messages", windows: [{ ...day, most: 7, usual: 9, own: 9 }], is_paused: false, free_at: null }] });
+  await launch(core);
+  const lines = screen.getAllByRole("spinbutton").map((field) => document.getElementById(field.getAttribute("aria-describedby") ?? "")?.textContent);
+  expect(lines).toEqual(["The app's estimate is 13. For now the app stops at 10, because LinkedIn showed a limit.", "Your own number. Empty the field, and the app's estimate counts again. For now the app stops at 7, because LinkedIn showed a limit."]);
+});
+
 test.each(["0", "1001", "2.5"])("a limit of %s is refused beside its field, and nothing is saved", async (typed) => {
   const { core, user } = await launch(connected());
   const field = screen.getByRole("spinbutton", { name: "Messages in 1 week" });

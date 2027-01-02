@@ -17,9 +17,9 @@ const off: PeopleAccount = {
   pauses: [],
   next_search_at: null,
   meters: [
-    { meter: "notes", windows: [{ span: "month", used: 2, most: 3, own: null }], free_at: null },
-    { meter: "invites", windows: [{ span: "day", used: 6, most: 13, own: null }, { span: "week", used: 21, most: 50, own: null }], free_at: null },
-    { meter: "messages", windows: [{ span: "day", used: 4, most: 17, own: null }, { span: "week", used: 31, most: 83, own: null }], free_at: null },
+    { meter: "notes", windows: [{ span: "month", used: 2, most: 3, usual: 3, own: null }], is_paused: false, free_at: null },
+    { meter: "invites", windows: [{ span: "day", used: 6, most: 13, usual: 13, own: null }, { span: "week", used: 21, most: 50, usual: 50, own: null }], is_paused: false, free_at: null },
+    { meter: "messages", windows: [{ span: "day", used: 4, most: 17, usual: 17, own: null }, { span: "week", used: 31, most: 83, usual: 83, own: null }], is_paused: false, free_at: null },
   ],
   settings: choices,
   signing_in: null,
@@ -119,7 +119,7 @@ export function fakeReferrals() {
         case "people.set": {
           const { limit, ...choice } = input as PeoplePatch;
           const { meters, settings } = list.account;
-          const set = ({ meter, windows, ...use }: MeterUse): MeterUse => ({ ...use, meter, windows: windows.map((one) => (limit?.meter === meter && limit.span === one.span ? { ...one, most: limit.most ?? 13, own: limit.most ?? null } : one)) });
+          const set = ({ meter, windows, ...use }: MeterUse): MeterUse => ({ ...use, meter, windows: windows.map((one) => (limit?.meter === meter && limit.span === one.span ? { ...one, most: limit.most ?? 13, usual: limit.most ?? 13, own: limit.most ?? null } : one)) });
           return change({ settings: { ...settings, ...choice }, meters: meters.map(set) });
         }
         case "contacts.sync":

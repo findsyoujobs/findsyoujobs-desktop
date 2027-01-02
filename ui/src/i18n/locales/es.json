@@ -1071,7 +1071,7 @@
     "people_off": "No hay ninguna cuenta conectada para recomendaciones, o pedirlas está desactivado. Cámbialo en Ajustes, en Recomendaciones.",
     "people_signed_out": "El sitio donde la app pide recomendaciones cerró tu sesión. Vuelve a iniciarla en la pantalla Recomendaciones.",
     "people_checkpoint": "El sitio quiere comprobar que eres tú. Abre la comprobación en la pantalla Recomendaciones y hazla tú.",
-    "people_paused": "Las peticiones de recomendación están en pausa porque el sitio mostró un límite. La pantalla Recomendaciones dice hasta cuándo.",
+    "people_paused": "Un límite detiene esto por ahora. La pantalla Recomendaciones dice más.",
     "person_gone": "La página de esta persona ya no está en el sitio.",
     "site_changed": "El sitio mostró una página que la app no conoce, así que se detuvo ahí y no envió nada más. La app solo lee el sitio en inglés, así que revisa en qué idioma está configurado.",
     "ask_is_out": "Esta petición ya salió, así que la app no puede detenerla."
@@ -1525,17 +1525,18 @@
       "messages": "Mensajes"
     },
     "span": {
-      "day": "{{used}} de {{most}} hoy",
-      "week": "{{used}} de {{most}} esta semana",
-      "month": "{{used}} de {{most}} este mes"
+      "day": "{{used}} de {{most}} en 24 horas",
+      "week": "{{used}} de {{most}} en 7 días",
+      "month": "{{used}} de {{most}} en 31 días"
     },
     "remaining": "quedan {{number}}",
     "none_remain": "no queda ninguna",
+    "meter_paused": "en pausa",
     "next_free": "próxima: {{when}}",
     "next_search": "Próxima búsqueda: {{when}}",
     "limits": "De dónde salen estos límites",
     "no_notes": "Sin notas de invitación hasta: {{when}}.",
-    "no_notes_line": "Tu cuenta tiene {{number}} al mes. Hasta entonces, cada invitación va sin nota y la petición llega tras la aceptación.",
+    "no_notes_line": "La app envía como mucho {{number}} al mes. Hasta entonces, cada invitación va sin nota y la petición llega tras la aceptación.",
     "view": "Vista de recomendaciones",
     "people_tab": "Personas",
     "asks_tab": "Peticiones",
@@ -1787,8 +1788,11 @@
       "until_invites": "Las invitaciones están en pausa hasta: {{when}}.",
       "until_messages": "Los mensajes están en pausa hasta: {{when}}.",
       "until_searches": "La app no busca personas nuevas hasta: {{when}}.",
+      "over_invites": "Las invitaciones siguen en cuanto la app pueda leer {{site}}.",
+      "over_messages": "Los mensajes siguen en cuanto la app pueda leer {{site}}.",
+      "over_searches": "La app busca personas nuevas en cuanto pueda leer {{site}}.",
       "for_good": "{{site}} no dice cuándo termina, así que la app no hace nada más allí. Las candidaturas siguen saliendo.",
-      "then": "Después, la app envía como mucho {{number}} invitaciones al día.",
+      "then": "Después, la app vuelve a enviar invitaciones, como mucho {{number}} al día.",
       "details": "Ver detalles"
     },
     "sheet": {
@@ -1823,7 +1827,7 @@
       "membership": "Tu plan de {{site}}",
       "membership_line": "Los límites de la app dependen de él.",
       "notes": "Notas de invitación al mes",
-      "notes_line": "{{site}} permite {{number}} al mes en tu cuenta. Después, la invitación va sin nota y la petición llega tras la aceptación.",
+      "notes_line": "La app envía como mucho {{number}} al mes. Después, la invitación va sin nota y la petición llega tras la aceptación.",
       "used": "{{used}} de {{most}} usadas",
       "risk": "El riesgo para tu cuenta",
       "back_off": "Bajar el ritmo tras un aviso",
@@ -1849,6 +1853,7 @@
       },
       "estimate": "La app estima {{number}}.",
       "own": "Tu propio número. Vacía el campo y vuelve a contar la estimación de la app.",
+      "lowered": "Por ahora la app se detiene en {{number}}, porque {{site}} mostró un límite.",
       "limit_wrong": "Escribe un número entero del 1 al {{most}}.",
       "none": "Esta versión de la app no tiene ningún sitio donde preguntar."
     },

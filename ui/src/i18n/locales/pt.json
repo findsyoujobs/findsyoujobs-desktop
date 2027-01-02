@@ -1071,7 +1071,7 @@
     "people_off": "Nenhuma conta está conectada para indicações, ou os pedidos estão desativados. Mude em Configurações, em Indicações.",
     "people_signed_out": "O site onde o app pede indicações desconectou você. Entre de novo na tela Indicações.",
     "people_checkpoint": "O site quer confirmar que é você. Abra a verificação na tela Indicações e faça você mesmo.",
-    "people_paused": "Os pedidos de indicação estão pausados, porque o site mostrou um limite. A tela Indicações diz até quando.",
+    "people_paused": "Um limite impede isto por enquanto. A tela Indicações diz mais.",
     "person_gone": "A página desta pessoa não está mais no site.",
     "site_changed": "O site mostrou uma página que o app não conhece, então ele parou ali e não enviou mais nada. O app só lê o site em inglês, então veja em que idioma ele está configurado.",
     "ask_is_out": "Este pedido já foi enviado, então o app não pode pará-lo."
@@ -1525,17 +1525,18 @@
       "messages": "Mensagens"
     },
     "span": {
-      "day": "{{used}} de {{most}} hoje",
-      "week": "{{used}} de {{most}} esta semana",
-      "month": "{{used}} de {{most}} este mês"
+      "day": "{{used}} de {{most}} em 24 horas",
+      "week": "{{used}} de {{most}} em 7 dias",
+      "month": "{{used}} de {{most}} em 31 dias"
     },
     "remaining": "restam {{number}}",
     "none_remain": "nenhuma restante",
+    "meter_paused": "em pausa",
     "next_free": "próxima: {{when}}",
     "next_search": "Próxima busca: {{when}}",
     "limits": "De onde vêm estes limites",
     "no_notes": "Sem notas de convite até: {{when}}.",
-    "no_notes_line": "Sua conta tem {{number}} por mês. Até lá, todo convite vai sem nota e o pedido segue depois do aceite.",
+    "no_notes_line": "O app envia no máximo {{number}} por mês. Até lá, todo convite vai sem nota e o pedido segue depois do aceite.",
     "view": "Visão das indicações",
     "people_tab": "Pessoas",
     "asks_tab": "Pedidos",
@@ -1787,8 +1788,11 @@
       "until_invites": "Os convites estão em pausa até: {{when}}.",
       "until_messages": "As mensagens estão em pausa até: {{when}}.",
       "until_searches": "O app não procura novas pessoas até: {{when}}.",
+      "over_invites": "Os convites continuam assim que o app conseguir ler o {{site}}.",
+      "over_messages": "As mensagens continuam assim que o app conseguir ler o {{site}}.",
+      "over_searches": "O app procura novas pessoas assim que conseguir ler o {{site}}.",
       "for_good": "O {{site}} não diz quando termina, então o app não faz mais nada lá. As candidaturas continuam saindo.",
-      "then": "Depois disso, o app envia no máximo {{number}} convites por dia.",
+      "then": "Depois disso, o app volta a enviar convites, no máximo {{number}} por dia.",
       "details": "Mostrar detalhes"
     },
     "sheet": {
@@ -1823,7 +1827,7 @@
       "membership": "Seu plano do {{site}}",
       "membership_line": "Os limites do app seguem o plano.",
       "notes": "Notas de convite por mês",
-      "notes_line": "O {{site}} permite {{number}} por mês na sua conta. Depois delas, o convite vai sem nota e o pedido segue depois do aceite.",
+      "notes_line": "O app envia no máximo {{number}} por mês. Depois disso, o convite vai sem nota e o pedido segue depois do aceite.",
       "used": "{{used}} de {{most}} usadas",
       "risk": "O risco para sua conta",
       "back_off": "Recuar depois de um sinal",
@@ -1849,6 +1853,7 @@
       },
       "estimate": "A estimativa do app é {{number}}.",
       "own": "Seu próprio número. Esvazie o campo, e a estimativa do app volta a valer.",
+      "lowered": "Por enquanto o app para em {{number}}, porque o {{site}} mostrou um limite.",
       "limit_wrong": "Digite um número inteiro de 1 a {{most}}.",
       "none": "Esta versão do app não tem um site onde pedir."
     },

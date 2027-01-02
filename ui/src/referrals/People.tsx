@@ -8,7 +8,7 @@ import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { cell, chip, head, small } from "./looks";
 import type { ReferralsStore } from "./store";
-import { chips, chipWords, isHeld, nextStep, readWords, type Row, stamp, waitPill, whyPicked } from "./words";
+import { chips, chipWords, isHeld, limitOn, nextStep, readWords, type Row, stamp, waitPill, whyPicked } from "./words";
 
 type Props = { shell: Ready; store: ReferralsStore; account: PeopleAccount; cards: readonly ApplicationCard[]; jobs: readonly JobReferral[]; read: (row: Row) => void; change: () => void };
 
@@ -123,7 +123,7 @@ function Group({ shell, store, account, cards, job, read, change }: Omit<Props, 
   const canApply = job.applies_at !== null;
   const isUnclear = job.companies.length > 0;
   const { next_search_at: nextSearch } = account;
-  const canFind = !isHeld(account) && nextSearch === null;
+  const canFind = !isHeld(account) && nextSearch === null && limitOn(account, "searches") === undefined;
   return (
     <section aria-label={`${job.title}, ${job.company}`} className="flex flex-col gap-[9px]">
       <div className="flex flex-wrap items-center gap-2.5">

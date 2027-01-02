@@ -1065,7 +1065,7 @@
     "people_off": "Er is geen account gekoppeld voor aanbevelingen, of vragen staat uit. Pas dit aan in Instellingen, onder Aanbevelingen.",
     "people_signed_out": "De site waar de app om aanbevelingen vraagt heeft je uitgelogd. Log opnieuw in op het scherm Aanbevelingen.",
     "people_checkpoint": "De site wil controleren of jij het bent. Open de controle op het scherm Aanbevelingen en doe die zelf.",
-    "people_paused": "Vragen om aanbevelingen staat op pauze, omdat de site een limiet liet zien. Het scherm Aanbevelingen zegt tot wanneer.",
+    "people_paused": "Een limiet houdt dit nu tegen. Het scherm Aanbevelingen zegt meer.",
     "person_gone": "De pagina van deze persoon staat niet meer op de site.",
     "site_changed": "De site liet een pagina zien die de app niet kent. De app is daar gestopt en heeft niets meer verstuurd. De app leest de site alleen in het Engels. Controleer op welke taal de site staat.",
     "ask_is_out": "Deze vraag is al verstuurd, dus de app kan hem niet meer stoppen."
@@ -1514,17 +1514,18 @@
       "messages": "Berichten"
     },
     "span": {
-      "day": "{{used}} van {{most}} vandaag",
-      "week": "{{used}} van {{most}} deze week",
-      "month": "{{used}} van {{most}} deze maand"
+      "day": "{{used}} van {{most}} in 24 uur",
+      "week": "{{used}} van {{most}} in 7 dagen",
+      "month": "{{used}} van {{most}} in 31 dagen"
     },
     "remaining": "nog {{number}}",
     "none_remain": "geen over",
+    "meter_paused": "gepauzeerd",
     "next_free": "volgende: {{when}}",
     "next_search": "Volgende zoekopdracht: {{when}}",
     "limits": "Waar deze limieten vandaan komen",
     "no_notes": "Geen notities over tot {{when}}.",
-    "no_notes_line": "Je account krijgt er {{number}} per maand. Tot dan gaat elke uitnodiging zonder notitie uit en volgt de vraag na het accepteren.",
+    "no_notes_line": "De app verstuurt er hoogstens {{number}} per maand. Tot dan gaat elke uitnodiging zonder notitie uit en volgt de vraag na het accepteren.",
     "view": "Weergave van aanbevelingen",
     "people_tab": "Personen",
     "asks_tab": "Vragen",
@@ -1770,8 +1771,11 @@
       "until_invites": "Uitnodigingen zijn gepauzeerd tot {{when}}.",
       "until_messages": "Berichten zijn gepauzeerd tot {{when}}.",
       "until_searches": "De app zoekt geen nieuwe mensen tot {{when}}.",
+      "over_invites": "Uitnodigingen gaan verder zodra de app {{site}} kan lezen.",
+      "over_messages": "Berichten gaan verder zodra de app {{site}} kan lezen.",
+      "over_searches": "De app zoekt nieuwe mensen zodra die {{site}} kan lezen.",
       "for_good": "{{site}} noemt geen einde, dus de app doet daar niets meer. Sollicitaties blijven uitgaan.",
-      "then": "Daarna verstuurt de app hoogstens {{number}} uitnodigingen per dag.",
+      "then": "Daarna verstuurt de app weer uitnodigingen, hoogstens {{number}} per dag.",
       "details": "Details tonen"
     },
     "sheet": {
@@ -1805,7 +1809,7 @@
       "membership": "Je abonnement bij {{site}}",
       "membership_line": "De limieten van de app volgen het abonnement.",
       "notes": "Notities bij uitnodigingen per maand",
-      "notes_line": "{{site}} staat er {{number}} per maand toe op je account. Daarna gaat een uitnodiging zonder notitie uit en volgt de vraag na het accepteren.",
+      "notes_line": "De app verstuurt er hoogstens {{number}} per maand. Daarna gaat een uitnodiging zonder notitie uit en volgt de vraag na het accepteren.",
       "used": "{{used}} van {{most}} gebruikt",
       "risk": "Het risico voor je account",
       "back_off": "Terugschakelen na een signaal",
@@ -1831,6 +1835,7 @@
       },
       "estimate": "De app schat {{number}}.",
       "own": "Je eigen getal. Maak het veld leeg en de schatting van de app telt weer.",
+      "lowered": "Voorlopig stopt de app bij {{number}}, omdat {{site}} een limiet liet zien.",
       "limit_wrong": "Typ een heel getal van 1 tot en met {{most}}.",
       "none": "Deze versie van de app heeft geen site om op te vragen."
     },

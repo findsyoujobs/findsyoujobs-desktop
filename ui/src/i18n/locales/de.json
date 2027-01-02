@@ -1065,7 +1065,7 @@
     "people_off": "Für Empfehlungen ist kein Konto verbunden, oder das Bitten ist aus. Ändere es in den Einstellungen unter Empfehlungen.",
     "people_signed_out": "Die Seite, auf der die App um Empfehlungen bittet, hat dich abgemeldet. Melde dich unter Empfehlungen wieder an.",
     "people_checkpoint": "Die Seite will prüfen, dass du es bist. Öffne die Prüfung unter Empfehlungen und mach sie selbst.",
-    "people_paused": "Die Bitten um Empfehlungen pausieren, weil die Seite eine Grenze gezeigt hat. Unter Empfehlungen steht, bis wann.",
+    "people_paused": "Eine Grenze hält das gerade auf. Mehr steht unter Empfehlungen.",
     "person_gone": "Die Seite dieser Person gibt es dort nicht mehr.",
     "site_changed": "Die Seite hat etwas gezeigt, das die App nicht kennt. Sie hat dort aufgehört und nichts mehr gesendet. Die App liest die Seite nur auf Englisch. Prüfe, welche Sprache dort eingestellt ist.",
     "ask_is_out": "Diese Bitte ist schon raus, die App kann sie nicht mehr stoppen."
@@ -1514,17 +1514,18 @@
       "messages": "Nachrichten"
     },
     "span": {
-      "day": "{{used}} von {{most}} heute",
-      "week": "{{used}} von {{most}} diese Woche",
-      "month": "{{used}} von {{most}} diesen Monat"
+      "day": "{{used}} von {{most}} in 24 Stunden",
+      "week": "{{used}} von {{most}} in 7 Tagen",
+      "month": "{{used}} von {{most}} in 31 Tagen"
     },
     "remaining": "{{number}} übrig",
     "none_remain": "keine übrig",
+    "meter_paused": "angehalten",
     "next_free": "nächste: {{when}}",
     "next_search": "Nächste Suche: {{when}}",
     "limits": "Woher diese Grenzen kommen",
     "no_notes": "Keine Einladungsnotiz übrig bis {{when}}.",
-    "no_notes_line": "Dein Konto hat {{number}} im Monat. Bis dahin geht jede Einladung ohne Notiz raus, und die Anfrage folgt nach der Annahme.",
+    "no_notes_line": "Die App sendet höchstens {{number}} im Monat. Bis dahin geht jede Einladung ohne Notiz raus, und die Anfrage folgt nach der Annahme.",
     "view": "Ansicht der Empfehlungen",
     "people_tab": "Personen",
     "asks_tab": "Anfragen",
@@ -1770,8 +1771,11 @@
       "until_invites": "Einladungen sind angehalten bis {{when}}.",
       "until_messages": "Nachrichten sind angehalten bis {{when}}.",
       "until_searches": "Die App sucht keine neuen Personen bis {{when}}.",
+      "over_invites": "Einladungen gehen weiter, sobald die App {{site}} lesen kann.",
+      "over_messages": "Nachrichten gehen weiter, sobald die App {{site}} lesen kann.",
+      "over_searches": "Die App sucht neue Personen, sobald sie {{site}} lesen kann.",
       "for_good": "{{site}} nennt kein Ende, darum macht die App dort nichts mehr. Bewerbungen gehen weiter raus.",
-      "then": "Danach sendet die App höchstens {{number}} Einladungen am Tag.",
+      "then": "Danach sendet die App wieder Einladungen, höchstens {{number}} am Tag.",
       "details": "Einzelheiten zeigen"
     },
     "sheet": {
@@ -1805,7 +1809,7 @@
       "membership": "Dein Tarif bei {{site}}",
       "membership_line": "Die eigenen Grenzen der App richten sich danach.",
       "notes": "Einladungsnotizen im Monat",
-      "notes_line": "{{site}} erlaubt deinem Konto {{number}} im Monat. Danach geht eine Einladung ohne Notiz raus, und die Anfrage folgt nach der Annahme.",
+      "notes_line": "Die App sendet höchstens {{number}} im Monat. Danach geht eine Einladung ohne Notiz raus, und die Anfrage folgt nach der Annahme.",
       "used": "{{used}} von {{most}} benutzt",
       "risk": "Das Risiko für dein Konto",
       "back_off": "Nach einem Warnzeichen zurücknehmen",
@@ -1831,6 +1835,7 @@
       },
       "estimate": "Die App schätzt {{number}}.",
       "own": "Deine eigene Zahl. Leere das Feld, dann gilt wieder die Schätzung der App.",
+      "lowered": "Zurzeit hört die App bei {{number}} auf, weil {{site}} eine Grenze gezeigt hat.",
       "limit_wrong": "Gib eine ganze Zahl von 1 bis {{most}} ein.",
       "none": "Diese Version der App hat keine Website, auf der sie fragen kann."
     },

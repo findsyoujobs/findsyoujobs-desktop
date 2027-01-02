@@ -1065,7 +1065,7 @@
     "people_off": "No account is connected for referrals, or asking is off. Change it in Settings, under Referrals.",
     "people_signed_out": "The site where the app asks for referrals signed you out. Sign in again on the Referrals screen.",
     "people_checkpoint": "The site wants to check that it is you. Open the check on the Referrals screen and do it yourself.",
-    "people_paused": "Referral asks are paused, because the site showed a limit. The Referrals screen says until when.",
+    "people_paused": "A limit stops this for now. The Referrals screen says more.",
     "person_gone": "This person's page is gone from the site.",
     "site_changed": "The site showed a page the app does not know, so the app stopped there and sent nothing more. The app reads the site in English only, so check which language the site is set to.",
     "ask_is_out": "This ask already went out, so the app can't stop it."
@@ -1514,17 +1514,18 @@
       "messages": "Messages"
     },
     "span": {
-      "day": "{{used}} of {{most}} today",
-      "week": "{{used}} of {{most}} this week",
-      "month": "{{used}} of {{most}} this month"
+      "day": "{{used}} of {{most}} in 24 hours",
+      "week": "{{used}} of {{most}} in 7 days",
+      "month": "{{used}} of {{most}} in 31 days"
     },
     "remaining": "{{number}} left",
     "none_remain": "none left",
+    "meter_paused": "paused",
     "next_free": "next {{when}}",
     "next_search": "Next search: {{when}}",
     "limits": "Where these limits come from",
     "no_notes": "No invite notes left until {{when}}.",
-    "no_notes_line": "Your account gets {{number}} a month. Until then every invite goes bare and the ask follows the accept.",
+    "no_notes_line": "The app sends at most {{number}} a month. Until then every invite goes bare and the ask follows the accept.",
     "view": "Referrals view",
     "people_tab": "People",
     "asks_tab": "Asks",
@@ -1770,8 +1771,11 @@
       "until_invites": "Invites are paused until {{when}}.",
       "until_messages": "Messages are paused until {{when}}.",
       "until_searches": "The app looks for no new people until {{when}}.",
+      "over_invites": "Invites go on once the app can read {{site}}.",
+      "over_messages": "Messages go on once the app can read {{site}}.",
+      "over_searches": "The app looks for new people once it can read {{site}}.",
       "for_good": "{{site}} names no end, so the app does nothing more there. Applications keep going out.",
-      "then": "After it the app sends at most {{number}} invites a day.",
+      "then": "After it the app sends invites again, at most {{number}} a day.",
       "details": "Show details"
     },
     "sheet": {
@@ -1805,7 +1809,7 @@
       "membership": "Your {{site}} plan",
       "membership_line": "The app's own limits follow it.",
       "notes": "Invite notes a month",
-      "notes_line": "{{site}} allows {{number}} a month on your account. After them, an invite goes out with no note and the ask follows the accept.",
+      "notes_line": "The app sends at most {{number}} a month. After them, an invite goes out with no note and the ask follows the accept.",
       "used": "{{used}} of {{most}} used",
       "risk": "The risk to your account",
       "back_off": "Back off after a signal",
@@ -1831,6 +1835,7 @@
       },
       "estimate": "The app's estimate is {{number}}.",
       "own": "Your own number. Empty the field, and the app's estimate counts again.",
+      "lowered": "For now the app stops at {{number}}, because {{site}} showed a limit.",
       "limit_wrong": "Type a whole number from 1 to {{most}}.",
       "none": "This version of the app has no site to ask on."
     },

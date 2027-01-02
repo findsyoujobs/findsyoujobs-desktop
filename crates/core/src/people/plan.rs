@@ -125,13 +125,11 @@ impl Desk {
     }
 
     pub fn allows(&self, work: Work, budgets: &[Budget], now: i64) -> Result<(), CoreError> {
-        let is_over = |pause: &Pause| pause.until_at.is_some_and(|until| until <= now);
-        let is_stopped = match limits::stops_all(&self.pauses) {
-            Some(pause) => !(work == Work::Check && is_over(pause)),
-            None => match work {
-                Work::Spend(meter) => self.free_at(meter, budgets, now) != Some(now),
-                Work::Check | Work::Look => false,
-            },
+        let stop = limits::stops_all(&self.pauses);
+        let is_stopped = match work {
+            Work::Check => stop.is_some_and(|pause| !limits::is_over(pause, now)),
+            Work::Look => stop.is_some(),
+            Work::Spend(meter) => self.free_at(meter, budgets, now) != Some(now),
         };
         let (code, detail) = match self.account.state {
             AccountState::Off => (ErrorCode::PeopleOff, "no account is connected"),
@@ -146,14 +144,6 @@ impl Desk {
             AccountState::Connected => return Ok(()),
         };
         Err(CoreError::new(code, detail))
-    }
-
-    pub fn searches_at(&self, budgets: &[Budget], now: i64) -> Option<i64> {
-        let at = self.free_at(Meter::Searches, budgets, now)?;
-        match limits::stops_all(&self.pauses) {
-            Some(pause) => pause.until_at.map(|until| at.max(until)),
-            None => Some(at),
-        }
     }
 
     pub fn is_searching(&self, application: &str) -> bool {
@@ -283,12 +273,17 @@ impl Desk {
         }
     }
 
-    fn free_at(&self, meter: Meter, budgets: &[Budget], now: i64) -> Option<i64> {
+    pub fn stops(&self, meter: Meter) -> impl Iterator<Item = &Pause> {
+        let of_all = limits::stops_all(&self.pauses).into_iter();
+        of_all.chain(limits::stops_meter(&self.pauses, meter))
+    }
+
+    pub fn free_at(&self, meter: Meter, budgets: &[Budget], now: i64) -> Option<i64> {
         let at = limits::free_at(meter, budgets, &self.spends, now)?;
-        match limits::stops_meter(&self.pauses, meter) {
-            Some(pause) => pause.until_at.map(|until| at.max(until)),
-            None => Some(at),
-        }
+        self.stops(meter).try_fold(at, |at, pause| {
+            let until = pause.until_at.filter(|until| *until > now)?;
+            Some(at.max(until))
+        })
     }
 
     fn may_send_at(&self, ask: &Ask, budgets: &[Budget], now: i64) -> Option<i64> {
@@ -402,13 +397,9 @@ impl Desk {
             |last: Option<i64>, at: i64| last.map_or(at, |last| at.max(last + HOUR_MS));
         let over_at = match limits::stops_all(&self.pauses) {
             Some(pause) => pause.until_at,
-            None => {
-                let open = self
-                    .pauses
-                    .iter()
-                    .filter(|pause| pause.cleared_at.is_none());
-                open.filter_map(|pause| pause.until_at).min()
-            }
+            None => limits::limits(&self.pauses)
+                .filter_map(|(_, pause)| pause.until_at)
+                .min(),
         };
         if let Some(until) = over_at {
             let tried = self.checked_at.filter(|at| *at >= until);
@@ -919,7 +910,12 @@ mod tests {
             let mut desk = store.write(a_desk).await?;
             desk.pauses = pauses;
             let expected = hours.map(|hours| NOW + hours * HOUR_MS);
-            assert_eq!(desk.searches_at(&[], NOW), expected, "{:?}", desk.pauses);
+            assert_eq!(
+                desk.free_at(Meter::Searches, &[], NOW),
+                expected,
+                "{:?}",
+                desk.pauses
+            );
         }
         Ok(())
     }

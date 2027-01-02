@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { type UserEvent, userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { type Event, eventChannel, type LimitOn, type NotAsked, type PeopleAccount, type PersonStanding, type SitePause } from "../api/types";
+import { type Event, eventChannel, type LimitOn, type MeterUse, type NotAsked, type PeopleAccount, type PersonStanding, type SitePause } from "../api/types";
 import { violations } from "../tests/axe";
 import { choices, ask, job, person } from "../tests/fake-referrals";
 import { type FakeCore, fakeCore, fakeDisplay, hold, openPage } from "../tests/fakes";
@@ -155,16 +155,35 @@ test("an application that goes out before its first ask counts the days from the
   expect(await screen.findByText(`Applies Dec 17 at ${at(now + 50 * hour)}, 2 days after you chose a referral`)).toBeTruthy();
 });
 
+function use(meter: MeterUse["meter"], used: number, most: number, more: Partial<MeterUse> = {}): MeterUse {
+  const span = meter === "notes" ? "month" : "day";
+  return { meter, windows: [{ span, used, most, usual: most, own: null }], is_paused: false, free_at: null, ...more };
+}
+
 test("the account strip shows each limit, how much is used, and when the next is free", async () => {
   noon();
   const free = Date.now() + 10 * day;
-  await open(story({ meters: [{ meter: "notes", windows: [{ span: "month", used: 3, most: 3, own: null }], free_at: free }, { meter: "invites", windows: [{ span: "hour", used: 3, most: 3, own: null }, { span: "day", used: 6, most: 13, own: null }, { span: "week", used: 49, most: 50, own: null }], free_at: null }] }));
+  const windows: MeterUse["windows"] = [{ span: "hour", used: 3, most: 3, usual: 3, own: null }, { span: "day", used: 6, most: 13, usual: 13, own: null }, { span: "week", used: 49, most: 50, usual: 50, own: null }];
+  await open(story({ meters: [use("notes", 3, 3, { free_at: free }), use("invites", 0, 0, { windows }), use("messages", 17, 17, { free_at: Date.now() + day })] }));
   const strip = within(screen.getByRole("region", { name: "Asha Raman on LinkedIn" }));
-  expect(strip.getByText("3 of 3 this month · next Dec 25")).toBeTruthy();
-  expect(strip.getByText("none left")).toBeTruthy();
-  expect(strip.getByText("6 of 13 today · 49 of 50 this week")).toBeTruthy();
+  expect(strip.getByText("3 of 3 in 31 days · next Dec 25")).toBeTruthy();
+  expect(strip.getAllByText("none left")).toHaveLength(2);
+  expect(strip.getByText("6 of 13 in 24 hours · 49 of 50 in 7 days")).toBeTruthy();
   expect(strip.getByText("1 left")).toBeTruthy();
+  expect(strip.getByText("17 of 17 in 24 hours · next Dec 16")).toBeTruthy();
   expect(screen.getByText(/^No invite notes left until Dec 25\b/)).toBeTruthy();
+});
+
+test("the strip says paused in place of what is left, names a day only if one is known, and says nothing of notes that are left", async () => {
+  noon();
+  const ends = Date.now() + 7 * day;
+  await open(story({ pauses: [{ signal: "throttled", meter: null, since: 0, until: 1 }], meters: [use("notes", 2, 3, { is_paused: true, free_at: ends }), use("invites", 12, 13, { is_paused: true, free_at: ends }), use("messages", 4, 17, { is_paused: true })] }));
+  const strip = within(screen.getByRole("region", { name: /^LinkedIn paused/ }));
+  expect(strip.getAllByText("paused")).toHaveLength(3);
+  expect(strip.queryByText(/left$/)).toBeNull();
+  expect(strip.getByText("12 of 13 in 24 hours · next Dec 22")).toBeTruthy();
+  expect(strip.getByText("4 of 17 in 24 hours")).toBeTruthy();
+  expect(screen.queryByText(/^No invite notes left/)).toBeNull();
 });
 
 test("Apply now says what it does before it sends the application, and Keep waiting changes nothing", async () => {
@@ -377,6 +396,25 @@ test.each([
   expect(screen.queryAllByText(/^Next search: Jan 8\b/)).toHaveLength(stopsFind ? finds.length : 0);
 });
 
+const over: readonly [LimitOn, string][] = [
+  ["invites", "Invites go on once the app can read LinkedIn."],
+  ["messages", "Messages go on once the app can read LinkedIn."],
+  ["searches", "The app looks for new people once it can read LinkedIn."],
+];
+
+test.each(over)("R12.7: a limit on %s whose time is over names no time, and its work waits until the app has read the site", async (meter, goesOn) => {
+  const core = fakeCore();
+  const rhea = person("Rhea N.", { standing: "queued", asks: [ask()] });
+  const arun = person("Arun M.", { standing: "accepted", asks: [ask({ kind: "message" })] });
+  core.referrals.hold({ pauses: [{ signal: "limit", meter, since: 0, until: 1 }] }, job("AI Engineer", "Halcyon Labs", { people: [rhea, arun] }));
+  await open(core);
+  expect(screen.getByRole("alert").querySelector("p")?.textContent).toMatch(new RegExp(`^LinkedIn showed a limit, seen [^.]*\\. ${goesOn.replace(".", "\\.")} Applications keep going out\\.$`));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Find 10 more people/ }).disabled).toBe(meter === "searches");
+  const steps = cells(screen.getByRole("table")).map((row) => row.at(-1)?.split(" | ")[1]);
+  const soon = "Goes out once the limits allow it.";
+  expect(steps).toEqual([meter === "invites" ? goesOn : soon, meter === "messages" ? goesOn : soon]);
+});
+
 test("with the app's own limit on searches spent, each Find button is off and says when the next search is", async () => {
   const core = story({ next_search_at: the9th });
   await open(core);
@@ -422,7 +460,7 @@ const stops: readonly [string, Partial<PeopleAccount>, RegExp, RegExp, [string, 
   ["after the check", { state: "to_continue" }, /^LinkedIn works again after the check\./, /^Paused until you press Continue sending\.$/, ["Continue sending", "people.resume"]],
   ["throttled", { pauses: [{ signal: "throttled", meter: null, since: 0, until: the9th }], next_search_at: the9th }, /^LinkedIn asked the app to slow down, .*is paused until Jan 9\b/, /^Paused until Jan 9\b/, undefined],
   ["throttled, with the time over and the site not read yet", { pauses: [{ signal: "throttled", meter: null, since: 0, until: 1 }] }, /^LinkedIn asked the app to slow down, [^.]*\. That pause is over\. The app goes on once it can read LinkedIn\. Applications keep going out\.$/, /^Paused until the app can read LinkedIn\.$/, undefined],
-  ["restricted", { pauses: [{ signal: "restricted", meter: null, since: 0, until: the9th }], next_search_at: the9th }, /^LinkedIn limited your account, .*is paused until Jan 9\b.*at most 13 invites a day\. Applications keep going out\.$/, /^Paused until Jan 9\b/, undefined],
+  ["restricted", { pauses: [{ signal: "restricted", meter: null, since: 0, until: the9th }], next_search_at: the9th }, /^LinkedIn limited your account, .*is paused until Jan 9\b.*sends invites again, at most 13 a day\. Applications keep going out\.$/, /^Paused until Jan 9\b/, undefined],
   ["restricted for good", { pauses: [{ signal: "restricted", meter: null, since: 0, until: null }] }, /names no end, so the app does nothing more there\./, /^Paused\. LinkedIn limits your account for good\.$/, undefined],
 ];
 

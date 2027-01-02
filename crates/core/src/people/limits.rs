@@ -3,6 +3,7 @@ use findsyoujobs_store::people::{Account, BackOff, Pause, Signal, Spend};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::LimitOn;
 use crate::error::CoreError;
 use crate::settings::{known, stored};
 
@@ -49,12 +50,20 @@ pub(super) fn with_own(
     Ok(json!(own))
 }
 
-pub(super) fn used(meter: Meter, window: Window, spends: &[Spend], now: i64) -> u32 {
+fn counts(
+    meter: Meter,
+    window: Window,
+    spends: &[Spend],
+    now: i64,
+) -> impl Iterator<Item = &Spend> {
     let since = now - window.ms();
-    let of = spends
+    spends
         .iter()
-        .filter(|spend| spend.meter == meter.name() && spend.spent_at > since);
-    u32::try_from(of.count()).unwrap_or(u32::MAX)
+        .filter(move |spend| spend.meter == meter.name() && spend.spent_at > since)
+}
+
+pub(super) fn used(meter: Meter, window: Window, spends: &[Spend], now: i64) -> u32 {
+    u32::try_from(counts(meter, window, spends, now).count()).unwrap_or(u32::MAX)
 }
 
 pub(super) fn notes_left(budgets: &[Budget], spends: &[Spend], now: i64) -> Option<(u32, u32)> {
@@ -68,12 +77,8 @@ pub(super) fn free_at(meter: Meter, budgets: &[Budget], spends: &[Spend], now: i
     let of_meter = budgets.iter().filter(|budget| budget.meter == meter);
     let mut free_at = now;
     for budget in of_meter {
-        let since = now - budget.window.ms();
-        let times: Vec<_> = spends
-            .iter()
-            .filter(|spend| spend.meter == meter.name() && spend.spent_at > since)
-            .map(|spend| spend.spent_at)
-            .collect();
+        let counts = counts(meter, budget.window, spends, now);
+        let times: Vec<_> = counts.map(|spend| spend.spent_at).collect();
         let most = budget.most as usize;
         if most == 0 {
             return None;
@@ -83,16 +88,6 @@ pub(super) fn free_at(meter: Meter, budgets: &[Budget], spends: &[Spend], now: i
         }
     }
     Some(free_at)
-}
-
-pub(super) fn first_spent(
-    meters: &[Meter],
-    budgets: &[Budget],
-    spends: &[Spend],
-    now: i64,
-) -> Option<Meter> {
-    let mut meters = meters.iter().copied();
-    meters.find(|meter| free_at(*meter, budgets, spends, now) != Some(now))
 }
 
 pub(super) fn lowered(
@@ -152,6 +147,7 @@ pub(super) fn pause(
         Signal::Restricted => &[Meter::Invites],
         Signal::Throttled => &[],
     };
+    let met_before = shown.meter.and_then(|meter| stops_meter(before, meter));
     let mut counted = Vec::new();
     for meter in meters {
         for window in WINDOWS {
@@ -166,7 +162,7 @@ pub(super) fn pause(
     Pause {
         signal: shown.signal,
         meter: shown.meter.map(|meter| meter.name().to_owned()),
-        counted: json!(counted),
+        counted: met_before.map_or_else(|| json!(counted), |pause| pause.counted.clone()),
         wait_ms,
         started_at: now,
         until_at: (!shown.is_final).then(|| now.saturating_add(wait_ms)),
@@ -186,6 +182,15 @@ pub(super) fn stops_meter(pauses: &[Pause], meter: Meter) -> Option<&Pause> {
         .iter()
         .filter(|pause| pause.cleared_at.is_none() && pause.meter.as_deref() == Some(meter.name()));
     of_kind.max_by_key(|pause| pause.until_at.unwrap_or(i64::MAX))
+}
+
+pub(super) fn limits(pauses: &[Pause]) -> impl Iterator<Item = (LimitOn, &Pause)> {
+    let all = LimitOn::ALL.into_iter();
+    all.filter_map(|on| stops_meter(pauses, on.meter()).map(|pause| (on, pause)))
+}
+
+pub(super) fn is_over(pause: &Pause, now: i64) -> bool {
+    pause.until_at.is_some_and(|until| until <= now)
 }
 
 #[cfg(test)]
@@ -242,6 +247,10 @@ mod tests {
         let week = [NOW - 5 * DAY_MS, NOW - 4 * DAY_MS, NOW - 3 * DAY_MS];
         assert_eq!(free(&week), Some(NOW + 2 * DAY_MS));
         assert_eq!(free(&[NOW - DAY_MS, NOW - DAY_MS]), Some(NOW));
+        let of_day = |at| used(Meter::Invites, Window::Day, &invites(&[at]), NOW);
+        assert_eq!([of_day(NOW - DAY_MS), of_day(NOW - DAY_MS + 1)], [0, 1]);
+        assert_eq!(of_day(NOW + HOUR_MS), 1, "the clock went back");
+        assert_eq!(free(&[NOW + HOUR_MS; 2]), Some(NOW + 25 * HOUR_MS));
         assert_eq!(free_at(Meter::Messages, &budgets, &[], NOW), Some(NOW));
         let none = [budget(Meter::Invites, Window::Day, 0)];
         assert_eq!(free_at(Meter::Invites, &none, &[], NOW), None);
@@ -274,6 +283,21 @@ mod tests {
         let later = at(BackOff::Safest, until + 2 * MONTH_MS)?;
         assert_eq!(most(&later, Window::Week), Some(20));
         assert_eq!(most(&later, Window::Day), Some(12));
+        Ok(())
+    }
+
+    #[test]
+    fn a_limit_that_the_read_after_it_meets_again_lowers_no_cap_again() -> Test {
+        let limit = shown(Signal::Limit, None);
+        let drew = invites(&[NOW - HOUR_MS; 13]);
+        let first = pause(limit, &[], &drew, BackOff::Safest, NOW);
+        let week = NOW + 7 * DAY_MS;
+        let before = std::slice::from_ref(&first);
+        let second = pause(limit, before, &[], BackOff::Safest, week);
+        assert_eq!(second.until_at, Some(week + 7 * DAY_MS));
+        let budgets = vec![budget(Meter::Invites, Window::Day, 13)];
+        let caps = lowered(budgets, &[second, first], BackOff::Safest, week)?;
+        assert_eq!(most(&caps, Window::Day), Some(10));
         Ok(())
     }
 

@@ -57,10 +57,15 @@ export function Account({ shell, store, account }: Props) {
   );
 }
 
-function Limit({ shell: { t, settings }, store, meter, use: { span, most, own } }: Pick<Props, "shell" | "store"> & { meter: PeopleMeter; use: MeterUse["windows"][number] }) {
+function Limit({ shell: { t, settings }, store, site, meter, use: { span, most, usual, own } }: Pick<Props, "shell" | "store"> & { site: string | null; meter: PeopleMeter; use: MeterUse["windows"][number] }) {
   const [isWrong, setIsWrong] = useState(false);
   const id = useId();
   const shown = own === null ? "" : String(own);
+  const number = (of: number): string => count(settings.language, of);
+  const says = [
+    own === null ? t("referrals.settings.estimate", { number: number(usual) }) : t("referrals.settings.own"),
+    ...(most < usual ? [t("referrals.settings.lowered", { site, number: number(most) })] : []),
+  ];
 
   function keep({ validity, value, valueAsNumber }: HTMLInputElement): void {
     setIsWrong(!validity.valid);
@@ -74,7 +79,7 @@ function Limit({ shell: { t, settings }, store, meter, use: { span, most, own } 
           {t(`referrals.settings.limit_in.${span}`, { what: t(`referrals.meter.${meter}`) })}
         </label>
         <p id={id} role={isWrong ? "alert" : undefined} className={`mt-0.5 ${isWrong ? "text-12.5 text-bad" : rowLine}`}>
-          {isWrong ? t("referrals.settings.limit_wrong", { most: count(settings.language, mostByHand) }) : own === null ? t("referrals.settings.estimate", { number: count(settings.language, most) }) : t("referrals.settings.own")}
+          {isWrong ? t("referrals.settings.limit_wrong", { most: number(mostByHand) }) : says.join(" ")}
         </p>
       </div>
       <input
@@ -177,7 +182,7 @@ function Choices({ shell, store, account }: Props) {
       </Group>
       <Group id="limits" title={t("referrals.settings.limits")}>
         <Card>
-          {account.meters.flatMap(({ meter, windows }) => windows.map((use) => <Limit key={`${meter} ${use.span}`} shell={shell} store={store} meter={meter} use={use} />))}
+          {account.meters.flatMap(({ meter, windows }) => windows.map((use) => <Limit key={`${meter} ${use.span}`} shell={shell} store={store} site={site} meter={meter} use={use} />))}
         </Card>
         <p className={foot}>{t("referrals.settings.limits_line", { site })}</p>
       </Group>

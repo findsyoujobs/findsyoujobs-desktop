@@ -1,4 +1,4 @@
-import type { JobReferral, PeopleAccount, PersonStanding, ReferralPerson, Referrals, SentAsk, SitePause } from "../api/types";
+import type { AskKind, JobReferral, LimitOn, PeopleAccount, PersonStanding, ReferralPerson, Referrals, SentAsk, SitePause } from "../api/types";
 import { count, daysWords, moment } from "../discover/words";
 import type { IconName } from "../icons";
 import type { Ready } from "../shell";
@@ -110,6 +110,11 @@ export function pauseOfAll({ pauses }: PeopleAccount): SitePause | undefined {
   return pauses.find(({ meter }) => meter === null);
 }
 
+/** The limit that stops 1 kind of work. */
+export function limitOn({ pauses }: PeopleAccount, kind: LimitOn): SitePause | undefined {
+  return pauses.find(({ meter }) => meter === kind);
+}
+
 /** Tells if the time that a pause names has passed. The app goes on once it has read the site. */
 export function isOver({ until }: SitePause): boolean {
   return until !== null && until <= Date.now();
@@ -138,7 +143,7 @@ export function summary(shell: Ready, list: Referrals): string {
   ].join(" · ");
 }
 
-function held(shell: Ready, account: PeopleAccount): string {
+function held(shell: Ready, account: PeopleAccount, kind: AskKind | undefined): string {
   const { t } = shell;
   const { state, state_since, settings, site } = account;
   const pause = pauseOfAll(account);
@@ -150,7 +155,9 @@ function held(shell: Ready, account: PeopleAccount): string {
     if (pause.until === null) return t("referrals.held.for_good", { site });
     return isOver(pause) ? t("referrals.held.over", { site }) : t("referrals.held.until", { when: stamp(shell, pause.until) });
   }
-  return settings.asks_first ? t("referrals.step.soon") : t("referrals.held.asks_off");
+  if (!settings.asks_first) return t("referrals.held.asks_off");
+  const limited = kind === "message" ? "messages" : "invites";
+  return limitOn(account, limited) ? t(`referrals.banner.over_${limited}`, { site }) : t("referrals.step.soon");
 }
 
 /** What the app does next for a person, or what the candidate does. */
@@ -166,14 +173,14 @@ export function nextStep(shell: Ready, account: PeopleAccount, { job, person }: 
     case "accepted":
     case "queued": {
       if (next === undefined) return t("referrals.step.reading");
-      if (next.goes_at === null) return held(shell, account);
+      if (next.goes_at === null) return held(shell, account, next.kind);
       const when = whenSaid(shell, next.goes_at);
       if (next.kind === "message") return t("referrals.step.message", { when });
       if (next.text === "") return t(next.spent_notes === null ? "referrals.step.bare" : "referrals.step.none_left", { when });
       return [t("referrals.step.noted", { when }), ...(next.spent_notes === null ? [] : [t("referrals.step.last_note")])].join(" ");
     }
     case "paused":
-      return held(shell, account);
+      return held(shell, account, next?.kind);
     case "checking":
       return t("referrals.step.checking", { site });
     case "invite_sent":

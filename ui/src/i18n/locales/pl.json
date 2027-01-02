@@ -1077,7 +1077,7 @@
     "people_off": "Żadne konto nie jest połączone na potrzeby poleceń albo prośby są wyłączone. Zmień to w Ustawieniach, w sekcji Polecenia.",
     "people_signed_out": "Serwis, w którym aplikacja prosi o polecenia, wylogował Cię. Zaloguj się ponownie na ekranie Polecenia.",
     "people_checkpoint": "Serwis chce sprawdzić, że to Ty. Otwórz weryfikację na ekranie Polecenia i przejdź ją samodzielnie.",
-    "people_paused": "Prośby o polecenie są wstrzymane, bo serwis pokazał limit. Ekran Polecenia podaje, do kiedy.",
+    "people_paused": "Na razie powstrzymuje to limit. Więcej podaje ekran Polecenia.",
     "person_gone": "Strony tej osoby nie ma już w serwisie.",
     "site_changed": "Serwis pokazał stronę, której aplikacja nie zna, więc zatrzymała się tam i nic więcej nie wysłała. Aplikacja czyta serwis tylko po angielsku, więc sprawdź, jaki język jest w nim ustawiony.",
     "ask_is_out": "Ta prośba już wyszła, więc aplikacja nie może jej zatrzymać."
@@ -1536,17 +1536,18 @@
       "messages": "Wiadomości"
     },
     "span": {
-      "day": "{{used}} z {{most}} dzisiaj",
-      "week": "{{used}} z {{most}} w tym tygodniu",
-      "month": "{{used}} z {{most}} w tym miesiącu"
+      "day": "{{used}} z {{most}} w 24 godziny",
+      "week": "{{used}} z {{most}} w 7 dni",
+      "month": "{{used}} z {{most}} w 31 dni"
     },
     "remaining": "zostało {{number}}",
     "none_remain": "nic nie zostało",
+    "meter_paused": "wstrzymane",
     "next_free": "następna: {{when}}",
     "next_search": "Następne wyszukiwanie: {{when}}",
     "limits": "Skąd biorą się te limity",
     "no_notes": "Brak notatek w zaproszeniach do: {{when}}.",
-    "no_notes_line": "Twoje konto ma ich {{number}} miesięcznie. Do tego czasu każde zaproszenie idzie bez notatki, a prośba po przyjęciu.",
+    "no_notes_line": "Aplikacja wysyła ich najwyżej {{number}} miesięcznie. Do tego czasu każde zaproszenie idzie bez notatki, a prośba po przyjęciu.",
     "view": "Widok poleceń",
     "people_tab": "Osoby",
     "asks_tab": "Prośby",
@@ -1804,6 +1805,9 @@
       "until_invites": "Zaproszenia są wstrzymane do: {{when}}.",
       "until_messages": "Wiadomości są wstrzymane do: {{when}}.",
       "until_searches": "Aplikacja nie szuka nowych osób do: {{when}}.",
+      "over_invites": "Zaproszenia ruszą, gdy aplikacja odczyta {{site}}.",
+      "over_messages": "Wiadomości ruszą, gdy aplikacja odczyta {{site}}.",
+      "over_searches": "Aplikacja poszuka nowych osób, gdy odczyta {{site}}.",
       "for_good": "{{site}} nie podaje końca, więc aplikacja nic więcej tam nie robi. Zgłoszenia nadal wychodzą.",
       "then": "Potem aplikacja wysyła dziennie najwyżej tyle zaproszeń: {{number}}.",
       "details": "Pokaż szczegóły"
@@ -1841,7 +1845,7 @@
       "membership": "Twój plan w {{site}}",
       "membership_line": "Własne limity aplikacji zależą od planu.",
       "notes": "Notatki w zaproszeniach miesięcznie",
-      "notes_line": "{{site}} pozwala na {{number}} miesięcznie na Twoim koncie. Potem zaproszenie idzie bez notatki, a prośba po przyjęciu.",
+      "notes_line": "Aplikacja wysyła ich najwyżej {{number}} miesięcznie. Potem zaproszenie idzie bez notatki, a prośba po przyjęciu.",
       "used": "Zużyto {{used}} z {{most}}",
       "risk": "Ryzyko dla Twojego konta",
       "back_off": "Zwolnij po sygnale",
@@ -1867,6 +1871,7 @@
       },
       "estimate": "Aplikacja szacuje {{number}}.",
       "own": "Twoja własna liczba. Wyczyść pole, a znów liczy się szacunek aplikacji.",
+      "lowered": "Na razie aplikacja zatrzymuje się na {{number}}, bo {{site}} pokazał limit.",
       "limit_wrong": "Wpisz liczbę całkowitą od 1 do {{most}}.",
       "none": "Ta wersja aplikacji nie ma strony, na której może prosić."
     },
