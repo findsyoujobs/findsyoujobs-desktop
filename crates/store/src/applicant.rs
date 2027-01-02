@@ -19,13 +19,16 @@ const AGAIN: &str =
     "UPDATE questions SET label = ?2, options = ?3, asked_at = ?4, kind = ?5 WHERE key = ?1";
 const ASKING: &str = "SELECT key, words, kind, nth, label, options, answer FROM questions
     WHERE words = ?1";
-const ANSWER: &str = "UPDATE questions SET answer = ?2, answered_at = ?3 WHERE key = ?1";
+const ANSWER: &str =
+    "UPDATE questions SET answer = ?2, answered_at = ?3, draft = NULL WHERE key = ?1";
+const DRAFT: &str = "UPDATE questions SET draft = ?2 WHERE key = ?1";
 const IS_ASKED: &str = "SELECT EXISTS (SELECT 1 FROM questions WHERE key = ?1)";
 const QUESTIONS: &str = "SELECT key, words, kind, nth, label, options, answer FROM questions
     ORDER BY asked_at DESC, rowid";
 
-pub(crate) const STATEMENTS: &[&str] =
-    &[FACTS, SAVE, ADD, AGAIN, ASKING, IS_ASKED, ANSWER, QUESTIONS];
+pub(crate) const STATEMENTS: &[&str] = &[
+    FACTS, SAVE, ADD, AGAIN, ASKING, IS_ASKED, ANSWER, DRAFT, QUESTIONS,
+];
 
 /// What a field of a form asks the candidate.
 #[derive(Clone, Debug)]
@@ -99,6 +102,12 @@ pub fn is_asked(db: &Connection, key: &str) -> Result<bool, StoreError> {
 /// Keeps the candidate's answer. `false` says that no form asked this.
 pub fn answer(db: &Connection, key: &str, answer: &str, now: i64) -> Result<bool, StoreError> {
     Ok(db.execute(ANSWER, (key, answer, now))? == 1)
+}
+
+/// Keeps what the candidate typed and has not saved as the answer, which no form gets. `false` says that no form
+/// asked this.
+pub fn draft(db: &Connection, key: &str, draft: &str) -> Result<bool, StoreError> {
+    Ok(db.execute(DRAFT, (key, draft))? == 1)
 }
 
 /// Every question, the ones of the newest form first. An answer moves none of them.

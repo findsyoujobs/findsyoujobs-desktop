@@ -1218,13 +1218,19 @@ fn r11_48_a_change_after_the_press_or_the_end_of_a_run_is_refused() -> Outcome {
     let run = start(&db, &application, 2)?;
     assert!(apply::submitting(&db, &run, 3, true)?);
     assert!(!asks_to_change(&db, &run, "60 days", 4)?, "pressed");
-    apply::go_back(&db, &run, Some(3))?;
-    assert!(!asks_to_change(&db, &run, "60 days", 5)?, "it may be out");
-    apply::go_back(&db, &run, None)?;
-    assert!(asks_to_change(&db, &run, "60 days", 6)?, "it is not out");
-    apply::end(&db, &run, &ended(Status::Failed), 7)?;
-    assert!(!asks_to_change(&db, &run, "90 days", 8)?, "ended");
-    assert_eq!(open_changes(&db, &run)?, ["60 days"]);
+    apply::never_pressed(&db, &run)?;
+    assert!(asks_to_change(&db, &run, "60 days", 5)?, "it is not out");
+    let change = apply::open_changes(&db, &run)?.remove(0);
+    apply::changed(&db, &run, &change, ChangeState::InForm)?;
+    assert!(apply::submitting(&db, &run, 6, true)?);
+    apply::go_back(&db, &run, Some(6))?;
+    assert!(!asks_to_change(&db, &run, "90 days", 7)?, "it may be out");
+    assert!(open_changes(&db, &run)?.is_empty());
+
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    apply::end(&db, &run, &ended(Status::Failed), 3)?;
+    assert!(!asks_to_change(&db, &run, "90 days", 4)?, "ended");
     assert!(!asks_to_change(&db, "no such run", "60 days", 9)?);
     Ok(())
 }

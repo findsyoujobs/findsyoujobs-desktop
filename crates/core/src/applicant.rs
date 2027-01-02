@@ -15,7 +15,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use crate::app::NoInput;
+use crate::app::{NoInput, NoOutput};
 use crate::apply;
 use crate::countries;
 use crate::dispatch::{Caller, Ctx};
@@ -174,6 +174,16 @@ impl JsonSchema for ChangeFacts {
         );
         facts
     }
+}
+
+/// The input of `applicant.draft`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct DraftAnswer {
+    pub key: String,
+    /// What stands in the field now, which may be nothing.
+    pub draft: String,
 }
 
 impl Facts {
@@ -487,6 +497,20 @@ pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreErr
         applicant: get(ctx, NoInput {}).await?,
         sends: sends.get().cloned().unwrap_or_default(),
     })
+}
+
+/// Keeps what the candidate types as an answer, before they save it. It sends no form, and no form gets it.
+pub async fn draft(ctx: Ctx, input: DraftAnswer) -> Result<NoOutput, CoreError> {
+    if input.draft.chars().count() > LONGEST_ANSWER {
+        let detail = format!("an answer has at most {LONGEST_ANSWER} characters");
+        return Err(CoreError::new(ErrorCode::InvalidInput, detail));
+    }
+    let key = input.key.clone();
+    let keep = move |db: &_| applicant::draft(db, &input.key, &input.draft);
+    match ctx.store.write(keep).await? {
+        true => Ok(NoOutput {}),
+        false => Err(CoreError::new(ErrorCode::UnknownQuestion, key)),
+    }
 }
 
 #[cfg(test)]

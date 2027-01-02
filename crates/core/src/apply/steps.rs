@@ -1,7 +1,9 @@
 //! What a run of a form did, does now and does next, as 1 list (`coding-agent/specs/ui.md`,
 //! section 4.6).
 
-use findsyoujobs_store::apply::{self, Answer, AnswerState, Run, Source, Status, Step as Did};
+use findsyoujobs_store::apply::{
+    self, Answer, AnswerState, PauseReason, Run, Source, Status, Step as Did,
+};
 use findsyoujobs_store::apply::{StepKind as DidKind, fields, of_application};
 use findsyoujobs_store::documents::last_run;
 use findsyoujobs_store::ops::State;
@@ -28,6 +30,8 @@ pub struct RunSteps {
     pub ended_at: Option<i64>,
     /// Whether the app or the candidate pressed something that may have sent the form.
     pub may_be_out: bool,
+    /// Why the app stops before it presses Submit, or null when it goes on.
+    pub pause: Option<PauseReason>,
     /// What it did, then what it does now, then what it does next. A step is done only once the code
     /// that did it said so, and a planned one is there only because the code will do it. The step that an
     /// ended try was at says how it was left.
@@ -335,7 +339,7 @@ pub async fn steps(ctx: Ctx, input: ApplicationInput) -> Result<RunSteps, CoreEr
         if matches!(refusal(db, &id)?, Some((ErrorCode::UnknownApplication, _))) {
             return Ok(None);
         }
-        let stops = unsent::refused(db)?.is_some();
+        let (stops, pause) = (unsent::refused(db)?.is_some(), apply::pause_of(db, &id)?);
         let going = last_run(db, &id, KIND)?.filter(is_going);
         let run = of_application(db, &id)?.into_iter().next();
         let begun = run.filter(|run| {
@@ -351,6 +355,7 @@ pub async fn steps(ctx: Ctx, input: ApplicationInput) -> Result<RunSteps, CoreEr
             return Ok(Some(RunSteps {
                 ended_at: None,
                 may_be_out: false,
+                pause,
                 steps: steps.unwrap_or_default(),
             }));
         };
@@ -358,6 +363,7 @@ pub async fn steps(ctx: Ctx, input: ApplicationInput) -> Result<RunSteps, CoreEr
         Ok(Some(RunSteps {
             ended_at: run.ended_at,
             may_be_out: run.submitted_at.is_some(),
+            pause,
             steps: list(&run, &did, &fields, live, stops),
         }))
     };

@@ -68,6 +68,8 @@ export function fakeApplying() {
           questions = questions.map((question) => (question.key === key ? { ...question, answer } : question));
           return { applicant: applicant(), sends: questions.find((question) => question.key === key)?.sends ?? [] };
         }
+        case "applicant.draft":
+          return {};
         case "apply.get":
         case "apply.take_over":
           return formOf((input as Input<"apply.get">).id);

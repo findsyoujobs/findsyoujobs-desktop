@@ -137,11 +137,11 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step, isTaken
     return [isTaken ? asks : { ...asks, act: { name: t("live.take"), of: "page" }, other: { name: t("live.unsent"), tip: t("live.unsent_tip"), of: "unsent" } }];
   }
   const planned = run?.ended_at === null ? run.steps.filter(({ state }) => state === "planned").map(({ kind }) => kind) : [];
-  const submit = (isFar: boolean): Step => ({ says: t("row.submit"), is: "next", isFar });
+  const submit = (isFar: boolean): Step => ({ says: t("row.submit"), is: "next", isFar, pause, line: pause === "asked" ? t("row.pauses") : undefined });
   if (planned.length > 0) {
     const sends = !planned.includes("stop_before_submit") && !planned.includes("next_page_or_stop");
-    if (pause === "reached") return [{ says: t("row.submit"), is: "ask", line: t("row.full"), act: { name: t("row.submit"), of: "page" } }];
-    return [{ says: t(sends ? "row.submit" : "row.stop"), is: "next", isFar: true, pause: sends ? pause : undefined, line: pause === "asked" ? t("row.pauses") : undefined }];
+    if (pause === "reached") return [{ says: t("row.submit"), is: "ask", line: t(run?.pause === "had_page" ? "row.had_page" : "row.full"), act: { name: t("row.submit"), of: "page" } }];
+    return [sends ? submit(true) : { says: t("row.stop"), is: "next", isFar: true }];
   }
   const going = form?.going ?? null;
   if (run?.ended_at === null && run.steps.length > 0) return [];

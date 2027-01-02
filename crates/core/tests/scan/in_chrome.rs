@@ -1459,13 +1459,9 @@ async fn the_candidate_can_watch_the_page_that_a_scan_reads_and_not_control_it()
     assert_eq!(live[0]["board"], board["url"]);
     assert_eq!(live[0]["application_id"], Value::Null);
     let page = &live[0]["id"];
-    for (action, input) in [
-        ("browser.take_control", json!({ "page": page })),
-        ("browser.pause", json!({ "page": page, "is_on": true })),
-    ] {
-        let refused = app.call(action, input).await.map_err(|error| error.code());
-        assert_eq!(refused, Err(ErrorCode::InvalidInput), "{action}");
-    }
+    let taken = app.call("browser.take_control", json!({ "page": page }));
+    let refused = taken.await.map_err(|error| error.code());
+    assert_eq!(refused, Err(ErrorCode::InvalidInput));
     let click = json!({ "type": "text", "text": "a" });
     let typed = app.call("browser.input", json!({ "page": page, "events": [click] }));
     assert!(typed.await.is_err());

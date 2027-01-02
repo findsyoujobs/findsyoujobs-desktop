@@ -68,12 +68,12 @@ fn ask(db: &Connection, input: &ChangeField, now: i64) -> Result<Asked, StoreErr
     let Some(run) = newest(db, &input.id)?.filter(|run| run.ended_at.is_none()) else {
         return Ok(Asked::No(ChangeStands::NoRun));
     };
-    let answers = apply::answers(db, &run.id)?;
-    let last = answers.iter().map(|one| one.page).max();
+    let fields = apply::fields(db, &run.id)?;
+    let last = fields.iter().map(|one| one.page).max();
     let is_it = |section: &String, label: &String| {
         *label == input.label && input.section.as_ref().is_none_or(|own| own == section)
     };
-    let named: Vec<_> = answers
+    let named: Vec<_> = fields
         .iter()
         .filter(|one| is_it(&one.section, &one.label))
         .collect();

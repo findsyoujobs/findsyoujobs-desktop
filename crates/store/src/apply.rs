@@ -116,6 +116,13 @@ const ANSWERED: &str = "SELECT id, job_id, company, sends FROM waiting_forms
     WHERE id = ?1 AND open_questions = 0";
 const TAKE_OVER: &str = "UPDATE applications SET taken_over_at = ?2 WHERE id = ?1";
 const IS_TAKEN_OVER: &str = "SELECT taken_over_at IS NOT NULL FROM applications WHERE id = ?1";
+const PAUSE: &str = "UPDATE applications SET pause = ?2 WHERE id = ?1 AND removed_at IS NULL";
+const PAUSE_OF: &str = "SELECT pause FROM applications WHERE id = ?1";
+const PAUSES_NO_MORE: &str = "UPDATE applications SET pause = NULL
+    WHERE id = (SELECT application_id FROM operations WHERE id = ?1 AND kind = 'apply')";
+const PAUSES_AS_THEY_HAD_IT: &str = "UPDATE applications SET pause = 'had_page'
+    WHERE id = ?1 AND pause IS NULL
+        AND (SELECT kind FROM run_steps WHERE run_id = ?2 ORDER BY id DESC LIMIT 1) = 'taken'";
 const COMPANIES: &str = "SELECT DISTINCT job.company FROM applications AS a
     JOIN jobs AS job ON job.id = a.job_id
     WHERE a.id <> ?1 AND a.applied_at IS NOT NULL";
@@ -153,6 +160,10 @@ pub(crate) const STATEMENTS: &[&str] = &[
     SENT_BY,
     ANSWERED,
     TAKE_OVER,
+    PAUSE,
+    PAUSE_OF,
+    PAUSES_NO_MORE,
+    PAUSES_AS_THEY_HAD_IT,
     IS_TAKEN_OVER,
     COMPANIES,
 ];
@@ -201,6 +212,17 @@ pub enum EvidenceFrom {
     User,
     /// A mail of the employer that moved the application after the click.
     Mail,
+}
+
+/// Why the app stops before it presses Submit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum PauseReason {
+    /// The candidate asked for it.
+    Asked,
+    /// The app, its Chrome or the page ended while the candidate had the page.
+    HadPage,
 }
 
 /// Where an answer in a form came from.
@@ -316,6 +338,7 @@ macro_rules! stored_by_name {
 stored_by_name!(
     Status,
     EvidenceFrom,
+    PauseReason,
     Source,
     AnswerState,
     ChangeState,
@@ -443,6 +466,8 @@ pub struct Ask {
     pub refused: Option<Refused>,
     /// Whether the form still waits for its answer.
     pub is_open: bool,
+    /// What the candidate typed and has not saved.
+    pub draft: Option<String>,
 }
 
 /// What the candidate wants in a field of a form in place of what the app put there.
@@ -591,8 +616,9 @@ fn changes(db: &Connection, sql: &str, id: &str) -> Result<Vec<Change>, StoreErr
 }
 
 /// Ends the run of an operation that the candidate stopped while it filled the form. One past the click
-/// stays open, because the app still reads what became of it.
+/// stays open, because the app still reads what became of it. The stop ends a pause that the candidate asked for.
 pub fn cancelled(db: &Connection, operation_id: &str, now: i64) -> Result<(), StoreError> {
+    db.execute(PAUSES_NO_MORE, [operation_id])?;
     end_each(db, FILLED_BY, [operation_id], &End::cancelled(), now)
 }
 
@@ -609,7 +635,8 @@ pub fn pictured(db: &Connection, id: &str, screenshots: u32) -> Result<(), Store
 /// Keeps how a run ended, and gives the end that it kept. A form that went out moves its application to
 /// Applied. A run that has ended stays as it is.
 ///
-/// A run whose form may be out is unconfirmed, unless `end` says that the employer has the form.
+/// A run whose form may be out is unconfirmed, unless `end` says that the employer has the form. One that broke off
+/// while the candidate had the page sends nothing without their word, so the next run pauses before Submit.
 pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<End, StoreError> {
     let Some(run) = get(db, id)?.filter(|run| run.ended_at.is_none()) else {
         return Ok(end.clone());
@@ -646,6 +673,9 @@ pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<End, StoreE
             ":now": now,
         },
     )?;
+    if matches!(end.status, Status::Failed | Status::Interrupted) {
+        db.execute(PAUSES_AS_THEY_HAD_IT, (&run.application_id, id))?;
+    }
     arrived(db, &run.application_id, end.status, RequestedBy::App, now)?;
     tell_by_mail(db, &run.application_id, now)?;
     Ok(end)
@@ -832,6 +862,7 @@ pub fn questions(db: &Connection, run_id: &str) -> Result<Vec<Ask>, StoreError> 
             question: applicant::question(row)?,
             refused: answer.map(|answer| Refused { answer, error }),
             is_open: row.get("is_open")?,
+            draft: row.get("draft")?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -857,6 +888,19 @@ pub fn take_over(db: &Connection, application_id: &str, at: Option<i64>) -> Resu
 pub fn is_taken_over(db: &Connection, application_id: &str) -> Result<bool, StoreError> {
     let taken = db.query_row(IS_TAKEN_OVER, [application_id], |row| row.get(0));
     Ok(taken.optional()?.unwrap_or(false))
+}
+
+/// Keeps whether the app stops before it presses Submit on the form of this application. That outlasts each run,
+/// until the candidate lets the app go on or stops it. `false` says that there is no such application.
+pub fn pause(db: &Connection, application_id: &str, is_on: bool) -> Result<bool, StoreError> {
+    let asked = is_on.then(|| PauseReason::Asked.to_string());
+    Ok(db.execute(PAUSE, (application_id, asked))? == 1)
+}
+
+/// Why the app stops before it presses Submit on the form of this application, or `None` when it goes on.
+pub fn pause_of(db: &Connection, application_id: &str) -> Result<Option<PauseReason>, StoreError> {
+    let reason = db.query_row(PAUSE_OF, [application_id], |row| row.get(0));
+    Ok(reason.optional()?.flatten())
 }
 
 /// The employers the candidate applied to with another application.

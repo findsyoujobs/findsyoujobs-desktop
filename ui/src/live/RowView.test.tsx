@@ -45,7 +45,7 @@ const email = field("Email", "filled", "asha@example.com");
 const filling = [step("opened"), step("page", "now", { page: 1, fields: [email, field("Why us?", "writing")] }), step("next_page_or_submit", "planned")];
 
 function says(core: FakeCore, steps: readonly RunStep[], more: Partial<RunSteps> = {}): void {
-  core.answers.set("apply.steps", { ended_at: null, may_be_out: false, steps, ...more });
+  core.answers.set("apply.steps", { ended_at: null, may_be_out: false, pause: null, steps, ...more });
 }
 
 /** Opens the row of an application whose run stands at `step` already. */

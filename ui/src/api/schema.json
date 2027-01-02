@@ -923,6 +923,13 @@
             "null"
           ]
         },
+        "draft": {
+          "description": "What the candidate typed and has not saved, or null. Casey gets null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "is_open": {
           "description": "Whether the form still waits for an answer that it did not refuse.",
           "type": "boolean"
@@ -971,7 +978,8 @@
         "answer",
         "sends",
         "refused",
-        "is_open"
+        "is_open",
+        "draft"
       ],
       "title": "AskedQuestion",
       "type": "object"
@@ -2248,6 +2256,25 @@
         "id"
       ],
       "title": "DocumentInput",
+      "type": "object"
+    },
+    "DraftAnswer": {
+      "additionalProperties": false,
+      "description": "The input of `applicant.draft`.",
+      "properties": {
+        "draft": {
+          "description": "What stands in the field now, which may be nothing.",
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "draft"
+      ],
+      "title": "DraftAnswer",
       "type": "object"
     },
     "DrivePage": {
@@ -6456,26 +6483,40 @@
       ],
       "title": "Pause"
     },
-    "PausePage": {
+    "PauseForm": {
       "additionalProperties": false,
-      "description": "The input of `browser.pause`.",
+      "description": "The input of `apply.pause`.",
       "properties": {
-        "is_on": {
-          "description": "Whether the app stops before it presses Submit there.",
-          "type": "boolean"
+        "id": {
+          "type": "string"
         },
-        "page": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
+        "is_on": {
+          "description": "Whether the app stops before it presses Submit.",
+          "type": "boolean"
         }
       },
       "required": [
-        "page",
+        "id",
         "is_on"
       ],
-      "title": "PausePage",
+      "title": "PauseForm",
       "type": "object"
+    },
+    "PauseReason": {
+      "description": "Why the app stops before it presses Submit.",
+      "oneOf": [
+        {
+          "const": "asked",
+          "description": "The candidate asked for it.",
+          "type": "string"
+        },
+        {
+          "const": "had_page",
+          "description": "The app, its Chrome or the page ended while the candidate had the page.",
+          "type": "string"
+        }
+      ],
+      "title": "PauseReason"
     },
     "Pay": {
       "description": "The pay a posting states.",
@@ -7885,6 +7926,17 @@
           "description": "Whether the app or the candidate pressed something that may have sent the form.",
           "type": "boolean"
         },
+        "pause": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PauseReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app stops before it presses Submit, or null when it goes on."
+        },
         "steps": {
           "description": "What it did, then what it does now, then what it does next. A step is done only once the code\nthat did it said so, and a planned one is there only because the code will do it. The step that an\nended try was at says how it was left.",
           "items": {
@@ -7896,6 +7948,7 @@
       "required": [
         "ended_at",
         "may_be_out",
+        "pause",
         "steps"
       ],
       "title": "RunSteps",
@@ -10148,6 +10201,22 @@
           ],
           "type": "object"
         },
+        "applicant.draft": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/DraftAnswer"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "applicant.get": {
           "additionalProperties": false,
           "properties": {
@@ -10364,6 +10433,22 @@
             },
             "output": {
               "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.pause": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/PauseForm"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
             }
           },
           "required": [
@@ -10604,22 +10689,6 @@
             },
             "output": {
               "$ref": "#/$defs/LivePages"
-            }
-          },
-          "required": [
-            "input",
-            "output"
-          ],
-          "type": "object"
-        },
-        "browser.pause": {
-          "additionalProperties": false,
-          "properties": {
-            "input": {
-              "$ref": "#/$defs/PausePage"
-            },
-            "output": {
-              "$ref": "#/$defs/NoOutput"
             }
           },
           "required": [
@@ -12123,6 +12192,7 @@
         "app.ready",
         "applicant.answer",
         "applicant.change",
+        "applicant.draft",
         "applicant.get",
         "applicant.save",
         "applications.add_manual",
@@ -12137,6 +12207,7 @@
         "apply.change",
         "apply.code",
         "apply.get",
+        "apply.pause",
         "apply.picture",
         "apply.settle",
         "apply.show_pictures",
@@ -12152,7 +12223,6 @@
         "browser.navigate",
         "browser.observe",
         "browser.pages",
-        "browser.pause",
         "browser.read_text",
         "browser.show",
         "browser.status",

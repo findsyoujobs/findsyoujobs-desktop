@@ -638,7 +638,7 @@ enum Sign {
 
 /// What the candidate did with the page.
 struct Back {
-    /// They gave it back. Otherwise they stopped the run, or the page ended.
+    /// They gave it back, or sent the form. Otherwise they stopped the run, or the page ended.
     goes_on: bool,
     sign: Sign,
 }
@@ -681,8 +681,8 @@ async fn goes_on(form: &Submit, wait: impl Future<Output = Result<(), PageError>
     }
 }
 
-/// Waits until the candidate gave the page back. They may have sent the form since `own`, and the store says so
-/// from their first press on.
+/// Waits until the candidate gave the page back. At a pause it also ends once the page says that the employer has the
+/// form. They may have sent it since `own`, and the store says so from their first press on.
 async fn handed_back(form: &Submit, own: &Shown) -> Result<Back, CoreError> {
     let page = form.sheet.tab.page();
     let pressed = async {
@@ -706,7 +706,14 @@ async fn handed_back(form: &Submit, own: &Shown) -> Result<Back, CoreError> {
     };
     let has_page = goes_on(form, pressed).await;
     keeps_a_press().await?;
-    let goes_on = has_page && goes_on(form, back).await;
+    let is_pressed = page.has_candidates_press();
+    let over = async {
+        select! {
+            back = back => back,
+            Ok(_) = told(form), if is_pressed && form.wants == RunWants::Look => Ok(()),
+        }
+    };
+    let goes_on = has_page && goes_on(form, over).await;
     keeps_a_press().await?;
     let sign = if !page.has_candidates_press() {
         Sign::Nothing
@@ -888,7 +895,7 @@ async fn clicked(form: &Submit, press: &Press) -> Result<Clicked, CoreError> {
             Passed::Changed => return Ok(Clicked::Changed),
         }
     };
-    let back = async |pressed_at| {
+    let go_back = async |pressed_at| {
         let id = run_id.to_owned();
         let back = move |db: &_| apply::go_back(db, &id, pressed_at);
         ctx.store.write(back).await
@@ -913,7 +920,12 @@ async fn clicked(form: &Submit, press: &Press) -> Result<Clicked, CoreError> {
         Press::Hands => {
             let _waits = (form.wants == RunWants::Look)
                 .then(|| Waiting::begin(ctx, &form.application_id, RunWants::Look));
-            (None, handed_back(form, &form.before).await?.sign)
+            let back = handed_back(form, &form.before).await?;
+            if !back.goes_on && back.sign == Sign::Nothing {
+                go_back(pressed_at).await?;
+                return Ok(Clicked::Open(Vec::new()));
+            }
+            (None, back.sign)
         }
         Press::Code(code) => {
             let failed = code::type_in(&form.sheet, code).await.err();
@@ -955,7 +967,7 @@ async fn clicked(form: &Submit, press: &Press) -> Result<Clicked, CoreError> {
     let clicked = ended(verdict, read.url, failed.as_ref());
     if let Clicked::Ended(end) = &clicked {
         if end.status == Status::NotSubmitted {
-            back(None).await?;
+            go_back(None).await?;
         }
         keep_end(ctx, run_id, end).await?;
         if end.status == Status::Unconfirmed {
@@ -967,7 +979,7 @@ async fn clicked(form: &Submit, press: &Press) -> Result<Clicked, CoreError> {
         }
         return Ok(clicked);
     }
-    back(pressed_at).await?;
+    go_back(pressed_at).await?;
     Ok(clicked)
 }
 

@@ -437,6 +437,12 @@ impl App {
         self.soon(true, is_read).await
     }
 
+    /// The candidate asks the app to stop before it presses Submit on the form.
+    async fn pauses(&self, id: &Value) -> Outcome<Value> {
+        let asked = json!({ "id": id, "is_on": true });
+        Ok(self.call("apply.pause", asked).await?)
+    }
+
     /// What a live page says of a pause before the press on Submit.
     async fn pause_of(&self, page: &Value) -> Outcome<Value> {
         let live = self.call("browser.pages", json!({})).await?;
@@ -1242,9 +1248,9 @@ async fn r11_25_a_stop_in_the_middle_keeps_a_mark_on_what_the_page_held() -> Out
 async fn r9_17_a_pause_before_submit_gives_the_full_form_to_the_candidate_once() -> Outcome {
     let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
     let page = app.page_with(|answers| answers["left"] == 1).await?;
-    let asked = |is_on: bool| json!({ "page": page, "is_on": is_on });
+    let asked = |is_on: bool| json!({ "id": id, "is_on": is_on });
     for (is_on, said) in [(true, "asked"), (false, "no"), (true, "asked")] {
-        app.call("browser.pause", asked(is_on)).await?;
+        app.call("apply.pause", asked(is_on)).await?;
         assert_eq!(app.pause_of(&page).await?, said);
     }
     app.reaches_the_pause(&page).await?;
@@ -1256,7 +1262,7 @@ async fn r9_17_a_pause_before_submit_gives_the_full_form_to_the_candidate_once()
     );
     assert_eq!(presses(&employer), 0);
 
-    app.call("browser.pause", asked(false)).await?;
+    app.call("apply.pause", asked(false)).await?;
     assert_eq!(
         app.pause_of(&page).await?,
         "reached",
@@ -1276,8 +1282,7 @@ async fn r9_17_a_pause_before_submit_gives_the_full_form_to_the_candidate_once()
 async fn r9_17_a_quit_at_the_pause_leaves_a_form_that_the_candidate_may_have_sent() -> Outcome {
     let (app, _employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
     let page = app.page_with(|answers| answers["left"] == 1).await?;
-    let asked = json!({ "page": page, "is_on": true });
-    app.call("browser.pause", asked).await?;
+    app.pauses(&id).await?;
     app.reaches_the_pause(&page).await?;
     app.presses_once(&page, &id).await?;
     apply::recover(&app.ctx).await?;
@@ -1291,13 +1296,159 @@ async fn r9_17_a_quit_at_the_pause_leaves_a_form_that_the_candidate_may_have_sen
     app.closed().await
 }
 
+/// The form asks the candidate first, so the run that the pause was asked in ends before it comes to Submit.
+#[tokio::test]
+async fn r9_17_a_pause_outlasts_the_run_that_ends_to_ask_the_candidate() -> Outcome {
+    let (app, employer, id) = posted(NICE).await?;
+    app.call("applicant.save", ready_to_leave()).await?;
+    app.start(&id).await?;
+    app.pauses(&id).await?;
+    let form = app.ended(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "waiting_for_user", "{form:#}");
+    let pause = async || -> Outcome<Value> {
+        let steps = app.call("apply.steps", json!({ "id": id })).await?;
+        Ok(steps["pause"].clone())
+    };
+    assert_eq!(pause().await?, "asked");
+
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    app.candidate_says(&said, "Kafka").await?;
+    let page = app.page_with(Value::is_object).await?;
+    app.reaches_the_pause(&page).await?;
+    assert_eq!(presses(&employer), 0);
+
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    assert_eq!((presses(&employer), pause().await?), (1, Value::Null));
+    app.closed().await
+}
+
+/// They ask on the first page, and the second one has Submit.
+#[tokio::test]
+async fn r9_17_a_pause_outlasts_a_new_page_of_the_form() -> Outcome {
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let (app, employer, id) = answering(NICE_IN_2_PAGES, &said, "Kafka").await?;
+    app.pauses(&id).await?;
+    app.ended(&id).await?;
+    app.candidate_says(&said, "Kafka").await?;
+    let page = app.page_with(Value::is_object).await?;
+    app.reaches_the_pause(&page).await?;
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    assert_eq!((pages_of(&steps).len(), presses(&employer)), (2, 0));
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    assert_eq!(presses(&employer), 1);
+    app.closed().await
+}
+
+/// Nobody pressed anything at the pause. Each end of the run there leaves the pause to the next run, which fills the
+/// form again and waits. Only the candidate's own stop ends it.
+#[tokio::test]
+async fn r9_17_a_pause_outlasts_a_quit_a_dead_page_and_a_second_run_and_no_form_goes_out() -> Outcome
+{
+    let (mut app, employer, id) = at_nice("Kafka", "No").await?;
+    app.pauses(&id).await?;
+    for ends in ["interrupted", "failed", "cancelled"] {
+        let page = app.page_with(Value::is_object).await?;
+        app.reaches_the_pause(&page).await?;
+        wants(&app, &id, json!("look")).await?;
+        let form = match ends {
+            "interrupted" => {
+                app = app.restarted().await?;
+                app.page_with(Value::is_object).await?;
+                app.call("apply.get", json!({ "id": id })).await?
+            }
+            "failed" => {
+                kill(app.folder.path(), Breaks::Page)?;
+                app.ended(&id).await?
+            }
+            _ => app.stopped(&id).await?,
+        };
+        let run = match ends {
+            "interrupted" => &form["runs"][1],
+            _ => &form["runs"][0],
+        };
+        let ended = [&run["status"], &run["submitted_at"]];
+        assert_eq!(ended, [&json!(ends), &Value::Null], "{run:#}");
+        let steps = app.call("apply.steps", json!({ "id": id })).await?;
+        let pause = (ends != "cancelled").then_some("asked");
+        assert_eq!(steps["pause"], json!(pause), "{ends}");
+        if ends == "failed" {
+            app.start(&id).await?;
+        }
+    }
+    let mut stops = app
+        .call(
+            "operations.list",
+            json!({ "kind": "apply", "states": ["cancelled"] }),
+        )
+        .await?;
+    let stop = stops["operations"][0].take();
+    assert_eq!(
+        stop["error_code"],
+        Value::Null,
+        "the runner had to cut it off"
+    );
+    assert_eq!(presses(&employer), 0);
+    app.applied(&id).await?;
+    assert_eq!(presses(&employer), 1);
+    app.closed().await
+}
+
+/// They took the page while the app typed. Then they quit, or the page broke off, before they gave it back.
+#[tokio::test]
+async fn r9_17_a_form_that_the_candidate_had_at_its_end_waits_for_their_word() -> Outcome {
+    for quits in [true, false] {
+        let (mut app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+        app.given_away(&id, |answers| answers["left"] == 1).await?;
+        if quits {
+            app = app.restarted().await?;
+        } else {
+            kill(app.folder.path(), Breaks::Page)?;
+            app.ended(&id).await?;
+            app.start(&id).await?;
+        }
+        let page = app.page_with(Value::is_object).await?;
+        app.reaches_the_pause(&page).await?;
+        let steps = app.call("apply.steps", json!({ "id": id })).await?;
+        assert_eq!(steps["pause"], "had_page", "{quits}");
+        assert_eq!(presses(&employer), 0, "{quits}");
+        app.call("browser.hand_back", json!({ "page": page }))
+            .await?;
+        app.ended(&id).await?;
+        assert_eq!(presses(&employer), 1, "{quits}");
+        app.closed().await?;
+    }
+    Ok(())
+}
+
+/// The candidate sends the form in the page at the pause, and the page thanks them.
+#[tokio::test]
+async fn r9_17_a_form_that_the_candidate_sent_at_the_pause_ends_its_run_by_itself() -> Outcome {
+    let app = App::ready().await?;
+    let form = rillet_by_hand(NAME, &format!("{BY_FETCH} {THANKS}"), ON_RETURN);
+    let (employer, id) = application_on(&app, form, "").await?;
+    app.start(&id).await?;
+    app.pauses(&id).await?;
+    let page = app.page_with(Value::is_object).await?;
+    app.reaches_the_pause(&page).await?;
+    app.types_beside(&page, ENTER).await?;
+    let form = app.ended(&id).await?;
+    let run = &form["runs"][0];
+    let ended = (&run["status"], asked_for(&employer, "/application"));
+    assert_eq!(ended, (&json!("submitted"), 1), "{run:#}");
+    app.closed().await
+}
+
 #[tokio::test]
 async fn r9_17_a_pause_that_was_taken_back_stops_nothing() -> Outcome {
     let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
-    let page = app.page_with(|answers| answers["left"] == 1).await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
     for is_on in [true, false] {
-        let asked = json!({ "page": page, "is_on": is_on });
-        app.call("browser.pause", asked).await?;
+        let asked = json!({ "id": id, "is_on": is_on });
+        app.call("apply.pause", asked).await?;
     }
     app.ended(&id).await?;
     assert_eq!(presses(&employer), 1);
@@ -1379,7 +1530,7 @@ impl App {
     async fn changes(&self, id: &Value, label: &str, answer: &str) -> Outcome<Value> {
         let change = json!({ "id": id, "label": label, "answer": answer });
         let stands = async { Ok(self.call("apply.change", change).await?["stands"].clone()) };
-        self.soon(false, stands).await
+        self.soon(true, stands).await
     }
 
     /// The source, the answer and the state of a field in the newest run.
@@ -1396,7 +1547,7 @@ impl App {
 async fn r11_48_a_change_is_in_the_form_before_the_press_on_submit() -> Outcome {
     let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
     app.page_with(|answers| answers["left"] == 1).await?;
-    assert_eq!(app.holds(&id, NOTICE).await?, ["candidate", "0", "filled"]);
+    assert_eq!(app.holds(&id, NOTICE).await?, ["applicant", "30", "filled"]);
     assert_eq!(app.changes(&id, NOTICE, " 60 ").await?, "in_form");
     assert_eq!(presses(&employer), 0);
     assert_eq!(app.changes(&id, HYBRID, "No").await?, "in_form");
@@ -1437,8 +1588,7 @@ async fn r11_48_a_field_keeps_its_answer_when_its_list_has_no_such_option() -> O
 async fn r11_48_a_change_at_the_pause_goes_in_and_the_pause_stays() -> Outcome {
     let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
     let page = app.page_with(|answers| answers["left"] == 1).await?;
-    app.call("browser.pause", json!({ "page": page, "is_on": true }))
-        .await?;
+    app.pauses(&id).await?;
     app.reaches_the_pause(&page).await?;
     assert_eq!(app.changes(&id, NOTICE, "60").await?, "in_form");
     app.reaches_the_pause(&page).await?;
@@ -1457,7 +1607,7 @@ async fn r11_48_a_change_waits_while_the_candidate_has_the_page() -> Outcome {
     let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
     let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
     assert_eq!(app.changes(&id, NOTICE, "60").await?, "waits");
-    assert_eq!(app.holds(&id, NOTICE).await?, ["candidate", "0", "filled"]);
+    assert_eq!(app.holds(&id, NOTICE).await?, ["applicant", "30", "filled"]);
     app.call("browser.hand_back", json!({ "page": page }))
         .await?;
     app.ended(&id).await?;
@@ -2102,6 +2252,13 @@ async fn r11_46_each_run_stops_until_the_setting_is_off_and_then_the_form_goes_o
     let held_back = held_back(&form["runs"][0])?;
     let save = json!({ "during": NOTICE_PERIOD, "method": "POST", "host": "127.0.0.1", "path": "/saves", "kind": "XHR" });
     assert_eq!(held_back, [save]);
+    let app = app.restarted().await?;
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    assert_eq!(
+        form["going"],
+        Value::Null,
+        "the start of the app took the form up again"
+    );
     app.start(&id).await?;
     app.page_with(Value::is_object).await?;
     let steps = app.call("apply.steps", json!({ "id": id })).await?;
@@ -3669,8 +3826,7 @@ async fn r9_17_a_pause_holds_a_mailed_code_until_the_candidate_hands_back() -> O
         assert!(!form["code"].is_null(), "{asks}: {form:#}");
         let live = app.call("browser.pages", json!({})).await?;
         let page = live["pages"][0]["id"].clone();
-        app.call("browser.pause", json!({ "page": page, "is_on": true }))
-            .await?;
+        app.pauses(&id).await?;
         app.call("apply.code", json!({ "id": id, "code": "hQ7rTz2M" }))
             .await?;
         app.reaches_the_pause(&page).await?;

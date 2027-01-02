@@ -20,6 +20,8 @@ export type SendingStore = {
   pictures: (run: string) => void;
   /** Gives the form the code that the employer mailed. */
   code: (code: string) => void;
+  /** Keeps what the user types as an answer, before they save it. */
+  draft: (key: string, words: string) => void;
   /** Keeps the answer to a question of the form. After the last one the core fills and sends it. */
   answer: (key: string, words: string) => void;
   /** Keeps the answers to several questions, in their order. */
@@ -31,12 +33,20 @@ export function startSending(changed: () => void): SendingStore {
   const watchers = new Set<() => void>();
   let state: SendingState = { form: { phase: "loading" } };
   let turn = Promise.resolve();
+  /** What the user typed by question, until the core has it. */
+  const typed = new Map<string, string>();
+  let unkept: SendingState["failed"];
 
   function show(next: SendingState): void {
     state = next;
     for (const changed of watchers) {
       changed();
     }
+  }
+
+  /** The form with the words on the screen, which the core may not have yet. */
+  function withTyped(form: ApplicationForm): Form {
+    return { phase: "shown", form: { ...form, questions: form.questions.map((one) => ({ ...one, draft: typed.get(one.key) ?? one.draft })) } };
   }
 
   function showForm(id: string, next: Partial<SendingState>): void {
@@ -51,7 +61,7 @@ export function startSending(changed: () => void): SendingStore {
     try {
       const form = await call("apply.get", { id });
       const run = form.going && (await call("operations.get", { id: form.going.operation_id }));
-      showForm(id, { form: { phase: "shown", form }, step: run?.progress_note ?? undefined });
+      showForm(id, { form: withTyped(form), step: run?.progress_note ?? undefined });
     } catch (error: unknown) {
       reportError(error);
       showForm(id, { form: { phase: "unopened", error } });
@@ -64,7 +74,7 @@ export function startSending(changed: () => void): SendingStore {
     showForm(id, { failed: undefined });
     inTurn(async () => {
       try {
-        showForm(id, { form: { phase: "shown", form: await work(id) } });
+        showForm(id, { form: withTyped(await work(id)) });
         changed();
       } catch (error: unknown) {
         reportError(error);
@@ -73,9 +83,29 @@ export function startSending(changed: () => void): SendingStore {
     });
   }
 
+  function keep(): void {
+    inTurn(async () => {
+      try {
+        for (let [first] = typed; first !== undefined; [first] = typed) {
+          const [key, draft] = first;
+          await call("applicant.draft", { key, draft });
+          if (typed.get(key) === draft) typed.delete(key);
+        }
+        if (unkept !== undefined && state.failed === unkept) show({ ...state, failed: undefined });
+      } catch (error: unknown) {
+        reportError(error);
+        unkept = { act: "settle", error, retry: keep };
+        show({ ...state, failed: unkept });
+      }
+    });
+  }
+
   function answerAll(said: readonly (readonly [key: string, words: string])[]): void {
     act("settle", async (id) => {
-      for (const [key, answer] of said) await call("applicant.answer", { key, answer });
+      for (const [key, answer] of said) {
+        await call("applicant.answer", { key, answer });
+        typed.delete(key);
+      }
       return call("apply.get", { id });
     });
   }
@@ -119,6 +149,11 @@ export function startSending(changed: () => void): SendingStore {
       });
     },
     code: (code) => act("code", (id) => call("apply.code", { id, code })),
+    draft(key, words) {
+      typed.set(key, words);
+      if (state.form.phase === "shown") show({ ...state, form: withTyped(state.form.form) });
+      keep();
+    },
     answer: (key, words) => answerAll([[key, words]]),
     answerAll,
   };

@@ -342,6 +342,7 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "contacts",
             "documents",
             "form_answers",
+            "form_changes",
             "held_back",
             "job_duplicates",
             "job_split_text",

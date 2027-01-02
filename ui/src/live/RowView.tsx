@@ -33,6 +33,12 @@ function bring(row: HTMLElement | null): void {
   if (row?.closest("ol")?.matches(":hover") === false) row.scrollIntoView({ block: "nearest" });
 }
 
+/** The same for a step that waits for the user. The button with the focus may be gone by then, and the step takes it, so that no key acts by itself. */
+function bringToUser(row: HTMLElement | null): void {
+  bring(row);
+  if (document.activeElement === document.body) row?.focus({ preventScroll: true });
+}
+
 export function Fields({ fields }: { fields: readonly Pick<StepField, "section" | "label" | "answer">[] }) {
   return (
     <dl className="mt-2 flex flex-col gap-2 rounded-xl bg-panel px-3 py-2.5 text-12.5 leading-1.4 shadow-cardSh">
@@ -55,7 +61,7 @@ export function StepRow({ shell, step: { says, is, at, line, fields = [], act, o
   const isBusy = is === "now" || is === "ask";
   const isCurrent = isBusy && !isBeside;
   return (
-    <li ref={isCurrent ? bring : undefined} aria-current={isCurrent ? "step" : undefined} className={`group/step relative flex scroll-mt-4 gap-3 ${next?.isFar ? "pb-11" : "pb-3.5"}`}>
+    <li ref={isCurrent ? (is === "ask" ? bringToUser : bring) : undefined} tabIndex={is === "ask" ? -1 : undefined} aria-current={isCurrent ? "step" : undefined} className={`group/step relative flex scroll-mt-4 gap-3 outline-none ${next?.isFar ? "pb-11" : "pb-3.5"}`}>
       {next && <span aria-hidden="true" className={`absolute start-[9px] top-[22px] -bottom-0.5 border-s-2 ${next.isFar ? "border-dotted border-mute" : is === "done" ? "border-goodSoft" : "border-line"}`} />}
       <span {...(is === "stopped" || is === "failed" ? { role: "img", "aria-label": cross ?? t(halts[is]) } : { "aria-hidden": true })} className={`relative grid size-5 shrink-0 place-items-center rounded-full ${dots[is]}`}>
         {(is === "stopped" || is === "failed") && <Icon name="x" size={12} />}
@@ -176,7 +182,7 @@ export function RowView({ shell, live, applications, chats, models, wide, go, ca
     if (of === "page") hand?.go();
     else if (run) applications.sending.settle(run.id, false);
   };
-  const pause = state.steps?.may_be_out ? undefined : page?.pause;
+  const pause = state.steps === undefined || state.steps.may_be_out ? undefined : page?.pause ?? (state.steps.pause === null ? "no" : "asked");
   const steps = application ? stepsOf(shell, { application, form, run: state.steps, step, isTaken, pause }) : [];
   const isReading = state.resume !== undefined;
   const isReached = pause === "reached";
@@ -213,7 +219,7 @@ export function RowView({ shell, live, applications, chats, models, wide, go, ca
                   isPaused={isTaken}
                   press={press}
                   read={at === newest && !isResumeShown && (!isTaken || isReached) ? () => live.reading(true) : undefined}
-                  hold={(is_on) => page && live.pause(page.id, is_on)}
+                  hold={(is_on) => live.pause(id, is_on)}
                 >
                   {said(one)}
                 </StepRow>

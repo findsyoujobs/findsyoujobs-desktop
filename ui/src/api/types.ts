@@ -567,6 +567,18 @@ export type ApplyEvidence =
    * A mail of the employer that moved the application after the click.
    */
   | "mail";
+/**
+ * Why the app stops before it presses Submit.
+ */
+export type PauseReason =
+  /**
+   * The candidate asked for it.
+   */
+  | "asked"
+  /**
+   * The app, its Chrome or the page ended while the candidate had the page.
+   */
+  | "had_page";
 export type FieldState =
   | "planned"
   | "failed"
@@ -1438,6 +1450,10 @@ export interface Contract {
       input: ChangeFacts;
       output: Applicant;
     };
+    "applicant.draft": {
+      input: DraftAnswer;
+      output: NoOutput;
+    };
     "applicant.get": {
       input: NoInput;
       output: Applicant;
@@ -1493,6 +1509,10 @@ export interface Contract {
     "apply.get": {
       input: ApplicationInput;
       output: ApplicationForm;
+    };
+    "apply.pause": {
+      input: PauseForm;
+      output: NoOutput;
     };
     "apply.picture": {
       input: ApplicationInput;
@@ -1553,10 +1573,6 @@ export interface Contract {
     "browser.pages": {
       input: NoInput;
       output: LivePages;
-    };
-    "browser.pause": {
-      input: PausePage;
-      output: NoOutput;
     };
     "browser.read_text": {
       input: NoInput;
@@ -2101,6 +2117,16 @@ export interface ChangeFacts {
   work_rights?: WorkRight[];
 }
 /**
+ * The input of `applicant.draft`.
+ */
+export interface DraftAnswer {
+  /**
+   * What stands in the field now, which may be nothing.
+   */
+  draft: string;
+  key: string;
+}
+/**
  * The input of `applications.add_manual`: an application the candidate sent outside the app. It
  * needs a link to the posting or the posting's text.
  */
@@ -2526,6 +2552,10 @@ export interface AskedQuestion {
    */
   answer: string | null;
   /**
+   * What the candidate typed and has not saved, or null. Casey gets null.
+   */
+  draft: string | null;
+  /**
    * Whether the form still waits for an answer that it did not refuse.
    */
   is_open: boolean;
@@ -2593,6 +2623,16 @@ export interface FormRun {
   submitted_at: number | null;
 }
 /**
+ * The input of `apply.pause`.
+ */
+export interface PauseForm {
+  id: string;
+  /**
+   * Whether the app stops before it presses Submit.
+   */
+  is_on: boolean;
+}
+/**
  * The output of `apply.picture`.
  */
 export interface LastPicture {
@@ -2649,6 +2689,10 @@ export interface RunSteps {
    * Whether the app or the candidate pressed something that may have sent the form.
    */
   may_be_out: boolean;
+  /**
+   * Why the app stops before it presses Submit, or null when it goes on.
+   */
+  pause: PauseReason | null;
   /**
    * What it did, then what it does now, then what it does next. A step is done only once the code
    * that did it said so, and a planned one is there only because the code will do it. The step that an
@@ -2830,16 +2874,6 @@ export interface Answers {
    * On the page that the app fills now.
    */
   left: number;
-}
-/**
- * The input of `browser.pause`.
- */
-export interface PausePage {
-  /**
-   * Whether the app stops before it presses Submit there.
-   */
-  is_on: boolean;
-  page: number;
 }
 /**
  * The words of the page.
@@ -5420,9 +5454,10 @@ export function readAskState(value: unknown, at: string, fail: Fail): AskState {
 }
 
 export function readAskedQuestion(value: unknown, at: string, fail: Fail): AskedQuestion {
-  const fields = readFields(value, at, fail, ["answer", "is_open", "key", "kind", "label", "options", "refused", "sends"]);
+  const fields = readFields(value, at, fail, ["answer", "draft", "is_open", "key", "kind", "label", "options", "refused", "sends"]);
   return {
     "answer": (fields["answer"] === null ? null : readString(fields["answer"], child(at, "answer"), fail)),
+    "draft": (fields["draft"] === null ? null : readString(fields["draft"], child(at, "draft"), fail)),
     "is_open": readBoolean(fields["is_open"], child(at, "is_open"), fail),
     "key": readString(fields["key"], child(at, "key"), fail),
     "kind": readAnswerKind(fields["kind"], child(at, "kind"), fail),
@@ -5791,6 +5826,14 @@ export function readDocumentInput(value: unknown, at: string, fail: Fail): Docum
   const fields = readFields(value, at, fail, ["id"]);
   return {
     "id": readString(fields["id"], child(at, "id"), fail),
+  };
+}
+
+export function readDraftAnswer(value: unknown, at: string, fail: Fail): DraftAnswer {
+  const fields = readFields(value, at, fail, ["draft", "key"]);
+  return {
+    "draft": readString(fields["draft"], child(at, "draft"), fail),
+    "key": readString(fields["key"], child(at, "key"), fail),
   };
 }
 
@@ -6898,12 +6941,16 @@ export function readPause(value: unknown, at: string, fail: Fail): Pause {
   return readOneOf(value, at, fail, ["no", "asked", "reached"]);
 }
 
-export function readPausePage(value: unknown, at: string, fail: Fail): PausePage {
-  const fields = readFields(value, at, fail, ["is_on", "page"]);
+export function readPauseForm(value: unknown, at: string, fail: Fail): PauseForm {
+  const fields = readFields(value, at, fail, ["id", "is_on"]);
   return {
+    "id": readString(fields["id"], child(at, "id"), fail),
     "is_on": readBoolean(fields["is_on"], child(at, "is_on"), fail),
-    "page": readInteger(fields["page"], child(at, "page"), fail, 0, 4294967295),
   };
+}
+
+export function readPauseReason(value: unknown, at: string, fail: Fail): PauseReason {
+  return readOneOf(value, at, fail, ["asked", "had_page"]);
 }
 
 export function readPay(value: unknown, at: string, fail: Fail): Pay {
@@ -7263,10 +7310,11 @@ export function readRunStepState(value: unknown, at: string, fail: Fail): RunSte
 }
 
 export function readRunSteps(value: unknown, at: string, fail: Fail): RunSteps {
-  const fields = readFields(value, at, fail, ["ended_at", "may_be_out", "steps"]);
+  const fields = readFields(value, at, fail, ["ended_at", "may_be_out", "pause", "steps"]);
   return {
     "ended_at": (fields["ended_at"] === null ? null : readInteger(fields["ended_at"], child(at, "ended_at"), fail, 0, 9007199254740991)),
     "may_be_out": readBoolean(fields["may_be_out"], child(at, "may_be_out"), fail),
+    "pause": (fields["pause"] === null ? null : readPauseReason(fields["pause"], child(at, "pause"), fail)),
     "steps": readList(fields["steps"], child(at, "steps"), fail, (item, at) => readRunStep(item, at, fail)),
   };
 }
@@ -7845,6 +7893,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "app.ready": (value, fail) => readNoOutput(value, "", fail),
   "applicant.answer": (value, fail) => readAnswered(value, "", fail),
   "applicant.change": (value, fail) => readApplicant(value, "", fail),
+  "applicant.draft": (value, fail) => readNoOutput(value, "", fail),
   "applicant.get": (value, fail) => readApplicant(value, "", fail),
   "applicant.save": (value, fail) => readApplicant(value, "", fail),
   "applications.add_manual": (value, fail) => readApplication(value, "", fail),
@@ -7859,6 +7908,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "apply.change": (value, fail) => readChangedField(value, "", fail),
   "apply.code": (value, fail) => readApplicationForm(value, "", fail),
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
+  "apply.pause": (value, fail) => readNoOutput(value, "", fail),
   "apply.picture": (value, fail) => readLastPicture(value, "", fail),
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),
   "apply.show_pictures": (value, fail) => readNoOutput(value, "", fail),
@@ -7874,7 +7924,6 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "browser.navigate": (value, fail) => readPageNow(value, "", fail),
   "browser.observe": (value, fail) => readPageElements(value, "", fail),
   "browser.pages": (value, fail) => readLivePages(value, "", fail),
-  "browser.pause": (value, fail) => readNoOutput(value, "", fail),
   "browser.read_text": (value, fail) => readPageText(value, "", fail),
   "browser.show": (value, fail) => readNoOutput(value, "", fail),
   "browser.status": (value, fail) => readBrowserStatus(value, "", fail),

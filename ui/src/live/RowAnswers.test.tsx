@@ -1,10 +1,11 @@
 /** @vitest-environment jsdom */
 import { readdir, readFile } from "node:fs/promises";
+import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { ApplicationCard, ApplicationForm, AskedQuestion, FormRun, FormState, LivePage, ResumeState, RunStep } from "../api/types";
+import { type ApplicationCard, type ApplicationForm, type AskedQuestion, eventChannel, type FormRun, type FormState, type LivePage, type ResumeState, type RunStep, type RunSteps } from "../api/types";
 import { violations } from "../tests/axe";
 import { formOf, runOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
@@ -23,18 +24,18 @@ const written = {
 };
 
 function question(label: string, more: Partial<AskedQuestion> = {}): AskedQuestion {
-  return { key: label, label, kind: "text", options: [], answer: null, refused: null, is_open: true, sends: [], ...more };
+  return { key: label, label, kind: "text", options: [], answer: null, refused: null, is_open: true, draft: null, sends: [], ...more };
 }
 
-type Given = { card?: Partial<ApplicationCard>; form?: Partial<ApplicationForm>; steps?: RunStep[]; may_be_out?: boolean; pages?: LivePage[]; width?: number };
+type Given = { card?: Partial<ApplicationCard>; form?: Partial<ApplicationForm>; steps?: RunStep[]; may_be_out?: boolean; pause?: RunSteps["pause"]; pages?: LivePage[]; width?: number };
 
-async function launch({ card, form, steps = [], may_be_out = false, pages = [], width = 1280 }: Given) {
+async function launch({ card, form, steps = [], may_be_out = false, pause = null, pages = [], width = 1280 }: Given) {
   const made = application(id, "Tideline", "queued");
   const resume = { kind: "resume_written", from_stage: null, to_stage: null, made_by: "app", at: 1, mail: null, form: null, reply: null, answer: null } as const;
   const core = fakeCore({ applications: [{ ...made, history: [resume], card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, resume: "ready", ...card } }, application("Data Engineer", "Nexwave")] });
   core.answers.set("apply.get", formOf(id, form));
   core.answers.set("operations.get", runOf("op-1", null));
-  core.answers.set("apply.steps", { ended_at: form?.going ? null : 2, may_be_out, steps });
+  core.answers.set("apply.steps", { ended_at: form?.going ? null : 2, may_be_out, pause, steps });
   core.answers.set("documents.get", { application_id: id, writing: null, failed: null, refused: null, document: written });
   core.chats.know({ id, title: id, company: "Tideline" });
   core.live.hold(...pages);
@@ -144,6 +145,75 @@ test("an answer that the app could not save says so, and the words stay", async 
   await user.click(form.getByRole("button", { name: "Save and continue" }));
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect((form.getByRole("textbox") as HTMLTextAreaElement).value).toBe("30 days");
+});
+
+test("what the candidate typed is still there after another row, another screen and a new window, and goes in no form before the button", async () => {
+  const half = [question("Notice period?"), question("Do you have relatives here?", { kind: "choice", options: ["Yes", "No"] }), question("Which of these do you use?", { kind: "choices", options: ["Go", "Kafka", "Rust"] })];
+  const { core, user } = await launch(asks(...half));
+  const form = await questions();
+  await user.type(form.getByRole("textbox"), "30 da");
+  await user.click(form.getByRole("radio", { name: "No" }));
+  await user.click(form.getByRole("checkbox", { name: "Rust" }));
+  await user.click(form.getByRole("checkbox", { name: "Go" }));
+  const words = ["30 da", "No", "Go\nRust"];
+  const kept = () => half.map(({ key }) => (sent(core, "applicant.draft") as { key: string; draft: string }[]).filter((one) => one.key === key).at(-1)?.draft);
+  await waitFor(() => expect(kept()).toEqual(words));
+  const given = asks(...half.map((one, at) => ({ ...one, draft: words[at] ?? null })));
+  core.answers.set("apply.get", formOf(id, given.form));
+
+  async function shows(): Promise<unknown[]> {
+    const now = await questions();
+    return [(now.getByRole("textbox") as HTMLTextAreaElement).value, ...[...now.getAllByRole("radio"), ...now.getAllByRole("checkbox")].filter((one) => (one as HTMLInputElement).checked).map((one) => (one as HTMLInputElement).value)];
+  }
+  const all = ["30 da", "No", "Go", "Rust"];
+  await user.click(screen.getByRole("button", { name: /^Nexwave:/ }));
+  await screen.findByRole("heading", { name: "Data Engineer" });
+  await user.click(screen.getByRole("button", { name: /^Tideline:/ }));
+  await screen.findByRole("heading", { name: id });
+  expect(await shows()).toEqual(all);
+  await user.click(screen.getByRole("button", { name: "Discover" }));
+  await user.click(screen.getByRole("button", { name: /^Tideline:/ }));
+  expect(await shows()).toEqual(all);
+  expect(sent(core, "applicant.answer")).toEqual([]);
+
+  document.body.replaceChildren();
+  const next = await launch(given);
+  expect(await shows()).toEqual(all);
+  await next.user.click((await questions()).getByRole("button", { name: "Save and continue" }));
+  await waitFor(() => expect(sent(next.core, "applicant.answer").map((one) => (one as { answer: string }).answer)).toEqual(words));
+});
+
+test("an answer in the card keeps what the candidate typed for the other question in the row", async () => {
+  const { core, user } = await launch(asks(question("Notice period?"), question("Who sent you?")));
+  const form = await questions();
+  await user.type(form.getByRole("textbox", { name: "Who sent you?" }), "Ash");
+  await user.click(screen.getByRole("button", { name: "More" }));
+  await user.click(await screen.findByRole("button", { name: /^Open the application/ }));
+  const card = within(await screen.findByRole("dialog"));
+  const other = (await card.findByRole("textbox", { name: "Who sent you?" })) as HTMLInputElement;
+  expect(other.value).toBe("Ash");
+  core.answers.set("apply.get", formOf(id, { runs: [run], questions: [question("Notice period?", { answer: "30 days", is_open: false }), question("Who sent you?", { draft: "Ash" })] }));
+  await user.type(card.getByRole("textbox", { name: "Notice period?" }), "30 days");
+  await user.click(card.getByRole("button", { name: "Save, Notice period?" }));
+  await waitFor(() => expect(sent(core, "applicant.answer")).toEqual([{ key: "Notice period?", answer: "30 days" }]));
+  await user.click(card.getByRole("button", { name: "Close" }));
+  await user.click(screen.getByRole("button", { name: /^Tideline:/ }));
+  const left = await questions();
+  expect((left.getByRole("textbox", { name: "Who sent you?" }) as HTMLTextAreaElement).value).toBe("Ash");
+});
+
+test("a half typed answer that the app could not keep says so, stays in its field, and Try again keeps it", async () => {
+  const { core, user } = await launch(asks(question("Notice period?")));
+  const form = await questions();
+  core.refusals.set("applicant.draft", { code: "database_unavailable", detail: "the disk is full" });
+  await user.type(form.getByRole("textbox"), "30");
+  const failure = within(await screen.findByRole("alert"));
+  expect((form.getByRole("textbox") as HTMLTextAreaElement).value).toBe("30");
+  core.refusals.clear();
+  core.sent.length = 0;
+  await user.click(failure.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(sent(core, "applicant.draft")).toEqual([{ key: "Notice period?", draft: "30" }]));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
 });
 
 test.each([["Yes, they have it", true], ["No, it did not arrive", false]])("a row that asks if the form was sent takes %s in its step, with no window", async (answer, sent_) => {
@@ -284,7 +354,7 @@ test("the candidate asks for a pause before Submit, and takes it back", async ()
   expect(await screen.findByText("The app stops here and waits for you.")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Don't pause" }));
   await screen.findByRole("button", { name: "Pause here" });
-  expect(sent(core, "browser.pause")).toEqual([{ page: 7, is_on: true }, { page: 7, is_on: false }]);
+  expect(sent(core, "apply.pause")).toEqual([{ id, is_on: true }, { id, is_on: false }]);
 });
 
 test("at the pause the step waits for the candidate, who may leave the row and then lets the app press Submit", async () => {
@@ -314,6 +384,76 @@ test("a candidate who pressed Submit in the page during the pause hands the page
   expect(screen.queryByRole("button", { name: "Press Submit" })).toBeNull();
   await user.click(back);
   await waitFor(() => expect(sent(core, "browser.hand_back")).toEqual([{ page: 7 }]));
+});
+
+test("while the form asks its questions, the pause still stands on Press Submit, and the candidate can take it back", async () => {
+  const { core, user } = await launch({ ...asks(question("Notice period?")), pause: "asked" });
+  await questions();
+  expect(screen.getByText("The app stops here and waits for you.").closest("li")?.textContent).toContain("Press Submit");
+  core.answers.set("apply.steps", { ended_at: 2, may_be_out: false, pause: null, steps: [] });
+  await user.click(screen.getByRole("button", { name: "Don't pause" }));
+  await emit(eventChannel, { type: "browser.pages_changed" });
+  await screen.findByRole("button", { name: "Pause here" });
+  expect(sent(core, "apply.pause")).toEqual([{ id, is_on: false }]);
+});
+
+test("a form whose page the candidate had when it closed says so at the pause", async () => {
+  const given = filling({ pause: "reached", is_taken: true, answers: { filled: 21, left: 0 } });
+  await launch({ ...given, pause: "had_page", card: { ...given.card, run_wants: "look", needs_user: true } });
+  expect(await screen.findByText("You had the page when it closed. Check it, then press Submit.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Press Submit" })).toBeTruthy();
+});
+
+test("a pause that begins gives the focus to its step, so that no key presses Submit", async () => {
+  const given = filling();
+  const { core, user } = await launch(given);
+  const button = await screen.findByRole("button", { name: "Pause here" });
+  button.focus();
+  await user.keyboard("{Enter}");
+  core.answers.set("apply.steps", { ended_at: null, may_be_out: false, pause: "asked", steps: given.steps ?? [] });
+  core.live.hold({ ...page, pause: "reached", is_taken: true });
+  await emit(eventChannel, { type: "browser.pages_changed" });
+  const submit = await screen.findByRole("button", { name: "Press Submit" });
+  expect(document.activeElement).toBe(submit.closest("li"));
+  await user.keyboard("{Enter}");
+  expect(sent(core, "browser.hand_back")).toEqual([]);
+});
+
+test("the keyboard alone finds Pause here", async () => {
+  await launch(filling());
+  await screen.findByRole("button", { name: "Pause here" });
+  const seen = await laidOut(new Map([["en", { width: 1280, height: 800, html: pageNow() }]]), (page) => {
+    const button = [...page.querySelectorAll("button")].find((one) => one.textContent === "Pause here") as HTMLButtonElement;
+    button.style.transition = "none";
+    const before = getComputedStyle(button).opacity;
+    button.focus();
+    return [before, getComputedStyle(button).opacity];
+  });
+  expect(seen.get("en")).toEqual(["0", "1"]);
+});
+
+test("a form that may be out offers no pause and no stop, whatever the run planned", async () => {
+  const given = filling();
+  await launch({ ...given, may_be_out: true });
+  await screen.findByText("Press Submit");
+  expect(screen.queryByRole("button", { name: "Pause here" })).toBeNull();
+});
+
+test("after the press of the app no stop is offered, also before the window hears what the run does", async () => {
+  const given = filling();
+  await launch({ ...given, steps: [...(given.steps ?? []).slice(0, 1), { kind: "pressed", state: "now", at: 2, page: null, fields: [] }] });
+  await screen.findByText("Pressed Submit");
+  expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
+});
+
+test("the resume of 1 row never stands in the next one", async () => {
+  const { core, user } = await launch(filling());
+  await user.click(await screen.findByRole("button", { name: "Read it" }));
+  await screen.findByRole("button", { name: "Back to the page" });
+  await user.click(screen.getByRole("button", { name: /^Nexwave:/ }));
+  await screen.findByRole("heading", { name: "Data Engineer" });
+  expect(screen.queryByRole("button", { name: "Back to the page" })).toBeNull();
+  expect(core.reported).toEqual([]);
 });
 
 test("a run that stops before Submit by itself offers no pause", async () => {
@@ -364,13 +504,16 @@ test("a message that did not go to Casey stays in the field", async () => {
   expect((field as HTMLInputElement).value).toBe("Why this job?");
 });
 
-test("another row starts with its own empty field", async () => {
+test("another row starts with its own empty field, and half a message is still there on the way back", async () => {
   const { user } = await launch({});
   await user.type(await screen.findByRole("textbox", { name: "Message Casey" }), "Half a sentence");
   await user.click(screen.getByRole("button", { name: /^Nexwave:/ }));
   await screen.findByRole("heading", { name: "Data Engineer" });
   expect((screen.getByRole("textbox", { name: "Message Casey" }) as HTMLInputElement).value).toBe("");
   expect(await screen.findByRole("heading", { name: "Asha Verma" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /^Tideline:/ }));
+  await screen.findByRole("heading", { name: id });
+  expect((screen.getByRole("textbox", { name: "Message Casey" }) as HTMLInputElement).value).toBe("Half a sentence");
 });
 
 test("the field shows all of its words in each language in the narrow window", async () => {
