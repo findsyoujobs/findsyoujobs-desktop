@@ -105,7 +105,7 @@ async fn a_picture_of_the_whole_page_does_not_come_as_a_view_of_it() -> Outcome 
             [&seen["width"], &seen["height"]],
             [&view["width"], &view["height"]]
         );
-        done(whole).await??;
+        crate::waits::within(crate::waits::MINUTE, whole).await???;
         reads(&page, &paint).await?;
         while seen["is_green"] != (turn % 2 == 1) {
             seen = looks(&beside, &done(cast.next()).await?).await?;
