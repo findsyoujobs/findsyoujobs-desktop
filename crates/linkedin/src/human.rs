@@ -1,5 +1,6 @@
 use fastrand::Rng;
 use findsyoujobs_people::{Move, Stroke, Turn};
+use unicode_normalization::UnicodeNormalization;
 
 const FRAME_MS: f64 = 16.7;
 const GAP_SHAPE: f64 = 0.8;
@@ -55,7 +56,8 @@ pub(crate) fn path(rng: &mut Rng) -> Vec<Move> {
 }
 
 pub(crate) fn one_line(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
+    let words: Vec<_> = text.split_whitespace().collect();
+    words.join(" ").nfc().collect()
 }
 
 pub(crate) fn typing(rng: &mut Rng, text: &str) -> Vec<Stroke> {

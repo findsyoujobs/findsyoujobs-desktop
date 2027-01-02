@@ -423,6 +423,16 @@ pub(super) fn ends(list: &Value) -> Vec<Value> {
 }
 
 async fn after_days(days: usize, page: &str, chat: &Value, then: &str) -> Outcome<Seen> {
+    after_days_with(TEXT, days, page, chat, then).await
+}
+
+async fn after_days_with(
+    text: &'static str,
+    days: usize,
+    page: &str,
+    chat: &Value,
+    then: &str,
+) -> Outcome<Seen> {
     let open = format!(
         "<script>document.addEventListener('click', (click) => {{
             if (!click.composedPath().some((node) => node.pathname?.startsWith('/messaging/compose'))) return;
@@ -447,7 +457,7 @@ async fn after_days(days: usize, page: &str, chat: &Value, then: &str) -> Outcom
         .on("people", Says::Now(Ok(Found::People { people })));
     app.start().await?;
     app.stand(&[(NAME, "queued")]).await?;
-    let say = |db: &Connection| Ok(db.execute("UPDATE referral_asks SET text = ?", [TEXT])?);
+    let say = move |db: &Connection| Ok(db.execute("UPDATE referral_asks SET text = ?", [text])?);
     app.ctx.store.write(say).await?;
     let mut ended = Vec::new();
     for day in 1..=days {
@@ -492,6 +502,15 @@ async fn r12_10_a_message_goes_out_in_the_chat_that_the_persons_own_link_opened(
         (seen.spent, &seen.person["standing"]),
         (1, &json!("message_sent"))
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_an_accent_in_2_characters_goes_out_whole() -> Outcome {
+    let text = "Jose\u{301} w368";
+    let seen = after_days_with(text, 1, PAGE, &new_chat(&[NAME]), "").await?;
+    assert_eq!(seen.messages, ["w368%20w82: Jos\u{e9} w368"]);
+    assert_eq!(seen.person["standing"], "message_sent");
     Ok(())
 }
 
