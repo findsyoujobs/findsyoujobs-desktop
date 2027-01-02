@@ -274,11 +274,14 @@ async fn r10_4_an_account_without_a_mailbox_at_microsoft_says_so() -> Outcome {
     let fake = FakeMicrosoft::start().await?;
     let mailbox = mailbox(&fake)?;
     mailbox.has_inbox().await?;
-    fake.has_no_mailbox();
-    assert!(matches!(mailbox.has_inbox().await, Err(Failure::NoInbox)));
     fake.break_with(Some((503, refusal("serviceNotAvailable"))));
     let busy = mailbox.has_inbox().await;
     assert!(matches!(busy, Err(Failure::Unreachable(_))));
+    fake.break_with(Some((401, refusal("UnknownError"))));
+    assert!(matches!(mailbox.has_inbox().await, Err(Failure::NoInbox)));
+    fake.break_with(None);
+    fake.has_no_mailbox();
+    assert!(matches!(mailbox.has_inbox().await, Err(Failure::NoInbox)));
     Ok(())
 }
 
@@ -299,7 +302,7 @@ async fn r10_15_a_dead_token_a_busy_microsoft_and_a_broken_answer_each_say_so() 
     for (answer, expected) in [
         ((429, refusal("ApplicationThrottled")), "out of reach"),
         ((503, refusal("serviceNotAvailable")), "out of reach"),
-        ((403, refusal("ErrorAccessDenied")), "refused the sign-in"),
+        ((403, refusal("ErrorAccessDenied")), "No."),
         ((400, refusal("ErrorInvalidRequest")), "400"),
         (
             (200, serde_json::json!({ "value": "secret" })),

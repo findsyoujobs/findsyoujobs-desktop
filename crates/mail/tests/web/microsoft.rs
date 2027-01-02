@@ -12,7 +12,7 @@ use findsyoujobs_mail::oauth::App;
 use mail_parser::DateTime;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use url::Url;
+use url::{Position, Url};
 
 use super::{Answer, Outcome, Request, Server};
 
@@ -430,16 +430,16 @@ impl FakeMicrosoft {
         self.server.url(AT.trim_start_matches('/'))
     }
 
-    /// The app as this Microsoft knows it.
+    /// The app as this Microsoft knows it, with the paths of the real one.
     pub fn app(&self) -> Outcome<App> {
-        let at = "common/oauth2/v2.0";
+        let app = App::microsoft(ID)?;
+        let base = self.address()?;
+        let here = |real: Url| base.join(&real[Position::BeforePath..]);
         Ok(App {
-            consent: self
-                .server
-                .url(&format!("{at}/authorize?prompt=select_account"))?,
-            tokens: self.server.url(&format!("{at}/token"))?,
-            api: self.api()?,
-            ..App::microsoft(ID)?
+            consent: here(app.consent)?,
+            tokens: here(app.tokens)?,
+            api: here(app.api)?,
+            ..app
         })
     }
 

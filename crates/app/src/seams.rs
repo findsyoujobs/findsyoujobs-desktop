@@ -15,6 +15,7 @@ use findsyoujobs_core::dispatch::{OpenFolder, OpenLink};
 use findsyoujobs_core::mail::Postbox;
 use findsyoujobs_mail::oauth::App;
 use findsyoujobs_mail::trust::Trust;
+use tauri::Url;
 
 pub use findsyoujobs_core::seams::{CHROME, CLOCK, GOOGLE, LINKS, MAIL_AUTHORITY, MICROSOFT};
 
@@ -77,35 +78,39 @@ pub fn clock(real: Clock, start: Option<i64>, lines: impl BufRead + Send + 'stat
 
 /// The mail seam. `file` is the value of `FINDSYOUJOBS_MAIL_AUTHORITY`: the certificate, as DER, of the
 /// only authority whose mail server the app trusts. `google` and `microsoft` are the values of
-/// `FINDSYOUJOBS_GOOGLE` and `FINDSYOUJOBS_MICROSOFT`: the address of the program that stands in for each,
-/// with a slash at its end.
+/// `FINDSYOUJOBS_GOOGLE` and `FINDSYOUJOBS_MICROSOFT`: the address of the program that stands in for each.
 pub fn postbox(
     file: &OsStr,
     google: Option<String>,
     microsoft: Option<String>,
 ) -> Result<Postbox, Box<dyn error::Error>> {
     let mut postbox = Postbox::trusting(Trust::only(&fs::read(file)?)?);
-    if let Some(google) = google {
-        let app = App::google("an-app.apps.googleusercontent.com", "an-app-secret");
-        postbox = postbox.at_google(App {
-            consent: format!("{google}o/oauth2/v2/auth").parse()?,
-            tokens: format!("{google}token").parse()?,
-            revoke: Some(format!("{google}revoke").parse()?),
-            api: format!("{google}gmail/v1/users/me/").parse()?,
-            ..app?
-        });
+    if let Some(at) = google {
+        let app = App::google("an-app.apps.googleusercontent.com", "an-app-secret")?;
+        postbox = postbox.at_google(standing_in(&at, app)?);
     }
-    if let Some(microsoft) = microsoft {
-        let app = App::microsoft("11112222-bbbb-3333-cccc-4444dddd5555");
-        let at = format!("{microsoft}common/oauth2/v2.0");
-        postbox = postbox.at_microsoft(App {
-            consent: format!("{at}/authorize?prompt=select_account").parse()?,
-            tokens: format!("{at}/token").parse()?,
-            api: format!("{microsoft}v1.0/me/").parse()?,
-            ..app?
-        });
+    if let Some(at) = microsoft {
+        let app = App::microsoft("11112222-bbbb-3333-cccc-4444dddd5555")?;
+        postbox = postbox.at_microsoft(standing_in(&at, app)?);
     }
     Ok(postbox)
+}
+
+/// `app` at the program that stands in for its provider, with the paths of the real one.
+fn standing_in(at: &str, app: App) -> Result<App, Box<dyn error::Error>> {
+    let at = Url::parse(at)?;
+    let here = |mut real: Url| -> Result<Url, Box<dyn error::Error>> {
+        real.set_host(at.host_str())?;
+        real.set_port(at.port()).map_err(|()| "it has no port")?;
+        Ok(real)
+    };
+    Ok(App {
+        consent: here(app.consent)?,
+        tokens: here(app.tokens)?,
+        revoke: app.revoke.map(here).transpose()?,
+        api: here(app.api)?,
+        ..app
+    })
 }
 
 /// The link seam. `listener` is the value of `FINDSYOUJOBS_LINKS`: the address of the program that

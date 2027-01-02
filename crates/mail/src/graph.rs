@@ -6,7 +6,7 @@ use std::time::Duration;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use mail_parser::DateTime;
 use serde::Deserialize;
-use serde::de::{DeserializeOwned, IgnoredAny};
+use serde::de::DeserializeOwned;
 use url::Url;
 
 use crate::api::{Api, unreadable};
@@ -51,8 +51,7 @@ struct Directory {
     kind: Option<String>,
 }
 
-/// A mail that came or changed, or 1 that left the folder. Of a change, Microsoft may name only what
-/// changed.
+/// A mail that came or changed, or 1 that left the folder. Microsoft names all of it only for a mail that came.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Message {
@@ -62,8 +61,6 @@ struct Message {
     subject: Option<String>,
     internet_message_id: Option<String>,
     parent_folder_id: Option<String>,
-    #[serde(rename = "@removed")]
-    removed: Option<IgnoredAny>,
 }
 
 #[derive(Default, Deserialize)]
@@ -261,8 +258,8 @@ impl Mailbox {
 
 /// The mail of 1 answer about a folder.
 fn part(place: &str, page: Page<Message>) -> Result<Part, Failure> {
-    let came = page.value.into_iter().filter(|mail| mail.removed.is_none());
-    let listed = came.filter_map(|mail| listed(place, mail).transpose());
+    let listed = page.value.into_iter();
+    let listed = listed.filter_map(|mail| self::listed(place, mail).transpose());
     let mut listed: Vec<_> = listed.collect::<Result<_, _>>()?;
     listed.sort_by_key(|mail| mail.received_at);
     let cursor = |address: String| format!("{place} {address}");
@@ -277,7 +274,7 @@ fn part(place: &str, page: Page<Message>) -> Result<Part, Failure> {
     })
 }
 
-/// The headers of a mail, or `None` for a change that names no date. The app has that mail already.
+/// The headers of a mail, or `None` for a change without its date: the app has that mail already, or it left.
 fn listed(place: &str, mail: Message) -> Result<Option<Listed>, Failure> {
     let (Some(at), Some(folder)) = (mail.received_date_time, mail.parent_folder_id) else {
         return Ok(None);

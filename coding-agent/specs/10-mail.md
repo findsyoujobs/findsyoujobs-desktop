@@ -86,7 +86,7 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 - If the candidate turns the switch off and on again before a call has ended, its mail is read at the next check.
 - A model that answers `unknown` has sorted the mail, so no model reads it again.
 - The app fetches a mail from 1 folder, and the mailbox answers whether this folder holds the mail at that moment. No caller can fetch a mail without the name of its folder. IMAP looks in 1 folder only. The Gmail API finds a mail by its id wherever it is, so the app asks for the labels first, with `format=minimal` and `fields=labelIds`. [`minimal`][gmail-format] leaves out the headers and the body. [`fields`][gmail-fields] leaves out the [`snippet`][gmail-message], which is a short part of the text. The app fetches the mail only if the label of the folder is there and neither Trash nor Spam is.
-- Microsoft finds a mail by its id wherever it is too. So the app asks for [`parentFolderId`][graph-message] alone first, and fetches the mail only if that is the folder. A mail gets a new id when it moves.
+- Microsoft finds a mail by its id wherever it is too. So the app asks for [`parentFolderId`][graph-message] alone first, and fetches the mail only if that is the folder. [A mail gets a new id when it moves][graph-id], so the app does not find a mail that moves between the 2 questions.
 - The folder "All Mail" of Gmail holds neither Trash nor Spam. Spam is a folder of its own, which all mail includes ([R10.5][R10.5]). A mail in it is fetched only for that folder.
 - A mail that its folder does not hold goes to no model, and its entry says so. This ends its tries at once. When a check finds the mail again, its tries start anew. "Check now" looks for it 1 more time.
 - A call that fails and a reply that names no kind each count as 1 of 3 tries. These ends do not count: a cancel, a mailbox that does not answer, a wait for credits or for the spend limit, a refused key, and a provider that asks the app to wait. After the third try the app stops, and the mail's entry names the error and asks the candidate to move the application.
@@ -274,6 +274,7 @@ These parts are not built:
 [gmail-fields]: https://developers.google.com/workspace/gmail/api/guides/performance#partial-response
 [graph-delta]: https://learn.microsoft.com/en-us/graph/api/message-delta
 [graph-delta-mail]: https://learn.microsoft.com/en-us/graph/delta-query-messages
+[graph-id]: https://learn.microsoft.com/en-us/graph/outlook-immutable-id
 [graph-message]: https://learn.microsoft.com/en-us/graph/api/resources/message
 [microsoft-code]: https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow
 [microsoft-consent]: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-app-consent-policies
