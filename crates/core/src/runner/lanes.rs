@@ -8,6 +8,9 @@ pub struct Lane {
 /// The lane of the app's own scoring. The user's "Calls at once" is its cap.
 pub(super) const SCORING: &str = "scoring";
 
+/// The lane of the runs that fill a form. Its cap counts the open forms, and 1 run at a time works on its own.
+pub(super) const FORMS: &str = "apply";
+
 /// Every lane, in the order the dispatch loop fills them.
 pub static LANES: &[Lane] = &[
     Lane {
@@ -39,8 +42,8 @@ pub static LANES: &[Lane] = &[
         cap: usize::MAX,
     },
     Lane {
-        name: "apply",
-        cap: 1,
+        name: FORMS,
+        cap: 10,
     },
     Lane {
         name: "ai_writing",

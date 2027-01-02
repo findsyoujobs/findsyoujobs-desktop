@@ -402,6 +402,7 @@ impl Filler {
     /// Answers every field of the page, the ones that an answer brings up too, and reads each back.
     pub async fn fill_page(&mut self) -> Result<(), Stop> {
         for _ in 0..MOST_LOOKS {
+            self.gives_way().await?;
             self.sheet.end_banner().await?;
             let mut spots = self.fields().await?;
             if self.add_entries(&spots).await? {
@@ -705,8 +706,24 @@ impl Filler {
         documents::keep(self.folder.clone(), &stem, "pdf", pdf).await
     }
 
+    /// Lets each run that waits for its turn go first. Waits too while another form on this site goes first, so that
+    /// nobody types there beside the candidate.
+    pub async fn gives_way(&self) -> Result<(), CoreError> {
+        let (run, waits) = (&self.run, &self.run.core.waits);
+        run.works().await?;
+        while self.live.is_behind(waits) {
+            run.steps_aside();
+            run.progress(0.3, "aside");
+            self.live.is_first(waits).await;
+            run.works().await?;
+            run.progress(0.3, "filling");
+        }
+        Ok(())
+    }
+
     /// Puts the planned answer in its field.
     async fn put(&mut self, key: &FieldKey) -> Result<(), Stop> {
+        self.gives_way().await?;
         let name = key.name_on_its_page();
         for tries in 1..=MOST_TRIES {
             let Some(planned) = self.plan.get(key) else {

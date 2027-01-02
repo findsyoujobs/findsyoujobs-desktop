@@ -1,7 +1,9 @@
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use findsyoujobs_store::ops::State;
 use serde_json::Value;
+use tokio::select;
+use tokio::sync::OwnedSemaphorePermit;
 use tokio_util::sync::CancellationToken;
 
 use super::OperationId;
@@ -160,7 +162,18 @@ pub struct OpCtx {
     /// a run that goes on for 2 s after it.
     pub cancel: CancellationToken,
     pub(super) parking: Parking,
+    pub(super) turn: Turn,
     pub core: Ctx,
+}
+
+/// The turn of a run to work on its form. A run that waits for the candidate gives it to the next one.
+#[derive(Clone, Default)]
+pub(super) struct Turn(Arc<Mutex<Option<OwnedSemaphorePermit>>>);
+
+impl Turn {
+    pub fn set(&self, turn: Option<OwnedSemaphorePermit>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = turn;
+    }
 }
 
 /// Where a run says which hold it met.
@@ -186,6 +199,25 @@ impl OpCtx {
         self.parking.is_set.cancel();
         self.cancel.cancelled().await;
         CoreError::new(ErrorCode::Cancelled, "the run was cancelled")
+    }
+
+    /// Lets the next form go on while this run waits. The run does not write in its own form until [`OpCtx::works`].
+    pub(crate) fn steps_aside(&self) {
+        self.turn.set(None);
+        self.core.runner.news.wake.notify_one();
+    }
+
+    /// Ends once it is this run's turn to work on its form. Each run that waited longer goes first.
+    pub(crate) async fn works(&self) -> Result<(), CoreError> {
+        self.turn.set(None);
+        let turn = select! {
+            biased;
+            () = self.cancel.cancelled() => None,
+            turn = Arc::clone(&self.core.runner.forms).acquire_owned() => turn.ok(),
+        };
+        let cancelled = || CoreError::new(ErrorCode::Cancelled, "the run was cancelled");
+        self.turn.set(Some(turn.ok_or_else(cancelled)?));
+        Ok(())
     }
 
     /// Tells the window how far the run is, from 0 to 1, and what it does now. Nothing is stored,

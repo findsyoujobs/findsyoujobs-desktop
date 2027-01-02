@@ -30,6 +30,7 @@ const titles = {
 } as const satisfies { [kind in RunStep["kind"]]?: string };
 const ends = { done: "done", now: "now", planned: "next", waiting: "waits", stopped: "stopped", failed: "failed" } as const satisfies { [state in RunStep["state"]]: Step["is"] };
 const starts = ["chrome", "resume", "opening"] as const;
+const waitsFor = ["sending", "aside"] as const;
 const told: readonly MailKind[] = ["confirmation", "interview", "assessment", "rejection", "offer"];
 
 /** Whether a run at `step` has not opened its form yet. */
@@ -85,7 +86,7 @@ function didOf(shell: Ready, { form, run, step, isTaken }: Known): Step[] {
     if (kind === "page") {
       if (!isLive) return one === lastPage ? leftOn(shell, one, is, filled) : [];
       const busy = fields.find(({ state }) => state === "writing" || state === "typing");
-      const does = busy ? t(busy.state === "writing" ? "row.writing" : "row.typing", { question: busy.label }) : state === "now" ? t(step === "sending" ? "sending.step.sending" : "sending.step.filling") : undefined;
+      const does = busy ? t(busy.state === "writing" ? "row.writing" : "row.typing", { question: busy.label }) : state === "now" ? t(`sending.step.${waitsFor.find((name) => name === step) ?? "filling"}`) : undefined;
       return [{ says: t("row.page", { number: page }), is, at, fields: is === "done" ? fields : [], line: is === "done" ? undefined : hold ? joined(because(shell, hold), goesOn(shell, hold)) : does }];
     }
     if (!isNamed(kind)) return [];

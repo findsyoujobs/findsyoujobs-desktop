@@ -662,8 +662,10 @@ async fn keep(form: &Submit, kind: StepKind) {
 }
 
 /// Ends once the candidate has the page. They take it by themselves, or the form waits for what it `wants` from them.
+/// The next form goes on meanwhile.
 async fn taken(form: &Submit, wants: RunWants) -> Result<(), PageError> {
     let page = form.sheet.tab.page();
+    form.run.steps_aside();
     let _waits = (page.driver() == Driver::App)
         .then(|| Waiting::begin(&form.run.core, &form.application_id, wants));
     page.taken().await

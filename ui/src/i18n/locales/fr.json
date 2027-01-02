@@ -1313,6 +1313,7 @@
       "resume": "L'app prépare votre CV.",
       "opening": "L'app ouvre le formulaire.",
       "filling": "L'app remplit le formulaire.",
+      "aside": "Un autre formulaire de ce site passe d'abord.",
       "captcha": "Un CAPTCHA en images a arrêté le formulaire. Résolvez-le dans la vue en direct et l'app termine.",
       "sending": "L'app vérifie si le formulaire est parti.",
       "yours": "Le formulaire est peut-être déjà parti. Sinon, appuyez sur Envoyer dans la vue en direct.",

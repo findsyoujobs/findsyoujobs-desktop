@@ -735,7 +735,7 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 - **A CAPTCHA.** "Stopped at a CAPTCHA" has "Take control" and the line "The app could not pass this one. Solve it here and hand back. Nothing has been sent." After a press on Submit that nothing settled yet, the line is "The app can't tell if the application went out."
 - **A press that is theirs.** If the candidate may have sent the form, and the page still shows it, the app does not press Submit ([R11.16][R11.16]). "Press Submit yourself" has the line "The form may have gone out. Press Submit if it has not." Its buttons are "Take control", and "It was not sent" with the hint "The app then presses Submit". While they have control the line stays, both buttons go away, and "Hand back" stands above the page.
 - **A code.** While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the step, so the candidate can type the code there. It goes away while they have control.
-- **Behind another form.** "Open the form" has the line "Queued for autopilot. Autopilot fills 1 form at a time."
+- **Behind another form.** "Open the form" has the line "Queued for autopilot. Autopilot fills 1 form at a time." While a form that is open waits for another one on its site, the line of its page is "Another form on this site goes first."
 - **Anything else the application needs** is a step with the words of its card ([section 4.5][s-apps]). Its button opens the window of the card, until the steps take the answers themselves.
 
 **The live view** takes the rest of the width, with a padding of 14 and 16 px.

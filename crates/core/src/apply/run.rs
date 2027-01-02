@@ -425,6 +425,7 @@ async fn to_the_button(
         tries.before = Shown::before(&sheet).await?;
         filler.then = tries.before.then();
         filler.fill_page().await?;
+        filler.gives_way().await?;
         stopped(&sheet, tries.has_solved).await?;
         let Some((node, button)) = onward(sheet.buttons().await?) else {
             return Err(stuck("the form has no button to send it or to go on"));
@@ -525,15 +526,21 @@ async fn through(
     settling: &Settling,
 ) -> Result<End, Stop> {
     let (mut tries, mut blocked, mut code) = (Tries::default(), 0, None);
-    let page = filler.sheet.tab.page().clone();
+    let (page, run) = (filler.sheet.tab.page().clone(), filler.run.clone());
     loop {
-        let mut found = match code.take() {
-            Some(code) => Ok(Press::Code(code)),
-            None => select! {
-                biased;
-                taken = page.taken() => taken.map(|()| Press::Hands).map_err(|gone| BrowserError::from(gone).into()),
-                node = to_the_button(filler, sends, stops, &mut tries) => node.map(Press::Click),
-            },
+        let next = async {
+            run.works().await?;
+            match code.take() {
+                Some(code) => Ok(Press::Code(code)),
+                None => to_the_button(filler, sends, stops, &mut tries)
+                    .await
+                    .map(Press::Click),
+            }
+        };
+        let mut found = select! {
+            biased;
+            taken = page.taken() => taken.map(|()| Press::Hands).map_err(|gone| BrowserError::from(gone).into()),
+            press = next => press,
         };
         if let Some(pressed_at) = tries.next_at.take() {
             let id = filler.run_id.clone();

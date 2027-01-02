@@ -8,6 +8,7 @@ impl OpCtx {
             kind: "apply",
             cancel: CancellationToken::new(),
             parking: Parking::default(),
+            turn: Turn::default(),
             core,
         }
     }

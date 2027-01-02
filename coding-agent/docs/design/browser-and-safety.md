@@ -287,11 +287,13 @@ The root fix removes time from the check (Hypothesis, not built). Under [AR1][ar
 
 ### 8.5 Many forms at once in 1 profile
 
-**The rule (Decision, maintainer, 2026-11-03 and 2026-11-04, [Q-APPLY-PARALLEL][q-apply-parallel]).** In v0.1 the Applier types into 1 form at a time. Up to 10 forms may be open, at most 1 per origin, each with its answers built and stored ([section 5.5][s5.5]), but only 1 receives input at any moment. After v0.1's live testing, v0.2 measures typing into more than 1 form at once, and ships it only if no site reads it ([`spec.md`][spec] row B19).
+**The rule (Decision, maintainer, 2026-11-03 and 2026-11-04, [Q-APPLY-PARALLEL][q-apply-parallel]).** In v0.1 the Applier types into 1 form at a time. Up to 10 forms may be open, at most 1 per origin, each with its answers built and stored ([section 5.5][s5.5]), but only 1 receives input at any moment. A form that waits for the candidate does not count for its origin, and while they have its page no other form on that origin is filled (Decision, manager, 2027-01-02, [R11.27][r11.27]). After v0.1's live testing, v0.2 measures typing into more than 1 form at once, and ships it only if no site reads it ([`spec.md`][spec] row B19).
 
 **Each open tab needs focus emulation.** With `Emulation.setFocusEmulationEnabled` on each tab, 10 tabs in 1 window filled 10 of 10 local forms at once, with every field correct. Without focus emulation, only the front tab filled ([X31][x31], Fact (lab) [[E30]][ev30]).
 
 **Why 1 form at a time.** In X31's setup, a page's scripts could read 2 things a person's Chrome never shows: up to 10 tabs of 1 origin focused at the same moment, and typing in the same second ([X32][x32]). Tabs compare these signals through a BroadcastChannel within 1 origin, and 1 ATS hosts many employers on 1 origin, such as Greenhouse at `job-boards.greenhouse.io`. reCAPTCHA and Cloudflare each report to 1 server from many sites, so a vendor could also compare tabs across origins (Hypothesis, not measured).
+
+**A form that waits keeps its focus.** Without focus emulation, a tab behind another one sent 0 pictures in 3 seconds, so the live view of a waiting form would stand still (Fact (lab) [the lab's run of 2027-01-02][waits-aside]). So a page can see 2 focused tabs of its origin while 1 of them waits for the candidate.
 
 ## 12. The 14 browser architectures
 
@@ -382,6 +384,8 @@ Across X38's 3 runs, the fresh profile scored 0.3 in 3 of 6 checks and 0.7 in th
 [x15]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#101-x15-what-linkedin-learns-about-how-a-member-reached-a-page
 [x20]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#106-x20-does-google-list-linkedin-job-pages-today
 [R11.20]: ../../specs/11-applier.md#r11-20
+[r11.27]: ../../specs/11-applier.md#r11-27
+[waits-aside]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2027-01-02-waits-aside/README.md
 [r60]: https://blog.cloudflare.com/signed-agents/
 [as22]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#as22
 [r27]: https://www.bleepingcomputer.com/news/security/linkedin-secretly-scans-for-6-000-plus-chrome-extensions-collects-data/

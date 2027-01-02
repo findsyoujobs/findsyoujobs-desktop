@@ -262,7 +262,12 @@ pub(super) async fn got(
         refused,
         pressed_at,
     };
-    let told = || filler.run.progress(0.9, "code");
+    let told = || {
+        filler.run.progress(0.9, "code");
+        if filler.run.core.waits.of(&filler.application_id).is_some() {
+            filler.run.steps_aside();
+        }
+    };
     let code = wait_for_code(&filler.run.core, step, told).await;
     let code = code.map_err(|error| Stop::new(Status::Blocked, error.code(), error.detail()))?;
     if filler.sheet.code_boxes().await?.len() != length {

@@ -1305,6 +1305,7 @@
       "resume": "The app gets your resume ready.",
       "opening": "The app opens the form.",
       "filling": "The app fills the form.",
+      "aside": "Another form on this site goes first.",
       "captcha": "An image CAPTCHA stopped the form. Solve it in the live view and the app finishes.",
       "sending": "The app checks if the form went out.",
       "yours": "The form may have gone out. Press Submit in the live view if it has not.",

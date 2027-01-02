@@ -15,7 +15,7 @@ use schemars::JsonSchema;
 use serde::de::IntoDeserializer;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use tokio::sync::{Notify, broadcast, watch};
+use tokio::sync::{Notify, Semaphore, broadcast, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::clock::Clock;
@@ -70,6 +70,8 @@ pub struct Runner {
     clock: Arc<Clock>,
     /// An operation that is older than this waited through a start of the app.
     pub(crate) started_at: i64,
+    /// Held by the 1 run that works on its form.
+    forms: Arc<Semaphore>,
     news: Arc<News>,
 }
 
@@ -92,6 +94,7 @@ impl Runner {
             store,
             started_at: clock.now(),
             clock,
+            forms: Arc::new(Semaphore::new(1)),
             news: Arc::new(News {
                 events,
                 wake: Notify::new(),

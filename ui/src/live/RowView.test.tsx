@@ -736,6 +736,18 @@ test("a form that the candidate may have sent leaves the press on Submit to them
   await waitFor(() => expect(shown().at(-1)).toBe("Page 1 | Now | The app fills the form."));
 });
 
+test("a form that waits for another one on its site says so, and is not marked as live", async () => {
+  const { core } = await launch(page);
+  core.live.send(7, "the form");
+  says(core, [step("opened"), step("page", "now", { page: 1, fields: [email] })]);
+  await runGoes("aside");
+  await waitFor(() => expect(shown().at(-1)).toBe("Page 1 | Now | Another form on this site goes first."));
+  expect(within(theFrame()).queryByText("Live")).toBeNull();
+  await runGoes("filling");
+  await waitFor(() => expect(shown().at(-1)).toBe("Page 1 | Now | The app fills the form."));
+  expect(within(theFrame()).getByText("Live")).toBeTruthy();
+});
+
 test("a form that the candidate sent by hand says that it went out", async () => {
   const { core } = await launch(page);
   await runEnds(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("taken"), step("handed_back"), step("sent", "done", { at: at(9, 41) })], run);

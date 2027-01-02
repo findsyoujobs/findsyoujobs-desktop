@@ -184,7 +184,7 @@ export function RowView({ shell, live, applications, wide, go, card: openCard }:
             </ol>
           </div>
         </section>
-        <Pane shell={shell} live={live} applications={applications} page={page} hand={hand} isOpening={page === undefined && going?.state === "running" && isStarting(step)} isWaiting={application !== undefined && application.card.run_wants !== null} state={state} />
+        <Pane shell={shell} live={live} applications={applications} page={page} hand={hand} isOpening={page === undefined && going?.state === "running" && isStarting(step)} isWaiting={step === "aside" || (application !== undefined && application.card.run_wants !== null)} state={state} />
       </div>
     </main>
   );

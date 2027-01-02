@@ -12,10 +12,11 @@ use tokio::select;
 use tokio::sync::{Mutex, broadcast, watch};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
+use url::Url;
 
 use super::BrowserError;
 use crate::app::{NoInput, NoOutput};
-use crate::apply::{Ahead, may_send};
+use crate::apply::{Ahead, Waits, may_send};
 use crate::clock::{Clock, Deadline};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -101,6 +102,13 @@ struct Open {
     ahead: Option<Ahead>,
 }
 
+fn is_same_site(one: &str, other: &str) -> bool {
+    match (Url::parse(one), Url::parse(other)) {
+        (Ok(one), Ok(other)) => one.origin() == other.origin(),
+        _ => false,
+    }
+}
+
 struct View {
     asked: ShowPage,
     stop: CancellationToken,
@@ -138,6 +146,33 @@ impl Watched {
             open.ahead = Some(ahead);
             is_new
         });
+    }
+
+    /// Whether another form on its site goes first: one that the candidate has in their hands, or an older one that
+    /// waits for nobody.
+    pub(crate) fn is_behind(&self, waits: &Waits) -> bool {
+        let open = self.live.open();
+        let url = open.iter().find(|open| open.id == self.id);
+        let url = url.map(|open| open.page.url()).unwrap_or_default();
+        let goes_first = |open: &Open| {
+            let waits_for_nobody = |id: &String| waits.of(id).is_none();
+            let is_first = match open.page.driver() {
+                Driver::Candidate => true,
+                Driver::App | Driver::HandedBack => {
+                    open.id < self.id && open.application_id.as_ref().is_some_and(waits_for_nobody)
+                }
+            };
+            open.id != self.id && is_first && is_same_site(&open.page.url(), &url)
+        };
+        open.iter().any(goes_first)
+    }
+
+    /// Ends once no other form on its site goes first.
+    pub(crate) async fn is_first(&self, waits: &Waits) {
+        let mut events = self.live.events.subscribe();
+        while self.is_behind(waits) {
+            drop(events.recv().await);
+        }
     }
 
     /// The run goes on in another tab.

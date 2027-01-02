@@ -132,6 +132,8 @@ test("Send starts the form, the screen says each step, and the page's own words 
   expect(await form.findByText("The app fills the form.")).toBeTruthy();
   await heard({ id: "op-2", progress: 0.9, progress_note: "sending" });
   expect(form.getByText("The app fills the form.")).toBeTruthy();
+  await heard({ progress: 0.3, progress_note: "aside" });
+  expect(await form.findByText("Another form on this site goes first.")).toBeTruthy();
   await heard({ progress: 0.3, progress_note: "captcha" });
   expect(await form.findByText("An image CAPTCHA stopped the form. Solve it in the live view and the app finishes.")).toBeTruthy();
   await heard({ progress: 0.9, progress_note: "yours" });

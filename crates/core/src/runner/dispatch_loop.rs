@@ -10,8 +10,8 @@ use serde_json::Value;
 use tokio::task::{Id, JoinSet};
 use tokio_util::sync::CancellationToken;
 
-use super::kinds::{OpCtx, Parking};
-use super::lanes::{Lane, SCORING};
+use super::kinds::{OpCtx, Parking, Turn};
+use super::lanes::{FORMS, Lane, SCORING};
 use super::{OperationId, Runner, cancelled};
 use crate::apply;
 use crate::clock::{Deadline, TimedOut};
@@ -36,7 +36,7 @@ enum Outcome {
 #[derive(Default)]
 struct Runs {
     tasks: JoinSet<Left>,
-    held: HashMap<Id, (OperationId, &'static str)>,
+    held: HashMap<Id, (OperationId, &'static str, Turn)>,
 }
 
 impl Runs {
@@ -44,16 +44,23 @@ impl Runs {
         self.held.values().filter(|run| run.1 == lane.name).count()
     }
 
-    fn start(&mut self, ctx: Ctx, lane: &Lane, run: Claimed, cancel: CancellationToken) {
+    fn start(
+        &mut self,
+        ctx: Ctx,
+        lane: &Lane,
+        turn: Turn,
+        (run, cancel): (Claimed, CancellationToken),
+    ) {
         let id = run.id.clone();
-        let task = self.tasks.spawn(run_or_cancel(ctx, run, cancel));
-        self.held.insert(task.id(), (id, lane.name));
+        let works = run_or_cancel(ctx, run, cancel, turn.clone());
+        let task = self.tasks.spawn(works);
+        self.held.insert(task.id(), (id, lane.name, turn));
     }
 }
 
 /// Runs an operation to its end, or for 2 s after its cancel. A result or an error that comes after
 /// the cancel is dropped, because the candidate no longer wants the run.
-async fn run_or_cancel(core: Ctx, run: Claimed, cancel: CancellationToken) -> Left {
+async fn run_or_cancel(core: Ctx, run: Claimed, cancel: CancellationToken, turn: Turn) -> Left {
     if cancel.is_cancelled() {
         return Left::Ended(Outcome::Cancelled(None));
     }
@@ -68,6 +75,7 @@ async fn run_or_cancel(core: Ctx, run: Claimed, cancel: CancellationToken) -> Le
         kind: spec.name,
         cancel: cancel.clone(),
         parking: parking.clone(),
+        turn,
         core,
     };
     let mut work = (spec.run)(ctx, run.input);
@@ -104,9 +112,10 @@ pub async fn dispatch_loop(ctx: Ctx) {
     loop {
         for lane in runner.lanes {
             while runs.in_lane(lane) < lane.cap
-                && let Some((run, cancel)) = runner.claim(lane, runs.in_lane(lane)).await
+                && let Some(turn) = runner.turn(lane)
+                && let Some(claimed) = runner.claim(lane, runs.in_lane(lane)).await
             {
-                runs.start(ctx.clone(), lane, run, cancel);
+                runs.start(ctx.clone(), lane, turn, claimed);
             }
         }
         if let Some(ends_next) = runner.lapse().await {
@@ -140,7 +149,8 @@ pub async fn dispatch_loop(ctx: Ctx) {
                     let panicked = CoreError::new(ErrorCode::RunPanicked, panic.to_string());
                     (panic.id(), Left::Ended(Outcome::Returned(Err(panicked))))
                 });
-                if let Some((id, _)) = runs.held.remove(&task) {
+                if let Some((id, _, turn)) = runs.held.remove(&task) {
+                    turn.set(None);
                     runner.finish(&id, left).await;
                 }
             }
@@ -181,6 +191,15 @@ impl Runner {
         if let Err(error) = self.store.write(end).await {
             eprintln!("the store did not keep that a hold ended: {error}");
         }
+    }
+
+    /// The turn of the next run of a lane, or `None` while another run works on its form.
+    fn turn(&self, lane: &Lane) -> Option<Turn> {
+        let turn = Turn::default();
+        if lane.name == FORMS {
+            turn.set(Some(Arc::clone(&self.forms).try_acquire_owned().ok()?));
+        }
+        Some(turn)
     }
 
     /// Starts the operation that comes next in a lane where `running` go on.

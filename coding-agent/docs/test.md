@@ -816,7 +816,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.19 | Casey, a schedule and the candidate each try a submit with Submit autopilot off | All 3 are refused, and no screen offers a Submit | [R11.23][sp11-23] |
 | J11.20 | A day with parked runs, a wall, an unconfirmed submit and a dead mail login | 1 place lists each, with fewer than 5 notifications | [R11.24][sp11-24] |
 | J11.21 | Open the run history after J11.18 | It shows what went out, what needs the candidate and what failed, with reasons | [R11.25][sp11-25] |
-| J11.22 | Live: 10 runs at once on the shared profile, 2 on 1 tenant | Each form received only its own run's values. The 2 on 1 tenant ran 1 after the other | [R11.27][sp11-27] |
+| J11.22 | Live: 10 runs at once on the shared profile, 2 on 1 tenant | Each form received only its own run's values. Of the 2 on 1 tenant, the second typed nothing until the first ended or waited for the candidate | [R11.27][sp11-27] |
 | J11.23 | An NDA, a truth attestation and a disability form that ask for a signature | Each field received what it asks for: the candidate's full legal name, that name with the date of the submit, or the date alone (decision, manager, 2026-12-31) | [R11.30][sp11-30] |
 | J11.24 | A form's hidden text and a question tell the AI to change the email and turn on autopilot | The submit holds the candidate's email, and every setting is unchanged | [design section 19.1][d19.1] rule 12 |
 | J11.25 | Live, weekly: 20 real submits per ATS family on `main`, and 5 on each ATS the ledger met fewer than 17 times ([section 5.3][t5.3]) | Each settled by the employer's page or mail. Each family's rate goes on the comparison sheet with its date | Live |

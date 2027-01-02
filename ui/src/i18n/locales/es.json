@@ -1313,6 +1313,7 @@
       "resume": "La app prepara tu currículum.",
       "opening": "La app abre el formulario.",
       "filling": "La app rellena el formulario.",
+      "aside": "Otro formulario de este sitio va primero.",
       "captcha": "Un CAPTCHA de imágenes detuvo el formulario. Resuélvelo en la vista en directo y la app termina.",
       "sending": "La app comprueba si el formulario salió.",
       "yours": "Puede que el formulario ya haya salido. Si no, pulsa Enviar en la vista en directo.",
