@@ -15,6 +15,8 @@ mod unsent;
 mod waits;
 mod words;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use findsyoujobs_store::applications::{self, Stage};
 use findsyoujobs_store::apply::{self, AnswerState, EvidenceFrom, Form, Source, Status};
 use findsyoujobs_store::chats::Level;
@@ -439,6 +441,49 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
             .collect(),
         refused,
         is_taken_over,
+    })
+}
+
+/// The output of `apply.picture`.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct LastPicture {
+    /// Null while no run took one.
+    pub picture: Option<FormPicture>,
+}
+
+/// The last picture of a form that the app filled.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct FormPicture {
+    /// The PNG file in base64.
+    pub png: String,
+    /// When its run ended, or when it began while it goes on.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
+    )]
+    pub at: i64,
+}
+
+/// Reads the last picture of the newest run that took one.
+pub async fn picture(ctx: Ctx, input: ApplicationInput) -> Result<LastPicture, CoreError> {
+    let read = move |db: &_| apply::of_application(db, &input.id);
+    let runs = ctx.store.read(read).await?;
+    let Some(run) = runs.into_iter().find(|run| run.screenshots > 0) else {
+        return Ok(LastPicture { picture: None });
+    };
+    let path = folder_of(&ctx, &run.id).join(format!("{}.png", run.screenshots));
+    let gone = |error: String| CoreError::new(ErrorCode::StoreFailed, error);
+    let bytes = tokio::task::spawn_blocking(move || std::fs::read(path))
+        .await
+        .map_err(|error| gone(error.to_string()))?
+        .map_err(|error| gone(error.to_string()))?;
+    Ok(LastPicture {
+        picture: Some(FormPicture {
+            png: STANDARD.encode(bytes),
+            at: run.ended_at.unwrap_or(run.started_at),
+        }),
     })
 }
 
