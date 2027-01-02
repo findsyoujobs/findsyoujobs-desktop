@@ -59,8 +59,6 @@ struct Tab {
     state: Arc<watch::Sender<PageState>>,
     mouse: Mutex<Point>,
     input: tokio::sync::Mutex<()>,
-    /// The width by the height of the last picture of the whole page, where the page is much taller than its view.
-    whole: Mutex<Option<f64>>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
@@ -171,7 +169,6 @@ impl Page {
             state,
             mouse: Mutex::default(),
             input: tokio::sync::Mutex::default(),
-            whole: Mutex::default(),
         }));
         listener.prepare(&page.0.session).await?;
         page.call(&SetFocusEmulationEnabled { enabled: true })

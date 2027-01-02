@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::sync::PoisonError;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -17,14 +16,11 @@ use crate::error::CdpError;
 const MM_PER_INCH: f64 = 25.4;
 /// Chrome draws no taller picture on every graphics card.
 const MOST_HEIGHT: f64 = 16_000.0;
-/// From here on a picture of the whole page has another shape than one of its view, however small the picture.
-const MUCH_TALLER: f64 = 1.1;
 
 #[derive(Deserialize)]
 struct Size {
     width: f64,
     height: f64,
-    view: f64,
 }
 
 /// 1 thing a screen reader reads.
@@ -162,14 +158,9 @@ impl Page {
 
     /// A PNG of the whole page, from its top, for `MOST_HEIGHT` at most.
     pub async fn whole_screenshot(&self) -> Result<Vec<u8>, PageError> {
-        let size = "({width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight, view: innerHeight})";
+        let size = "({width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight})";
         let size: Size = parsed(self.read(size).await?)?;
-        let height = size.height.min(MOST_HEIGHT);
-        if height > size.view * MUCH_TALLER {
-            *self.0.whole.lock().unwrap_or_else(PoisonError::into_inner) =
-                Some(size.width / height);
-        }
-        let whole = CaptureScreenshot::beyond_view(size.width, height);
+        let whole = CaptureScreenshot::beyond_view(size.width, size.height.min(MOST_HEIGHT));
         decoded(self.call(&whole).await?)
     }
 
