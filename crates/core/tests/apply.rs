@@ -465,18 +465,19 @@ impl App {
     }
 
     /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
-    /// the run says that the form may be out.
+    /// the run has let it go.
     async fn given_away(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
         let page = self.page_with(is_time).await?;
         let drive = json!({ "page": page });
         self.call("browser.take_control", drive).await?;
-        let is_out = async {
-            while self.call("apply.get", json!({ "id": id })).await?["runs"][0]["status"]
-                != "submitting"
+        let is_theirs = async {
+            let steps = json!({ "id": id });
+            while !said_of(&self.call("apply.steps", steps.clone()).await?)
+                .contains(&("taken", "waiting"))
             {}
             Ok(page)
         };
-        self.soon(false, is_out).await
+        self.soon(false, is_theirs).await
     }
 
     /// Waits until the server of the form has it.
@@ -1052,10 +1053,17 @@ async fn r9_5_what_the_candidate_types_in_the_form_stays_after_the_hand_back() -
 }
 
 #[tokio::test]
-async fn r9_5_a_form_may_be_out_for_as_long_as_the_candidate_has_the_page() -> Outcome {
+async fn r9_5_a_form_may_be_out_from_the_first_press_of_the_candidate_on() -> Outcome {
     let (app, _employer, id) = posted(FORM).await?;
     app.start(&id).await?;
-    app.given_away(&id, Value::is_object).await?;
+    let page = app.given_away(&id, Value::is_object).await?;
+    app.clicks_at(&page, 0.002, 0.5).await?;
+    let is_kept = async {
+        let form = json!({ "id": id });
+        while app.call("apply.get", form.clone()).await?["runs"][0]["submitted_at"].is_null() {}
+        Ok(())
+    };
+    app.soon(false, is_kept).await?;
     apply::recover(&app.ctx).await?;
     let form = app.call("apply.get", json!({ "id": id })).await?;
     let runs = form["runs"].as_array().cloned().unwrap_or_default();
@@ -3523,6 +3531,54 @@ async fn r11_16_a_last_continue_after_the_press_of_the_candidate_is_theirs() -> 
         .await?;
     assert_eq!(forms_at(&employer), 1);
     app.stopped(&id).await?;
+    app.closed().await
+}
+
+/// The candidate takes the page and looks at it, and once clicks beside the form, which sends nothing.
+#[tokio::test]
+async fn r9_5_a_candidate_who_only_looked_can_still_send_the_form() -> Outcome {
+    let app = App::ready().await?;
+    let sends = format!("{BY_FETCH} {THANKS}");
+    let form = || rillet_by_hand(NAME, &sends, "");
+    for (breaks, clicks) in [
+        (Breaks::Cancel, false),
+        (Breaks::Cancel, true),
+        (Breaks::Page, false),
+        (Breaks::Chrome, false),
+    ] {
+        let (employer, id) = application_on(&app, form(), "").await?;
+        app.start(&id).await?;
+        let page = app.given_away(&id, Value::is_object).await?;
+        if clicks {
+            app.clicks_at(&page, 0.002, 0.5).await?;
+        }
+        let ended = match breaks {
+            Breaks::Cancel => app.stopped(&id).await?,
+            Breaks::Page | Breaks::Chrome => {
+                kill(app.folder.path(), breaks)?;
+                app.ended(&id).await?
+            }
+        };
+        let run = &ended["runs"][0];
+        let status = match breaks {
+            Breaks::Cancel => "cancelled",
+            Breaks::Page | Breaks::Chrome => "failed",
+        };
+        assert_eq!(run["status"], status, "{breaks:?}: {run:#}");
+        assert_eq!(run["submitted_at"], Value::Null, "{breaks:?}");
+        let sent = app.applied(&id).await?;
+        assert_eq!(sent["runs"][0]["status"], "submitted", "{breaks:?}");
+        assert_eq!(forms_at(&employer), 1, "{breaks:?}");
+    }
+
+    let (employer, id) = application_on(&app, form(), "").await?;
+    app.start(&id).await?;
+    app.given_away(&id, Value::is_object).await?;
+    let app = app.restarted().await?;
+    let sent = app.ended(&id).await?;
+    let runs = [0, 1].map(|at| sent["runs"][at]["status"].clone());
+    assert_eq!(runs, ["submitted", "interrupted"], "{sent:#}");
+    assert_eq!(forms_at(&employer), 1);
     app.closed().await
 }
 

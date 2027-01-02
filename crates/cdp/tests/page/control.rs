@@ -189,6 +189,28 @@ async fn r9_5_a_run_hears_that_the_candidate_took_the_page_and_gave_it_back() ->
     Ok(())
 }
 
+/// A candidate who moves the mouse and rolls the page only looks at it.
+#[tokio::test]
+async fn r9_5_a_click_a_key_and_a_paste_are_presses_and_a_look_is_none() -> Outcome {
+    let middle = (0.5, 0.5);
+    let pasted = Hand::Text {
+        text: "Asha".into(),
+    };
+    let rig = Rig::start().await?;
+    for press in [mouse(Press, middle), key(true, "x", 88), pasted] {
+        let page = rig.at("fields.html").await?;
+        done(page.take_control()).await?;
+        done(page.forward(&[mouse(Move, middle), mouse(Wheel, middle)])).await?;
+        assert!(!page.has_candidates_press(), "before {press:?}");
+        let waits = page.clone();
+        let waits = tokio::spawn(async move { waits.pressed_or_back().await });
+        done(page.forward(std::slice::from_ref(&press))).await?;
+        done(async { waits.await.unwrap_or(Err(PageError::TakenOver)) }).await?;
+        assert!(page.has_candidates_press(), "after {press:?}");
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn r9_5_a_press_that_closes_the_window_has_arrived() -> Outcome {
     const BUSY: &str = "addEventListener('keydown', () => {
