@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
 use findsyoujobs_store::ops::State;
 use serde_json::Value;
@@ -162,17 +162,36 @@ pub struct OpCtx {
     /// a run that goes on for 2 s after it.
     pub cancel: CancellationToken,
     pub(super) parking: Parking,
-    pub(super) turn: Turn,
+    pub(super) place: Weak<Place>,
     pub core: Ctx,
 }
 
-/// The turn of a run to work on its form. A run that waits for the candidate gives it to the next one.
-#[derive(Clone, Default)]
-pub(super) struct Turn(Arc<Mutex<Option<OwnedSemaphorePermit>>>);
+/// Where a run with a form stands. 1 run at a time works on its own.
+#[derive(Default)]
+enum Turn {
+    /// It works as soon as no other run does.
+    #[default]
+    Next,
+    Works {
+        _turn: OwnedSemaphorePermit,
+    },
+    /// It waits for the candidate, so that another form can begin.
+    Aside,
+}
 
-impl Turn {
-    pub fn set(&self, turn: Option<OwnedSemaphorePermit>) {
+/// The [`Turn`] of 1 run. The loop that starts the runs owns it, so it ends with the run, even if a task that the
+/// run left behind goes on.
+#[derive(Default)]
+pub(super) struct Place(Mutex<Turn>);
+
+impl Place {
+    fn set(&self, turn: Turn) {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = turn;
+    }
+
+    pub fn is_aside(&self) -> bool {
+        let turn = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        matches!(*turn, Turn::Aside)
     }
 }
 
@@ -203,21 +222,28 @@ impl OpCtx {
 
     /// Lets the next form go on while this run waits. The run does not write in its own form until [`OpCtx::works`].
     pub(crate) fn steps_aside(&self) {
-        self.turn.set(None);
+        self.stands(Turn::Aside);
         self.core.runner.news.wake.notify_one();
     }
 
     /// Ends once it is this run's turn to work on its form. Each run that waited longer goes first.
     pub(crate) async fn works(&self) -> Result<(), CoreError> {
-        self.turn.set(None);
+        self.stands(Turn::Next);
         let turn = select! {
             biased;
             () = self.cancel.cancelled() => None,
             turn = Arc::clone(&self.core.runner.forms).acquire_owned() => turn.ok(),
         };
         let cancelled = || CoreError::new(ErrorCode::Cancelled, "the run was cancelled");
-        self.turn.set(Some(turn.ok_or_else(cancelled)?));
+        let turn = turn.ok_or_else(cancelled)?;
+        self.stands(Turn::Works { _turn: turn });
         Ok(())
+    }
+
+    fn stands(&self, turn: Turn) {
+        if let Some(place) = self.place.upgrade() {
+            place.set(turn);
+        }
     }
 
     /// Tells the window how far the run is, from 0 to 1, and what it does now. Nothing is stored,

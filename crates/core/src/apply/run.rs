@@ -528,9 +528,10 @@ async fn through(
     let (mut tries, mut blocked, mut code) = (Tries::default(), 0, None);
     let (page, run) = (filler.sheet.tab.page().clone(), filler.run.clone());
     loop {
+        let typed = code.take();
         let next = async {
             run.works().await?;
-            match code.take() {
+            match typed {
                 Some(code) => Ok(Press::Code(code)),
                 None => to_the_button(filler, sends, stops, &mut tries)
                     .await
