@@ -1113,25 +1113,71 @@ export type ResumeWarningCode =
  * markdown from plain text.
  */
 export type ResumeFormat = "pdf" | "docx" | "odt" | "rtf" | "pages" | "md" | "txt";
+/**
+ * How a run ended, or where it is.
+ */
+export type RunEnd =
+  | "stopped"
+  | "failed"
+  /**
+   * It is queued, it runs, or it waits for what ends by itself.
+   */
+  | "working"
+  /**
+   * Only the candidate can make it go on, such as with an answer to a form or with a new key.
+   */
+  | "needs_you"
+  /**
+   * A form that may have gone out, with nothing that proves it yet.
+   */
+  | "not_confirmed"
+  /**
+   * A test run filled the form and stopped before Submit.
+   */
+  | "tested"
+  /**
+   * It did its work. Of a form: the employer has it.
+   */
+  | "done"
+  /**
+   * The app closed while it ran.
+   */
+  | "interrupted";
+/**
+ * What a run does.
+ */
 export type RunKind =
-  | "chat"
   | "scan"
   | "score"
   | "tailor"
   | "apply"
   | "llm_test"
-  | "titles"
   | "mail_check"
-  | "mail"
   | "people_sign_in"
-  | "people_check"
   | "people_find"
   | "people_send"
-  | "people_read"
   | "referral_pitch"
-  | "referral_reply";
-export type RunEnd =
-  "working" | "needs_you" | "not_confirmed" | "tested" | "done" | "stopped" | "interrupted" | "failed";
+  | "referral_reply"
+  /**
+   * Casey answers the user.
+   */
+  | "chat"
+  /**
+   * Asks a model which job titles the resume fits.
+   */
+  | "titles"
+  /**
+   * Asks a model what 1 mail says.
+   */
+  | "mail"
+  /**
+   * Looks whether the site still takes the sign-in.
+   */
+  | "people_check"
+  /**
+   * Reads who answered on the site.
+   */
+  | "people_read";
 export type Missing = "resume" | "model";
 /**
  * How a score was made.
@@ -4209,11 +4255,11 @@ export interface SaveResume {
   source_format: SourceFormat;
 }
 /**
- * The input of `sends.list`. A filter that is left out lets everything through.
+ * The input of `runs.list`. A filter that is left out lets everything through.
  */
 export interface RunsInput {
-  kinds?: RunKind[] | null;
   ended?: RunEnd[] | null;
+  kinds?: RunKind[] | null;
   /**
    * The most to return, 50 if left out.
    */
@@ -4223,26 +4269,74 @@ export interface RunsInput {
    */
   offset?: number | null;
 }
+/**
+ * 1 page of what ran, the newest first.
+ */
 export interface Runs {
-  total: number;
-  site: string | null;
   lines: RunLine[];
+  /**
+   * The name of the site that the referrals work on, if the app has one.
+   */
+  site: string | null;
+  /**
+   * How many lines the filters let through, on all pages.
+   */
+  total: number;
 }
+/**
+ * 1 run, or many runs that did the same and ended the same way: the scores of 1 request, and the checks
+ * of the mailbox that the schedule starts.
+ */
 export interface RunLine {
+  /**
+   * Its application, or null if it has none or the user removed it.
+   */
+  application_id: string | null;
+  /**
+   * When it started, or when somebody asked for it while it has not started. Many scores give the time
+   * of the first, and many checks of the mailbox the time of the newest.
+   */
+  at: number;
+  /**
+   * The title of its chat.
+   */
+  chat: string | null;
+  chat_id: string | null;
+  /**
+   * Why it did not do its work.
+   */
+  code: ErrorCode | null;
+  company: string | null;
+  ended: RunEnd;
+  /**
+   * The id of its newest run, for `operations.get`.
+   */
   id: string;
   kind: RunKind;
-  runs: number;
-  application_id: string | null;
-  title: string | null;
-  company: string | null;
+  /**
+   * Who an ask or a reply is about.
+   */
   person: string | null;
-  chat_id: string | null;
-  chat: string | null;
+  /**
+   * How many runs it stands for.
+   */
+  runs: number;
+  /**
+   * An answer of Casey is the work of the user who asked.
+   */
   started_by: RequestedBy;
-  at: number;
+  /**
+   * The title of its job. Of many runs, the job of the newest.
+   */
+  title: string | null;
+  /**
+   * From its start to its end. It is null while it goes on, if it never started, and if the app closed
+   * while it ran.
+   */
   took_ms: number | null;
-  ended: RunEnd;
-  code: ErrorCode | null;
+  /**
+   * What its model calls used and cost.
+   */
   used: Used;
 }
 /**
@@ -6778,48 +6872,48 @@ export function readRoutes(value: unknown, at: string, fail: Fail): Routes {
 }
 
 export function readRunEnd(value: unknown, at: string, fail: Fail): RunEnd {
-  return readOneOf(value, at, fail, ["working", "needs_you", "not_confirmed", "tested", "done", "stopped", "interrupted", "failed"]);
+  return readOneOf(value, at, fail, ["stopped", "failed", "working", "needs_you", "not_confirmed", "tested", "done", "interrupted"]);
 }
 
 export function readRunKind(value: unknown, at: string, fail: Fail): RunKind {
-  return readOneOf(value, at, fail, ["chat", "scan", "score", "tailor", "apply", "llm_test", "titles", "mail_check", "mail", "people_sign_in", "people_check", "people_find", "people_send", "people_read", "referral_pitch", "referral_reply"]);
+  return readOneOf(value, at, fail, ["scan", "score", "tailor", "apply", "llm_test", "mail_check", "people_sign_in", "people_find", "people_send", "referral_pitch", "referral_reply", "chat", "titles", "mail", "people_check", "people_read"]);
 }
 
 export function readRunLine(value: unknown, at: string, fail: Fail): RunLine {
-  const fields = readFields(value, at, fail, ["id", "kind", "runs", "application_id", "title", "company", "person", "chat_id", "chat", "started_by", "at", "took_ms", "ended", "code", "used"]);
+  const fields = readFields(value, at, fail, ["application_id", "at", "chat", "chat_id", "code", "company", "ended", "id", "kind", "person", "runs", "started_by", "title", "took_ms", "used"]);
   return {
+    "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
+    "at": readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991),
+    "chat": (fields["chat"] === null ? null : readString(fields["chat"], child(at, "chat"), fail)),
+    "chat_id": (fields["chat_id"] === null ? null : readString(fields["chat_id"], child(at, "chat_id"), fail)),
+    "code": (fields["code"] === null ? null : readErrorCode(fields["code"], child(at, "code"), fail)),
+    "company": (fields["company"] === null ? null : readString(fields["company"], child(at, "company"), fail)),
+    "ended": readRunEnd(fields["ended"], child(at, "ended"), fail),
     "id": readString(fields["id"], child(at, "id"), fail),
     "kind": readRunKind(fields["kind"], child(at, "kind"), fail),
-    "runs": readInteger(fields["runs"], child(at, "runs"), fail, 1, 4294967295),
-    "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
-    "title": (fields["title"] === null ? null : readString(fields["title"], child(at, "title"), fail)),
-    "company": (fields["company"] === null ? null : readString(fields["company"], child(at, "company"), fail)),
     "person": (fields["person"] === null ? null : readString(fields["person"], child(at, "person"), fail)),
-    "chat_id": (fields["chat_id"] === null ? null : readString(fields["chat_id"], child(at, "chat_id"), fail)),
-    "chat": (fields["chat"] === null ? null : readString(fields["chat"], child(at, "chat"), fail)),
+    "runs": readInteger(fields["runs"], child(at, "runs"), fail, 1, 4294967295),
     "started_by": readRequestedBy(fields["started_by"], child(at, "started_by"), fail),
-    "at": readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991),
+    "title": (fields["title"] === null ? null : readString(fields["title"], child(at, "title"), fail)),
     "took_ms": (fields["took_ms"] === null ? null : readInteger(fields["took_ms"], child(at, "took_ms"), fail, 0, 9007199254740991)),
-    "ended": readRunEnd(fields["ended"], child(at, "ended"), fail),
-    "code": (fields["code"] === null ? null : readErrorCode(fields["code"], child(at, "code"), fail)),
     "used": readUsed(fields["used"], child(at, "used"), fail),
   };
 }
 
 export function readRuns(value: unknown, at: string, fail: Fail): Runs {
-  const fields = readFields(value, at, fail, ["total", "site", "lines"]);
+  const fields = readFields(value, at, fail, ["lines", "site", "total"]);
   return {
-    "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
-    "site": (fields["site"] === null ? null : readString(fields["site"], child(at, "site"), fail)),
     "lines": readList(fields["lines"], child(at, "lines"), fail, (item, at) => readRunLine(item, at, fail)),
+    "site": (fields["site"] === null ? null : readString(fields["site"], child(at, "site"), fail)),
+    "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
   };
 }
 
 export function readRunsInput(value: unknown, at: string, fail: Fail): RunsInput {
-  const fields = readFields(value, at, fail, ["kinds", "ended", "limit", "offset"]);
+  const fields = readFields(value, at, fail, ["ended", "kinds", "limit", "offset"]);
   return {
-    ...(fields["kinds"] === undefined ? {} : { "kinds": (fields["kinds"] === null ? null : readList(fields["kinds"], child(at, "kinds"), fail, (item, at) => readRunKind(item, at, fail))) }),
     ...(fields["ended"] === undefined ? {} : { "ended": (fields["ended"] === null ? null : readList(fields["ended"], child(at, "ended"), fail, (item, at) => readRunEnd(item, at, fail))) }),
+    ...(fields["kinds"] === undefined ? {} : { "kinds": (fields["kinds"] === null ? null : readList(fields["kinds"], child(at, "kinds"), fail, (item, at) => readRunKind(item, at, fail))) }),
     ...(fields["limit"] === undefined ? {} : { "limit": (fields["limit"] === null ? null : readInteger(fields["limit"], child(at, "limit"), fail, 0, 255)) }),
     ...(fields["offset"] === undefined ? {} : { "offset": (fields["offset"] === null ? null : readInteger(fields["offset"], child(at, "offset"), fail, 0, 4294967295)) }),
   };

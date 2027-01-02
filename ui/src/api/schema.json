@@ -7273,72 +7273,114 @@
       "type": "object"
     },
     "RunEnd": {
-      "enum": [
-        "working",
-        "needs_you",
-        "not_confirmed",
-        "tested",
-        "done",
-        "stopped",
-        "interrupted",
-        "failed"
-      ],
-      "type": "string"
-    },
-    "RunKind": {
-      "enum": [
-        "chat",
-        "scan",
-        "score",
-        "tailor",
-        "apply",
-        "llm_test",
-        "titles",
-        "mail_check",
-        "mail",
-        "people_sign_in",
-        "people_check",
-        "people_find",
-        "people_send",
-        "people_read",
-        "referral_pitch",
-        "referral_reply"
-      ],
-      "type": "string"
-    },
-    "RunLine": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
+      "description": "How a run ended, or where it is.",
+      "oneOf": [
+        {
+          "enum": [
+            "stopped",
+            "failed"
+          ],
           "type": "string"
         },
-        "kind": {
-          "$ref": "#/$defs/RunKind"
+        {
+          "const": "working",
+          "description": "It is queued, it runs, or it waits for what ends by itself.",
+          "type": "string"
         },
-        "runs": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 1
+        {
+          "const": "needs_you",
+          "description": "Only the candidate can make it go on, such as with an answer to a form or with a new key.",
+          "type": "string"
         },
+        {
+          "const": "not_confirmed",
+          "description": "A form that may have gone out, with nothing that proves it yet.",
+          "type": "string"
+        },
+        {
+          "const": "tested",
+          "description": "A test run filled the form and stopped before Submit.",
+          "type": "string"
+        },
+        {
+          "const": "done",
+          "description": "It did its work. Of a form: the employer has it.",
+          "type": "string"
+        },
+        {
+          "const": "interrupted",
+          "description": "The app closed while it ran.",
+          "type": "string"
+        }
+      ],
+      "title": "RunEnd"
+    },
+    "RunKind": {
+      "description": "What a run does.",
+      "oneOf": [
+        {
+          "enum": [
+            "scan",
+            "score",
+            "tailor",
+            "apply",
+            "llm_test",
+            "mail_check",
+            "people_sign_in",
+            "people_find",
+            "people_send",
+            "referral_pitch",
+            "referral_reply"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "chat",
+          "description": "Casey answers the user.",
+          "type": "string"
+        },
+        {
+          "const": "titles",
+          "description": "Asks a model which job titles the resume fits.",
+          "type": "string"
+        },
+        {
+          "const": "mail",
+          "description": "Asks a model what 1 mail says.",
+          "type": "string"
+        },
+        {
+          "const": "people_check",
+          "description": "Looks whether the site still takes the sign-in.",
+          "type": "string"
+        },
+        {
+          "const": "people_read",
+          "description": "Reads who answered on the site.",
+          "type": "string"
+        }
+      ],
+      "title": "RunKind"
+    },
+    "RunLine": {
+      "description": "1 run, or many runs that did the same and ended the same way: the scores of 1 request, and the checks\nof the mailbox that the schedule starts.",
+      "properties": {
         "application_id": {
+          "description": "Its application, or null if it has none or the user removed it.",
           "type": [
             "string",
             "null"
           ]
         },
-        "title": {
-          "type": [
-            "string",
-            "null"
-          ]
+        "at": {
+          "description": "When it started, or when somebody asked for it while it has not started. Many scores give the time\nof the first, and many checks of the mailbox the time of the newest.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
         },
-        "company": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "person": {
+        "chat": {
+          "description": "The title of its chat.",
           "type": [
             "string",
             "null"
@@ -7350,33 +7392,6 @@
             "null"
           ]
         },
-        "chat": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "started_by": {
-          "$ref": "#/$defs/RequestedBy"
-        },
-        "at": {
-          "type": "integer",
-          "format": "int64",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "took_ms": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "int64",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "ended": {
-          "$ref": "#/$defs/RunEnd"
-        },
         "code": {
           "anyOf": [
             {
@@ -7385,77 +7400,131 @@
             {
               "type": "null"
             }
+          ],
+          "description": "Why it did not do its work."
+        },
+        "company": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ended": {
+          "$ref": "#/$defs/RunEnd"
+        },
+        "id": {
+          "description": "The id of its newest run, for `operations.get`.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/RunKind"
+        },
+        "person": {
+          "description": "Who an ask or a reply is about.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runs": {
+          "description": "How many runs it stands for.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "started_by": {
+          "$ref": "#/$defs/RequestedBy",
+          "description": "An answer of Casey is the work of the user who asked."
+        },
+        "title": {
+          "description": "The title of its job. Of many runs, the job of the newest.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "took_ms": {
+          "description": "From its start to its end. It is null while it goes on, if it never started, and if the app closed\nwhile it ran.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
           ]
         },
         "used": {
-          "$ref": "#/$defs/Used"
+          "$ref": "#/$defs/Used",
+          "description": "What its model calls used and cost."
         }
       },
       "required": [
-        "application_id",
-        "at",
-        "chat",
-        "chat_id",
-        "code",
-        "company",
-        "ended",
         "id",
         "kind",
-        "person",
         "runs",
-        "started_by",
+        "application_id",
         "title",
+        "company",
+        "person",
+        "chat_id",
+        "chat",
+        "started_by",
+        "at",
         "took_ms",
+        "ended",
+        "code",
         "used"
       ],
       "title": "RunLine",
       "type": "object"
     },
     "Runs": {
-      "additionalProperties": false,
+      "description": "1 page of what ran, the newest first.",
       "properties": {
-        "total": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/RunLine"
+          },
+          "type": "array"
         },
         "site": {
+          "description": "The name of the site that the referrals work on, if the app has one.",
           "type": [
             "string",
             "null"
           ]
         },
-        "lines": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/RunLine"
-          }
+        "total": {
+          "description": "How many lines the filters let through, on all pages.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
-        "lines",
+        "total",
         "site",
-        "total"
+        "lines"
       ],
       "title": "Runs",
       "type": "object"
     },
     "RunsInput": {
       "additionalProperties": false,
-      "description": "The input of `sends.list`. A filter that is left out lets everything through.",
+      "description": "The input of `runs.list`. A filter that is left out lets everything through.",
       "properties": {
-        "kinds": {
+        "ended": {
           "items": {
-            "$ref": "#/$defs/RunKind"
+            "$ref": "#/$defs/RunEnd"
           },
           "type": [
             "array",
             "null"
           ]
         },
-        "ended": {
+        "kinds": {
           "items": {
-            "$ref": "#/$defs/RunEnd"
+            "$ref": "#/$defs/RunKind"
           },
           "type": [
             "array",
