@@ -33,7 +33,7 @@ use std::time::Duration;
 use chrome_clock::chrome_clock;
 use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
-use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
+use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher, call};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
