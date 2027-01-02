@@ -1456,6 +1456,7 @@
     "new": "Nouvelles : {{number}}",
     "results": "Lecture des résultats pour : {{title}}",
     "job": "Lecture de l'offre : {{title}}",
+    "unread": "Sources non lues en entier : {{number}}. La prochaine recherche les relira.",
     "not_read": "Non lu en entier",
     "ended": "La recherche s'est arrêtée avant la fin",
     "no_browser": "Les sites d'emploi des entreprises n'ont pas besoin du navigateur.",

@@ -1448,6 +1448,7 @@
     "new": "Nieuw: {{number}}",
     "results": "Leest de resultaten voor: {{title}}",
     "job": "Leest de vacature: {{title}}",
+    "unread": "Niet volledig gelezen bronnen: {{number}}. De volgende zoekopdracht leest ze opnieuw.",
     "not_read": "Niet volledig gelezen",
     "ended": "Het zoeken stopte te vroeg",
     "no_browser": "Vacaturesites van bedrijven hebben geen browser nodig.",

@@ -24,7 +24,7 @@ export function scanLine({ t, settings: { language } }: Ready, scan: ScanRun): s
 function companiesOf({ t, settings: { language } }: Ready, { companies: { total, over, failed, at } }: ScanRun, end: ScanEnd | null): Step[] {
   if (total === 0) return [];
   const says = t("scan.companies");
-  const unread = failed > 0 ? t("discover.unread", { number: count(language, failed) }) : undefined;
+  const unread = failed > 0 ? t("scan.unread", { number: count(language, failed) }) : undefined;
   if (over < total) return [{ says, is: end === null ? "now" : "stopped", at: end?.at ?? null, cross: t("scan.not_read"), line: t("scan.of", { done: count(language, over), total: count(language, total) }) }];
   return [{ says, is: failed === total ? "failed" : "done", at, cross: t("scan.not_read"), line: unread }];
 }
