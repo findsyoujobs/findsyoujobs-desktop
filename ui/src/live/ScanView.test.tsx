@@ -120,6 +120,20 @@ test("the picture moves on to the board that the app still reads", async () => {
   expect(steps()).toEqual(["Company job boards", "Indeed | New: 3", "XING | Reading the AI Engineer results"]);
 });
 
+test("a board whose page is still empty leaves the view to the next one, and the view waits for the first page", async () => {
+  const blank = { ...page, url: "about:blank" };
+  const second = board("xing", { url: xing, state: "now", reading: { what: "results", title: "AI Engineer" } });
+  const scan = { ...going, boards: [reads, second] };
+  const { core } = await opened({ scan, pages: [blank] });
+  expect(screen.getByRole("region", { name: "The page the app is working on" }).getAttribute("aria-busy")).toBe("true");
+  expect(screen.queryByText("about:blank")).toBeNull();
+  expect(core.live.shown()).toBeUndefined();
+  await goesOn(core, scan, blank, { ...page, id: 10, board: xing, url: xing });
+  await waitFor(() => expect(core.live.shown()?.page).toBe(10));
+  await goesOn(core, scan, page, { ...page, id: 10, board: xing, url: xing });
+  await waitFor(() => expect(core.live.shown()?.page).toBe(9));
+});
+
 test("a board that failed is never done, and says why", async () => {
   const failed = board("xing", { state: "failed", at: at + 1, failure: "board_timed_out" });
   await opened({ scan: { ...going, companies: { ...companies, failed: 3 }, boards: [failed, reads] } });

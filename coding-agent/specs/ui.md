@@ -766,7 +766,7 @@ These parts differ from the boards, or are not built yet (Decisions taken by the
 
 - The header has the search icon on its avatar, "Job scan", "New jobs so far: 12" and "Close", which leads to Discover. After the scan the line reads "New jobs: 12".
 - "Company job boards" is the first step. It holds every source that the app reads with no browser. While the app reads them, the line says "38 of 356 sources". A card under it has each kind of board with its new jobs, such as "Greenhouse" and "New: 6", the most first.
-- Each job board in Chrome is a step, such as "Indeed". If 2 of them have 1 name, the country follows, such as "Indeed, Germany". The app reads several at once, so more than 1 step can read "Now". The page on the right is the first of them.
+- Each job board in Chrome is a step, such as "Indeed". If 2 of them have 1 name, the country follows, such as "Indeed, Germany". The app reads several at once, so more than 1 step can read "Now". The page on the right is the first of them that has loaded an address. Until one has, the live view shows the placeholder of a page that opens.
 - Under a board that the app reads stands "Reading the AI Engineer results", or "Reading the job: Data Engineer" while the app opens the jobs that it found. Under a board that is done stands "New: 5", if it had new jobs.
 - A board that the app could not read to its end has the cross of a step that failed, named "Not fully read". Under it stand the new jobs that it gave, such as "New: 27", and the reason. If some company boards failed, their step says how many, in the words of Discover.
 - A scan that ends early keeps the boards that it read. The last step reads "The scan ended early", with the reason, and the boards to come go away.

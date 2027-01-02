@@ -17,8 +17,9 @@ export function ScanView({ shell, live, applications, chats, wide, close }: { sh
   if (scan === null) return null;
   const steps = scanSteps(shell, scan);
   const isOver = scan.end !== null;
-  const open = isOver ? [] : scan.boards.filter(({ state }) => state === "now");
-  const page = open.map(({ url }) => pages.find(({ board }) => board === url)).find((found) => found !== undefined);
+  const reads = isOver ? [] : scan.boards.filter(({ state }) => state === "now");
+  const open = reads.flatMap(({ url }) => pages.filter(({ board }) => board === url));
+  const page = open.find(({ url }) => url !== "about:blank");
   const isOfCompanies = !isOver && scan.companies.over < scan.companies.total;
   const kinds = scan.companies.kinds.map(({ source, new_jobs }) => ({ section: "", label: boardName(source), answer: t("scan.new", { number: count(language, new_jobs) }) }));
   return (
@@ -46,7 +47,7 @@ export function ScanView({ shell, live, applications, chats, wide, close }: { sh
             <ToCasey shell={shell} chats={chats} sees={{ screen: "discover", application_id: null, job_id: null }} asks={t("scan.ask")} />
           </div>
         </section>
-        <Pane shell={shell} live={live} applications={applications} page={page} nothing={t(isOfCompanies ? "scan.no_browser" : "live.nothing")} state={{ scan, drawn, failed }} />
+        <Pane shell={shell} live={live} applications={applications} page={page} isOpening={page === undefined && open.length > 0} nothing={t(isOfCompanies ? "scan.no_browser" : "live.nothing")} state={{ scan, drawn, failed }} />
       </div>
     </main>
   );
