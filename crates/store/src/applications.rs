@@ -10,7 +10,7 @@ use crate::apply;
 use crate::jobs::{self, ManualJob};
 use crate::mail;
 use crate::ops::{RequestedBy, State, named};
-use crate::{StoreError, new_id};
+use crate::{DueAt, StoreError, new_id};
 
 const SETTLES_AFTER_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
 
@@ -316,13 +316,22 @@ pub struct Application {
 }
 
 impl Application {
-    /// Whether nothing is expected of it at `now`. Since the candidate marked it nothing changed and no need
-    /// began, or nothing changed for 7 days, in which it did not need them and no test was open.
-    pub fn is_settled(&self, now: i64, needs_user: bool) -> bool {
-        let settles_at = self.changed_at.saturating_add(SETTLES_AFTER_MS);
-        let is_marked = self.settled_at.is_some_and(|at| at >= self.changed_at);
-        (is_marked && (self.was_needed || !needs_user))
-            || (!self.has_work && !needs_user && now >= settles_at.max(self.due_at.unwrap_or(0)))
+    /// Since when nothing is expected of it, or `None` while something is at `now`. Since the candidate marked
+    /// it nothing changed and no need began, or nothing changed for 7 days, in which it did not need them and
+    /// no test was open.
+    pub fn settled_since(&self, now: i64, needs_user: bool) -> Option<i64> {
+        let marked = self.settled_at.filter(|at| *at >= self.changed_at);
+        let by_itself = self.settles_at(now).map(DueAt::at_ms);
+        marked
+            .filter(|_| self.was_needed || !needs_user)
+            .or(by_itself.filter(|at| !needs_user && *at <= now))
+    }
+
+    /// When it settles by itself if nothing changes and no need begins, or `None` while the app works on it.
+    pub fn settles_at(&self, now: i64) -> Option<DueAt> {
+        let week_ends = self.changed_at.saturating_add(SETTLES_AFTER_MS);
+        let at = week_ends.max(self.due_at.unwrap_or(0));
+        (!self.has_work).then(|| DueAt::kept(at, at.saturating_sub(now)))
     }
 }
 

@@ -1,4 +1,5 @@
 use std::convert::Infallible;
+use std::sync::PoisonError;
 
 use tokio::select;
 use tokio::sync::broadcast::Receiver;
@@ -33,19 +34,29 @@ impl Page {
 }
 
 impl Cast {
-    /// The next picture. A call that is dropped halfway loses none.
+    /// The next picture of what the window shows. A call that is dropped halfway loses none. For a picture of
+    /// the whole page Chrome stretches the view, and it casts that view too, so this leaves that one out.
     pub async fn next(&mut self) -> Result<Vec<u8>, PageError> {
-        if let Some(session_id) = self.taken.take() {
-            self.page.call(&ScreencastFrameAck { session_id }).await?;
-        }
         let page = self.page.clone();
-        let frame = select! {
-            biased;
-            frame = self.frame() => frame?,
-            ended = page.until(|_| None::<Infallible>) => match ended? {},
-        };
-        self.taken = Some(frame.session_id);
-        decoded(Base64File { data: frame.data })
+        loop {
+            if let Some(session_id) = self.taken.take() {
+                self.page.call(&ScreencastFrameAck { session_id }).await?;
+            }
+            let frame = select! {
+                biased;
+                frame = self.frame() => frame?,
+                ended = page.until(|_| None::<Infallible>) => match ended? {},
+            };
+            self.taken = Some(frame.session_id);
+            let stretched = *page
+                .0
+                .stretched
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if stretched != Some(frame.metadata.device_height) {
+                return decoded(Base64File { data: frame.data });
+            }
+        }
     }
 
     /// Ends the pictures.

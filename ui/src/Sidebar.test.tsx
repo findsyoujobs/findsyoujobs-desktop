@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { type Application, type ApplicationCard, eventChannel, type LivePage } from "./api/types";
+import { type Application, type ApplicationCard, type Event, eventChannel, type LivePage } from "./api/types";
 import { violations } from "./tests/axe";
 import { fakeCore, fakeDisplay, openPage } from "./tests/fakes";
 import { laidOut, pageNow } from "./tests/laid-out";
@@ -132,6 +132,33 @@ test("while the candidate has the page, its row says so and has no ring", async 
   expect(ringed(sidebar, "Brightloop")).toBe(false);
 });
 
+test.each([["email_code", "It wants an email code"], ["captcha", "Stopped at a CAPTCHA"]] as const)("a row whose run waits for the candidate at the open page moves to Needs you with its reason, and goes back: %s", async (run_wants, reason) => {
+  const mail = { has_new_mail: true, mail_to_answer: "interview" } as const;
+  const { core, user, sidebar } = await launch({ applications: [waits, fills], pages: [page("Brightloop")] });
+  await waitFor(() => expect(ringed(sidebar, "Brightloop")).toBe(true));
+  core.answers.set("applications.list", { applications: [waits.card, { ...fills.card, ...mail, run_wants, needs_user: true }] });
+  await emit(eventChannel, { type: "applications.changed" } satisfies Event);
+  await waitFor(() => expect(companies(group(sidebar, "Needs you"))).toContain("Brightloop"));
+  const moved = sidebar.getByRole("button", { name: `Brightloop: ${reason}` });
+  expect(moved.textContent).toContain(reason);
+  expect(moved.querySelector(".bg-active")).not.toBeNull();
+  expect(ringed(sidebar, "Brightloop")).toBe(false);
+  await user.click(sidebar.getByRole("button", { name: "Applications" }));
+  expect(await screen.findByText("2 in progress · Needs you: 2")).toBeTruthy();
+  core.answers.set("applications.list", { applications: [waits.card, fills.card] });
+  await emit(eventChannel, { type: "applications.changed" } satisfies Event);
+  await waitFor(() => expect(companies(group(sidebar, "Working"))).toEqual(["Brightloop"]));
+  expect(ringed(sidebar, "Brightloop")).toBe(true);
+});
+
+test("a form that the app stopped before Submit as asked needs the candidate, though they have its page", async () => {
+  const { sidebar } = await launch({ applications: [waits, { ...fills, card: { ...fills.card, run_wants: "submit", needs_user: true } }], pages: [page("Brightloop", true)] });
+  const held = await sidebar.findByRole("button", { name: "Brightloop: Ready for Submit" });
+  expect(held.textContent).toContain("Ready for Submit");
+  expect(companies(group(sidebar, "Needs you"))).toContain("Brightloop");
+  expect(ringed(sidebar, "Brightloop")).toBe(false);
+});
+
 test("a press on a row opens its split view on the right, and the group that holds it unfolds", async () => {
   const { user, sidebar } = await launch();
   await user.click(sidebar.getByRole("button", { name: /^Nexwave:/ }));
@@ -234,6 +261,22 @@ test.each(["en", "ar"] as const)("in %s a long company name is cut at its end, a
       return { isCut: name.scrollWidth > name.clientWidth, startShows: left >= box.left - 1 && right <= box.right + 1 };
     }));
   expect(seen.get(language)).toEqual(names.map(() => ({ isCut: true, startShows: true })));
+});
+
+test("the focus ring of a row and of a group stays inside the column", async () => {
+  await launch();
+  const over = await laidOut(new Map([1280, 1024].map((width) => [String(width), { width, height: 800, html: pageNow() }])), (page) =>
+    [...page.querySelectorAll<HTMLElement>("nav .scroll-pane :is(button:not([aria-haspopup]), summary)")].filter((one) => one.checkVisibility()).map((one) => {
+      one.focus();
+      const { outlineOffset, outlineWidth, outlineStyle } = getComputedStyle(one);
+      const [own, pane] = [one, one.closest(".scroll-pane") as HTMLElement].map((part) => part.getBoundingClientRect()) as [DOMRect, DOMRect];
+      const reach = Number.parseFloat(outlineOffset) + Number.parseFloat(outlineWidth);
+      return { isShown: outlineStyle !== "none", isCut: own.left - reach < pane.left || own.right + reach > pane.right };
+    }));
+  for (const rows of over.values()) {
+    expect(rows.length).toBeGreaterThan(2);
+    for (const row of rows) expect(row).toEqual({ isShown: true, isCut: false });
+  }
 });
 
 test("More shows while the keyboard focus is on it, and not before", async () => {

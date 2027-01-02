@@ -79,3 +79,41 @@ async fn a_cast_ends_with_its_page() -> Outcome {
     assert_eq!(ended.code(), "window_closed", "{ended}");
     Ok(())
 }
+
+/// Chrome stretches the view for a picture of the whole page, and no change of the page follows that would
+/// put the right view back.
+#[tokio::test]
+async fn a_picture_of_the_whole_page_does_not_come_as_a_view_of_it() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.blank().await?;
+    let beside = rig.blank().await?;
+    let tall = "document.body.style.height = '4000px'; scrollTo(0, 1500); scrollY";
+    assert_eq!(reads(&page, tall).await?, 1500);
+    let mut cast = done(page.cast(600, 400)).await?;
+    let view = looks(&beside, &done(cast.next()).await?).await?;
+    for turn in 0..4 {
+        let whole = tokio::spawn({
+            let page = page.clone();
+            async move { page.whole_screenshot().await }
+        });
+        let paint = format!(
+            "document.title = {turn}; document.body.style.background = 'rgb(0, {}, 0)'",
+            255 * (turn % 2)
+        );
+        let mut seen = looks(&beside, &done(cast.next()).await?).await?;
+        assert_eq!(
+            [&seen["width"], &seen["height"]],
+            [&view["width"], &view["height"]]
+        );
+        done(whole).await??;
+        reads(&page, &paint).await?;
+        while seen["is_green"] != (turn % 2 == 1) {
+            seen = looks(&beside, &done(cast.next()).await?).await?;
+            assert_eq!(
+                [&seen["width"], &seen["height"]],
+                [&view["width"], &view["height"]]
+            );
+        }
+    }
+    done(cast.stop()).await
+}

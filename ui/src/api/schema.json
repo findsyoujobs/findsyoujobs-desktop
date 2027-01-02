@@ -332,11 +332,32 @@
           ],
           "description": "Where its tailored resume stands, or null when nobody asked for one."
         },
+        "run_wants": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunWants"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What its run waits for the candidate to do on the open page of its form, or null when it waits for\nnothing from them."
+        },
         "score": {
           "description": "How well its job fits the candidate, from 0 to 100.",
           "format": "uint8",
           "maximum": 100,
           "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "settled_at": {
+          "description": "Since when it is settled, or null while it is not.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
           "type": [
             "integer",
             "null"
@@ -368,26 +389,28 @@
         }
       },
       "required": [
-        "id",
-        "job_id",
-        "title",
-        "company",
-        "stage",
-        "origin",
         "applied_at",
-        "stage_since",
-        "score",
-        "is_sent",
-        "is_archived",
-        "needs_user",
-        "is_settled",
-        "resume",
+        "company",
         "form",
-        "waits_for",
-        "open_questions",
-        "news",
         "has_new_mail",
-        "mail_to_answer"
+        "id",
+        "is_archived",
+        "is_sent",
+        "is_settled",
+        "job_id",
+        "mail_to_answer",
+        "needs_user",
+        "news",
+        "open_questions",
+        "origin",
+        "resume",
+        "run_wants",
+        "score",
+        "settled_at",
+        "stage",
+        "stage_since",
+        "title",
+        "waits_for"
       ],
       "title": "ApplicationCard",
       "type": "object"
@@ -2440,6 +2463,19 @@
           "properties": {
             "type": {
               "const": "browser.status_changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The row of an application stands in another place: its run began to wait for the candidate or goes on,\nor its 7 days ended. `applications.list` has it.",
+          "properties": {
+            "type": {
+              "const": "applications.changed",
               "type": "string"
             }
           },
@@ -7540,6 +7576,28 @@
       ],
       "title": "RunSteps",
       "type": "object"
+    },
+    "RunWants": {
+      "description": "What a run wants from the candidate before it goes on.",
+      "oneOf": [
+        {
+          "enum": [
+            "captcha"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "email_code",
+          "description": "The code that the site mailed, when the app can't read it in a mailbox.",
+          "type": "string"
+        },
+        {
+          "const": "submit",
+          "description": "Their look at the full form, where they asked for a pause before the press on Submit.",
+          "type": "string"
+        }
+      ],
+      "title": "RunWants"
     },
     "SaveResume": {
       "additionalProperties": false,

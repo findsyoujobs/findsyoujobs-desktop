@@ -499,7 +499,8 @@ async fn through(
             filler.did(StepKind::Puzzle).await?;
         }
         let mut button = if is_puzzle { None } else { found? };
-        if button.is_some() && filler.pauses().await? {
+        let is_paused = button.is_some() && filler.pauses().await?;
+        if is_paused {
             button = None;
         }
         let is_by_hand = button.is_none();
@@ -511,9 +512,11 @@ async fn through(
         }
         let form = Submit {
             run: filler.run.clone(),
+            application_id: filler.application_id.clone(),
             run_id: filler.run_id.clone(),
             sheet: Arc::clone(&filler.sheet),
             before: tries.before.clone(),
+            is_paused,
             settling: Arc::clone(settling),
         };
         let clicked = settle(form, button).await?;

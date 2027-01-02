@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot::{self, error::RecvError};
 
 use super::fill::{Filler, Stop};
+use super::waits::{RunWants, Waiting};
 use super::{ApplicationForm, get};
 use crate::app::NoInput;
 use crate::applications::ApplicationInput;
@@ -214,6 +215,7 @@ async fn typed(
     let limit = Deadline::CODE_TYPED;
     let wanted = step.wanted(ctx, mailbox, mail_error, limit);
     let (_asked, typed) = ctx.codes.ask(&step.application_id, wanted);
+    let _waits = Waiting::begin(ctx, &step.application_id, RunWants::EmailCode);
     told();
     let late = |_| CoreError::new(ErrorCode::EmailCodeNeeded, "nobody typed the code in time");
     let typed = ctx.clock.within(limit, typed).await;

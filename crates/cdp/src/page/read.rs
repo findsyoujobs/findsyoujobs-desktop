@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::PoisonError;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -21,6 +22,7 @@ const MOST_HEIGHT: f64 = 16_000.0;
 struct Size {
     width: f64,
     height: f64,
+    view: f64,
 }
 
 /// 1 thing a screen reader reads.
@@ -158,9 +160,17 @@ impl Page {
 
     /// A PNG of the whole page, from its top, for `MOST_HEIGHT` at most.
     pub async fn whole_screenshot(&self) -> Result<Vec<u8>, PageError> {
-        let size = "({width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight})";
+        let size = "({width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight, view: innerHeight})";
         let size: Size = parsed(self.read(size).await?)?;
-        let whole = CaptureScreenshot::beyond_view(size.width, size.height.min(MOST_HEIGHT));
+        let height = size.height.min(MOST_HEIGHT);
+        if height > size.view {
+            *self
+                .0
+                .stretched
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Some(height);
+        }
+        let whole = CaptureScreenshot::beyond_view(size.width, height);
         decoded(self.call(&whole).await?)
     }
 

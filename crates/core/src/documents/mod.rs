@@ -228,7 +228,7 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
     let started = ctx.store.read(read).await?;
     started
         .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, input.id))?
-        .try_into()
+        .told(&ctx)
 }
 
 /// Brings back an application that was removed or archived. If the removal stopped the writing of
@@ -249,7 +249,7 @@ pub async fn restore(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
     if is_removed {
         return Err(CoreError::new(ErrorCode::AlreadyTracked, input.id));
     }
-    tracker::known(found, input.id)
+    tracker::known(&ctx, found, input.id)
 }
 
 /// Queues a new resume for an application. The one before it stays until the new one passes every

@@ -226,12 +226,13 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
     let events = target(&contract, &properties["event"]).ok_or("the event names no schema")?;
     let changed = &events["oneOf"][0];
     let browser = &events["oneOf"][1];
-    let pages = &events["oneOf"][2];
-    let scan = &events["oneOf"][3];
-    let chat = &events["oneOf"][4];
-    let people = &events["oneOf"][5];
-    let settings = &events["oneOf"][6];
-    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(7));
+    let applications = &events["oneOf"][2];
+    let pages = &events["oneOf"][3];
+    let scan = &events["oneOf"][4];
+    let chat = &events["oneOf"][5];
+    let people = &events["oneOf"][6];
+    let settings = &events["oneOf"][7];
+    assert_eq!(events["oneOf"].as_array().map(Vec::len), Some(8));
     assert_eq!(scan["properties"]["type"]["const"], json!("scan.changed"));
     assert_eq!(keys(&scan["properties"]), BTreeSet::from(["type"]));
     assert_eq!(
@@ -254,6 +255,11 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
         people["properties"]["type"]["const"],
         json!("people.changed")
     );
+    assert_eq!(
+        applications["properties"]["type"]["const"],
+        json!("applications.changed")
+    );
+    assert_eq!(keys(&applications["properties"]), BTreeSet::from(["type"]));
     assert_eq!(
         changed["properties"]["type"]["const"],
         json!("operation.changed")

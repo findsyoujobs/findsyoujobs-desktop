@@ -1,6 +1,8 @@
 //! When a row of the sidebar settles, and what brings it back (R8.23).
 
+use std::env;
 use std::error::Error;
+use std::process::Command;
 
 use findsyoujobs_store::applications::{self, Stage};
 use findsyoujobs_store::jobs::{self, ManualJob};
@@ -45,7 +47,7 @@ fn database() -> Outcome<(Connection, String)> {
 
 fn is_settled(db: &Connection, id: &str, now: i64) -> Outcome<bool> {
     let (application, _) = applications::get(db, id)?.ok_or("no application")?;
-    Ok(application.is_settled(now, false))
+    Ok(application.settled_since(now, false).is_some())
 }
 
 /// A mail about `id` that arrived at `received` and that the app read at `read`.
@@ -236,7 +238,7 @@ fn r8_23_a_row_that_needs_the_candidate_settles_by_the_mark_alone() -> Outcome {
     let (db, id) = database()?;
     let settles = |now| {
         let (application, _) = applications::get(&db, &id)?.ok_or("no application")?;
-        Ok::<_, Box<dyn Error>>(application.is_settled(now, true))
+        Ok::<_, Box<dyn Error>>(application.settled_since(now, true).is_some())
     };
     assert!(!settles(STARTED + 8 * DAY)?);
     applications::set_settled(&db, &id, true, true, MARKED)?;
@@ -256,8 +258,11 @@ fn r8_23_a_need_that_begins_after_the_mark_brings_the_row_back_also_while_the_ap
         }
         applications::set_settled(&db, &id, true, false, MARKED)?;
         let (application, _) = applications::get(&db, &id)?.ok_or("no application")?;
-        assert!(application.is_settled(MARKED, false), "{works}");
-        assert!(!application.is_settled(MARKED, true), "{works}");
+        assert!(
+            application.settled_since(MARKED, false).is_some(),
+            "{works}"
+        );
+        assert!(application.settled_since(MARKED, true).is_none(), "{works}");
     }
     Ok(())
 }
@@ -294,7 +299,11 @@ fn r8_23_a_mail_from_over_7_days_before_the_first_connection_brings_no_row_back(
         let (application, _) = applications::get(&db, &id)?.ok_or("no application")?;
         assert_eq!(application.stage, Stage::Interviewing);
         assert_eq!(application.mail_to_answer.is_some(), is_news, "{received}");
-        assert_eq!(application.is_settled(first, false), !is_news, "{received}");
+        assert_eq!(
+            application.settled_since(first, false).is_none(),
+            is_news,
+            "{received}"
+        );
     }
     Ok(())
 }
@@ -311,6 +320,62 @@ fn r8_23_a_test_holds_its_row_until_its_last_day_ends_unless_the_employer_said_n
     assert!(is_settled(&db, &id, MARKED)?);
     applications::change_stage(&db, &id, Stage::Rejected, RequestedBy::User, LATER)?;
     assert!(is_settled(&db, &id, LATER + WEEK)?);
+    Ok(())
+}
+
+/// The end of May 1, 1970 in the time zone of this process, in milliseconds since 1970, UTC.
+const MAY_1_ENDS: &str = "MAY_1_ENDS";
+
+#[test]
+fn r8_23_the_last_day_of_a_test_ends_at_midnight_where_the_candidate_is() -> Outcome {
+    if let Ok(ends) = env::var(MAY_1_ENDS) {
+        let ends: i64 = ends.parse()?;
+        let (db, id) = database()?;
+        mail(&db, &id, STARTED, STARTED)?;
+        db.execute_batch("UPDATE mails SET kind = 'assessment', due_on = '1970-05-01'")?;
+        assert!(!is_settled(&db, &id, ends - 1)?);
+        assert!(is_settled(&db, &id, ends)?);
+        return Ok(());
+    }
+    let midnight = 121 * DAY;
+    for (zone, ends) in [
+        ("IST-5:30", midnight - 11 * DAY / 48),
+        ("EST5", midnight + 5 * DAY / 24),
+    ] {
+        let there = Command::new(env::current_exe()?)
+            .args([
+                "--exact",
+                "r8_23_the_last_day_of_a_test_ends_at_midnight_where_the_candidate_is",
+            ])
+            .envs([("TZ", zone), (MAY_1_ENDS, &ends.to_string())])
+            .output()?;
+        let said = String::from_utf8_lossy(&there.stdout);
+        assert!(there.status.success(), "{zone}: {said}");
+        assert!(said.contains("1 passed"), "{zone}: {said}");
+    }
+    Ok(())
+}
+
+#[test]
+fn r8_23_the_mark_settles_a_row_that_came_back_by_hand_also_when_the_clock_went_back() -> Outcome {
+    let (db, id) = database()?;
+    applications::set_settled(&db, &id, false, false, LATER)?;
+    assert!(!is_settled(&db, &id, LATER)?);
+    applications::set_settled(&db, &id, true, false, MARKED)?;
+    assert!(is_settled(&db, &id, MARKED)?);
+    Ok(())
+}
+
+#[test]
+fn r8_23_a_reply_to_the_ask_of_another_application_brings_no_row_back() -> Outcome {
+    let (db, id) = database()?;
+    let other = application(&db, "Harbour")?;
+    for one in [&id, &other] {
+        applications::set_settled(&db, one, true, false, MARKED)?;
+    }
+    change(&db, &other, "a reply")?;
+    assert!(is_settled(&db, &id, LATER)?);
+    assert!(!is_settled(&db, &other, LATER)?);
     Ok(())
 }
 

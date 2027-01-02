@@ -50,6 +50,16 @@ function isNamed(kind: RunStep["kind"]): kind is keyof typeof titles {
   return kind in titles;
 }
 
+/** Whether the form may be with the employer: the app pressed Submit, and nothing is left to do on the page. */
+function mayBeOut({ steps }: RunSteps): boolean {
+  return steps.some(({ kind }) => kind === "pressed") && !steps.some(({ state }) => state === "planned");
+}
+
+/** Whether a run goes on that a stop still leaves unsent. The steps hear of its end before the form does. */
+export function canStop({ form, run, step }: Pick<Known, "form" | "run" | "step">): boolean {
+  return form !== undefined && form.going !== null && step !== "sending" && (run === undefined || (run.ended_at === null && !mayBeOut(run)));
+}
+
 /** What happened around the form: who wrote the resume, where the application moved, and what the employer mailed. */
 function around({ t, settings }: Ready, { history, mails }: Application): Step[] {
   const steps = history.flatMap(({ kind, at, to_stage, made_by, mail, reply }): Step[] => {
@@ -77,7 +87,8 @@ function didOf(shell: Ready, { form, run, step, isTaken, pause }: Known): Step[]
   const { t } = shell;
   if (run === undefined) return [];
   const isLive = run.ended_at === null;
-  const mayBeOut = !run.steps.some(({ state }) => state === "planned");
+  const [last] = form?.runs ?? [];
+  if (!isLive && run.steps.length === 0 && last && last.submitted_at !== null) return [{ says: t("row.pressed"), is: "done", at: last.submitted_at }];
   const filled = run.steps.flatMap(({ fields }) => fields).filter(({ state }) => state === "filled");
   const lastPage = run.steps.filter(({ kind }) => kind === "page").at(-1);
   const hold = form?.going?.waits_for;
@@ -91,7 +102,7 @@ function didOf(shell: Ready, { form, run, step, isTaken, pause }: Known): Step[]
       return [{ says: t("row.page", { number: page }), is, at, fields: is === "done" ? fields : [], line: is === "done" ? undefined : hold ? joined(because(shell, hold), goesOn(shell, hold)) : does }];
     }
     if (!isNamed(kind)) return [];
-    const line = { opening: starting(t, step), pressed: t("sending.step.sending"), puzzle: t(mayBeOut ? "error.submit_unconfirmed" : "live.captcha_strip") };
+    const line = { opening: starting(t, step), pressed: t("sending.step.sending"), puzzle: t(mayBeOut(run) ? "error.submit_unconfirmed" : "live.captcha_strip") };
     const isAsking = is === "ask" && !isTaken;
     return [{
       says: t(titles[kind]), is, at, asks: isAsking && kind === "code_asked" ? "code" : undefined, act: isAsking && kind === "puzzle" ? { name: t("live.take"), of: "page" } : undefined,
@@ -112,6 +123,7 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step, pause }
   }
   const going = form?.going ?? null;
   if (run?.ended_at === null && run.steps.length > 0) return [];
+  if (going !== null && run !== undefined && run.ended_at !== null) return [];
   if (going !== null) {
     const waits = going.waits_for ? joined(because(shell, going.waits_for), goesOn(shell, going.waits_for)) : joined(t("live.queued"), t("live.turn"));
     const isRunning = going.state === "running";
@@ -120,7 +132,7 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step, pause }
   const now = standing(shell, card);
   const canSend = card.origin === "discovered" && !card.is_sent && !card.is_archived && (card.stage === "queued" || card.stage === "seeking_referral");
   const last = form?.runs[0];
-  const why = last?.code && last.code !== "needs_answer" && last.code !== "cancelled" ? t(`error.${last.code}`) : undefined;
+  const why = last?.status === "interrupted" ? t("row.closed") : last?.code && last.code !== "needs_answer" && last.code !== "cancelled" ? t(`error.${last.code}`) : undefined;
   const open: Step = { says: t("row.open"), is: "next", act: now === undefined ? { name: t("sending.start"), of: "card" } : undefined };
   if (now === undefined) return canSend ? [open, submit(true)] : [];
   const hold = now.of === "resume" ? card.waits_for : null;
@@ -136,8 +148,9 @@ export function stepsOf(shell: Ready, known: Known): Step[] {
   const did = didOf(shell, known).filter(({ says }) => !ahead.some((next) => next.says === says));
   const done = [...around(shell, known.application), ...did];
   done.sort((one, other) => (one.at ?? Infinity) - (other.at ?? Infinity));
-  const settled: Step[] = known.application.card.is_settled ? [{ says: shell.t("nav.settled"), is: "done" }] : [];
-  return [...done, ...settled, ...ahead];
+  const { settled_at } = known.application.card;
+  const settled: Step[] = settled_at === null ? [] : [{ says: shell.t("nav.settled"), is: "done", at: settled_at }];
+  return [...done, ...ahead, ...settled];
 }
 
 /** The time of a step of today, and the day of an older one. */
