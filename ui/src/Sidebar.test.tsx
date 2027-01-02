@@ -98,7 +98,8 @@ test("a row leaves Needs you, and both counts go down, once the candidate has it
   await user.click(sidebar.getByRole("button", { name: /^Harbour:/ }));
   await waitFor(() => expect(companies(group(sidebar, "Working"))).toEqual(["Harbour"]));
   expect(sidebar.getByText("Needs you").textContent).toBe("Needs you1");
-  expect(screen.getByText("2 in progress · Needs you: 1")).toBeTruthy();
+  await user.click(sidebar.getByRole("button", { name: "Applications" }));
+  expect(await screen.findByText("2 in progress · Needs you: 1")).toBeTruthy();
 });
 
 test.each([["assessment", "Coding test or task"], ["interview", "Interview"], ["offer", "Offer"]] as const)("a row says that it waits for a look at a mail with an %s that fits 2 applications or that a later mail hides", async (mail_to_answer, kind) => {
@@ -150,10 +151,16 @@ test.each([["email_code", "It wants an email code"], ["captcha", "Stopped at a C
   expect(ringed(sidebar, "Brightloop")).toBe(true);
 });
 
-test("a press on a row opens its application", async () => {
+test("a press on a row opens its split view on the right, and the group that holds it unfolds", async () => {
   const { user, sidebar } = await launch();
   await user.click(sidebar.getByRole("button", { name: /^Nexwave:/ }));
-  expect(await screen.findByRole("dialog", { name: "Application" })).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "History" })).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const here = () => sidebar.getAllByRole("button", { current: "page" }).map((one) => one.getAttribute("aria-label"));
+  expect(here()).toEqual(["Nexwave: Sent Nov 28"]);
+  await user.click(await screen.findByRole("button", { name: "Mark as settled" }));
+  await waitFor(() => expect(group(sidebar, "Settled").open).toBe(true));
+  expect(here()).toEqual(["Nexwave: Sent Nov 28"]);
 });
 
 test("More marks a row as settled with 1 press, and the menu closes", async () => {
