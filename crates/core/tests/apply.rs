@@ -3722,7 +3722,7 @@ async fn r11_46_a_test_run_goes_on_after_a_continue_that_sent_nothing() -> Outco
     let (employer, id) = application_on(&app, form, "").await?;
     let run = app.applied(&id).await?["runs"][0].clone();
     let ended = [&run["status"], &run["code"], &run["submitted_at"]];
-    let wanted = [json!("failed"), json!("request_held_back"), Value::Null];
+    let wanted = [json!("failed"), json!("stopped_before_submit"), Value::Null];
     assert_eq!(ended, wanted.each_ref(), "{run:#}");
     assert_eq!(forms_at(&employer), 0);
     app.closed().await
