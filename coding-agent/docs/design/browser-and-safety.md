@@ -293,7 +293,7 @@ The root fix removes time from the check (Hypothesis, not built). Under [AR1][ar
 
 **Why 1 form at a time.** In X31's setup, a page's scripts could read 2 things a person's Chrome never shows: up to 10 tabs of 1 origin focused at the same moment, and typing in the same second ([X32][x32]). Tabs compare these signals through a BroadcastChannel within 1 origin, and 1 ATS hosts many employers on 1 origin, such as Greenhouse at `job-boards.greenhouse.io`. reCAPTCHA and Cloudflare each report to 1 server from many sites, so a vendor could also compare tabs across origins (Hypothesis, not measured).
 
-**A form that waits keeps its focus.** Without focus emulation, a tab behind another one sent 0 pictures in 3 seconds, so the live view of a waiting form would stand still (Fact (lab) [the lab's run of 2027-01-02][waits-aside]). So a page can see 2 focused tabs of its origin while 1 of them waits for the candidate.
+**A form that waits keeps its focus.** Without focus emulation, a tab behind another one sent 0 pictures in 1.5 seconds, although its page changed, so the live view of a waiting form would stand still (Fact (lab) [the lab's run of 2027-01-02][waits-aside]). So a page can see 2 focused tabs of its origin while 1 of them waits for the candidate.
 
 ## 12. The 14 browser architectures
 
