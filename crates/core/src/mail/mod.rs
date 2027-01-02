@@ -25,7 +25,7 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 use crate::app::{NoInput, NoOutput};
-use crate::applications::ApplicationInput;
+use crate::applications::{ApplicationInput, moved_by};
 use crate::clock::Deadline;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -522,7 +522,10 @@ pub async fn attach(ctx: Ctx, input: AttachMail) -> Result<MailSignal, CoreError
         Ok((attached, rows::get(db, &input.mail_id)?))
     };
     match ctx.store.write(write).await? {
-        (Attached::Done, Some(mail)) => Ok(mail.into()),
+        (Attached::Done, Some(mail)) => {
+            moved_by(&ctx, id).await?;
+            Ok(mail.into())
+        }
         (Attached::Moved, _) => Err(CoreError::new(ErrorCode::MailMoved, id)),
         (Attached::NoApplication, _) => Err(CoreError::new(ErrorCode::UnknownApplication, id)),
         (Attached::NoMail | Attached::Done, _) => Err(CoreError::new(ErrorCode::UnknownMail, id)),

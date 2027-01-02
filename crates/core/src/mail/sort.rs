@@ -5,6 +5,7 @@ use serde::Deserialize;
 
 use super::{answered, close, open};
 use crate::app::NoOutput;
+use crate::applications::moved_by;
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind as Work, Message, Request, Role, complete};
 use crate::runner::kinds::OpCtx;
@@ -60,12 +61,13 @@ pub(crate) async fn run(run: OpCtx, input: Unsorted) -> Result<NoOutput, CoreErr
     let due_on = (kind == Kind::Assessment)
         .then(|| due(&mail, row.received_at))
         .flatten();
-    let now = ctx.clock.now();
+    let (id, now) = (input.id.clone(), ctx.clock.now());
     let keep = move |db: &Connection| match rows::is_current(db, &account)? {
-        true => rows::resort(db, &input.id, kind, due_on.as_deref(), now),
+        true => rows::resort(db, &id, kind, due_on.as_deref(), now),
         false => Ok(()),
     };
     ctx.store.write(keep).await?;
+    moved_by(ctx, input.id).await?;
     Ok(NoOutput {})
 }
 

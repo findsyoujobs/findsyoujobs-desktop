@@ -9,6 +9,7 @@ use serde_json::json;
 
 use super::{SORT, answered, close, open, sort::can_ask};
 use crate::app::{NoInput, NoOutput};
+use crate::applications::moved_by;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
@@ -133,9 +134,10 @@ impl Reader<'_> {
         };
         let now = self.ctx.clock.now();
         if new.kind != Kind::Unknown || new.beside.is_empty() {
-            return self
-                .write(move |db| rows::take(db, &new, now).map(drop))
-                .await;
+            let id = new.id.clone();
+            self.write(move |db| rows::take(db, &new, now).map(drop))
+                .await?;
+            return moved_by(self.ctx, id).await;
         }
         let account = self.account.clone();
         let input = json!({ "id": new.id });

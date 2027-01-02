@@ -1,6 +1,6 @@
 use super::*;
 
-const FRONTEND: [&str; 3] = [
+pub(super) const FRONTEND: [&str; 3] = [
     "Tideline Systems",
     "Frontend Engineer",
     "https://job-boards.greenhouse.io/tideline/jobs/4410099",

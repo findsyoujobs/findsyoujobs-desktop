@@ -8,7 +8,7 @@ use findsyoujobs_store::applications::{
 };
 use findsyoujobs_store::apply::{self, Run, Source, Status};
 use findsyoujobs_store::jobs::ManualJob;
-use findsyoujobs_store::mail::Kind;
+use findsyoujobs_store::mail::{self as mails, Kind};
 use findsyoujobs_store::ops::{RequestedBy, State};
 use findsyoujobs_store::people::{self, Answer, Heard};
 use findsyoujobs_store::{Connection, StoreError, holds};
@@ -638,6 +638,20 @@ fn work(
 async fn stop(ctx: &Ctx, operations: Vec<String>) -> Result<(), CoreError> {
     let stops = operations.iter().map(|id| ctx.runner.cancel(id));
     try_join_all(stops).await.map(drop)
+}
+
+/// Stops the work that ended when `mail` moved its application, if it moved 1.
+pub(crate) async fn moved_by(ctx: &Ctx, mail: String) -> Result<(), CoreError> {
+    let ended = move |db: &_| {
+        let moved = mails::get(db, &mail)?
+            .and_then(|mail| mail.moved_to.zip(mail.beside.into_iter().next()));
+        let Some((to, application)) = moved else {
+            return Ok(Vec::new());
+        };
+        let ended = work(db, &application.id, |_| Ok(Ends::at(to)))?;
+        Ok(ended.unwrap_or_default())
+    };
+    stop(ctx, ctx.store.read(ended).await?).await
 }
 
 /// Puts an application away. It keeps its stage.

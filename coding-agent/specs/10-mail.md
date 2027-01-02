@@ -142,6 +142,7 @@ The build differs from this spec in these points:
 - A loop in `crates/core/src/mail/watch.rs` starts a check every 10 minutes. The app has no table of schedules yet.
 - A mail moves an application only forward: never out of Rejected, never back, and never past a later move of the candidate.
 - The app keeps no mail with a code or a link from a sender that it does not know from an application or from the sender list.
+- A mail that moves an application ends the work that the move leaves no use for, as [the tracker][tracker-stage] says.
 - Each mail that moved an application after the click settles its unconfirmed run, not only a receipt ([R10.11][R10.11]). A rejection also shows that the form arrived.
 - `crates/fake-mail` stands in for GreenMail, so the tests need no container.
 - A mail that fits no application shows in Settings, under Mailbox. The Activity screen does not exist yet.
@@ -169,6 +170,7 @@ These parts are not built:
 | Correlation: a link holding the posting URL; a sender domain matching the ATS board; the time window with 1 candidate, and with 2 candidates (no match, kept unmatched) | Rust integration | [R10.9][R10.9] |
 | `wait_for_verification` returns a mail that arrives 30 s in; times out at 180 s with `mail_timeout` | Rust integration with GreenMail | [R10.10][R10.10] |
 | A receipt settles an unconfirmed submit (a step-11 fixture row); a rejection, an interview, an assessment and an offer each move the card; 2 matching applications move neither; a drag back undoes the move; only the interview, the assessment and the offer notify | Rust integration | [R10.11][R10.11], [R10.12][R10.12] |
+| A form run waits for a resume that a model writes. A receipt ends the form run, and the writing goes on. A rejection ends both: one that a rule sorts, one that a model sorts, and one that the candidate attaches | Rust integration | [R10.12][R10.12], [R10.13][R10.13] |
 | LLM classification sends only the sender, subject and 2,000 characters (the fake engine records its input), and only when its switch is on | Rust integration | [R10.13][R10.13] |
 | Logs from a check hold no address and no app password (search the log file) | Rust integration | [R10.14][R10.14] |
 | A wrong password: 1 login attempt, status `auth_failed`, polling stops | Rust integration | [R10.15][R10.15] |
@@ -238,6 +240,7 @@ These parts are not built:
 [s5.4]: #54-consent
 [s6]: #6-tests
 [talk]: ../talk.md
+[tracker-stage]: 08-tracker.md#50-what-is-built
 [ui]: ui.md
 [ui-calls]: ui.md#42-onboarding
 [values-items]: ../VALUES.md#what-we-stand-for

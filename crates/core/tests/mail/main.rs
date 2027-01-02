@@ -9,6 +9,7 @@ mod web;
 
 mod codes;
 mod doubt;
+mod ends;
 mod google;
 mod model_reads;
 mod moves;
@@ -118,11 +119,14 @@ impl App {
 
     /// With mail on, and all of the mailbox to read.
     async fn connected() -> Outcome<Self> {
-        let app = Self::new().await?;
-        app.call("mail.enable", json!({})).await?;
-        app.connect(PASSWORD, json!({ "folder": null })).await?;
-        app.mail.forget_commands();
-        Ok(app)
+        Self::new().await?.on_its_mailbox().await
+    }
+
+    async fn on_its_mailbox(self) -> Outcome<Self> {
+        self.call("mail.enable", json!({})).await?;
+        self.connect(PASSWORD, json!({ "folder": null })).await?;
+        self.mail.forget_commands();
+        Ok(self)
     }
 
     async fn connect(&self, password: &str, reads: Value) -> Result<Value, CoreError> {
