@@ -57,8 +57,6 @@ const RESTS: Duration = Duration::from_secs(3);
 const RETRIES: Duration = Duration::from_secs(5);
 /// How long the server of a recording takes for a slow answer. An idle app has 1 pause to press too early.
 const A_WHILE: Deadline = Deadline::lasting(Duration::from_secs(7));
-/// Longer than the app waits for a page to show the name of a file.
-const PAST_A_MINUTE: Deadline = Deadline::lasting(Duration::from_secs(65));
 /// The longest time between the starts of 2 requests in the 10 uploads that the old app recorded on Ashby.
 const LONGEST_GAP: Deadline = Deadline::lasting(Duration::from_millis(2_040));
 /// How long the app waits for the candidate to type a mailed code.
@@ -2133,7 +2131,7 @@ async fn r11_46_a_test_run_names_each_field_that_needs_a_request_it_holds_back()
     let resume = ["Apply for this job: Resume/CV", "/uploads"];
     let country = ["Apply for this job: Phone: Country", "/countries"];
     assert_eq!(held_back, [resume, country]);
-    let took = took(run)?;
+    let took = took(&app, &id).await?;
     assert!(took < 60_000, "the run took {took} ms");
     assert_eq!(
         [
@@ -2457,9 +2455,8 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 
 /// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
 /// It answers at `/slow` and `/failed` once the app gave the page a while, at `/after-a-minute` only once the app no
-/// longer waits for the name of a file, at `/pause` once the app looks if
-/// the page sends more, and at `/long-pause` once it does so after a failed request. At `/longest-gap` it
-/// answers the longest gap later than at `/pause`, and at `/overlap` each request when the next one comes. It
+/// longer waits for the name of a file, at `/pause` once the app looks if the page sends more, and at `/long-pause`
+/// once it does so after a failed request. At `/longest-gap` it answers the longest gap later than at `/pause`, and at `/overlap` each request when the next one comes. It
 /// refuses a request at `/refused` as Greenhouse does before its code page, and `/thanks` is a page of its own. The
 /// answer to `/application/failed` has the status 500, the one to `/application/timed-out` has 504, and the one to
 /// `/application/refused` is the form with 422. `/application/later` has 429, which asks the page to try again later.
@@ -2515,8 +2512,8 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
             match path.as_str() {
                 "/slow" | "/failed" => drop(clock.within(A_WHILE, waits_for(ENDLESS)).await),
                 "/after-a-minute" => {
-                    let minute = clock.within(PAST_A_MINUTE, waits_for(ENDLESS));
-                    minute.await.unwrap_or_default();
+                    waits_for(LONGEST).await;
+                    drop(waits.wait_for(|all| !all.contains(&LONGEST)).await);
                 }
                 "/pause" => waits_for(RESTS).await,
                 "/long-pause" => waits_for(RETRIES).await,
@@ -2802,10 +2799,12 @@ document.querySelector(".ashby-application-form-submit-button").addEventListener
     format!("{form}{script}").leak()
 }
 
-/// How many milliseconds a run took.
-fn took(run: &Value) -> Outcome<i64> {
-    let at = |key: &str| run[key].as_i64().ok_or("no time");
-    Ok(at("ended_at")? - at("started_at")?)
+/// How many milliseconds the last run of a form took.
+async fn took(app: &App, id: &Value) -> Outcome<i64> {
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    let (began, ended) = (&form["runs"][0]["started_at"], &steps["ended_at"]);
+    Ok(ended.as_i64().ok_or("it goes on")? - began.as_i64().ok_or("no run")?)
 }
 
 /// The paths that the page sent data to, in their order, and the press. A browser names the origin of each
@@ -2978,7 +2977,7 @@ async fn r11_32_a_note_that_stays_does_not_hold_the_run_for_a_minute() -> Outcom
     let form = app.applied(&id).await?;
     let run = &form["runs"][0];
     assert_eq!(run["status"], "submitted", "{run:#}");
-    let took = took(run)?;
+    let took = took(&app, &id).await?;
     assert!(took < 60_000, "the run took {took} ms");
     app.closed().await
 }
@@ -3857,7 +3856,7 @@ const sends = async () => {
   await fetch("/application/failed", { method: "POST", body: "the form" });
   return new Response("", { status: 422 });
 };
-onfetch = (event) => event.request.url.endsWith("/application/refused") && event.respondWith(sends());"#;
+onfetch = (event) => { if (event.request.url.endsWith("/application/refused")) event.respondWith(sends()); };"#;
 const HAS_A_SERVICE_WORKER: &str = r#"navigator.serviceWorker.register("/service-worker");"#;
 const BY_SERVICE_WORKER: &str = r#"await navigator.serviceWorker.ready;
   await post("/application/refused", "the form");"#;
