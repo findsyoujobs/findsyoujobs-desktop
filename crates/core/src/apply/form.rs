@@ -152,6 +152,11 @@ pub(super) struct FieldKey {
 }
 
 impl FieldKey {
+    /// Whether it is the same question, also under another heading. A page that took the form may change that.
+    pub fn is_same_question(&self, other: &Self) -> bool {
+        (&self.within, &self.label, self.nth) == (&other.within, &other.label, other.nth)
+    }
+
     pub fn name_on_its_page(&self) -> String {
         let words = [&self.section, &self.within, &self.label].into_iter();
         let words = words.filter(|words| !words.is_empty()).map(String::as_str);
@@ -345,11 +350,28 @@ pub(super) struct Sight {
     pub passwords: usize,
     pub challenge: bool,
     pub fields: usize,
-    /// The words of each button pressed since the document came, but for one that opens the form.
-    pub presses: Vec<String>,
+    /// The buttons that were pressed since the document came. `None` is Return, where it writes no new line and
+    /// takes no option. A CAPTCHA has none here.
+    pub presses: Vec<Option<Button>>,
     pub top: bool,
     /// Whether the whole page has come.
     pub ready: bool,
+}
+
+impl Sight {
+    /// The document that the frame shows, for as long as it shows it.
+    pub fn document(&self) -> &str {
+        self.mark.split(' ').next().unwrap_or_default()
+    }
+
+    /// How many of its presses may have sent a form.
+    pub fn sends(&self) -> usize {
+        let may_send = |button: &&Option<Button>| {
+            let button = button.as_ref();
+            button.is_none_or(|button| button.may_send(true))
+        };
+        self.presses.iter().filter(may_send).count()
+    }
 }
 
 /// What became of a choice in a list.
@@ -509,12 +531,23 @@ impl Sheet {
             .map(drop)
     }
 
-    /// What each frame shows, the page itself first.
+    /// What each frame shows, the page itself first. A frame that the candidate can't see shows no lines.
     pub async fn sights(&self) -> Result<Vec<Sight>, BrowserError> {
         let read = format!(
             "(verbs) => [[document.body ?? document.documentElement, ({FORM})(verbs).page()]]"
         );
-        let sights = self.act(async |page| page.survey(&read).await).await?;
+        let read = async |page: Page| {
+            let mut sights = page.survey::<Sight>(&read).await?;
+            for (node, sight) in &mut sights {
+                match is_in_sight(&page, node).await {
+                    Ok(true) => {}
+                    Ok(false) | Err(PageError::NodeGone { .. }) => sight.lines.clear(),
+                    Err(error) => return Err(error),
+                }
+            }
+            Ok(sights)
+        };
+        let sights = self.act(read).await?;
         Ok(sights.into_iter().map(|(_, sight)| sight).collect())
     }
 
@@ -726,6 +759,43 @@ impl Sheet {
         self.holds_file(&name).await
     }
 
+    /// Hears what the frame of `node` sends from now on, or the page's own frame.
+    pub async fn listen(&self, node: Option<&Node>) -> Result<(), BrowserError> {
+        self.act(async |page| page.listen(node).await).await
+    }
+
+    /// Whether the page rests before `limit`: it has the answer to all that it sent, and sends nothing
+    /// more for a short while.
+    pub async fn rests(&self, limit: Deadline) -> Result<bool, BrowserError> {
+        let clock = &self.ctx.clock;
+        let rest = async |page: &Page| loop {
+            let sent = page.answered().await?;
+            let pause = match sent.has_failed {
+                true => Deadline::PAGE_RETRIES,
+                false => Deadline::PAGE_RESTS,
+            };
+            let since = |last| clock.since(tokio::time::Instant::from_std(last));
+            let past = sent.last.map_or(Duration::MAX, since);
+            let more = clock.within(pause.minus(past), page.sends_after(sent));
+            match more.await {
+                Ok(more) => more?,
+                Err(_) => return Ok(()),
+            }
+        };
+        let wait = async |page: Page| match clock.within(limit, rest(&page)).await {
+            Ok(rested) => rested.map(|()| true),
+            Err(_) => Ok(false),
+        };
+        self.tab.run(limit.plus(LONGEST_TYPING), wait).await
+    }
+
+    /// Whether the page has sent the files that the app put in. Ashby's page draws the file's name first,
+    /// and then sends the file in 3 requests. A page that never rests has sent them once no request with a
+    /// file or to its own site runs.
+    pub async fn has_sent_files(&self) -> Result<bool, BrowserError> {
+        Ok(self.rests(Deadline::UPLOAD).await? || !self.tab.page().uploads())
+    }
+
     pub async fn holds_file(&self, name: &str) -> Result<bool, BrowserError> {
         let shown = call(&format!("filed({})", json!(name)));
         let shown: Option<bool> = self.patiently(Deadline::UPLOAD, shown).await?;
@@ -750,6 +820,16 @@ impl Sheet {
     pub async fn picture(&self) -> Result<Vec<u8>, BrowserError> {
         self.act(async |page| page.whole_screenshot().await).await
     }
+}
+
+/// Whether the candidate can see each frame around `node`.
+async fn is_in_sight(page: &Page, node: &Node) -> Result<bool, PageError> {
+    let seen = format!("(verbs, frame) => ({FORM})(verbs).seen(frame)");
+    let mut is_seen = true;
+    for frame in page.frames_around(node).await? {
+        is_seen &= page.ask::<bool>(&frame, &seen, Vec::new()).await?;
+    }
+    Ok(is_seen)
 }
 
 /// The questions that a set of boxes asks. Words between 2 boxes begin a new one when 2 or more boxes

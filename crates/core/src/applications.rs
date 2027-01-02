@@ -1,3 +1,6 @@
+use std::mem;
+use std::sync::{Arc, Mutex, PoisonError};
+
 use findsyoujobs_sources::canonical::canonical_url;
 use findsyoujobs_sources::identity::{content_hash, fingerprint, role_key};
 use findsyoujobs_sources::words::words;
@@ -6,19 +9,24 @@ use findsyoujobs_store::applications::{
 };
 use findsyoujobs_store::apply::{self, Run, Source, Status};
 use findsyoujobs_store::jobs::ManualJob;
-use findsyoujobs_store::mail::Kind;
+use findsyoujobs_store::mail::{self, Kind};
 use findsyoujobs_store::ops::{RequestedBy, State};
 use findsyoujobs_store::people::{self, Answer, Heard};
-use findsyoujobs_store::{Connection, StoreError, holds};
+use findsyoujobs_store::{Connection, DueAt, StoreError, holds};
+use futures_util::future::try_join_all;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use tokio::sync::broadcast;
+use tokio::task::AbortHandle;
 
 use crate::app::{NoInput, NoOutput};
+use crate::apply::RunWants;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::event::Event as CoreEvent;
 use crate::llm::holds::Hold;
-use crate::mail::{self, MailSignal};
+use crate::mail::MailSignal;
 use crate::settings::known as known_name;
 
 /// The output of `applications.list`: every application, the one that changed its stage last first.
@@ -26,6 +34,39 @@ use crate::settings::known as known_name;
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Applications {
     pub applications: Vec<ApplicationCard>,
+}
+
+/// The wait for the next row that settles by itself. Each new list begins it again, because each change of a
+/// row moves that time.
+#[derive(Default)]
+pub struct Settling(Mutex<Option<AbortHandle>>);
+
+impl Settling {
+    fn at(&self, ctx: &Ctx, next: Option<DueAt>) {
+        let wait = next.map(|due| {
+            let (clock, events) = (Arc::clone(&ctx.clock), ctx.events.clone());
+            let settles = async move {
+                clock.until(due).await;
+                tell(&events);
+            };
+            tokio::spawn(settles).abort_handle()
+        });
+        let mut waits = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(before) = std::mem::replace(&mut *waits, wait) {
+            before.abort();
+        }
+    }
+}
+
+/// Tells the window that a row stands in another place.
+pub(crate) fn changed(ctx: &Ctx) {
+    tell(&ctx.events);
+}
+
+fn tell(events: &broadcast::Sender<CoreEvent>) {
+    if let Err(error) = events.send(CoreEvent::ApplicationsChanged) {
+        eprintln!("no window heard that the applications changed: {error}");
+    }
 }
 
 /// 1 application on the board. The title and the company are its job's. A time is in milliseconds
@@ -58,11 +99,20 @@ pub struct ApplicationCard {
     pub is_sent: bool,
     /// Whether the candidate put it away.
     pub is_archived: bool,
+    /// Whether it waits for the candidate: for an answer, a finish by hand, a word on what was sent, a
+    /// resume, or a look at a mail to answer.
+    pub needs_user: bool,
+    /// Whether nothing is expected of it: nothing changed about it since the candidate marked it as
+    /// settled, or for 7 days in which it did not need them. A later change makes it false again.
+    pub is_settled: bool,
     /// Where its tailored resume stands, or null when nobody asked for one.
     pub resume: Option<ResumeState>,
     /// Where its form stands and what that needs, or null when the form needs nothing.
     pub form: Option<FormState>,
-    /// What stops the model calls for its form now, or null when nothing does.
+    /// What its run waits for the candidate to do on the open page of its form, or null when it waits for
+    /// nothing from them.
+    pub run_wants: Option<RunWants>,
+    /// What stops the model calls for its form or its resume now, or null when nothing does.
     pub waits_for: Option<Hold>,
     /// How many questions its form waits for.
     pub open_questions: u32,
@@ -70,6 +120,8 @@ pub struct ApplicationCard {
     pub news: Option<ApplicationNews>,
     /// Whether a mail came that the candidate did not see yet.
     pub has_new_mail: bool,
+    /// What the newest such mail wants that the candidate must answer: an interview, a test or an offer.
+    pub mail_to_answer: Option<Kind>,
 }
 
 /// What a mail said of an application.
@@ -146,7 +198,7 @@ impl FormState {
         if !matches!(row.stage, Stage::Queued | Stage::SeekingReferral) {
             return Ok(None);
         }
-        if row.applying.is_some() {
+        if row.is_applying {
             return Ok(Some(Self::Filling));
         }
         if row.is_closed && !row.is_sent {
@@ -299,6 +351,15 @@ pub struct MoveApplication {
     pub stage: Stage,
 }
 
+/// The input of `applications.set_settled`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct SettleApplication {
+    pub id: String,
+    pub is_settled: bool,
+}
+
 /// The input of `applications.update`.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -308,20 +369,61 @@ pub struct ApplicationNotes {
     pub notes: String,
 }
 
-/// What the form of an application waits for, when its filling waits.
+/// What the filling of its form or the writing of its resume waits for.
 fn hold_of(db: &Connection, row: &Row) -> Result<Option<holds::Hold>, StoreError> {
-    let applying = row.applying.as_ref();
-    applying.map_or(Ok(None), |operation| holds::of(db, operation))
+    let waiting = row.waiting.as_ref();
+    waiting.map_or(Ok(None), |operation| holds::of(db, operation))
 }
 
-impl TryFrom<(Row, Option<holds::Hold>)> for ApplicationCard {
-    type Error = CoreError;
+/// Whether an application waits for the candidate. The sidebar's group Needs you is this rule.
+fn needs_user(
+    row: &Row,
+    resume: Option<ResumeState>,
+    form: Option<FormState>,
+    hold: Option<&Hold>,
+    run_wants: Option<RunWants>,
+) -> bool {
+    if row.is_archived || row.stage == Stage::Rejected {
+        return false;
+    }
+    let is_unsent = !row.is_sent && matches!(row.stage, Stage::Queued | Stage::SeekingReferral);
+    let waits_for_resume = is_unsent
+        && matches!(
+            form,
+            None | Some(FormState::NotSent | FormState::Stopped | FormState::Tested)
+        );
+    let needs_work = match (resume, form) {
+        (Some(ResumeState::Writing), _) if waits_for_resume => false,
+        (Some(ResumeState::NotWritten), _) if waits_for_resume => true,
+        (_, None) => false,
+        (_, Some(form)) => !matches!(
+            form,
+            FormState::Filling | FormState::Stopped | FormState::Tested
+        ),
+    };
+    needs_work
+        || run_wants.is_some()
+        || hold.is_some_and(|hold| hold.needs_user)
+        || row.mail_to_answer.is_some()
+}
 
-    fn try_from((row, hold): (Row, Option<holds::Hold>)) -> Result<Self, CoreError> {
+impl ApplicationCard {
+    fn at(
+        now: i64,
+        row: Row,
+        hold: Option<holds::Hold>,
+        run_wants: Option<RunWants>,
+    ) -> Result<Self, CoreError> {
+        let (resume, form) = (ResumeState::of(&row), FormState::of(&row)?);
+        let waits_for = hold.map(Hold::of).transpose()?;
+        let needs_user = needs_user(&row, resume, form, waits_for.as_ref(), run_wants);
         Ok(Self {
-            resume: ResumeState::of(&row),
-            form: FormState::of(&row)?,
-            waits_for: hold.map(Hold::of).transpose()?,
+            needs_user,
+            run_wants,
+            is_settled: row.is_settled(now, needs_user),
+            resume,
+            form,
+            waits_for,
             open_questions: row.last_run.as_ref().map_or(0, |last| last.open_questions),
             score: row.score,
             id: row.id,
@@ -340,21 +442,23 @@ impl TryFrom<(Row, Option<holds::Hold>)> for ApplicationCard {
                 due_on: news.due_on,
             }),
             has_new_mail: row.has_new_mail,
+            mail_to_answer: row.mail_to_answer,
         })
     }
 }
 
 pub(crate) struct Found {
+    now: i64,
     row: Row,
     hold: Option<holds::Hold>,
     events: Vec<Event>,
     runs: Vec<Run>,
     replies: Vec<Heard>,
     sent: Option<(i64, Vec<apply::Answer>)>,
-    mails: Vec<MailSignal>,
+    mails: Vec<mail::Mail>,
 }
 
-pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreError> {
+pub(crate) fn find(db: &Connection, id: &str, now: i64) -> Result<Option<Found>, StoreError> {
     let Some((row, events)) = applications::get(db, id)? else {
         return Ok(None);
     };
@@ -368,6 +472,7 @@ pub(crate) fn find(db: &Connection, id: &str) -> Result<Option<Found>, StoreErro
         None => None,
     };
     Ok(Some(Found {
+        now,
         hold: hold_of(db, &row)?,
         row,
         events,
@@ -478,23 +583,24 @@ fn woven(events: Vec<ApplicationEvent>, others: Vec<ApplicationEvent>) -> Vec<Ap
     woven
 }
 
-impl TryFrom<Found> for Application {
-    type Error = CoreError;
-
-    fn try_from(found: Found) -> Result<Self, CoreError> {
-        let mut row = found.row;
-        let events = found.events.into_iter().map(ApplicationEvent::from);
-        let tries = found.runs.into_iter().map(tried);
+impl Found {
+    /// The application, and what its run waits for now.
+    pub(crate) fn told(self, ctx: &Ctx) -> Result<Application, CoreError> {
+        let mut row = self.row;
+        let wants = ctx.waits.of(&row.id);
+        let events = self.events.into_iter().map(ApplicationEvent::from);
+        let tries = self.runs.into_iter().map(tried);
         let tries: Vec<_> = tries.collect::<Result<_, _>>()?;
-        let replies = found.replies.into_iter().map(ApplicationEvent::from);
+        let replies = self.replies.into_iter().map(ApplicationEvent::from);
+        let mails = self.mails.into_iter().map(MailSignal::try_from);
         let history = woven(events.collect(), tries.into_iter().flatten().collect());
-        Ok(Self {
-            mails: found.mails,
+        Ok(Application {
+            mails: mails.collect::<Result<_, _>>()?,
             url: row.url.take(),
             location: std::mem::take(&mut row.location),
             notes: std::mem::take(&mut row.notes),
-            card: (row, found.hold).try_into()?,
-            history: woven(woven(history, answered(found.sent)), replies.collect()),
+            card: ApplicationCard::at(self.now, row, self.hold, wants)?,
+            history: woven(woven(history, answered(self.sent)), replies.collect()),
         })
     }
 }
@@ -505,85 +611,128 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Applications, CoreError> 
         rows.map(|row| Ok((hold_of(db, &row)?, row))).collect()
     };
     let rows: Vec<_> = ctx.store.read(read).await?;
-    Ok(Applications {
-        applications: rows
-            .into_iter()
-            .map(|(hold, row)| ApplicationCard::try_from((row, hold)))
-            .collect::<Result<_, _>>()?,
-    })
+    let now = ctx.clock.now();
+    let mut next = None;
+    let card = |(hold, row): (_, Row)| {
+        let settles = row.settles_at(now);
+        let wants = ctx.waits.of(&row.id);
+        let card = ApplicationCard::at(now, row, hold, wants)?;
+        if !card.needs_user && !card.is_settled {
+            next = [next, settles]
+                .into_iter()
+                .flatten()
+                .min_by_key(|due: &DueAt| due.at_ms());
+        }
+        Ok(card)
+    };
+    let applications = rows
+        .into_iter()
+        .map(card)
+        .collect::<Result<_, CoreError>>()?;
+    ctx.settling.at(&ctx, next);
+    Ok(Applications { applications })
 }
 
 pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
-    let id = input.id.clone();
-    let found = ctx.store.read(move |db| find(db, &id)).await?;
-    known(found, input.id)
+    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let found = ctx.store.read(move |db| find(db, &id, now)).await?;
+    known(&ctx, found, input.id)
 }
 
 pub async fn add_manual(ctx: Ctx, input: LogApplication) -> Result<Application, CoreError> {
     let now = ctx.clock.now();
     let logged = logged(input, now)?;
     let title = logged.job.title.clone();
-    let added = ctx
-        .store
-        .write(move |db| applications::log(db, &logged, now)?.map_or(Ok(None), |id| find(db, &id)));
+    let added = ctx.store.write(move |db| {
+        applications::log(db, &logged, now)?.map_or(Ok(None), |id| find(db, &id, now))
+    });
     added
         .await?
         .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, title))?
-        .try_into()
+        .told(&ctx)
 }
 
 pub async fn change_stage(ctx: Ctx, input: MoveApplication) -> Result<Application, CoreError> {
     let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
     let moved = ctx.store.write(move |db| {
         applications::change_stage(db, &id, input.stage, by, now)?;
-        find(db, &id)
+        find(db, &id, now)
     });
-    known(moved.await?, input.id)
+    known(&ctx, moved.await?, input.id)
 }
 
 pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, CoreError> {
     let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
     let written = ctx.store.write(move |db| {
         applications::write_notes(db, &id, &input.notes, by, now)?;
-        find(db, &id)
+        find(db, &id, now)
     });
-    known(written.await?, input.id)
+    known(&ctx, written.await?, input.id)
 }
 
-/// Takes an application off the board and stops the work on it. Its job is back in Discover.
+/// Stops the work on an application and takes it off the board. Its job is back in Discover.
 pub async fn remove(ctx: Ctx, input: ApplicationInput) -> Result<NoOutput, CoreError> {
+    let refused = |code| CoreError::new(code, &input.id);
     let (id, now) = (input.id.clone(), ctx.clock.now());
-    let removed = ctx.store.write(move |db| {
-        let Some((row, _)) = applications::get(db, &id)? else {
-            return Ok(Err(ErrorCode::UnknownApplication));
-        };
-        if row.is_sent {
-            return Ok(Err(ErrorCode::AlreadySent));
+    let going = ctx.store.read(move |db| work_to_stop(db, &id)).await?;
+    stop(&ctx, going.map_err(refused)?).await?;
+    let id = input.id.clone();
+    let started_since = ctx.store.write(move |db| {
+        let going = work_to_stop(db, &id)?;
+        if going.is_ok() {
+            applications::remove(db, &id, now)?;
         }
-        applications::remove(db, &id, now).map(Ok)
+        Ok(going)
     });
-    let going = removed
-        .await?
-        .map_err(|code| CoreError::new(code, input.id))?;
-    for operation in going {
-        ctx.runner.cancel(&operation).await?;
-    }
+    stop(&ctx, started_since.await?.map_err(refused)?).await?;
     Ok(NoOutput {})
+}
+
+/// The operations of an application that go on, or why it stays on the board.
+fn work_to_stop(db: &Connection, id: &str) -> Result<Result<Vec<String>, ErrorCode>, StoreError> {
+    match applications::get(db, id)? {
+        None => Ok(Err(ErrorCode::UnknownApplication)),
+        Some((row, _)) if row.is_sent => Ok(Err(ErrorCode::AlreadySent)),
+        Some(_) => applications::going(db, id).map(Ok),
+    }
+}
+
+async fn stop(ctx: &Ctx, operations: Vec<String>) -> Result<(), CoreError> {
+    let stops = operations.iter().map(|id| ctx.runner.cancel(id));
+    try_join_all(stops).await.map(drop)
 }
 
 pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
     let (id, now) = (input.id.clone(), ctx.clock.now());
     let archived = ctx.store.write(move |db| {
         applications::archive(db, &id, now)?;
-        find(db, &id)
+        find(db, &id, now)
     });
-    known(archived.await?, input.id)
+    known(&ctx, archived.await?, input.id)
 }
 
-pub(crate) fn known(found: Option<Found>, id: String) -> Result<Application, CoreError> {
-    found
-        .ok_or_else(|| CoreError::new(ErrorCode::UnknownApplication, id))?
-        .try_into()
+pub async fn set_settled(ctx: Ctx, input: SettleApplication) -> Result<Application, CoreError> {
+    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let found = ctx.store.read(move |db| find(db, &id, now)).await?;
+    let changed_at = found.as_ref().map_or(now, |found| found.row.changed_at);
+    let needs_user = known(&ctx, found, input.id.clone())?.card.needs_user;
+    let id = input.id.clone();
+    let marked = ctx.store.write(move |db| {
+        let at = now.max(changed_at);
+        applications::set_settled(db, &id, input.is_settled, needs_user, at)?;
+        find(db, &id, now)
+    });
+    known(&ctx, marked.await?, input.id)
+}
+
+pub(crate) fn known(ctx: &Ctx, found: Option<Found>, id: String) -> Result<Application, CoreError> {
+    let found = found.ok_or_else(|| CoreError::new(ErrorCode::UnknownApplication, id))?;
+    let mut application = found.told(ctx)?;
+    let tries = application.history.iter_mut();
+    for tried in tries.filter_map(|event| event.form.as_mut()) {
+        tried.evidence = ctx.caller.page_words(mem::take(&mut tried.evidence));
+    }
+    Ok(application)
 }
 
 fn logged(input: LogApplication, now: i64) -> Result<Logged, CoreError> {

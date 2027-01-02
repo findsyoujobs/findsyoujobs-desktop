@@ -1,15 +1,35 @@
+use super::super::form::Button;
 use super::*;
 
 const FORM: &str = "https://jobs.example/kelpie/1/apply";
 
+/// A button of this name, which `submits` an HTML form or does not.
+fn button(text: &str, submits: bool) -> Option<Button> {
+    Some(Button {
+        text: text.to_owned(),
+        submits,
+        link: false,
+        outside: false,
+        off: false,
+        section: String::new(),
+        over: String::new(),
+    })
+}
+
+fn submit() -> Option<Button> {
+    button("Submit application", false)
+}
+
+const RETURN: Option<Button> = None;
+
 /// 1 frame of `fields` fields, in the document that came at `born`.
-fn frame(born: u32, fields: usize, presses: &[&str]) -> Sight {
+fn frame(born: u32, fields: usize, presses: &[Option<Button>]) -> Sight {
     Sight {
         mark: format!("{born} 77"),
         url: FORM.to_owned(),
         lines: vec!["Kelpie Pay".to_owned()],
         fields,
-        presses: presses.iter().map(|&text| text.to_owned()).collect(),
+        presses: presses.to_vec(),
         top: true,
         ready: true,
         ..Sight::default()
@@ -20,99 +40,175 @@ fn page(has_submit: bool, sights: Vec<Sight>) -> Shown {
     Shown {
         sights,
         errors: Vec::new(),
+        marked: Vec::new(),
+        fields: Vec::new(),
+        has_next: false,
         has_submit,
         can_submit: has_submit,
+        is_apps: true,
         wants_code: false,
         code_error: None,
     }
 }
 
 #[test]
-fn r9_5_a_form_is_open_until_the_candidate_sent_it_or_it_went_away() {
-    let send = "Submit application";
-    let form = page(true, vec![frame(1, 9, &["Yes"])]);
+fn r9_5_a_press_may_have_sent_the_form_unless_the_app_can_tell_that_it_did_not() {
+    let yes = || button("Yes", false);
+    let own = |presses: &[Option<Button>]| page(true, vec![frame(1, 9, presses)]);
     let first_page = page(false, vec![frame(1, 9, &[])]);
-    for (before, now, is_open, what) in [
-        (&form, form.clone(), true, "nothing changed"),
+    let in_their_hands = Shown {
+        is_apps: false,
+        ..own(&[submit()])
+    };
+    for (before, now, may_be_sent, what) in [
+        (own(&[]), vec![frame(1, 9, &[yes()])], false, "an answer"),
         (
-            &form,
-            page(true, vec![frame(1, 9, &["Yes", "Yes"])]),
+            own(&[]),
+            vec![frame(1, 9, &[button("Next", true)])],
+            false,
+            "the next page",
+        ),
+        (own(&[]), vec![frame(1, 9, &[submit()])], true, "the submit"),
+        (own(&[]), vec![frame(1, 9, &[RETURN])], true, "Return"),
+        (
+            own(&[]),
+            vec![frame(1, 9, &[button("", true)])],
             true,
-            "another answer",
+            "a submit with no name",
         ),
         (
-            &form,
-            page(true, vec![frame(1, 9, &["Yes", send])]),
+            own(&[submit()]),
+            vec![frame(1, 9, &[submit(), yes()])],
             false,
-            "the submit was pressed",
+            "the app's own submit",
         ),
         (
-            &form,
-            page(false, vec![frame(1, 0, &[])]),
-            false,
+            own(&[submit()]),
+            vec![frame(1, 9, &[submit(), submit()])],
+            true,
+            "1 more submit",
+        ),
+        (
+            own(&[]),
+            vec![frame(1, 0, &[])],
+            true,
             "the fields went away",
         ),
         (
-            &form,
-            page(true, vec![frame(2, 9, &[])]),
-            false,
-            "a new document has the form",
+            own(&[submit()]),
+            vec![frame(2, 9, &[])],
+            true,
+            "another document has the form",
         ),
         (
-            &form,
-            page(true, vec![frame(1, 9, &[]), frame(5, 0, &[])]),
+            first_page,
+            vec![frame(2, 4, &[])],
             true,
+            "a press brought the next page",
+        ),
+        (
+            own(&[]),
+            vec![frame(1, 9, &[]), frame(5, 0, &[])],
+            false,
             "a puzzle came beside it",
         ),
         (
-            &first_page,
-            page(true, vec![frame(2, 4, &[])]),
+            own(&[]),
+            vec![frame(1, 9, &[]), frame(5, 2, &[])],
             true,
-            "the next page of the form",
+            "a form came beside it",
+        ),
+        (
+            in_their_hands,
+            vec![frame(1, 9, &[submit()])],
+            true,
+            "nobody saw the page before",
+        ),
+        (
+            Shown::default(),
+            vec![frame(1, 9, &[])],
+            true,
+            "the app never read the page",
         ),
     ] {
-        assert_eq!(now.is_open_since(before), is_open, "{what}");
+        let now = page(true, now);
+        assert_eq!(now.may_be_sent_since(&before), may_be_sent, "{what}");
+    }
+}
+
+fn resume() -> FieldKey {
+    FieldKey {
+        section: String::new(),
+        within: String::new(),
+        label: "Resume/CV".to_owned(),
+        nth: 0,
     }
 }
 
 #[test]
 fn r9_5_an_error_that_came_up_in_the_candidates_hands_blames_no_answer_until_they_press_submit() {
-    let send = "Submit application";
-    let key = FieldKey {
-        section: String::new(),
-        within: String::new(),
-        label: "Resume/CV".to_owned(),
-        nth: 0,
-    };
     let before = page(true, vec![frame(1, 9, &[])]);
     let mut touched = before.clone();
-    touched.errors = vec![(key, "Resume/CV*".to_owned())];
-    let mut pressed = touched.clone();
-    pressed.sights = vec![frame(1, 9, &[send])];
+    touched.errors = vec![(resume(), "Resume/CV*".to_owned())];
     let mut sent = touched.clone();
     sent.sights[0].lines = vec!["Thank you for applying.".to_owned()];
     let thanks = Verdict::Sent("Thank you for applying.".to_owned());
-    for (now, wanted, what) in [
-        (&touched, Verdict::Wrong(Vec::new()), "nobody pressed it"),
+    let wrong = Verdict::Wrong(touched.errors.clone());
+    assert_eq!(
+        judge_back(&before, &touched),
+        Some(Verdict::Wrong(Vec::new()))
+    );
+    assert_eq!(judge_by_hand(&before, &touched), Some(wrong));
+    for judge in [judge_back, judge_by_hand] {
+        assert_eq!(judge(&before, &sent), Some(thanks.clone()));
+    }
+}
+
+/// The page may show the same words as before the press, so they are no news.
+#[test]
+fn r11_16_a_form_that_still_shows_an_error_after_their_press_is_theirs_to_correct() {
+    let form = |lines: &[&str]| {
+        let mut form = page(true, vec![frame(1, 9, &[])]);
+        form.sights[0].lines = lines.iter().map(|&line| line.to_owned()).collect();
+        form
+    };
+    let clean = form(&["Resume"]);
+    let refusing = form(&["Resume", NEEDS]);
+    let is_full = "We have reached the maximum number of applications.";
+    let full = form(&["Resume", is_full]);
+    let sending = Shown {
+        can_submit: false,
+        ..refusing.clone()
+    };
+    let goes_on = Shown {
+        has_next: true,
+        ..sending.clone()
+    };
+    let open = || Some(Verdict::Wrong(Vec::new()));
+    for (before, now, wanted, what) in [
+        (&clean, &refusing, open(), "a new error"),
+        (&refusing, &refusing, open(), "the same error again"),
+        (&refusing, &sending, None, "the page still sends it"),
+        (&refusing, &goes_on, open(), "its last button is no Submit"),
+        (&clean, &clean, None, "the page says nothing"),
         (
-            &pressed,
-            Verdict::Wrong(pressed.errors.clone()),
-            "they pressed it",
+            &clean,
+            &full,
+            Some(Verdict::Refused(is_full.to_owned())),
+            "the employer takes no more",
         ),
-        (&sent, thanks, "the page says that it has the form"),
     ] {
-        assert_eq!(judge_back(&before, now), Some(wanted), "{what}");
+        assert_eq!(judge_by_hand(before, now), wanted, "{what}");
     }
 }
 
 #[test]
 fn r9_5_a_form_that_comes_back_at_its_code_step_asks_for_the_code_until_it_can_be_sent() {
-    let send = "Submit application";
     let form = page(true, vec![frame(1, 9, &[])]);
     let waits = Shown {
         can_submit: false,
         wants_code: true,
-        ..page(true, vec![frame(1, 17, &[send])])
+        ..page(true, vec![frame(1, 17, &[submit()])])
     };
     let typed = Shown {
         can_submit: true,
@@ -120,7 +216,7 @@ fn r9_5_a_form_that_comes_back_at_its_code_step_asks_for_the_code_until_it_can_b
     };
     let words = "That code is not right.".to_owned();
     let refused = Shown {
-        sights: vec![frame(1, 17, &[send, send])],
+        sights: vec![frame(1, 17, &[submit(), submit()])],
         code_error: Some(words.clone()),
         ..waits.clone()
     };
@@ -160,4 +256,61 @@ fn r9_5_only_the_page_itself_ends_the_wait_for_a_form_that_may_be_out() {
 fn r9_5_a_click_that_the_candidate_forestalled_pressed_nothing() {
     assert!(proves_no_press(&PageError::TakenOver.into()));
     assert!(!proves_no_press(&PageError::ClickNotReceived.into()));
+}
+
+/// What Ashby's forms of UiPath and BJAK showed after a press in the lab on 2026-11-04.
+const NEEDS: &str = "Your form needs corrections";
+const AT_UIPATH: &str = "Missing entry for required field: Resume";
+const AT_BJAK: &str = "Missing entry for required field:";
+
+#[test]
+fn r11_16_a_form_that_needs_corrections_did_not_go_out() {
+    let form = |lines: &[&str]| {
+        let mut form = page(true, vec![frame(1, 9, &[])]);
+        form.sights[0].lines = lines.iter().map(|&line| line.to_owned()).collect();
+        form
+    };
+    let before = form(&["Resume"]);
+    let refusing = |line: &str| form(&["Resume", NEEDS, line]);
+    let in_other_words = form(&["Resume", NEEDS]);
+    let refused = Verdict::Refused(NEEDS.to_owned());
+    assert_eq!(judge(&before, &in_other_words), Some(refused));
+    for line in [AT_UIPATH, AT_BJAK] {
+        let refused = Verdict::Refused(format!("{NEEDS} {line}"));
+        assert_eq!(judge(&before, &refusing(line)), Some(refused));
+    }
+    let now = refusing(AT_UIPATH);
+    let still_sending = Shown {
+        can_submit: false,
+        ..now.clone()
+    };
+    assert_eq!(judge(&before, &still_sending), None);
+    let resume = FieldKey {
+        section: String::new(),
+        within: String::new(),
+        label: "Resume".to_owned(),
+        nth: 0,
+    };
+    let errors = vec![(resume, AT_UIPATH.to_owned())];
+    let named = Shown {
+        errors: errors.clone(),
+        ..now
+    };
+    assert_eq!(judge(&before, &named), Some(Verdict::Wrong(errors)));
+}
+
+#[test]
+fn a_page_with_submit_and_next_leads_to_submit() {
+    for (has_submit, has_next, then) in [
+        (true, true, Then::Submit),
+        (true, false, Then::Submit),
+        (false, true, Then::NextPage),
+        (false, false, Then::Unknown),
+    ] {
+        let page = Shown {
+            has_next,
+            ..page(has_submit, Vec::new())
+        };
+        assert_eq!(page.then(), then);
+    }
 }

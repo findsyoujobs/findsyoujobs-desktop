@@ -7,7 +7,15 @@
     "settings": "Instellingen",
     "usage": "Verbruik",
     "spent": "{{spend}} in 7 dagen",
+    "needs": "Heeft je nodig",
+    "needs_tip": "Deze rijen wachten op jou",
     "working": "Bezig",
+    "working_tip": "Een blauwe ring is een browser aan het werk",
+    "settled": "Afgerond",
+    "settled_tip": "Een rij is afgerond 7 dagen na de laatste wijziging, of als jij haar markeert",
+    "more": "Meer",
+    "settle": "Markeren als afgerond",
+    "settle_tip": "Verplaatst haar naar Afgerond. Een latere wijziging haalt haar terug.",
     "referrals": "Aanbevelingen"
   },
   "onboarding": {
@@ -92,7 +100,7 @@
   "discover": {
     "jobs": "Gevonden vacatures",
     "scanning": "Aan het zoeken",
-    "scanning_of": "Aan het zoeken, {{done}} van {{total}} bronnen. Nieuwe vacatures: {{found}}",
+    "scanning_of": "Aan het zoeken, {{done}} van {{total}} bronnen. Gevonden vacatures: {{found}}",
     "never": "Nog niet gezocht.",
     "last_scan": "Gezocht: {{when}}.",
     "scan_failed": "Zoeken mislukt.",
@@ -246,7 +254,8 @@
       "read": "Vacatures: {{number}}, gelezen: {{when}}",
       "none": "De app leest de open vacatures van elk bedrijf dat je volgt.",
       "close": "Sluiten",
-      "left_out": "Weggelaten, omdat ze niet passen bij wat je zoekt: {{number}}"
+      "left_out": "Weggelaten, omdat ze niet passen bij wat je zoekt: {{number}}",
+      "again": "De volgende zoekopdracht leest hem opnieuw."
     },
     "sort": "Sorteren op",
     "best_match": "Beste match",
@@ -418,7 +427,8 @@
     "next": {
       "test": "Programmeertest, uiterlijk {{date}}",
       "test_open": "Programmeertest",
-      "replied": "Antwoord op {{date}}"
+      "replied": "Antwoord op {{date}}",
+      "receipt": "Verstuurd, bevestigd"
     },
     "mail": {
       "title": "Uit je mail",
@@ -437,6 +447,7 @@
       "open_link": "Link openen",
       "link_unopened": "De link ging niet open",
       "many": "Deze mail past bij meer dan 1 sollicitatie en heeft er daarom geen verplaatst.",
+      "gave_up": "De app probeert het niet meer. Weet je wat er in deze mail staat, verplaats de sollicitatie dan zelf.",
       "by_model": "Ingedeeld door je AI-model",
       "caused": "Mail van {{sender}}, {{date}}: {{subject}}"
     },
@@ -461,7 +472,8 @@
     "failed": {
       "remove": "De sollicitatie is niet verwijderd",
       "archive": "De sollicitatie is niet gearchiveerd",
-      "restore": "De sollicitatie kwam niet terug"
+      "restore": "De sollicitatie kwam niet terug",
+      "settle": "De rij is niet afgerond"
     },
     "needs": {
       "count": "Heeft je nodig: {{number}}",
@@ -470,6 +482,7 @@
         "answered": "Alles beantwoord, nog niet verstuurd",
         "captcha": "Gestopt bij een CAPTCHA",
         "email_code": "Het wil een code uit je e-mail",
+        "submit": "Op Verzenden druk jij",
         "account": "Het wil een account",
         "file": "Het wil nog een bestand",
         "closed": "De vacature is gesloten",
@@ -605,7 +618,7 @@
     },
     "how_often": "Hoe vaak",
     "look": "Nieuwe vacatures zoeken",
-    "last_scan": "De laatste zoekopdracht las {{number}} bronnen in {{time}}. Nieuwe vacatures: {{found}}.",
+    "last_scan": "De laatste zoekopdracht las {{number}} bronnen in {{time}}. Gevonden vacatures: {{found}}.",
     "every": {
       "hour": "Elk uur",
       "four_hours": "Elke 4 uur",
@@ -727,8 +740,8 @@
     },
     "all_cost": {
       "per_call": "De app kan een mislukte aanroep herhalen. Vanaf {{total}} in totaal start hij er geen meer. Een lopende aanroep kan daarboven eindigen.",
-      "over": "Je limiet van {{limit}} is genoeg voor ongeveer {{number}} ervan.",
-      "over_none": "Je limiet van {{limit}} is voor geen ervan genoeg."
+      "over": "Van je limiet van {{limit}} is {{spent}} uitgegeven. Het scoren pauzeert na ongeveer {{number}} van deze vacatures en kan over de limiet gaan.",
+      "over_none": "Van je limiet van {{limit}} is {{spent}} uitgegeven. Het scoren pauzeert vóór deze vacatures."
     },
     "open_keys": "Sleutels van {{name}} openen",
     "refused": "{{name}} weigerde deze sleutel.",
@@ -1031,8 +1044,9 @@
     "form_stuck": "Het formulier ging niet naar de volgende pagina.",
     "banner_stays": "Een cookiebanner bleef op de pagina staan nadat de app op de knop had gedrukt.",
     "field_not_filled": "Een veld van het formulier hield het antwoord niet vast.",
+    "upload_unfinished": "De pagina maakte het uploaden van je bestand niet af, dus de app heeft de sollicitatie niet verstuurd. Je kunt haar opnieuw versturen.",
     "submit_refused": "De pagina nam de sollicitatie niet aan.",
-    "submit_unconfirmed": "De app drukte op verzenden en weet niet of de sollicitatie verstuurd is.",
+    "submit_unconfirmed": "De app weet niet of de sollicitatie verstuurd is.",
     "stopped_before_submit": "Dit is een test, dus de app heeft de sollicitatie niet verstuurd.",
     "request_held_back": "Een veld heeft een verzoek nodig dat een test niet verstuurt.",
     "already_sent": "Deze sollicitatie is al verstuurd, of misschien wel.",
@@ -1051,6 +1065,7 @@
     "mail_unreadable": "De app kon niet lezen wat de mailserver stuurde.",
     "mail_timeout": "Er kwam niet op tijd een mail met een code of link.",
     "mail_unparseable": "Het antwoord van het AI-model over deze mail had niet de vorm die de app kan lezen.",
+    "mail_gone": "Deze mail staat niet meer op de plek in je mailbox waar de app hem vond.",
     "mail_moved": "Deze mail heeft al een sollicitatie verplaatst en blijft daarom daarbij.",
     "unknown_mail": "De app heeft deze mail niet meer.",
     "unknown_chat": "De app heeft deze chat niet meer.",
@@ -1291,16 +1306,17 @@
       "opening": "De app opent het formulier.",
       "filling": "De app vult het formulier in.",
       "captcha": "Een CAPTCHA met plaatjes hield het formulier tegen. Los hem op in de live weergave en de app maakt het af.",
-      "sending": "De app drukte op verzenden en leest wat de pagina zegt.",
+      "sending": "De app controleert of het formulier verstuurd is.",
+      "yours": "Misschien heb je dit formulier al verstuurd, dus de app drukt niet op Verzenden. Verbeter het in de live weergave en druk zelf op Verzenden.",
       "code": "Het formulier wacht op een code uit je mail."
     },
     "status": {
       "filling": "De app vult het formulier in.",
-      "submitting": "De app drukte op verzenden en leest wat de pagina zegt.",
+      "submitting": "De app leest wat de pagina zegt.",
       "submitted": "Verstuurd. De werkgever heeft het.",
       "already_applied": "De werkgever had al een sollicitatie van je.",
       "not_submitted": "Niet verstuurd. De werkgever heeft het niet.",
-      "unconfirmed": "De app drukte op verzenden en weet niet of het verstuurd is.",
+      "unconfirmed": "De app weet niet of het formulier verstuurd is.",
       "waiting_for_user": "Niet verstuurd. Het formulier vraagt iets dat alleen jij weet.",
       "blocked": "De app stopte hier, omdat de pagina meer wil.",
       "failed": "Niet verstuurd. De app kon het formulier niet invullen.",
@@ -1357,22 +1373,14 @@
     "refused": "De pagina nam de laatste code niet aan:",
     "type": "Typ de code van {{company}}",
     "send": "Code versturen",
-    "meanwhile": "Er is nog niets naar {{company}} verstuurd. De app houdt de pagina open tot {{time}}."
+    "meanwhile": "De app houdt de pagina open tot {{time}}."
   },
   "live": {
     "open": "Live weergave openen",
     "page": "De pagina waar de app aan werkt",
     "failed": "De pagina verscheen niet",
-    "watching": "Je kijkt mee",
-    "opening": "De pagina gaat open",
     "stop": "Deze sollicitatie stoppen",
     "stop_tip": "Sluit het formulier zonder het te versturen",
-    "frame": "Live, {{number}} beeld per seconde",
-    "frames": "Live, {{number}} beelden per seconde",
-    "typing": "De automatische piloot typt.",
-    "answer": "{{number}} antwoord ingevuld, nog {{left}} op deze pagina.",
-    "answers": "{{number}} antwoorden ingevuld, nog {{left}} op deze pagina.",
-    "form": "Het formulier gaat open.",
     "queued": "In de wachtrij voor de automatische piloot.",
     "turn": "De automatische piloot vult 1 formulier tegelijk in.",
     "take": "Overnemen",
@@ -1380,18 +1388,33 @@
     "hand_back": "Teruggeven",
     "hand_back_tip": "Geeft de pagina terug aan de automatische piloot",
     "taken": "Jij hebt de besturing",
-    "taken_strip": "Jij hebt de besturing.\nDe automatische piloot stopte na het veld waar hij was en bewaart wat je typt.",
     "by_hand": "Je bent aan het typen",
     "hands": "Je toetsen en klikken gaan naar deze pagina",
-    "asked": "Casey vraagt het je",
     "captcha_strip": "De app kwam hier niet voorbij.\nLos het hier op en geef de pagina terug. Er is niets verstuurd.",
+    "yours_strip": "Verbeter wat de pagina aangeeft en druk op Verzenden. De app doet dat niet, omdat je het formulier misschien al verstuurd hebt.",
     "test_strip": "Dit is een test.\nJe kunt niet overnemen, want een klik van jou kan de sollicitatie versturen.",
-    "title": "Live sollicitatie",
-    "idle": "Er wordt nu niets ingevuld.",
-    "none": "Er is geen formulier open.",
-    "queue": "De wachtrij openen",
     "nothing": "Niets te tonen.",
     "application": "De sollicitatie openen"
+  },
+  "row": {
+    "resume_done": "Je cv voor deze baan geschreven",
+    "open": "Het formulier openen",
+    "opened": "Het formulier geopend",
+    "page": "Pagina {{number}}",
+    "filled": "Antwoorden in het formulier: {{number}}",
+    "decided": "Antwoorden klaar: {{number}}",
+    "see": "Bekijken",
+    "pressed": "Op Verzenden gedrukt",
+    "submit": "Op Verzenden drukken",
+    "stop": "Stoppen voor het verzenden",
+    "receipt": "De ontvangstbevestiging gevonden",
+    "writing": "Schrijft het antwoord op: {{question}}",
+    "typing": "Vult het antwoord in op: {{question}}",
+    "paused": "Gepauzeerd zolang jij de besturing hebt",
+    "now": "Nu",
+    "live": "Rechtstreeks",
+    "picture": "Afbeelding van de pagina, {{when}}",
+    "reopen": "Terug naar Bezig"
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",
@@ -1399,7 +1422,7 @@
     "consent": {
       "title": "Laat de app je mail over werk lezen",
       "reads": "Wat de app leest",
-      "reads_text": "De app leest alleen. Ze ziet de afzender en het onderwerp van elke mail, en opent alleen mail van wervingssites, van bedrijven waar je solliciteert, of met een onderwerp over een sollicitatie.",
+      "reads_text": "De app leest alleen. Ze opent een mail alleen als de afzender of het onderwerp op een antwoord op een sollicitatie lijkt.",
       "keeps": "Wat de app bewaart",
       "keeps_text": "De afzender, het onderwerp, de datum, het soort antwoord en een code of link. Dat blijft op deze computer. De app bewaart de tekst van een mail niet.",
       "leaves": "Wat deze computer verlaat",
@@ -1455,7 +1478,7 @@
     "unlisted": "De mappen zijn niet geladen",
     "foot": "De app stuurt nooit mail vanaf je adres.",
     "uses_model": "Laat AI onduidelijke mail indelen",
-    "uses_model_line": "Als de app niet weet wat een mail zegt, gaan de afzender, het onderwerp en de eerste 2.000 tekens naar je AI-aanbieder. Elke mail van dat soort is 1 aanroep van je AI-model.",
+    "uses_model_line": "Als de app niet weet wat een mail zegt, gaan de afzender, het onderwerp en de eerste 2.000 tekens naar je AI-aanbieder. Elke mail van dat soort is 1 aanroep van je AI-model. De app kan een mislukte aanroep herhalen.",
     "turn_off": "Uitzetten",
     "turn_off_line": "De app stopt meteen met lezen en bewaart de mailbox en wat ze vond.",
     "kept": "Mail die de app bewaarde",
@@ -1495,6 +1518,7 @@
       "checkpoint": "{{site}} wil controleren of jij het bent",
       "to_continue": "{{site}} werkt weer",
       "paused": "{{site}} gepauzeerd tot {{when}}",
+      "over": "{{site}} gepauzeerd tot de app het kan lezen",
       "for_good": "{{site}} beperkt je account voorgoed",
       "read": "antwoorden gelezen: {{when}}",
       "never_read": "antwoorden nog niet gelezen",
@@ -1508,7 +1532,9 @@
     },
     "signal": {
       "throttled": "vroeg om rustiger aan te doen",
-      "limit": "1 soort vraag gaat niet meer",
+      "limit_invites": "uitnodigingen gaan niet meer",
+      "limit_messages": "berichten gaan niet meer",
+      "limit_searches": "zoeken naar mensen gaat niet meer",
       "restricted": "uitnodigingen beperkt"
     },
     "meter": {
@@ -1524,6 +1550,7 @@
     "remaining": "nog {{number}}",
     "none_remain": "geen over",
     "next_free": "volgende: {{when}}",
+    "next_search": "Volgende zoekopdracht: {{when}}",
     "limits": "Waar deze limieten vandaan komen",
     "no_notes": "Geen notities over tot {{when}}.",
     "no_notes_line": "Je account krijgt er {{number}} per maand. Tot dan gaat elke uitnodiging zonder notitie uit en volgt de vraag na het accepteren.",
@@ -1632,6 +1659,7 @@
       "to_continue": "Gepauzeerd tot je op ‘Verder versturen’ drukt.",
       "off": "Gepauzeerd tot je {{site}} weer koppelt.",
       "until": "Gepauzeerd tot {{when}}.",
+      "over": "Gepauzeerd tot de app {{site}} kan lezen.",
       "for_good": "Gepauzeerd. {{site}} beperkt je account voorgoed.",
       "asks_off": "Gepauzeerd. Vragen om aanbevelingen staat uit in Instellingen."
     },
@@ -1760,11 +1788,13 @@
       "continue": "Verder versturen",
       "not_now": "Niet nu, laat de vragen gepauzeerd",
       "throttled": "{{site}} vroeg de app om rustiger aan te doen: {{when}}.",
-      "limit": "{{site}} neemt 1 soort vraag niet meer aan, gezien: {{when}}.",
+      "limit": "{{site}} toonde een limiet, gezien: {{when}}.",
       "restricted": "{{site}} heeft je account beperkt, gezien: {{when}}.",
       "until": "Alles wat de app op {{site}} doet, is gepauzeerd tot {{when}}.",
+      "over": "Die pauze is voorbij. De app gaat verder zodra die {{site}} kan lezen.",
       "until_invites": "Uitnodigingen zijn gepauzeerd tot {{when}}.",
       "until_messages": "Berichten zijn gepauzeerd tot {{when}}.",
+      "until_searches": "De app zoekt geen nieuwe mensen tot {{when}}.",
       "for_good": "{{site}} noemt geen einde, dus de app doet daar niets meer. Sollicitaties blijven uitgaan.",
       "then": "Daarna verstuurt de app hoogstens {{number}} uitnodigingen per dag.",
       "details": "Details tonen"

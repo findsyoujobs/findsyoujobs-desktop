@@ -513,7 +513,7 @@ test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on J
 
 test("a call for titles that waits says what for and when it goes out, and offers no second call", async () => {
   const until = new Date(2026, 11, 26).getTime();
-  const waits_for = { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until, waiting: 1 } as const;
+  const waits_for = { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until, needs_user: false, waiting: 1 } as const;
   await launch(fakeCore({ prefs: { titles: ["Cook"], titles_call: { state: "waiting", error_code: null, model: null, cost_usd: null, cost_source: null, waits_for } } }));
   expect(await screen.findByText("The AI provider got too many requests at once. Next try: Dec 26, 12:00 AM.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Suggest titles from my resume" })).toBeNull();
@@ -531,7 +531,7 @@ test("R5.20: the user picks how often the app looks for jobs, and the screen say
   const picks = await screen.findByRole("radiogroup", { name: "Look for new jobs" });
   expect(within(picks).getAllByRole("radio").map((radio) => radio.parentElement?.textContent)).toEqual(["Every hour", "Every 4 hours", "Every day", "On app open", "Never"]);
   expect(within(picks).getByRole<HTMLInputElement>("radio", { name: "Every day" }).checked).toBe(true);
-  expect(await screen.findByText("Next scan: Dec 28, 9:00 AM. The last scan read 19 sources in 7 minutes 24 seconds. New jobs: 23.")).toBeTruthy();
+  expect(await screen.findByText("Next scan: Dec 28, 9:00 AM. The last scan read 19 sources in 7 minutes 24 seconds. Jobs found: 23.")).toBeTruthy();
 
   core.answers.set("sources.list", { sources: [], job_boards: [], company_systems: 0, missing: [], last_scan: read, scan_every: "off", next_scan_at: null });
   await user.click(within(picks).getByRole("radio", { name: "Never" }));

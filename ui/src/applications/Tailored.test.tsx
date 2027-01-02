@@ -201,7 +201,7 @@ test("a writing can be stopped, and its end brings the resume in without a press
 });
 
 test("a writing that waits says for what, and can still be stopped", async () => {
-  const waits_for = { reason: "credits_out", provider: "openrouter", model: null, detail: "402", until: null, waiting: 1 } as const;
+  const waits_for = { reason: "credits_out", provider: "openrouter", model: null, detail: "402", until: null, needs_user: true, waiting: 1 } as const;
   const { dialog } = await launch(resume({ document: null, writing: { operation_id: "op-1", state: "waiting", waits_for } }), "writing");
   expect(dialog.getByRole("status").textContent).toBe("Your credits at the AI provider ran out.");
   expect(dialog.getByRole("button", { name: "Stop" })).toBeTruthy();

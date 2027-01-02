@@ -96,7 +96,7 @@ pub static KINDS: &[KindSpec] = &[
         name: mail::SORT,
         priority: 7,
         network: true,
-        retry: Retry::Generic,
+        retry: Retry::FromSurface("settings.mailbox"),
         run: |ctx, input| json_call(ctx, input, mail::run_sort),
     },
     KindSpec {
@@ -196,3 +196,7 @@ impl OpCtx {
             .progress(&self.id, self.kind, done, note.into());
     }
 }
+
+#[cfg(test)]
+#[cfg(unix)]
+mod alone_test;

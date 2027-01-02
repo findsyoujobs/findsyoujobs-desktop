@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-const sizes = { card: "size-[30px] rounded-[9px] text-13 font-extrabold", row: "size-10 rounded-[10px] text-15 font-bold", live: "size-9 rounded-[10px] text-15 font-extrabold", detail: "size-10 rounded-[11px] text-16 font-extrabold", header: "size-14 rounded-[14px] text-22 font-extrabold", person: "size-10 rounded-full text-15 font-extrabold" };
+const sizes = { side: "size-[26px] rounded-lg text-12 font-extrabold", card: "size-[30px] rounded-[9px] text-13 font-extrabold", row: "size-10 rounded-[10px] text-15 font-bold", live: "size-9 rounded-[10px] text-15 font-extrabold", detail: "size-10 rounded-[11px] text-16 font-extrabold", header: "size-14 rounded-[14px] text-22 font-extrabold", person: "size-10 rounded-full text-15 font-extrabold" };
 
 function hueOf(company: string): number {
   return Array.from(company).reduce((hue, letter) => (hue * 31 + (letter.codePointAt(0) ?? 0)) % 360, 0);

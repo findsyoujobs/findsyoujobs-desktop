@@ -1,8 +1,14 @@
 //! 1 job has 1 application at most, and an application started by mistake goes away again.
 
+use std::error::Error;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use findsyoujobs_core::clock::{Clock, Deadline};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
 use findsyoujobs_fake_llm::Reply;
-use findsyoujobs_store::{Connection, jobs};
+use findsyoujobs_store::ops::{RequestedBy, Subject};
+use findsyoujobs_store::{Connection, StoreError, applications, jobs};
 use serde_json::{Value, json};
 
 use crate::model::{streamed, streamed_after};
@@ -148,6 +154,200 @@ async fn sri_81_a_removal_stops_the_writing_and_an_undo_starts_it_again() -> Out
     assert_eq!(resume["failed"], Value::Null);
     assert!(resume["document"]["markdown"].is_string());
     assert_eq!(app.fake.requests().len(), 2);
+    Ok(())
+}
+
+/// Holds each write of the store before its commit until the answer drops.
+fn keeps_the_store_busy(app: &App) -> Result<mpsc::Sender<()>, StoreError> {
+    let (release, released) = mpsc::channel::<()>();
+    app.ctx
+        .store
+        .before_commit(move |_| while released.recv().is_ok() {})?;
+    Ok(release)
+}
+
+#[tokio::test]
+async fn r8_10_a_removal_ends_the_call_that_writes_the_resume_before_the_store_has_written_it()
+-> Outcome {
+    let app = App::with(RESUME).await?;
+    let (reply, reached, _let_go) = Reply::stream().hold();
+    app.fake.script(streamed_after(reply, GOOD));
+    let id = app.applied().await?;
+    reached.await?;
+    let operation = app.resume(&id).await?["writing"]["operation_id"].clone();
+    let release = keeps_the_store_busy(&app)?;
+    let (removed, left) = tokio::join!(app.does("applications.remove", &id), async {
+        let limit = Deadline::lasting(Duration::from_secs(30));
+        let left = Clock::start(0)
+            .within(limit, app.fake.until_a_client_left())
+            .await;
+        drop(release);
+        left
+    });
+    left??;
+    removed?;
+    app.until_it_is(&operation, "cancelled").await?;
+    assert_eq!(app.listed().await?, 0);
+    app.fake.script(streamed(GOOD));
+    app.does("applications.restore", &id).await?;
+    assert_eq!(app.settled(&id).await?["failed"], Value::Null);
+    assert_eq!(app.fake.requests().len(), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_10_a_removal_stops_a_writing_that_the_store_queues_just_before_it() -> Outcome {
+    let app = App::with(RESUME).await?;
+    let (id, _) = app.written().await?;
+    let subject = Subject {
+        application_id: Some(id.clone()),
+        ..Subject::default()
+    };
+    let input = json!({ "application_id": id, "guidance": "" });
+    let (held, _reached, _let_go) = Reply::stream().hold();
+    app.fake.script(held);
+    let release = keeps_the_store_busy(&app)?;
+    let (queued, removed, read) = tokio::join!(
+        app.ctx
+            .runner
+            .submit("tailor", RequestedBy::User, subject, input),
+        app.does("applications.remove", &id),
+        async {
+            for _ in 0..3 {
+                app.does("applications.get", &id).await?;
+            }
+            drop(release);
+            Ok::<_, CoreError>(())
+        }
+    );
+    read?;
+    removed?;
+    app.until_it_is(&json!(queued?), "cancelled").await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_10_an_undo_starts_a_writing_that_the_removal_stopped_before_it_began() -> Outcome {
+    let app = App::with(RESUME).await?;
+    app.queue.abort();
+    let id = app.applied().await?;
+    let stopped = app.resume(&id).await?["writing"]["operation_id"].clone();
+    let release = keeps_the_store_busy(&app)?;
+    let (removed, read) = tokio::join!(app.does("applications.remove", &id), async {
+        for _ in 0..3 {
+            app.does("applications.get", &id).await?;
+        }
+        app.seam.move_wall(1000);
+        drop(release);
+        Ok::<_, CoreError>(())
+    });
+    read?;
+    removed?;
+    app.until_it_is(&stopped, "cancelled").await?;
+    app.does("applications.restore", &id).await?;
+    let writing = app.resume(&id).await?["writing"].clone();
+    assert_eq!(writing["state"], "queued");
+    assert_ne!(writing["operation_id"], stopped);
+    Ok(())
+}
+
+/// The store is busy, so the stopped writing has not ended when "Undo" comes. The removal is in the
+/// queue of the store once its call has ended.
+#[tokio::test]
+async fn r8_10_an_undo_at_once_starts_the_writing_again() -> Outcome {
+    let app = App::with(RESUME).await?;
+    let (reply, reached, _let_go) = Reply::stream().hold();
+    app.fake.script(streamed_after(reply, GOOD));
+    let id = app.applied().await?;
+    reached.await?;
+    let stopped = app.resume(&id).await?["writing"]["operation_id"].clone();
+    app.fake.script(streamed(GOOD));
+    let release = keeps_the_store_busy(&app)?;
+    let (removed, undone) = tokio::join!(app.does("applications.remove", &id), async {
+        let limit = Deadline::lasting(Duration::from_secs(30));
+        let left = app.fake.until_a_client_left();
+        Clock::start(0).within(limit, left).await??;
+        let (undone, read) = tokio::join!(app.does("applications.restore", &id), async {
+            for _ in 0..3 {
+                app.does("applications.get", &id).await?;
+            }
+            drop(release);
+            Ok::<_, CoreError>(())
+        });
+        read?;
+        Ok::<_, Box<dyn Error>>(undone?)
+    });
+    removed?;
+    undone?;
+    let resume = app.settled(&id).await?;
+    assert!(resume["document"]["markdown"].is_string(), "{resume:#}");
+    app.until_it_is(&stopped, "cancelled").await?;
+    assert_eq!(app.fake.requests().len(), 2);
+    Ok(())
+}
+
+/// The store has the removal before the end of the writing that it stops.
+#[tokio::test]
+async fn r8_10_a_job_that_starts_again_at_once_gets_its_resume() -> Outcome {
+    let app = App::with(RESUME).await?;
+    let (reply, reached, _let_go) = Reply::stream().hold();
+    app.fake.script(streamed_after(reply, GOOD));
+    let job = app.job("Data engineer", POSTING).await?;
+    let application = app.press(&job).await?;
+    let id = application["card"]["id"].as_str().ok_or("no id")?;
+    reached.await?;
+    let writing = app.resume(id).await?["writing"]["operation_id"].clone();
+    app.fake.script(streamed(GOOD));
+    let removed = id.to_owned();
+    let remove = move |db: &_| applications::remove(db, &removed, NOW);
+    app.ctx.store.write(remove).await?;
+    let (started, stopped) = tokio::join!(app.press(&job), async {
+        for _ in 0..3 {
+            app.listed().await?;
+        }
+        let writing = writing.as_str().ok_or("no writing")?;
+        Ok::<_, Box<dyn Error>>(app.ctx.runner.cancel(writing).await?)
+    });
+    stopped?;
+    assert_eq!(started?["card"]["id"], id);
+    let resume = app.settled(id).await?;
+    assert!(resume["document"]["markdown"].is_string(), "{resume:#}");
+    assert_eq!(app.fake.requests().len(), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_10_an_undo_of_no_removal_starts_no_second_writing() -> Outcome {
+    let app = App::with(RESUME).await?;
+    let (reply, reached, let_go) = Reply::stream().hold();
+    app.fake.script(streamed_after(reply, GOOD));
+    let id = app.applied().await?;
+    reached.await?;
+    app.does("applications.archive", &id).await?;
+    let limit = Deadline::lasting(Duration::from_secs(5));
+    let undone = app.does("applications.restore", &id);
+    Clock::start(0).within(limit, undone).await??;
+    let_go.send(()).map_err(|()| "the call ended")?;
+    assert_eq!(app.settled(&id).await?["failed"], Value::Null);
+    let writings = "SELECT count(*) FROM operations WHERE kind = 'tailor'";
+    assert_eq!(app.count(writings).await?, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_10_a_removal_that_is_refused_stops_no_work() -> Outcome {
+    let app = App::with(RESUME).await?;
+    let (id, _) = app.written().await?;
+    let (reply, reached, let_go) = Reply::stream().hold();
+    app.fake.script(streamed_after(reply, GOOD));
+    app.again(&id, "").await?;
+    reached.await?;
+    let applied = json!({ "id": id, "stage": "applied" });
+    app.call("applications.move", applied).await?;
+    let refused = app.does("applications.remove", &id).await;
+    assert_eq!(code(refused), Some(ErrorCode::AlreadySent));
+    let_go.send(()).map_err(|()| "the call ended")?;
+    assert_eq!(app.settled(&id).await?["failed"], Value::Null);
     Ok(())
 }
 

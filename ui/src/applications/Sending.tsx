@@ -19,7 +19,7 @@ const quiet = "min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-se
 const strong = "min-h-[34px] shrink-0 rounded-[9px] bg-acc px-3.5 text-13 font-bold text-white";
 /** A try that ends like this may have sent the form. */
 const mayBeSent: readonly FormRun["status"][] = ["submitting", "submitted", "already_applied", "unconfirmed"];
-const steps = ["chrome", "resume", "opening", "filling", "captcha", "sending", "code"] as const;
+const steps = ["chrome", "resume", "opening", "filling", "captcha", "sending", "yours", "code"] as const;
 
 /** The id of the section, which a row of the history leads to. */
 const formSection = "form";
@@ -115,7 +115,7 @@ function Going({ shell, store, form: { going, code }, step, go }: Props & Runnin
       <p role="status" className="min-w-0 flex-[1_1_200px] text-13 font-semibold text-accText">
         {going.waits_for === null ? t(`sending.step.${now ?? "queued"}`) : joined(because(shell, going.waits_for), goesOn(shell, going.waits_for))}
       </p>
-      <button type="button" onClick={() => go("live")} className={quiet}>{t("live.open")}</button>
+      <button type="button" onClick={() => go("row")} className={quiet}>{t("live.open")}</button>
       <button type="button" onClick={() => store.stop(going.operation_id)} className={quiet}>{t("discover.score.stop")}</button>
     </div>
   );

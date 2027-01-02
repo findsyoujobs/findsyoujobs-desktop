@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use findsyoujobs_docs::about;
 use findsyoujobs_store::applicant::Question;
-use findsyoujobs_store::apply::{self, End, EvidenceFrom, Source, Status};
+use findsyoujobs_store::apply::{self, End, EvidenceFrom, Source, Status, StepKind};
 use findsyoujobs_store::jobs::{self, Job};
 use findsyoujobs_store::people::{self, Referrer};
 use findsyoujobs_store::{applicant, applications, documents, resume};
@@ -14,11 +14,13 @@ use tokio::sync::broadcast::error::RecvError;
 
 use super::ask::Material;
 use super::code;
-use super::fill::{Filler, Stop};
+use super::fill::{Filler, Stop, did};
 use super::form::{Button, Sheet};
 use super::rules::Me;
-use super::submit::{Clicked, Shown, Submit, keep_end, settle};
+use super::steps::Then;
+use super::submit::{Clicked, Shown, Submit, keep_end, press_next, proves_no_press, settle};
 use super::unsent::{self, refused};
+use super::waits::RunWants;
 use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
@@ -108,8 +110,9 @@ async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutp
     let sends = input.sends;
     let start =
         move |db: &_| apply::start(db, &application, &operation, &document, &link, sends, now);
+    let pressed = || CoreError::new(ErrorCode::AlreadySent, "an earlier run has pressed Submit");
     let stops = ctx.store.read(refused).await?.is_some();
-    let run_id = ctx.store.write(start).await?;
+    let run_id = ctx.store.write(start).await?.ok_or_else(pressed)?;
     let sent = async {
         let mut filler = opened(run, &run_id, id, found).await?;
         let end = through(&mut filler, sends, stops, settling).await;
@@ -127,15 +130,14 @@ async fn whole(run: OpCtx, input: ApplyTo, settling: &Settling) -> Result<NoOutp
                 detail: stop.detail,
                 final_url: String::new(),
             };
-            keep_end(&ctx, &run_id, &end).await?;
-            return Err(CoreError::new(stop.code, end.detail));
+            keep_end(&ctx, &run_id, &end).await?
         }
     };
     match end.code {
         None => Ok(NoOutput {}),
         Some(code) => Err(CoreError::new(
             crate::settings::known("code", &code)?,
-            end.detail,
+            run_id,
         )),
     }
 }
@@ -303,6 +305,7 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
             found.job.description.trim()
         ),
     };
+    did(&run, run_id, StepKind::Opened).await?;
     let ids = (run_id.to_owned(), id);
     Ok(Filler::new(run, ids, folder, sheet, me, material, live))
 }
@@ -393,33 +396,55 @@ struct Tries {
     /// A CAPTCHA that the candidate solved can stay on the page.
     has_solved: bool,
     before: Shown,
+    /// The candidate may have sent the form, so the app fills it and never presses its submit.
+    is_theirs: bool,
     /// Before the press that may have made the site mail a code.
     pressed_at: i64,
+    /// Before a press on the button of the next page, until the page proves that it did not send the form.
+    next_at: Option<i64>,
 }
 
 /// Fills page after page up to the button that sends the form. When the run does not `sends`, it stops
-/// there.
-async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> Result<Node, Stop> {
+/// there. When it `stops`, Chrome holds back each request with data.
+async fn to_the_button(
+    filler: &mut Filler,
+    sends: bool,
+    stops: bool,
+    tries: &mut Tries,
+) -> Result<Node, Stop> {
     let sheet = Arc::clone(&filler.sheet);
     for _ in 0..MOST_PAGES {
         filler.run.progress(0.3, "filling");
         tries.before = Shown::before(&sheet).await?;
+        filler.then = tries.before.then();
         filler.fill_page().await?;
-        let marks = stopped(&sheet, tries.has_solved).await?;
+        stopped(&sheet, tries.has_solved).await?;
         let Some((node, button)) = onward(sheet.buttons().await?) else {
             return Err(stuck("the form has no button to send it or to go on"));
         };
+        filler.leads(match button.sends() {
+            true => Then::Submit,
+            false => Then::NextPage,
+        });
         if button.off {
             return Err(stuck(&format!("the button \"{}\" is off", button.text)));
         }
-        if !button.sends() {
+        if !button.sends() && !tries.is_theirs {
             filler.picture().await?;
-            sheet.remember_errors().await?;
+            tries.before = Shown::before(&sheet).await?;
             sheet.tab.begins(&button.text);
-            sheet.click(&node).await?;
-            let is_new = sheet.changed(&marks, Deadline::FORM_SHOWS).await?.is_some();
-            let errors = Shown::read(&sheet).await?.errors;
-            if errors.is_empty() && is_new {
+            tries.next_at = Some(filler.run.core.clock.now());
+            let next = press_next(&sheet, &tries.before, &node).await;
+            let is_kept = match &next {
+                Ok(next) => next.may_be_out.is_none(),
+                Err(error) => proves_no_press(error),
+            } || stops;
+            if is_kept {
+                tries.next_at = None;
+            }
+            let next = next?;
+            let errors = next.errors;
+            if errors.is_empty() && next.is_new && is_kept {
                 (tries.idle, tries.has_solved) = (0, false);
                 filler.turn();
                 continue;
@@ -433,6 +458,15 @@ async fn to_the_button(filler: &mut Filler, sends: bool, tries: &mut Tries) -> R
                     Status::Failed,
                     ErrorCode::RequestHeldBack,
                     detail,
+                ));
+            }
+            if let Some(says) = next.may_be_out.filter(|_| !is_kept) {
+                filler.picture().await?;
+                let detail = format!("\"{}\" may have sent the form. {says}", button.text);
+                return Err(Stop::new(
+                    Status::Unconfirmed,
+                    ErrorCode::SubmitUnconfirmed,
+                    detail.trim_end(),
                 ));
             }
             tries.idle += 1;
@@ -480,31 +514,62 @@ async fn through(
     let (mut tries, mut blocked) = (Tries::default(), 0);
     let page = filler.sheet.tab.page().clone();
     loop {
-        let found = select! {
+        let mut found = select! {
             biased;
             taken = page.taken() => taken.map(|()| None).map_err(|gone| BrowserError::from(gone).into()),
-            node = to_the_button(filler, sends, &mut tries) => node.map(Some),
+            node = to_the_button(filler, sends, stops, &mut tries) => node.map(Some),
         };
+        if let Some(pressed_at) = tries.next_at.take() {
+            let id = filler.run_id.clone();
+            let keep = move |db: &_| {
+                apply::submitting(db, &id, pressed_at, false)?;
+                apply::go_back(db, &id, Some(pressed_at))
+            };
+            filler.run.core.store.write(keep).await?;
+        }
         let is_puzzle =
             !stops && matches!(&found, Err(stop) if stop.code == ErrorCode::CaptchaShown);
         if is_puzzle {
-            filler.run.progress(0.3, "captcha");
+            filler.did(StepKind::Puzzle).await?;
         }
-        let button = if is_puzzle { None } else { found? };
+        if is_puzzle || tries.is_theirs && !matches!(found, Ok(None)) {
+            let step = if is_puzzle { "captcha" } else { "yours" };
+            filler.run.progress(0.3, step);
+            found = Ok(None);
+        }
+        let button = found?;
         let is_by_hand = button.is_none();
+        if is_by_hand {
+            if tries.is_theirs {
+                filler.then = Then::Nothing;
+            }
+            filler.lets_go();
+        }
         if !(is_by_hand && tries.before.wants_code) {
             tries.pressed_at = filler.run.core.clock.now();
         }
         let form = Submit {
             run: filler.run.clone(),
+            application_id: filler.application_id.clone(),
             run_id: filler.run_id.clone(),
             sheet: Arc::clone(&filler.sheet),
             before: tries.before.clone(),
+            is_theirs: tries.is_theirs,
+            wants: if is_puzzle {
+                RunWants::Captcha
+            } else {
+                RunWants::Submit
+            },
             settling: Arc::clone(settling),
+            folder: filler.folder.clone(),
+            pictures: filler.pictures,
         };
         let clicked = settle(form, button).await?;
         if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {
             tries.before = Shown::before(&filler.sheet).await?;
+            let id = filler.run_id.clone();
+            let run = filler.run.core.store.read(move |db| apply::get(db, &id));
+            tries.is_theirs = run.await?.is_some_and(|run| run.submitted_at.is_some());
             if is_by_hand {
                 tries.has_solved |= is_puzzle;
                 filler.adopt().await?;
@@ -513,17 +578,24 @@ async fn through(
         match clicked {
             Clicked::Ended(end) => return Ok(end),
             Clicked::Open(fields) => {
-                tries.clicks += u8::from(!is_by_hand);
+                if !is_by_hand {
+                    tries.clicks += 1;
+                    filler.did(StepKind::Refused).await?;
+                }
                 filler.put_right(fields, tries.clicks == MOST_CLICKS);
             }
             Clicked::Code(refused) => {
+                filler.did(StepKind::CodeAsked).await?;
                 select! {
                     biased;
                     taken = page.taken() => {
                         taken.map_err(BrowserError::from)?;
                         filler.run.progress(0.3, "filling");
                     }
-                    entered = code::enter(filler, refused, tries.pressed_at) => entered?,
+                    entered = code::enter(filler, refused, tries.pressed_at) => {
+                        entered?;
+                        filler.did(StepKind::CodeTyped).await?;
+                    }
                 }
             }
             Clicked::Not(BrowserError::Page(PageError::TakenOver)) => {}

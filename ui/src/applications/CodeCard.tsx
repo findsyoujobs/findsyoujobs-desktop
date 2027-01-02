@@ -7,7 +7,7 @@ import { joined } from "../usage/holds";
 import type { SendingStore } from "./forms";
 
 /** Opens another screen of the app. */
-export type Go = (place: "applications" | "live" | "mailbox") => void;
+export type Go = (place: "row" | "mailbox") => void;
 
 type Props = { shell: Ready; store: SendingStore; company: string; go: Go };
 
@@ -66,7 +66,7 @@ function Card({ shell: { t, settings }, store, company, go, wanted }: Props & { 
         </button>
       </form>
       <div className="flex flex-wrap items-center gap-3">
-        <p className="min-w-0 flex-[1_1_200px] text-12 leading-1.45 text-ink2">{t("code.meanwhile", { company, time: time.format(wanted.gives_up_at) })}</p>
+        <p className="min-w-0 flex-[1_1_200px] text-12 leading-1.45 text-ink2">{t("code.meanwhile", { time: time.format(wanted.gives_up_at) })}</p>
         {wanted.mailbox === "off" && <button type="button" onClick={() => go("mailbox")} className="min-h-[30px] shrink-0 rounded-[9px] bg-panel px-3 text-12.5 font-semibold shadow-flat">{t("code.connect")}</button>}
       </div>
       {failed?.act === "code" && <Failure t={t} title={t("sending.failed.code")} error={failed.error} again={t("failed.retry")} retry={failed.retry} />}

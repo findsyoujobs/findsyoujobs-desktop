@@ -109,10 +109,10 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | Tailoring and the fact gate | v0.1.0 | 7 | A false fact on a resume sent under the candidate's name | [P15][vp15] | [J7.1 to J7.6][t-j7], [J7.10 to J7.22][t-j7] | [J7.13][t-j7] |
 | PDF export | v0.1.0 | 7 | A document an ATS can't read, or one that names a tool | [P16][vp16] | [J7.7 to J7.9][t-j7], [J7.17][t-j7] | Inside every Applier gate submit |
 | The tracker, history and contacts | v0.1.0 | 8 | A lost application or a referral asked twice | None | [J8.1 to J8.18][t-j8] | None |
-| The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.38][t-j9] | [J9.30][t-j9], and every Applier gate submit |
+| The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.39][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
-| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.81][t-j11], [J11.85 to J11.88][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
+| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.88][t-j11], [J11.93 to J11.104][t-j11], [J11.107 to J11.119][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
 | Autopilot and notifications | v0.1.0 | 11 | Work that waits on a click nobody makes, or a flood of alerts | [P11][vp11] | [J11.18 to J11.21][t-j11] | Inside the Applier gate |
 | The LinkedIn module | v0.1.0 | 12 | A restricted account, or a message sent twice | [P10][vp10], [P25][vp25] | [J12.1 to J12.14][t-j12], [J12.16 to J12.21][t-j12] | [J12.15][t-j12], [section 5.4][t5.4] |
 | Casey: tools, threads, levels, tours | v0.1.0 | 13 | An action outside the candidate's switches, or a planted instruction obeyed | [P11][vp11] | [J13.1 to J13.16][t-j13], [J13.21 to J13.23][t-j13], [J13.27 to J13.29][t-j13] | None |
@@ -767,6 +767,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J9.36 | The acting helpers on fixture pages: a button under an overlay, a field a page script clears, a masked phone input, a field that validates on blur, and 2 buttons a script enables | Each helper returns the code its read finds: `click_blocked` naming the overlay, `value_changed` with the value read, `field_invalid` with the page's message, `target_disabled` with no press sent, and a trusted click once the button is enabled. `settle` refuses the act when a filled field changed | [R9.15][sp9-15] |
 | J9.37 | A test run writes in the recordings of WPForms' form and of NICE's form. A mouse presses the Submit of the first. On the second, a script asks in 15 ways with a body, another method or a page: short answers alone, the email with an escape or in Base64, and a PDF alone are 4 of them. No site was seen asking in most of these ways. Then a frame, 3 kinds of worker and a page that closes ask too, a WebSocket opens, and a page of HTTPS has Chrome itself post a report | The server gets none of them. It gets the same kind of POST from before the first write, and from a real run. The record names each held-back request, and no body. A test run and a real run never share a Chrome | [R9.16][sp9-16] |
 | J9.38 | A test run writes an email of 9 characters, a pay and a letter of 2 lines in the recording of NICE's form. A script asks for them with a GET in 10 ways: in a query, a path, a picture, a header and a cookie, and behind the escapes of an address and of JSON, 1 or 2 times over | The server gets none of the 10. It gets a GET that holds none of the texts | [R9.16][sp9-16] |
+| J9.39 | Chrome stands still after its start, and a run asks for a tab. In a second round, another tab is open in that Chrome | The app ends that Chrome, the tab opens in a new one, and the run goes on. In the second round, the run fails with `browser_timed_out` after 10 s, and the other tab goes on | [spec 09, section 5.2][sp9-host] |
 
 ### 11.10 Step 10: mail
 
@@ -874,11 +875,39 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.78 | No recording has a form of 2 pages, so a script calls the Submit of NICE's form "Next", with the setting on | The app presses it, and the server gets no form. The run ends with `request_held_back`, and names "Next" | [R9.16][sp9-16], [R11.46][sp11-46] |
 | J11.79 | Casey starts NICE's form at Autopilot with "Submit on autopilot" and the setting on. Then a click of Casey's comes, below the refusal of [J13.21][t-j13] | The run stops before Submit. The click is refused with `stopped_before_submit` | [R11.46][sp11-46] |
 | J11.80 | Extreme Networks' real Lever form with its list open and no script, so a press on a place changes nothing. The candidate lives in Pune, Maharashtra, and 3 of the 4 places hold the word "Pune" that the app typed | The run stops before the click and names "Current location" | [R11.9][sp11-9] |
-| J11.81 | The same recording, and a script that takes only the second press on a place | The app picks "Pune, Maharashtra, IND" again, and the run goes on to press Submit | [R11.9][sp11-9] |
+| J11.81 | The same recording with a fault that we put in, and that no site was seen to have: its list takes only the second press on a place | The app picks "Pune, Maharashtra, IND" again, and the run goes on to press Submit | [R11.9][sp11-9] |
+| J11.82 | 747 questions on the right to work, sponsorship, pay, notice and a start, for a candidate who gave no fact and for one who gave every fact. Then questions on these facts about a spouse, a parent or a manager | A rule answers a question only if it reads the whole of it, and asks the candidate for a fact that it lacks. Each other question goes to a model with every saved fact. None of the facts answers a question about another person | [R11.47][sp11-47] |
+| J11.83 | Extreme Networks' real Lever form. After the press it shows only its own line "Analyzing resume..." | The run ends `unconfirmed`. Its detail holds that line, and its folder a second picture, taken after the press | [R11.16][sp11-16] |
+| J11.84 | What Ashby's forms showed after a press in the lab: "Your form needs corrections" and "Missing entry for required field: Resume", and once the second line with no field | The form did not go out, so the run ends `not_submitted` with those words. If the page marks the field, the app puts it right in place of that | [R11.16][sp11-16] |
 | J11.85 | InMobi's real Greenhouse form, and a script that uploads the resume and asks what "Country" offers, each with a POST. The setting is on, then off | The first run fills all other fields, ends with `request_held_back`, and names the 2 fields. The second fills them | [R9.16][sp9-16], [R11.46][sp11-46] |
 | J11.86 | Extreme Networks' real Lever form asks for its places with a POST, by a script. A menu of NICE's form shows another answer than the candidate gave. The setting is on for both | The first run names "Current location" and asks the candidate nothing. The second asks the candidate again, because no request was held back that the menu needs | [R9.16][sp9-16], [R11.46][sp11-46] |
 | J11.87 | A run of a form ended as `failed` with `stopped_before_submit` | The card and the top of the history say "Test run ended" in grey, with "Review and send". The application, its history and the live view say "The test run ended before Submit." No screen says "Not sent" or "Try again", and the application does not count as one that needs the candidate | [R11.46][sp11-46] |
 | J11.88 | The candidate presses "Take control" while a test run fills the form | The strip says "This is a test run." and why the app keeps the page. The picture goes on, "Take control" goes away, and no screen says "The page did not show" | [R11.46][sp11-46] |
+| J11.93 | Rillet's real Ashby form with a script of ours that sends the file in 5 ways: by `fetch`, by XHR, in a hidden frame, after a pause between 2 requests, and again after a failed request. Once the pause lasts 2.04 s on the app's clock, the longest time between the starts of 2 requests in the 10 recorded uploads | The press comes after the answer to the last request in each case | [R11.32][sp11-32] |
+| J11.94 | The same form sends the file, and then a poll that never ends. Once it also sends overlapping requests and a request to another site that gets no answer. In a last case that request holds the file | The app presses Submit, and waits at most 60 s. In the last case it stops before Submit with `upload_unfinished` | [R11.32][sp11-32] |
+| J11.95 | The same form marks the phone as wrong at the press. It then still sends the form and gets an answer, or none, or it sends nothing. In the last 3 cases it loses the resume, so the app stops before a second press | With an answer the run ends `submitted` after 1 press, and with none `unconfirmed` after 1 press. If the page sent nothing, the app puts the phone right and presses again. A run that lost the resume ends `failed`, because the new error proves that the form did not go out | [R11.16][sp11-16] |
+| J11.96 | A run whose form did not go out, with the page's words in its detail, read by Casey and by the candidate | Both read how it ended. Only the candidate reads the page's words, because a model provider gets what Casey reads | [R11.16][sp11-16] |
+| J11.97 | Rillet's real Ashby form shows a CAPTCHA after the press, and the app hears no request of the page. Then the candidate cancels the run, the page crashes, or Chrome is killed | The run ends `unconfirmed` and keeps the time of its press. The application can't start again, and the page got 1 press | [R11.16][sp11-16], [R11.20][sp11-20] |
+| J11.98 | Rillet's real Ashby form with a script of ours, and a server that counts the forms. The candidate takes the page, presses Return in a field and hands the page back. The page sends the form by `fetch`, by a beacon, or only after the answer to a first request. It then says a line that the app does not know, or thanks | The server has 1 form in each case, and the application can't start again. The run ends `submitted` if the page says thanks, and else `unconfirmed` | [R9.5][sp9-5], [R11.16][sp11-16] |
+| J11.99 | The same form, whose page saves each field as it changes, as Ashby's does. The candidate types 1 key and hands the page back. In a second run they also press Return, and the page does nothing | In the first run the app presses Submit, and the server has 1 form. In the second the app never presses, and the run ends `unconfirmed` | [R9.5][sp9-5], [R11.16][sp11-16] |
+| J11.100 | The same form asks for a mailed code after the press, and nobody types it. The server answered 200, and in a second case 428 | The run ends `blocked`, and the form can go again | [R11.16][sp11-16] |
+| J11.101 | The same form and the same code page in the next run, and the candidate types the code | The run sends the code once and ends `submitted` | [R11.16][sp11-16] |
+| J11.102 | The same form, and a frame that says "Thank you for applying." comes up after a press that sent nothing. The candidate can't see 7 of the 9 frames | The app takes the words of a hidden frame for nothing and presses again. The words of a visible frame end the run as `submitted` | [R11.16][sp11-16] |
+| J11.103 | NICE's real Greenhouse form. The candidate cancels before the click, the click misses the button, or the server refuses the form and the page asks for a code. Then the same form in a run whose earlier press may have sent it: the app clicks, and the candidate hands the page back with nothing pressed. Then Return in 4 places of 3 real forms, and a press that a script makes | In the first 3 cases the database does not say that the form may be out. In the next 2 it refuses the click and keeps the time of the earlier press. Return counts as a press in a field of 1 line, and not in a link, a long answer or an open list. The press of a script does not count | [R9.5][sp9-5], [R11.16][sp11-16] |
+| J11.104 | Rillet's real Ashby form. The resume waits while the candidate has the page, and goes in after the hand back. Then a second read of the same page | The page gets the resume 1 time | [R11.32][sp11-32] |
+| J11.107 | Rillet's real Ashby form comes back with the phone marked as wrong after the candidate's press, in the same page or in a new one. The server took the form or refused it. The candidate takes the page again, types 1 key and hands it back | The app puts right what it can, waits, and never presses Submit. The server has only the forms that the candidate sent. If they stop it there, the run ends `unconfirmed` | [R9.5][sp9-5], [R11.16][sp11-16] |
+| J11.108 | The app waits for the candidate's press on that form. They press Submit again, or the page says thanks by itself | The run ends `submitted` | [R9.5][sp9-5], [R11.16][sp11-16] |
+| J11.109 | The app pressed Submit, and the page shows a CAPTCHA that goes away at the first key. The candidate presses a letter in the form, in a second run Return in the CAPTCHA, and in a third Return in a field of the form | In the first 2 runs the app presses again. In the third it waits for the candidate's press | [R9.5][sp9-5], [R11.16][sp11-16] |
+| J11.110 | The page asks for a mailed code after the candidate's own press, and the candidate types it in the card | The app puts the code in the page and waits. The candidate's next press sends it, and the run ends `submitted` | [R9.5][sp9-5], [R11.16][sp11-16] |
+| J11.111 | The app's own press sends the form, and Chrome loads it again with an error and no resume. The server answered 200, and in a second run 422 | The run ends `unconfirmed` after 200 and `failed` after 422 | [R11.16][sp11-16] |
+| J11.112 | A run that the candidate may have sent, in the database. The app asks for its click again, before and after a restart | The database refuses each click of the app. The run ends `unconfirmed`, and no run starts after it | [R9.5][sp9-5], [R11.16][sp11-16] |
+| J11.113 | Rillet's real Ashby form. The page draws the name of the resume, and then sends it in 3 requests, each after the answer to the one before, as it did in each of 10 recorded uploads. In the first run the last request gets no answer | The first run stops before Submit with `upload_unfinished` and names "Resume". The next run on the same application presses Submit, after the third request | [R11.32][sp11-32] |
+| J11.114 | NICE's real Greenhouse form does nothing at the app's press. While the app waits for the answer, the candidate takes the page, presses Return and hands it back. Then the page shows an error | The run keeps the press of the candidate, so the app never presses Submit again | [R9.5][sp9-5], [R11.16][sp11-16] |
+| J11.115 | Rillet's real Ashby form with a script of ours, in 19 cases of what the server and the page do after the click, such as 500 with a marked phone, or 200 with a new error | The server has 1 form and the run ends `unconfirmed`, unless 1 of the 3 proofs says that the form did not go out. Then the app presses a second time | [R11.16][sp11-16] |
+| J11.116 | The same form marks the name as wrong after 500, 504 or a broken connection, and the candidate saves their name | The run ends `unconfirmed`, and the server still has 1 form | [R11.16][sp11-16] |
+| J11.117 | The form may be out after the app's click, after the candidate's press, or because the app ended before the answer. Then a saved answer, a start by the candidate, by Casey or by a retry, and a restart | The server has 1 form and the card says "Was it sent?". The next run sends the form only after the candidate says that it was not sent | [R11.16][sp11-16], [R11.20][sp11-20] |
+| J11.118 | The same form with "Continue" as its last button, in 11 cases, and 1 in which the candidate takes the page after the press | The app presses "Continue" once if the page sent data and shows no other page and no proof. The run ends `unconfirmed` | [R11.16][sp11-16] |
+| J11.119 | The form marks the phone with the same words after 2 presses, and takes them away in between | The second mark is a new error, so the run asks the candidate for the phone | [R11.16][sp11-16] |
 
 ### 11.12 Step 12: LinkedIn
 
@@ -889,7 +918,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J12.3 | Unbuilt. The app has no job search on LinkedIn yet. Search jobs logged out, press Next page, move the clock 12 hours | 10 a page, Next works, the cursor expires, and the meter allows 7 pages an hour | [R12.4][sp12-4] |
 | J12.4 | Set each membership, a risk percent and 1 limit by hand | The caps shown match, and sends stop at the cap. Another membership takes the limit set by hand away | [R12.5][sp12-5] |
 | J12.5 | A send that hits the limit dialog | The send is charged, then refunded | [R12.6][sp12-6] |
-| J12.6 | 429, 999, the limit dialog and "unusual activity", in turn | Each pauses every LinkedIn operation and shows when the pause ends, by the pause rules | [R12.7][sp12-7] |
+| J12.6 | 429, 999, "unusual activity", and a limit on invites, on messages and on people searches, in turn | The first 3 pause every LinkedIn operation. A limit pauses only what met it. The banner names what stopped and when the pause ends, by the pause rules | [R12.7][sp12-7] |
 | J12.7 | 503, 401, 403 and 404 | 3 retries, an expired session, then the person skipped | [R12.8][sp12-8] |
 | J12.8 | Kill the app after Connect, after the click in its form that sends the invite, and after the one that sends the message, then relaunch and click nothing | The fake shows 1 invite and 1 message. Both settle by reading, which the relaunched app starts by itself | [R12.10][sp12-10], [R2.41][sp2-41], [I5][t-inv] |
 | J12.9 | 20 sends | The gaps between them follow R12.11, and typing follows R12.12 | [R12.11][sp12-11], [R12.12][sp12-12] |
@@ -1009,7 +1038,8 @@ These requirements describe how the app is built, so no end-to-end test can see 
 - Step 2: [R2.1][sp2-1], [R2.3][sp2-3], [R2.4][sp2-4], [R2.14][sp2-14], [R2.22][sp2-22], [R2.23][sp2-23], [R2.40][sp2-40].
 - Step 3: [R3.1][sp3-1].
 - Step 4: [R4.4][sp4-4].
-- Steps 5 to 11 and 13: none.
+- Steps 5 to 7, 9 to 11 and 13: none.
+- Step 8: [R8.23][sp8-23].
 - Step 12: [R12.2][sp12-2], [R12.9][sp12-9].
 - Step 14: [R14.13][sp14-13].
 
@@ -1312,6 +1342,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp9-14]: ../specs/09-browser.md#r9-14
 [sp9-15]: ../specs/09-browser.md#r9-15
 [sp9-16]: ../specs/09-browser.md#r9-16
+[sp9-host]: ../specs/09-browser.md#52-the-host
 [sp10-1]: ../specs/10-mail.md#r10-1
 [sp10-2]: ../specs/10-mail.md#r10-2
 [sp10-3]: ../specs/10-mail.md#r10-3
@@ -1508,6 +1539,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp11-44]: ../specs/11-applier.md#r11-44
 [sp11-45]: ../specs/11-applier.md#r11-45
 [sp11-46]: ../specs/11-applier.md#r11-46
+[sp11-47]: ../specs/11-applier.md#r11-47
 [sp13-16]: ../specs/13-chat-agent.md#r13-16
 [sp13-17]: ../specs/13-chat-agent.md#r13-17
 [sp13-18]: ../specs/13-chat-agent.md#r13-18
@@ -1529,6 +1561,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp7-24]: ../specs/07-tailoring.md#r7-24
 [sp7-25]: ../specs/07-tailoring.md#r7-25
 [sp8-22]: ../specs/08-tracker.md#r8-22
+[sp8-23]: ../specs/08-tracker.md#r8-23
 [t1]: #1-the-method
 [t6]: #6-the-black-box
 [t1.3]: #13-formal-verification-of-the-shipped-code

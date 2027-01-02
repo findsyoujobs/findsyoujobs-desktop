@@ -19,6 +19,8 @@ use crate::program::write_program;
 const RECORDED: i64 = 1_798_675_200_000;
 /// Longer than the app takes from a click to the end of a scan of 2 jobs.
 const A_WHILE: Deadline = Deadline::lasting(Duration::from_secs(5));
+/// How long the app waits for the end of the load of a page of results.
+const LOAD_END: Duration = Duration::from_secs(10);
 /// Each board's own site, and its name on this machine.
 const SITES: [(&str, &str); 12] = [
     ("https://www.arbeitsagentur.de", "http://agency.localhost"),
@@ -377,17 +379,72 @@ async fn a_job_whose_text_does_not_come_is_read_on_a_second_try() -> Outcome {
     app.close().await
 }
 
+/// Reed with 2 recorded pages of results. The first has 1 job for a software developer, and the second has 2.
+fn reed_on_2_pages(request: &server::Request) -> Answer {
+    let list = match request.path.ends_with("&pageno=2") {
+        true => "reed-2.html",
+        false => "reed.html",
+    };
+    recorded(request, &[("/jobs/", "reed-detail.html"), ("/jobs", list)])
+}
+
+const FIRST_OF_REED: &str = "/jobs/trainee-software-developer/57610261";
+
+/// The pages of jobs that Chrome asked for, and the pages of results.
+fn jobs_and_results(app: &App) -> (Vec<String>, BTreeSet<String>) {
+    let (jobs, results): (Vec<_>, Vec<_>) = app
+        .pages_asked()
+        .into_iter()
+        .partition(|path| path.starts_with("/jobs/"));
+    let job = |path: String| path.split('?').next().map(str::to_owned);
+    let number = |path: &String| Some(path.split_once("&pageno=")?.1.to_owned());
+    (
+        jobs.into_iter().filter_map(job).collect(),
+        results.iter().filter_map(number).collect(),
+    )
+}
+
+#[tokio::test]
+async fn a_job_whose_text_does_not_come_takes_no_page_of_results_from_the_candidate() -> Outcome {
+    let app = App::in_chrome(&["reed"], |request| {
+        match request.path.starts_with(FIRST_OF_REED) {
+            true => reply(404, &[], b"not here"),
+            false => reed_on_2_pages(request),
+        }
+    })
+    .await?;
+    app.look_for("Software Developer", london()).await?;
+    let report = app.report_past(FIRST_OF_REED, 2).await?;
+    assert_eq!(report["failure"], Value::Null, "{report}");
+    assert_eq!(
+        (&report["inserted"], &report["waiting"]),
+        (&json!(2), &json!(1)),
+        "{report}"
+    );
+    let (jobs, results) = jobs_and_results(&app);
+    assert_eq!(jobs[..2], [FIRST_OF_REED, FIRST_OF_REED]);
+    assert_eq!(jobs.len(), 4, "{jobs:?}");
+    assert!(results.contains("2"), "{results:?}");
+    app.close().await
+}
+
 #[tokio::test]
 async fn a_scan_leaves_a_job_board_whose_texts_do_not_come() -> Outcome {
-    let app = App::in_chrome(&["reed"], |request| recorded(request, &REED[1..])).await?;
-    app.look_for("AI Software Engineer", london()).await?;
-    let report = app.report_past(REED[0].0, 2).await?;
+    let app = App::in_chrome(&["reed"], |request| {
+        match request.path.starts_with("/jobs/") {
+            true => reply(404, &[], b"not here"),
+            false => reed_on_2_pages(request),
+        }
+    })
+    .await?;
+    app.look_for("Software Developer", london()).await?;
+    let report = app.report_past("/jobs/", 3).await?;
     assert_eq!(report["failure"]["code"], "board_timed_out", "{report}");
-    let asked = app.pages_asked();
-    assert!(
-        !asked.iter().any(|path| path.ends_with("&pageno=2")),
-        "{asked:?}"
-    );
+    assert_eq!(report["waiting"], 3, "{report}");
+    let (jobs, results) = jobs_and_results(&app);
+    assert_eq!(jobs[..2], [FIRST_OF_REED, FIRST_OF_REED]);
+    assert_eq!(jobs.len(), 3, "{jobs:?}");
+    assert_eq!(Vec::from_iter(results), ["1", "2"]);
     app.close().await
 }
 
@@ -1214,10 +1271,22 @@ async fn a_page_of_results_that_never_ends_its_load_gives_its_jobs() -> Outcome 
     };
     let app = App::in_chrome(&["indeed"], endless).await?;
     app.look_for("Software Engineer", bengaluru()).await?;
+    let (mut seen, mut waits) = (app.server.seen.subscribe(), app.seam.waits());
     let mut report = pin!(app.report());
+    let is_asked =
+        |seen: &Vec<server::Request>| seen.iter().any(|one| one.path.starts_with("/jobs"));
+    let waits_for_the_end = async {
+        seen.wait_for(is_asked).await?;
+        waits.wait_for(|waits| waits.contains(&LOAD_END)).await?;
+        Ok::<_, Box<dyn Error>>(())
+    };
+    tokio::select! {
+        report = &mut report => return Err(format!("it did not wait: {report:?}").into()),
+        waits = waits_for_the_end => waits?,
+    }
     let early = Clock::start(0).within(A_WHILE, &mut report).await;
     assert!(early.is_err(), "it did not wait: {early:?}");
-    app.seam.run(Duration::from_secs(10));
+    app.seam.run(LOAD_END);
     let report = Clock::start(0).within(Deadline::PAGE_LOAD, report).await;
     let report = report.map_err(|_| "it still waits for the end of the load")??;
     assert_eq!(report["failure"], Value::Null, "{report}");

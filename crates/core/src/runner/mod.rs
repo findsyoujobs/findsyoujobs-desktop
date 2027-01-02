@@ -22,7 +22,7 @@ use crate::clock::Clock;
 use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
-use crate::llm;
+use crate::{llm, people};
 
 pub use dispatch_loop::dispatch_loop;
 use kinds::{KindSpec, Retry};
@@ -207,7 +207,7 @@ impl Runner {
         self.news.told_to_stop()
     }
 
-    pub(crate) async fn end_what_waits(&self, id: &str) -> Result<(), StoreError> {
+    async fn end_what_waits(&self, id: &str) -> Result<(), StoreError> {
         self.end_what_waits_then(id, || ()).await
     }
 
@@ -239,13 +239,19 @@ impl Runner {
     /// Tells every running operation of `kind` to stop, also one that the store starts meanwhile, and
     /// stops each one that is queued or waits for a hold.
     pub async fn cancel_all(&self, kind: &str) -> Result<(), CoreError> {
-        let stop = self.news.stop_all(kind);
+        let stop = self.stop_all(kind);
         let kind = kind.to_owned();
         let queued = move |db: &Connection| ops::not_started(db, &kind);
         Ok(self.cancel_each(queued, move || drop(stop)).await?)
     }
 
-    async fn cancel_each(
+    /// Tells every running operation of `kind` to stop, and each one that starts before the answer
+    /// drops.
+    pub(crate) fn stop_all(&self, kind: &str) -> Stop {
+        self.news.stop_all(kind)
+    }
+
+    pub(crate) async fn cancel_each(
         &self,
         waits: impl FnOnce(&Connection) -> Result<Vec<(String, State)>, StoreError> + Send + 'static,
         then: impl FnOnce() + Send + 'static,
@@ -254,13 +260,7 @@ impl Runner {
         let news = Arc::clone(&self.news);
         self.store
             .write_then(
-                move |db| {
-                    let end = End::Cancelled { code: None };
-                    waits(db)?
-                        .iter()
-                        .map(|(id, state)| ops::end(db, id, *state, &end, now_ms, running_ms))
-                        .collect::<Result<Vec<_>, _>>()
-                },
+                move |db| cancelled(db, &waits(db)?, now_ms, running_ms),
                 move |ended| {
                     for ended in ended {
                         news.ended(ended, None);
@@ -317,6 +317,34 @@ impl Runner {
         Ok(id)
     }
 
+    /// Queues an operation again for whoever asked for it first, if `is_due` says so in the write that
+    /// queues it.
+    pub(crate) async fn repeat_if(
+        &self,
+        id: &str,
+        is_due: impl FnOnce(&Connection) -> Result<bool, StoreError> + Send + 'static,
+    ) -> Result<(), CoreError> {
+        let (id, created_at) = (id.to_owned(), self.clock.now());
+        self.enqueue(move |db| {
+            let (true, Some(old)) = (is_due(db)?, ops::get(db, &id)?) else {
+                return Ok(Vec::new());
+            };
+            let input = ops::input(db, &id)?;
+            Ok(vec![New {
+                id: new_id(),
+                kind: old.kind,
+                requested_by: old.requested_by,
+                subject: old.subject,
+                input,
+                retry_of: Some(id),
+                batch_id: None,
+                parent_id: None,
+                created_at,
+            }])
+        })
+        .await
+    }
+
     fn new_operation(
         &self,
         kind: &str,
@@ -365,7 +393,7 @@ impl Runner {
     }
 }
 
-struct Stop {
+pub(crate) struct Stop {
     news: Arc<News>,
     stopped: Stopped,
 }
@@ -618,6 +646,19 @@ impl News {
     }
 }
 
+/// Ends operations that did not start, or that wait, because the user stopped them.
+fn cancelled(
+    db: &Connection,
+    waits: &[(OperationId, State)],
+    now_ms: i64,
+    running_ms: i64,
+) -> Result<Vec<Moved>, StoreError> {
+    let end = End::Cancelled { code: None };
+    let each = waits.iter();
+    each.map(|(id, state)| ops::end(db, id, *state, &end, now_ms, running_ms))
+        .collect()
+}
+
 fn split(progress: Option<Progress>) -> (Option<f32>, Option<String>) {
     progress
         .map(|progress| (progress.done, progress.note))
@@ -731,6 +772,7 @@ pub struct OperationInput {
 
 pub async fn cancel(ctx: Ctx, input: OperationInput) -> Result<Operation, CoreError> {
     ctx.runner.cancel(&input.id).await?;
+    people::give_up(&ctx, &input.id).await?;
     get(ctx, input).await
 }
 

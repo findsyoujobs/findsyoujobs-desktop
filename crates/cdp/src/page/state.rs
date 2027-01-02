@@ -6,8 +6,12 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::watch;
 
 use super::Driver;
+use super::traffic::Traffic;
 use crate::client::{Client, Event, SessionId};
 use crate::commands::browser::DownloadWillBegin;
+use crate::commands::network::{
+    LoadingFailed, LoadingFinished, RequestWillBeSent, ResponseReceived,
+};
 use crate::commands::page::{
     AddScriptToEvaluateOnNewDocument, DialogKind, Disposition, Enable, Frame, FrameDetached,
     FrameNavigated, FrameRequestedNavigation, FrameTree, GetFrameTree, HandleJavaScriptDialog,
@@ -58,11 +62,14 @@ pub(super) struct PageState {
     pub loaded: bool,
     /// The documents, of any frame, that asked the network for nothing for 500 ms.
     pub quiet: Vec<LoaderId>,
+    pub traffic: Traffic,
     /// The frames that asked for a new document of their own, the newest last.
     pub asked: Vec<FrameId>,
     /// The app itself leaves the document, so a `beforeunload` dialog is accepted.
     pub leaving: bool,
     pub driver: Driver,
+    /// The candidate pressed the mouse or a key on the page.
+    pub has_candidates_press: bool,
     pub expected: Option<DialogAnswer>,
     pub dialogs: Vec<Dialog>,
     pub downloads: Vec<String>,
@@ -100,8 +107,11 @@ impl Listener {
             };
             let mut heard = Ok(Answer::None);
             self.state.send_if_modified(|state| {
+                let last = state.traffic.last;
                 heard = self.hear(state, &event);
-                !matches!(heard, Ok(Answer::None)) || state.is_news(&event)
+                !matches!(heard, Ok(Answer::None))
+                    || state.is_news(&event)
+                    || state.traffic.last != last
             });
             match heard {
                 Ok(Answer::None) => {}
@@ -200,6 +210,15 @@ impl Listener {
             {
                 state.loaded = true;
             }
+        } else if let Some(sent) = event.parse::<RequestWillBeSent>()? {
+            state.traffic.begin(sent);
+        } else if let Some(answer) = event.parse::<ResponseReceived>()? {
+            let (id, status) = (answer.request_id, answer.response.status);
+            state.traffic.answer(&id, status);
+        } else if let Some(LoadingFinished { request_id }) = event.parse()? {
+            state.traffic.finish(&request_id);
+        } else if let Some(LoadingFailed { request_id }) = event.parse()? {
+            state.traffic.answer(&request_id, 0);
         } else if let Some(opened) = event.parse::<JavaScriptDialogOpening>()? {
             return Ok(Answer::Dialog(session.clone(), state.answer(opened)));
         } else if event.method == "Inspector.targetCrashed" {

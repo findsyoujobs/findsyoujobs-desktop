@@ -7,6 +7,7 @@ mod hands;
 mod keys;
 mod read;
 mod state;
+mod traffic;
 mod verbs;
 
 use std::sync::{Arc, Mutex, PoisonError};
@@ -22,7 +23,7 @@ use tokio::task::JoinSet;
 use crate::client::{Client, Command, SessionId};
 use crate::commands::dom::{BackendNodeId, DescribeNode, ResolveNode};
 use crate::commands::emulation::SetFocusEmulationEnabled;
-use crate::commands::network::{ClearDataForOrigin, DeleteCookies, GetCookies};
+use crate::commands::network::{self, ClearDataForOrigin, DeleteCookies, GetCookies};
 use crate::commands::page::{Crash, Navigate, StopLoading};
 use crate::commands::runtime::{
     CallFunctionOn, CreateIsolatedWorld, Evaluate, ExecutionContextId, FrameId, GetProperties,
@@ -33,6 +34,7 @@ use crate::commands::target::{
 };
 use crate::error::CdpError;
 use state::{Document, Listener, PageState};
+use traffic::Traffic;
 
 pub use cast::Cast;
 pub use error::PageError;
@@ -40,6 +42,7 @@ pub use hands::{Driver, Hand};
 pub use keys::{Key, Keystroke, Leave, TypingPlan};
 pub use read::{AxEntry, Paper, PdfOptions};
 pub use state::{Dialog, DialogAnswer};
+pub use traffic::{Answered, Sent};
 pub use verbs::{MousePath, PathStep, Pressed, WheelTurn};
 
 const WORLD: &str = "findsyoujobs";
@@ -233,6 +236,49 @@ impl Page {
             (is_quiet || !state.documents.contains(document)).then_some(())
         })
         .await
+    }
+
+    /// Hears each request with data that the page sends from now on, and forgets what it sent before.
+    /// The frame that holds `node` is the one it listens to, or the page's own.
+    pub async fn listen(&self, node: Option<&Node>) -> Result<(), PageError> {
+        match node {
+            Some(node) => self.send_to(node, &network::Enable {}).await?,
+            None => self.call(&network::Enable {}).await.map(drop)?,
+        };
+        self.0.state.send_modify(|state| {
+            state.traffic = Traffic::default();
+            state.traffic.stir();
+        });
+        Ok(())
+    }
+
+    /// Ends once the page has the answer to each request with data that it sent since the app put the
+    /// first file in, or listened. A poll and a request of a worker are not among them.
+    pub async fn answered(&self) -> Result<Sent, PageError> {
+        self.until(|state| state.traffic.sent(&state.documents))
+            .await
+    }
+
+    /// Ends once the page sends more than it had in `sent`.
+    pub async fn sends_after(&self, sent: Sent) -> Result<(), PageError> {
+        self.until(|state| (state.traffic.requests() > sent.requests).then_some(()))
+            .await
+    }
+
+    /// How many requests with data the page has sent since the app listened.
+    pub fn requests(&self) -> usize {
+        self.0.state.borrow().traffic.requests()
+    }
+
+    /// What the page got for the requests that [`Page::requests`] counts.
+    pub fn answers(&self) -> Answered {
+        self.0.state.borrow().traffic.answers()
+    }
+
+    /// Whether a request still runs that holds a file, or that goes to the page's own site.
+    pub fn uploads(&self) -> bool {
+        let state = self.0.state.borrow();
+        state.traffic.uploads(&state.documents)
     }
 
     async fn why_no_load(&self, url: String, reason: String) -> Result<PageError, PageError> {

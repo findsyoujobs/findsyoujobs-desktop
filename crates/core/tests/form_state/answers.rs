@@ -7,12 +7,12 @@ use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Turn, call};
 use findsyoujobs_core::error::ErrorCode;
 use findsyoujobs_store::applicant::{self, Asking};
 use findsyoujobs_store::applications::{self, Stage};
-use findsyoujobs_store::apply::{self, Kind, Refused, Status};
+use findsyoujobs_store::apply::{self, End, EvidenceFrom, Kind, Refused, Status};
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::ops::RequestedBy;
 use serde_json::{Value, json};
 
-use super::{FORM, Opened, Outcome, PAPER, ended, queued};
+use super::{Opened, Outcome, ended, queued, started};
 
 const BETA: &str = "Fake Beta";
 const GAMMA: &str = "Fake Gamma";
@@ -68,7 +68,7 @@ impl Opened {
     async fn asked(&self, id: &str, asks: Vec<(Asking, Option<Refused>)>) -> Outcome<Vec<String>> {
         let id = id.to_owned();
         let ask = move |db: &_| {
-            let run = apply::start(db, &id, "an-operation", PAPER, FORM, true, 2)?;
+            let run = started(db, &id, 2)?;
             let mut keys = Vec::new();
             for (asking, refused) in asks {
                 keys.push((applicant::ask(db, &asking, 3)?, refused));
@@ -167,12 +167,15 @@ async fn the_last_answer_sends_the_form_and_no_earlier_one_does() -> Outcome {
         (&card["form"], &card["open_questions"]),
         (&json!("questions"), &json!(2))
     );
+    app.stands_after_years(true).await?;
     assert_eq!(app.answer(&keys[0], "In 3 weeks").await?, json!([]));
     assert!(app.on_the_way().await?.is_empty());
     assert_eq!(app.application().await?["card"]["open_questions"], 1);
     assert_eq!(app.answer(&keys[1], "No").await?, json!(["Kelpie Pay"]));
     assert_eq!(app.on_the_way().await?, [app.id.as_str()]);
     assert_eq!(app.form().await?, "filling");
+    let card = app.application().await?["card"].clone();
+    assert_eq!([&card["needs_user"], &card["is_settled"]], [false, false]);
     assert_eq!(app.answer(&keys[1], "No").await?, json!(["Kelpie Pay"]));
     assert_eq!(app.on_the_way().await?.len(), 1, "it is on its way already");
     Ok(())
@@ -290,6 +293,43 @@ fn casey(app: &Opened, level: Level) -> Ctx {
         caller: Caller::Agent(turn),
         ..app.ctx.clone()
     }
+}
+
+#[tokio::test]
+async fn casey_reads_how_a_form_ended_and_none_of_the_words_of_its_page() -> Outcome {
+    let app = Opened::queued().await?;
+    let refused = |db: &_, id: &str| {
+        let run = started(db, id, 2)?;
+        let end = End {
+            status: Status::NotSubmitted,
+            code: Some("submit_refused".to_owned()),
+            detail: "Dear Asha, your form needs corrections".to_owned(),
+            final_url: String::new(),
+            evidence_from: Some(EvidenceFrom::Page),
+            evidence: "Missing entry for required field: Name".to_owned(),
+        };
+        apply::end(db, &run, &end, 3).map(drop)
+    };
+    app.write(refused).await?;
+    for (ctx, is_user) in [
+        (app.ctx.clone(), true),
+        (casey(&app, Level::Autopilot), false),
+    ] {
+        let of = json!({ "id": app.id });
+        let form = call(ACTIONS, ctx.clone(), "apply.get", of.clone()).await?;
+        let run = &form["runs"][0];
+        assert_eq!(
+            [&run["status"], &run["code"]],
+            ["not_submitted", "submit_refused"]
+        );
+        let application = call(ACTIONS, ctx, "applications.get", of).await?;
+        let tried = &application["history"][0]["form"];
+        assert_eq!(tried["code"], "submit_refused");
+        for words in [&run["detail"], &run["evidence"], &tried["evidence"]] {
+            assert_eq!(words != "", is_user, "{words}");
+        }
+    }
+    Ok(())
 }
 
 #[tokio::test]

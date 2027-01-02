@@ -188,6 +188,19 @@ A further file, `jazzhr-disability-form.html`, is from [Embark Veterinary's post
 
 The recording holds the element of the disability form and nothing else of the page. It leaves out the scripts, the comments, and the 2 attributes that the survey and JazzHR's own tests put on a field.
 
+## The sent resume on Rillet's form
+
+A further file, `ashby-resume-uploaded.html`, is from [Rillet's posting 6b2d67ca-7798-4321-96c3-4198ddbc95a4](https://jobs.ashbyhq.com/rillet/6b2d67ca-7798-4321-96c3-4198ddbc95a4/application) on Ashby, for an account executive, recorded on 2026-08-11 at 18:08:21 IST by the old app's test of uploads. The old app had put a made-up resume in the field "Resume", and the page had sent it. So the page shows the name of the file, a button to delete it, and "Replace". SHA-256: `35de2c4cf3a62d97aab6df060bd7e0c9ee6c0681681ba6eca239dafd7ac77cc8`.
+
+The same test logged what the page sent during the upload, on 10 forms of 10 employers on Ashby. Each time it sent 3 requests with a POST: `ApiCreateFileUploadHandle` at once, the file itself after about 1 s, and `ApiSetFormValueToFile` after 2 to 3 s.
+
+The recording holds the form's element, with the box "Autofill from resume", the first 5 questions and the button "Submit Application". It leaves out these parts:
+
+- the other 9 questions. 4 of them are pairs of buttons, "Yes" and "No", that need the scripts of the page
+- the scripts and everything outside the form
+- the style sheet, which the old app did not record
+- the mark that the old app put on each field
+
 ## The questions of real forms
 
 `captured.json` holds questions of real application forms, word for word, with the address of each posting. The tests in `crates/core/src/apply/rules/captured_test.rs` read it. Nothing was sent to any of these employers for this file.
@@ -198,6 +211,23 @@ The recording holds the element of the disability form and nothing else of the p
 The reader gives `signs` since 2026-12-31, after these readings. It is `false` on every question here by hand. No question here asks for a name, so the rule that uses `signs` reads none of them.
 
 A form here has only the questions that a test names. The others were cut. `crates/core/tests/form_state/answers.rs` writes 3 of the questions to the store as the app does, in their own words.
+
+## The questions on a right to work, a notice, a start and a pay
+
+`questions.txt` holds 1 question on a line, with a tab between its 6 cells. The test in `crates/core/src/apply/rules/whole_test.rs` reads it.
+
+| Cell | What it holds |
+|---|---|
+| 1 | The posting that asked the question, or `check` for a wording that a check of the rules made |
+| 2 | The employer's name, if the question names it |
+| 3 | The options with ` \| ` between them, `1 box` for a box alone, or nothing for a text field |
+| 4 | What a rule says to a candidate who gave no fact |
+| 5 | What a rule says to a candidate who gave each fact. If the right to work changes it, the cell holds 3 answers: for no visa, for a visa later, and for a visa now |
+| 6 | The question, word for word |
+
+- **578 questions are from live forms.** The lab read most of them in its runs on those postings, and cell 1 names the site, the employer and the posting of each. A name that starts with `wk-` is an employer on Workable, and some of these name no posting. The app's own reader gave the others on 2026-12-31, from the forms at those addresses. Nobody sent an application for this file. If several forms ask a question in the same words, the file holds it once.
+- **169 wordings are from checks of these rules** on 2026-12-31 and 2027-01-01. No live form asked them. Each one has a word that changes its answer, such as "in the EU".
+- **Cells 4 and 5 are ours.** An agent wrote each answer on the right to work from the meaning of the question. The other answers are those of the rules before 2027-01-01, and an agent read each one and corrected the wrong ones.
 
 ## The readings of 7 forms on Jotform
 

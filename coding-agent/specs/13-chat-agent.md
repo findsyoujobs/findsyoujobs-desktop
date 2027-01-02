@@ -93,7 +93,7 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 
 | What Casey calls | What the undo calls |
 |---|---|
-| `settings.update`, `prefs.save`, `applications.move`, `applications.update` | The same action, with the old values |
+| `settings.update`, `prefs.save`, `applications.move`, `applications.update`, `applications.set_settled` | The same action, with the old values |
 | `llm.routes.set`, `llm.routes.set_all` | `llm.routes.set` for each kind of work that changed |
 | `applications.archive`, `applications.remove` | `applications.restore` |
 | `jobs.trash`, `jobs.restore` | The other of the 2 |
@@ -235,6 +235,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 | A call to `browser.choose` fails with `no_choose` at each level, the text that the model gets does not name it, and each list, group and box of a fixture page keeps what it held | Rust integration with real Chrome | [R13.28][R13.28] |
 | A call to `browser.type` fails with `no_type`, and a call to `browser.upload` with `no_upload`, at each level. The text that the model gets names neither, and each field of a fixture page keeps what it held | Rust integration with real Chrome | [R13.29][R13.29], [R13.30][R13.30] |
 | Stop before the first step, while a turn waits for credits, as Casey queues a score, and after the answer: the first 3 leave "You stopped Casey." and stop the work that the turn queued. The fourth changes nothing, also while the app saves the answer and before the turn's operation ends | Rust integration | [Section 5.1](#51-the-loop), item 5 |
+| Stop a turn whose score waits, while another write holds the store for 2 s: the turn and the score end as `cancelled` with no error code | Rust integration | [Section 5.1](#51-the-loop), item 5 |
 | Stop while the store starts a score of Casey's, or lets its model call through: the score ends as stopped, and its model gets no request. A Stop after the answer leaves a score that runs, or that starts later, as it is | Rust integration | [Section 5.1](#51-the-loop), item 5 |
 | Stop while the app saves the answer, with a score of Casey's that runs, or that the store starts just before the answer: the chat ends with the answer, the score goes on, and the turn ends as `succeeded`. If the store refuses the answer, or if the user wrote more meanwhile, the turn and the score end as `cancelled` | Rust integration | [Section 5.1](#51-the-loop), item 5 |
 | Stop and then send a message, while the store is busy, while it starts the turn, and while it refuses the turn's answer: "You stopped Casey." stands above the message, a new turn answers it, and the first turn ends as `cancelled` with its work. Send a message and then Stop: no turn answers it | Rust integration | [Section 5.1](#51-the-loop), item 5 |

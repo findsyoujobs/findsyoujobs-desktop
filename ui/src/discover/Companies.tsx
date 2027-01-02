@@ -4,6 +4,7 @@ import type { FollowedSource } from "../api/types";
 import { TitledDialog } from "../Dialog";
 import { Failure } from "../Failure";
 import type { Ready } from "../shell";
+import { joined } from "../usage/holds";
 import type { DiscoverStore } from "./store";
 import { Avatar } from "../Avatar";
 import { boardName, companyName, count, lastRead } from "./words";
@@ -75,7 +76,7 @@ function Company({ shell: { t, settings }, source, stop }: Pick<Props, "shell"> 
         {last_read !== null && last_read.not_wanted > 0 && (
           <p className="text-12.5 text-ink3">{t("discover.follow.left_out", { number: count(settings.language, last_read.not_wanted) })}</p>
         )}
-        {failure !== null && <p className="text-12.5 text-bad">{t(`error.${failure}`)}</p>}
+        {failure !== null && <p className="text-12.5 text-bad">{joined(t(`error.${failure}`), t("discover.follow.again"))}</p>}
       </div>
       <button
         type="button"

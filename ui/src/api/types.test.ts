@@ -130,6 +130,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "form_stuck",
     "banner_stays",
     "field_not_filled",
+    "upload_unfinished",
     "submit_refused",
     "submit_unconfirmed",
     "stopped_before_submit",
@@ -150,6 +151,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "mail_unreadable",
     "mail_timeout",
     "mail_unparseable",
+    "mail_gone",
     "mail_moved",
     "unknown_mail",
     "email_invalid",
@@ -296,7 +298,7 @@ test.each([
 });
 
 test.each([
-  ["type", "operation.lost", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed", "chat.changed", "people.changed", "settings.changed"'],
+  ["type", "operation.lost", 'one of "operation.changed", "browser.status_changed", "applications.changed", "browser.pages_changed", "chat.changed", "people.changed", "settings.changed"'],
   ["id", 1, "a string"],
   ["kind", null, "a string"],
   ["state", "paused", aState],

@@ -9,10 +9,14 @@ mod form;
 pub mod page;
 mod rules;
 mod run;
+mod steps;
 mod submit;
 mod unsent;
+mod waits;
 mod words;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use findsyoujobs_store::applications::{self, Stage};
 use findsyoujobs_store::apply::{self, AnswerState, EvidenceFrom, Form, Source, Status};
 use findsyoujobs_store::chats::Level;
@@ -38,7 +42,10 @@ use crate::settings::known;
 pub use code::{CodeStep, CodeWanted, Codes, TypedCode, answer, wait_for_code};
 pub(crate) use form::mouse;
 pub(crate) use run::run;
+pub(crate) use steps::Ahead;
+pub use steps::{FieldState, RunStep, RunStepState, RunSteps, StepField, StepKind, steps};
 pub(crate) use unsent::may_send;
+pub use waits::{RunWants, Waits};
 
 /// The kind of operation that fills and sends 1 form.
 pub const KIND: &str = "apply";
@@ -398,10 +405,10 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
                     folder: folder_of(&ctx, &run.id).to_string_lossy().into_owned(),
                     id: run.id,
                     status: run.status,
-                    detail: run.detail,
+                    detail: ctx.caller.page_words(run.detail),
                     final_url: run.final_url,
                     evidence_from: run.evidence_from,
-                    evidence: run.evidence,
+                    evidence: ctx.caller.page_words(run.evidence),
                     screenshots: run.screenshots,
                     started_at: run.started_at,
                     submitted_at: run.submitted_at,
@@ -434,6 +441,49 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
             .collect(),
         refused,
         is_taken_over,
+    })
+}
+
+/// The output of `apply.picture`.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct LastPicture {
+    /// Null while no run took one.
+    pub picture: Option<FormPicture>,
+}
+
+/// The last picture of a form that the app filled.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct FormPicture {
+    /// The PNG file in base64.
+    pub png: String,
+    /// When its run ended, or when it began while it goes on.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
+    )]
+    pub at: i64,
+}
+
+/// Reads the last picture of the newest run that took one.
+pub async fn picture(ctx: Ctx, input: ApplicationInput) -> Result<LastPicture, CoreError> {
+    let read = move |db: &_| apply::of_application(db, &input.id);
+    let runs = ctx.store.read(read).await?;
+    let Some(run) = runs.into_iter().find(|run| run.screenshots > 0) else {
+        return Ok(LastPicture { picture: None });
+    };
+    let path = folder_of(&ctx, &run.id).join(format!("{}.png", run.screenshots));
+    let gone = |error: String| CoreError::new(ErrorCode::StoreFailed, error);
+    let bytes = tokio::task::spawn_blocking(move || std::fs::read(path))
+        .await
+        .map_err(|error| gone(error.to_string()))?
+        .map_err(|error| gone(error.to_string()))?;
+    Ok(LastPicture {
+        picture: Some(FormPicture {
+            png: STANDARD.encode(bytes),
+            at: run.ended_at.unwrap_or(run.started_at),
+        }),
     })
 }
 
@@ -473,10 +523,7 @@ pub async fn show_pictures(ctx: Ctx, input: ShowPictures) -> Result<NoOutput, Co
 /// The app calls it once, after the runner's own recovery and before its queue starts.
 pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
     let now = ctx.clock.now();
-    let code = ErrorCode::SubmitUnconfirmed.to_string();
-    ctx.store
-        .write(move |db| apply::recover(db, &code, now))
-        .await?;
+    ctx.store.write(move |db| apply::recover(db, now)).await?;
     let find = |db: &_| {
         let left = ready(db, apply::to_resume(db)?)?.into_iter();
         Ok(left.map(again).collect())

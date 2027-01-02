@@ -279,8 +279,27 @@
           "description": "Whether the employer has it, or may have it. The app never removes such a one.",
           "type": "boolean"
         },
+        "is_settled": {
+          "description": "Whether nothing is expected of it: nothing changed about it since the candidate marked it as\nsettled, or for 7 days in which it did not need them. A later change makes it false again.",
+          "type": "boolean"
+        },
         "job_id": {
           "type": "string"
+        },
+        "mail_to_answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MailKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the newest such mail wants that the candidate must answer: an interview, a test or an offer."
+        },
+        "needs_user": {
+          "description": "Whether it waits for the candidate: for an answer, a finish by hand, a word on what was sent, a\nresume, or a look at a mail to answer.",
+          "type": "boolean"
         },
         "news": {
           "anyOf": [
@@ -312,6 +331,17 @@
             }
           ],
           "description": "Where its tailored resume stands, or null when nobody asked for one."
+        },
+        "run_wants": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunWants"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What its run waits for the candidate to do on the open page of its form, or null when it waits for\nnothing from them."
         },
         "score": {
           "description": "How well its job fits the candidate, from 0 to 100.",
@@ -345,7 +375,7 @@
               "type": "null"
             }
           ],
-          "description": "What stops the model calls for its form now, or null when nothing does."
+          "description": "What stops the model calls for its form or its resume now, or null when nothing does."
         }
       },
       "required": [
@@ -360,12 +390,16 @@
         "score",
         "is_sent",
         "is_archived",
+        "needs_user",
+        "is_settled",
         "resume",
         "form",
+        "run_wants",
         "waits_for",
         "open_questions",
         "news",
-        "has_new_mail"
+        "has_new_mail",
+        "mail_to_answer"
       ],
       "title": "ApplicationCard",
       "type": "object"
@@ -760,7 +794,7 @@
       "title": "ApplyEvidence"
     },
     "ApplyStatus": {
-      "description": "Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the\nform went out or may have, and an application has 1 such run at most.",
+      "description": "Where a run is. A run whose form may be out ends as `submitted`, `already_applied` or `unconfirmed`.",
       "oneOf": [
         {
           "enum": [
@@ -789,7 +823,7 @@
         },
         {
           "const": "unconfirmed",
-          "description": "The app clicked submit and cannot tell whether the form went out. It never clicks again.",
+          "description": "The form may be out, and nothing says whether it is. The app never clicks again.",
           "type": "string"
         },
         {
@@ -2293,6 +2327,7 @@
         "form_stuck",
         "banner_stays",
         "field_not_filled",
+        "upload_unfinished",
         "submit_refused",
         "submit_unconfirmed",
         "stopped_before_submit",
@@ -2313,6 +2348,7 @@
         "mail_unreadable",
         "mail_timeout",
         "mail_unparseable",
+        "mail_gone",
         "mail_moved",
         "unknown_mail",
         "email_invalid",
@@ -2419,6 +2455,19 @@
           "properties": {
             "type": {
               "const": "browser.status_changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The row of an application stands in another place: its run began to wait for the candidate or goes on,\nor its 7 days ended. `applications.list` has it.",
+          "properties": {
+            "type": {
+              "const": "applications.changed",
               "type": "string"
             }
           },
@@ -2686,6 +2735,38 @@
       "title": "FieldChange",
       "type": "object"
     },
+    "FieldState": {
+      "oneOf": [
+        {
+          "enum": [
+            "planned",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "writing",
+          "description": "A model writes the answer now.",
+          "type": "string"
+        },
+        {
+          "const": "typing",
+          "description": "The answer goes in now.",
+          "type": "string"
+        },
+        {
+          "const": "filled",
+          "description": "The page holds it, as the app read back.",
+          "type": "string"
+        },
+        {
+          "const": "empty",
+          "description": "The app left it empty.",
+          "type": "string"
+        }
+      ],
+      "title": "FieldState"
+    },
     "Finding": {
       "description": "Why a resume that a model put together is held back.",
       "properties": {
@@ -2939,6 +3020,28 @@
         "state"
       ],
       "title": "FormAnswer",
+      "type": "object"
+    },
+    "FormPicture": {
+      "description": "The last picture of a form that the app filled.",
+      "properties": {
+        "at": {
+          "description": "When its run ended, or when it began while it goes on.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "png": {
+          "description": "The PNG file in base64.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "png",
+        "at"
+      ],
+      "title": "FormPicture",
       "type": "object"
     },
     "FormQuestion": {
@@ -3337,6 +3440,10 @@
             "null"
           ]
         },
+        "needs_user": {
+          "description": "Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.",
+          "type": "boolean"
+        },
         "provider": {
           "anyOf": [
             {
@@ -3374,6 +3481,7 @@
         "model",
         "detail",
         "until",
+        "needs_user",
         "waiting"
       ],
       "title": "Hold",
@@ -4494,6 +4602,27 @@
       "title": "Language",
       "type": "string"
     },
+    "LastPicture": {
+      "description": "The output of `apply.picture`.",
+      "properties": {
+        "picture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormPicture"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null while no run took one."
+        }
+      },
+      "required": [
+        "picture"
+      ],
+      "title": "LastPicture",
+      "type": "object"
+    },
     "LastRead": {
       "description": "What the last finished scan got from 1 job board.",
       "properties": {
@@ -4652,6 +4781,16 @@
         }
       ],
       "title": "Level"
+    },
+    "LimitOn": {
+      "description": "What the site takes no more of, when it names a limit.",
+      "enum": [
+        "invites",
+        "messages",
+        "searches"
+      ],
+      "title": "LimitOn",
+      "type": "string"
     },
     "LimitUse": {
       "description": "How far 1 spend limit is used.",
@@ -5051,6 +5190,17 @@
             "null"
           ]
         },
+        "gave_up_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app stopped its tries to sort it, or null."
+        },
         "id": {
           "type": "string"
         },
@@ -5102,6 +5252,7 @@
         "received_at",
         "kind",
         "sorted_by",
+        "gave_up_by",
         "code",
         "link",
         "due_on",
@@ -6087,16 +6238,22 @@
           "description": "The candidate's name there.",
           "type": "string"
         },
-        "pause": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SitePause"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "What stops the work there now."
+        "next_search_at": {
+          "description": "When the site takes the next people search, or null when it takes one now or names no time.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pauses": {
+          "description": "What stops work there now: 1 pause of all work, or 1 for each kind that met a limit.",
+          "items": {
+            "$ref": "#/$defs/SitePause"
+          },
+          "type": "array"
         },
         "read_at": {
           "description": "When it last read the replies.",
@@ -6150,7 +6307,8 @@
         "name",
         "checked_at",
         "read_at",
-        "pause",
+        "pauses",
+        "next_search_at",
         "meters",
         "settings",
         "signing_in",
@@ -7273,6 +7431,129 @@
       "title": "Routes",
       "type": "object"
     },
+    "RunStep": {
+      "properties": {
+        "at": {
+          "description": "When it began, or null for a planned one.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "fields": {
+          "description": "What goes in each field of that page, in the order that the app fills them.",
+          "items": {
+            "$ref": "#/$defs/StepField"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/StepKind"
+        },
+        "page": {
+          "description": "The number of the form's page, for `page` alone.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/RunStepState"
+        }
+      },
+      "required": [
+        "kind",
+        "state",
+        "at",
+        "page",
+        "fields"
+      ],
+      "title": "RunStep",
+      "type": "object"
+    },
+    "RunStepState": {
+      "oneOf": [
+        {
+          "enum": [
+            "done",
+            "now",
+            "planned"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "waiting",
+          "description": "It waits for the candidate or for a mail.",
+          "type": "string"
+        },
+        {
+          "const": "stopped",
+          "description": "A stop, a quit or a crash ended the run there.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The run ended there, because it could not go on.",
+          "type": "string"
+        }
+      ],
+      "title": "RunStepState"
+    },
+    "RunSteps": {
+      "description": "The steps of the newest try to fill and send the form of 1 application. A time is in milliseconds\nsince 1970, UTC.",
+      "properties": {
+        "ended_at": {
+          "description": "When the try ended, or null while it goes on.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "steps": {
+          "description": "What it did, then what it does now, then what it does next. A step is done only once the code\nthat did it said so, and a planned one is there only because the code will do it. The step that an\nended try was at says how it was left.",
+          "items": {
+            "$ref": "#/$defs/RunStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "ended_at",
+        "steps"
+      ],
+      "title": "RunSteps",
+      "type": "object"
+    },
+    "RunWants": {
+      "description": "What a run wants from the candidate before it goes on.",
+      "oneOf": [
+        {
+          "enum": [
+            "captcha"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "email_code",
+          "description": "The code that the site mailed, when the app can't read it in a mailbox.",
+          "type": "string"
+        },
+        {
+          "const": "submit",
+          "description": "The press on Submit, which the app leaves to a candidate who may have sent the form.",
+          "type": "string"
+        }
+      ],
+      "title": "RunWants"
+    },
     "SaveResume": {
       "additionalProperties": false,
       "description": "The input of `resume.save`. A typed resume has no file name.",
@@ -7889,6 +8170,24 @@
       "title": "Settle",
       "type": "object"
     },
+    "SettleApplication": {
+      "additionalProperties": false,
+      "description": "The input of `applications.set_settled`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "is_settled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "is_settled"
+      ],
+      "title": "SettleApplication",
+      "type": "object"
+    },
     "Shortened": {
       "properties": {
         "after": {
@@ -8000,13 +8299,13 @@
         "meter": {
           "anyOf": [
             {
-              "$ref": "#/$defs/PeopleMeter"
+              "$ref": "#/$defs/LimitOn"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The meter that a limit stops. Any other signal stops all work."
+          "description": "What a limit stops. Any other signal stops all work."
         },
         "signal": {
           "$ref": "#/$defs/PeopleSignal"
@@ -8182,6 +8481,132 @@
         }
       ],
       "title": "Step"
+    },
+    "StepField": {
+      "description": "1 field of a page.",
+      "properties": {
+        "answer": {
+          "description": "What goes in, or empty while the app has not decided.",
+          "type": "string"
+        },
+        "filled_at": {
+          "description": "When the page held the answer.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnswerSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the answer comes from, or null while the app has not decided."
+        },
+        "state": {
+          "$ref": "#/$defs/FieldState"
+        }
+      },
+      "required": [
+        "section",
+        "label",
+        "answer",
+        "source",
+        "state",
+        "filled_at"
+      ],
+      "title": "StepField",
+      "type": "object"
+    },
+    "StepKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "handed_back",
+            "code_typed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "opening",
+          "description": "The app goes from the posting to its form.",
+          "type": "string"
+        },
+        {
+          "const": "opened",
+          "description": "The form is on the screen.",
+          "type": "string"
+        },
+        {
+          "const": "page",
+          "description": "The app fills 1 page of the form.",
+          "type": "string"
+        },
+        {
+          "const": "taken",
+          "description": "The candidate took the page.",
+          "type": "string"
+        },
+        {
+          "const": "puzzle",
+          "description": "The page showed a CAPTCHA.",
+          "type": "string"
+        },
+        {
+          "const": "pressed",
+          "description": "The app pressed Submit. This was the point of no return.",
+          "type": "string"
+        },
+        {
+          "const": "refused",
+          "description": "The form stayed open after the press.",
+          "type": "string"
+        },
+        {
+          "const": "code_asked",
+          "description": "The page wants the code that its site mailed.",
+          "type": "string"
+        },
+        {
+          "const": "next_page",
+          "description": "A page whose fields the app does not know yet.",
+          "type": "string"
+        },
+        {
+          "const": "next_page_or_submit",
+          "description": "The app has not read yet whether another page comes before Submit.",
+          "type": "string"
+        },
+        {
+          "const": "next_page_or_stop",
+          "description": "The same, in a run that sends nothing.",
+          "type": "string"
+        },
+        {
+          "const": "submit",
+          "description": "The app will press Submit.",
+          "type": "string"
+        },
+        {
+          "const": "stop_before_submit",
+          "description": "The run will end where Submit is, and sends nothing.",
+          "type": "string"
+        }
+      ],
+      "title": "StepKind"
     },
     "StepState": {
       "oneOf": [
@@ -9321,6 +9746,22 @@
           ],
           "type": "object"
         },
+        "applications.set_settled": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SettleApplication"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "applications.update": {
           "additionalProperties": false,
           "properties": {
@@ -9369,6 +9810,22 @@
           ],
           "type": "object"
         },
+        "apply.picture": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/LastPicture"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "apply.settle": {
           "additionalProperties": false,
           "properties": {
@@ -9409,6 +9866,22 @@
             },
             "output": {
               "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.steps": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/RunSteps"
             }
           },
           "required": [
@@ -11064,12 +11537,15 @@
         "applications.move",
         "applications.remove",
         "applications.restore",
+        "applications.set_settled",
         "applications.update",
         "apply.code",
         "apply.get",
+        "apply.picture",
         "apply.settle",
         "apply.show_pictures",
         "apply.start",
+        "apply.steps",
         "apply.take_over",
         "asks.stop",
         "browser.choose",

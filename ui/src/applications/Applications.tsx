@@ -10,36 +10,20 @@ import { Avatar } from "../Avatar";
 import { CloseButton } from "./CloseButton";
 import type { Go } from "./CodeCard";
 import { Detail } from "./Detail";
-import { dueDay, shortDay } from "./dates";
+import { shortDay } from "./dates";
 import { LogForm } from "./LogForm";
-import { needsUser, type Standing, standing } from "./needs";
+import { needsUser, type Standing, standing, stands } from "./needs";
 import { TailoredDialog } from "./Tailored";
 import { type ApplicationsStore, inProgress, type Moved, stages } from "./tracker";
 
 type Props = { shell: Ready; store: ApplicationsStore };
 
 /** What comes next for an application, or where it stands. */
-function NextStep({ shell: { t, settings }, card: { stage, stage_since, news }, now }: { shell: Ready; card: ApplicationCard; now: Standing | undefined }) {
-  const { language } = settings;
+function NextStep({ shell, card, now }: { shell: Ready; card: ApplicationCard; now: Standing | undefined }) {
   const next = now?.act ?? (now?.of === "form" ? now.says : undefined);
   if (next !== undefined) return <span className={`font-bold ${now?.is === "stopped" ? "text-ink2" : "text-warnInk"}`}>{next}</span>;
-  const stands = t(`applications.stage.${stage}`);
-  if (stage === "interviewing" && news?.kind === "assessment") {
-    return (
-      <span className="font-bold text-warnInk">
-        {news.due_on === null ? t("applications.next.test_open") : t("applications.next.test", { date: dueDay(language, news.due_on) })}
-      </span>
-    );
-  }
-  if (stage === "interviewing" && news?.kind === "interview") {
-    return <span className="font-bold text-goodInk">{t("applications.next.replied", { date: shortDay(language, news.received_at) })}</span>;
-  }
-  const since = stage === "rejected" && news?.kind === "rejection" ? news.received_at : stage_since;
-  return (
-    <span className={`font-bold ${stage === "rejected" ? "text-mute" : "text-goodInk"}`}>
-      {stage === "applied" ? stands : `${stands} · ${shortDay(language, since)}`}
-    </span>
-  );
+  const { says, tone } = stands(shell, card);
+  return <span className={`font-bold ${{ warn: "text-warnInk", good: "text-goodInk", mute: "text-mute" }[tone]}`}>{says}</span>;
 }
 
 function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open: () => void }) {
@@ -47,6 +31,7 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
   const { title, company, origin, applied_at, resume, score, has_new_mail, is_archived } = card;
   const now = standing(shell, card);
   const isStopped = now?.of === "form" && now.is !== "going";
+  const isResumeHeld = now?.of === "resume" && now.is === "needs_user";
   return (
     <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh @container">
       <span className="flex w-full flex-wrap items-start gap-[9px]">
@@ -86,9 +71,9 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
         </span>
       )}
       {resume !== null && !(resume === "ready" && now?.of === "form") && (
-        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-11.5 font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", out_of_date: "bg-warnSoft text-warnInk", not_written: "bg-warnSoft text-warnInk" }[resume]}`}>
+        <span className={`inline-flex min-h-[22px] items-center gap-1.5 self-start rounded-full px-[9px] text-11.5 font-bold ${{ writing: "bg-accSoft text-accText", ready: "bg-goodSoft text-goodInk", out_of_date: "bg-warnSoft text-warnInk", not_written: "bg-warnSoft text-warnInk" }[isResumeHeld ? "not_written" : resume]}`}>
           <Icon name="doc" size={12} />
-          {t(`tailored.badge.${resume}`)}
+          {now?.of === "resume" ? now.says : t(`tailored.badge.${resume}`)}
         </span>
       )}
       {has_new_mail && (
@@ -109,8 +94,7 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
 
 function Column({ shell, stage, cards: unsorted, searching, open }: { shell: Ready; stage: ApplicationStage; cards: readonly ApplicationCard[]; searching: boolean; open: (id: string) => void }) {
   const { t, settings } = shell;
-  const waits = (card: ApplicationCard) => Number(standing(shell, card)?.is === "needs_user");
-  const cards = [...unsorted].sort((one, other) => waits(other) - waits(one));
+  const cards = [...unsorted].sort((one, other) => Number(other.needs_user) - Number(one.needs_user));
   return (
     <section aria-label={t(`applications.stage.${stage}`)} className="flex min-h-0 max-w-[236px] min-w-[168px] flex-[1_0_168px] flex-col">
       <div className="flex items-center gap-[7px] px-1 pb-[5px]">
@@ -261,7 +245,7 @@ export function Applications({ shell, store, models, go }: Props & { models: Mod
   const { cards } = list;
   const empty = cards.length === 0;
   const number = (many: number) => new Intl.NumberFormat(settings.language).format(many);
-  const needs = needsUser(shell, cards);
+  const needs = needsUser(cards);
   const going = t("applications.in_progress", { number: number(inProgress(cards)) });
   const some = needs === 0 ? going : `${going} · ${t("applications.needs.count", { number: number(needs) })}`;
   return (

@@ -69,7 +69,7 @@ test("R10.2: until a mailbox is connected, the screen says what the app reads, k
     "What leaves this computer",
     "Which mailbox",
   ]);
-  expect(screen.getByText("The app only reads. It sees the sender and the subject of each mail, and opens only mail from hiring sites, from companies you apply to, or with a subject about an application.")).toBeTruthy();
+  expect(screen.getByText("The app only reads. It opens a mail only when the sender or the subject looks like an answer to an application.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Let the app read my mail" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Turn off" })).toBeNull();
   expect(await violations()).toEqual([]);
@@ -92,7 +92,7 @@ test("a connected mailbox waits until the user picks what the app may read", asy
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check now" }).disabled).toBe(true);
   expect(document.body.innerHTML).not.toContain(password);
   await user.click(screen.getByRole("radio", { name: "All mail" }));
-  await screen.findByText("Working");
+  await within(screen.getByRole("main")).findByText("Working");
   expect(asked(core, "mail.settings.set")).toEqual([{ reads: { folder: null } }]);
   expect(asked(core, "mail.folders")).toEqual([]);
 });
@@ -144,11 +144,18 @@ test("Check now shows that the app reads, and the mails it kept show when it is 
   await screen.findByText("Reading");
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check now" }).disabled).toBe(true);
   await emit(eventChannel, core.mail.end([mail()]));
-  await screen.findByText("Working");
+  await within(screen.getByRole("main")).findByText("Working");
   const [row] = within(screen.getByRole("list", { name: "Mail the app kept" })).getAllByRole("listitem");
   expect(row?.textContent).toMatch(/^Your application to TidelineRejection · Dec 9, .* · TidelineIt fits no application/);
   expect(screen.getByText(/^Last read Dec 9/)).toBeTruthy();
   expect(await violations()).toEqual([]);
+});
+
+test("R10.13: a kept mail that no try could sort says why, and what the user can do", async () => {
+  await launch(connected({}, [mail({ kind: "unknown", gave_up_by: "mail_unparseable" })]));
+  const why = "The AI model's answer about this mail was not in the form the app can read.";
+  const kept = within(await screen.findByRole("list", { name: "Mail the app kept" }));
+  expect(kept.getByText(`${why} The app stopped trying. If you know what this mail says, move the application yourself.`)).toBeTruthy();
 });
 
 test("R10.15: a mailbox that refuses the password says so and offers Reconnect, and no check runs until then", async () => {
@@ -159,7 +166,7 @@ test("R10.15: a mailbox that refuses the password says so and offers Reconnect, 
   expect(screen.getByLabelText<HTMLInputElement>("Email address").value).toBe("asha@example.com");
   await user.type(screen.getByLabelText("App password"), password);
   await press(user, "Connect and check");
-  await screen.findByText("Working");
+  await within(screen.getByRole("main")).findByText("Working");
   expect(asked(core, "mail.connect")).toHaveLength(1);
 });
 
@@ -371,7 +378,7 @@ test("a Google that signed the app out says so, and the sign-in names the same m
   const { core, user } = await launch(connected({ ...google, error_code: "mail_refused" }));
   expect((await screen.findByRole("alert")).textContent).toContain("Google signed the app out.");
   await press(user, "Sign in with Google");
-  await screen.findByText("Working");
+  await within(screen.getByRole("main")).findByText("Working");
   expect(asked(core, "mail.sign_in")).toEqual([{ provider: "google", address: "asha@gmail.com", goodbye }]);
   expect(screen.queryByRole("button", { name: "Sign in with Google" })).toBeNull();
 });
@@ -392,5 +399,5 @@ test.each(payers("$0.02"))("beside the switch that lets AI sort mail, with %s, t
   await pays(core, input);
   await launch(core);
   await screen.findByRole("switch", { name: /^Let AI sort unclear mail/ });
-  await waitFor(() => expect(screen.getByText(/Each such mail is 1 call to your AI model\./).textContent).toContain(`Each such mail is 1 call to your AI model. ${words}`));
+  await waitFor(() => expect(screen.getByText(/Each such mail is 1 call to your AI model\./).textContent).toContain(`Each such mail is 1 call to your AI model. The app can repeat a failed call. ${words}`));
 });

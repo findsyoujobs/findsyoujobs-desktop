@@ -204,6 +204,63 @@ async fn a_job_is_new_if_a_scan_after_the_first_one_found_it() -> Outcome {
 }
 
 #[tokio::test]
+async fn a_first_scan_that_read_no_board_makes_no_job_of_the_next_scan_new() -> Outcome {
+    let boards = Boards::default();
+    boards.set(GREENHOUSE_API, Page::Status(500));
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE]).await?;
+    app.scan().await?;
+
+    let job = |number, title| greenhouse_job(number, title, "Pune", "2026-12-23T00:00:00Z");
+    app.boards.list(GREENHOUSE_API, &[job(1, "First")]);
+    app.seam.move_wall(1);
+    app.scan().await?;
+    let list = app.call("jobs.list", json!({})).await?;
+    assert_eq!(
+        (&list["counts"]["all"], &list["counts"]["new"]),
+        (&json!(1), &json!(0))
+    );
+    assert_eq!(
+        app.call("nudges.next", json!({})).await?["nudge"],
+        Value::Null
+    );
+
+    app.boards
+        .list(GREENHOUSE_API, &[job(1, "First"), job(2, "Second")]);
+    app.seam.move_wall(1);
+    app.scan().await?;
+    assert_eq!(app.titles(json!({ "tab": "new" })).await?, ["Second"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_first_scan_the_user_stopped_makes_no_job_of_the_next_scan_new() -> Outcome {
+    let boards = Boards::default();
+    let job = greenhouse_job(1, "First", "Pune", "2026-12-23T00:00:00Z");
+    boards.list(GREENHOUSE_API, &[job]);
+    boards.set(LEVER_API, Page::Never);
+    let app = App::open(boards).await?;
+    app.follow(&[GREENHOUSE, LEVER]).await?;
+    let mut events = app.ctx.events.subscribe();
+    let asked = app.call("scan.run", json!({})).await?;
+    app.heard(&mut events, "1/2/1").await?;
+    app.call("operations.cancel", json!({ "id": asked["id"] }))
+        .await?;
+    ended(&mut events, &asked["id"]).await?;
+
+    let second = lever_job("a", "Second", "Pune", NOW - DAY);
+    app.boards.list(LEVER_API, &[second]);
+    app.seam.move_wall(1);
+    app.scan().await?;
+    let list = app.call("jobs.list", json!({})).await?;
+    assert_eq!(
+        (&list["counts"]["all"], &list["counts"]["new"]),
+        (&json!(2), &json!(0))
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn the_pages_of_the_list_join_into_the_whole_list() -> Outcome {
     let app = filled().await?;
     let whole = app.jobs(json!({})).await?;

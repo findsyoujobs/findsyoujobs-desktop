@@ -38,6 +38,9 @@
   --active: #FF9F0A;
   --alert: #FF453A;
   --tour: #FFD60A;
+  --blue: #2F8CFF;
+  --blueInk: #1763C6;
+  --blueGlow: rgba(47,140,255,.45);
 }
 
 :root[data-theme="dark"] {
@@ -80,4 +83,7 @@
   --active: #FF9F0A;
   --alert: #FF453A;
   --tour: #FFD60A;
+  --blue: #4DA3FF;
+  --blueInk: #7DBBFF;
+  --blueGlow: rgba(77,163,255,.5);
 }

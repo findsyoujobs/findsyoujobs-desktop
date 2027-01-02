@@ -7,7 +7,15 @@
     "settings": "Réglages",
     "usage": "Utilisation",
     "spent": "{{spend}} en 7 jours",
+    "needs": "À vous de jouer",
+    "needs_tip": "Ces lignes vous attendent",
     "working": "En cours",
+    "working_tip": "Un anneau bleu est un navigateur au travail",
+    "settled": "Classées",
+    "settled_tip": "Une ligne est classée 7 jours après son dernier changement, ou quand vous la marquez",
+    "more": "Plus",
+    "settle": "Marquer comme classée",
+    "settle_tip": "La place dans Classées. Un changement ultérieur la ramène.",
     "referrals": "Recommandations"
   },
   "onboarding": {
@@ -94,7 +102,7 @@
   "discover": {
     "jobs": "Offres trouvées",
     "scanning": "Recherche en cours",
-    "scanning_of": "Recherche en cours, {{done}} sources sur {{total}}. Nouvelles offres : {{found}}",
+    "scanning_of": "Recherche en cours, {{done}} sources sur {{total}}. Offres trouvées : {{found}}",
     "never": "Aucune recherche pour l'instant.",
     "last_scan": "Recherche : {{when}}.",
     "scan_failed": "Échec de la recherche.",
@@ -250,7 +258,8 @@
       "read": "Offres : {{number}}, lue : {{when}}",
       "none": "L'app lit les offres ouvertes de chaque entreprise que vous suivez.",
       "close": "Fermer",
-      "left_out": "Écartées, car elles ne correspondent pas à ce que vous cherchez : {{number}}"
+      "left_out": "Écartées, car elles ne correspondent pas à ce que vous cherchez : {{number}}",
+      "again": "La prochaine recherche le relira."
     },
     "sort": "Trier par",
     "best_match": "Meilleure correspondance",
@@ -422,7 +431,8 @@
     "next": {
       "test": "Test de code, avant le {{date}}",
       "test_open": "Test de code",
-      "replied": "Réponse le {{date}}"
+      "replied": "Réponse le {{date}}",
+      "receipt": "Envoyée, accusé reçu"
     },
     "mail": {
       "title": "Dans vos mails",
@@ -441,6 +451,7 @@
       "open_link": "Ouvrir le lien",
       "link_unopened": "Le lien ne s'est pas ouvert",
       "many": "Ce mail correspond à plus d'une candidature, il n'en a donc déplacé aucune.",
+      "gave_up": "L'app n'essaie plus. Si vous savez ce que dit ce mail, déplacez vous-même la candidature.",
       "by_model": "Trié par votre modèle d'IA",
       "caused": "Mail de {{sender}}, {{date}} : {{subject}}"
     },
@@ -465,7 +476,8 @@
     "failed": {
       "remove": "La candidature n'a pas été retirée",
       "archive": "La candidature n'a pas été archivée",
-      "restore": "La candidature n'est pas revenue"
+      "restore": "La candidature n'est pas revenue",
+      "settle": "La ligne n'a pas été classée"
     },
     "needs": {
       "count": "À vous de jouer : {{number}}",
@@ -474,6 +486,7 @@
         "answered": "Tout est répondu, pas encore envoyée",
         "captcha": "Arrêtée sur un CAPTCHA",
         "email_code": "Il faut un code reçu par e-mail",
+        "submit": "C'est à vous d'appuyer sur Envoyer",
         "account": "Il faut un compte",
         "file": "Il faut un autre fichier",
         "closed": "L’offre est fermée",
@@ -611,7 +624,7 @@
     },
     "how_often": "À quelle fréquence",
     "look": "Chercher de nouvelles offres",
-    "last_scan": "Sources lues par la dernière recherche : {{number}}, en {{time}}. Nouvelles offres : {{found}}.",
+    "last_scan": "Sources lues par la dernière recherche : {{number}}, en {{time}}. Offres trouvées : {{found}}.",
     "every": {
       "hour": "Chaque heure",
       "four_hours": "Toutes les 4 heures",
@@ -733,8 +746,8 @@
     },
     "all_cost": {
       "per_call": "L'app peut refaire un appel échoué. À partir de {{total}} au total, elle n'en lance plus. Un appel en cours peut finir au-dessus.",
-      "over": "Votre limite de {{limit}} suffit pour environ {{number}} d'entre elles.",
-      "over_none": "Votre limite de {{limit}} ne suffit pour aucune d'entre elles."
+      "over": "Vous avez dépensé {{spent}} sur votre limite de {{limit}}. L'évaluation se met en pause après environ {{number}} de ces offres et peut dépasser la limite.",
+      "over_none": "Vous avez dépensé {{spent}} sur votre limite de {{limit}}. L'évaluation se met en pause avant ces offres."
     },
     "open_keys": "Ouvrir les clés {{name}}",
     "refused": "{{name}} a refusé cette clé.",
@@ -1039,8 +1052,9 @@
     "form_stuck": "Le formulaire n'est pas passé à la page suivante.",
     "banner_stays": "Une bannière de cookies est restée sur la page après que l'app a appuyé sur son bouton.",
     "field_not_filled": "Un champ du formulaire n'a pas gardé la réponse.",
+    "upload_unfinished": "La page n'a pas fini d'envoyer votre fichier, donc l'app n'a pas envoyé la candidature. Vous pouvez l'envoyer à nouveau.",
     "submit_refused": "La page n'a pas accepté la candidature.",
-    "submit_unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si la candidature est partie.",
+    "submit_unconfirmed": "L'app ne sait pas si la candidature est partie.",
     "stopped_before_submit": "C'est un essai, donc l'app n'a pas envoyé la candidature.",
     "request_held_back": "Un champ a besoin d'une requête qu'un essai n'envoie pas.",
     "already_sent": "Cette candidature est déjà partie, ou peut-être.",
@@ -1059,6 +1073,7 @@
     "mail_unreadable": "L'app n'a pas pu lire ce que le serveur de messagerie a envoyé.",
     "mail_timeout": "Aucun mail avec un code ou un lien n'est arrivé à temps.",
     "mail_unparseable": "La réponse du modèle d'IA sur ce mail n'avait pas la forme que l'app peut lire.",
+    "mail_gone": "Ce mail n'est plus à l'endroit de votre boîte mail où l'app l'a trouvé.",
     "mail_moved": "Ce mail a déjà déplacé une candidature, il reste donc avec elle.",
     "unknown_mail": "L'app n'a plus ce mail.",
     "unknown_chat": "L'app n'a plus cette conversation.",
@@ -1299,16 +1314,17 @@
       "opening": "L'app ouvre le formulaire.",
       "filling": "L'app remplit le formulaire.",
       "captcha": "Un CAPTCHA en images a arrêté le formulaire. Résolvez-le dans la vue en direct et l'app termine.",
-      "sending": "L'app a appuyé sur Envoyer et lit ce que dit la page.",
+      "sending": "L'app vérifie si le formulaire est parti.",
+      "yours": "Vous avez peut-être déjà envoyé ce formulaire, donc l'app n'appuie pas sur Envoyer. Corrigez-le dans la vue en direct et appuyez vous-même sur Envoyer.",
       "code": "Le formulaire attend un code reçu par e-mail."
     },
     "status": {
       "filling": "L'app remplit le formulaire.",
-      "submitting": "L'app a appuyé sur Envoyer et lit ce que dit la page.",
+      "submitting": "L'app lit ce que dit la page.",
       "submitted": "Envoyé. L'employeur l'a reçu.",
       "already_applied": "L'employeur avait déjà une candidature de vous.",
       "not_submitted": "Pas envoyé. L'employeur ne l'a pas reçu.",
-      "unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si c'est parti.",
+      "unconfirmed": "L'app ne sait pas si le formulaire est parti.",
       "waiting_for_user": "Pas envoyé. Le formulaire demande une chose que vous seul savez.",
       "blocked": "L'app s'est arrêtée ici, car la page demande autre chose.",
       "failed": "Pas envoyé. L'app n'a pas pu remplir le formulaire.",
@@ -1365,22 +1381,14 @@
     "refused": "La page n'a pas accepté le dernier code :",
     "type": "Saisissez le code de {{company}}",
     "send": "Envoyer le code",
-    "meanwhile": "Rien n'est encore parti chez {{company}}. L'app garde la page ouverte jusqu'à {{time}}."
+    "meanwhile": "L'app garde la page ouverte jusqu'à {{time}}."
   },
   "live": {
     "open": "Ouvrir la vue en direct",
     "page": "La page sur laquelle l'app travaille",
     "failed": "La page ne s'est pas affichée",
-    "watching": "Vous regardez",
-    "opening": "Ouverture de la page",
     "stop": "Arrêter cette candidature",
     "stop_tip": "Ferme le formulaire sans l'envoyer",
-    "frame": "En direct, {{number}} image par seconde",
-    "frames": "En direct, {{number}} images par seconde",
-    "typing": "Le pilote automatique écrit.",
-    "answer": "{{number}} réponse saisie, encore {{left}} sur cette page.",
-    "answers": "{{number}} réponses saisies, encore {{left}} sur cette page.",
-    "form": "Ouverture du formulaire.",
     "queued": "En attente du pilote automatique.",
     "turn": "Le pilote automatique remplit 1 formulaire à la fois.",
     "take": "Prendre la main",
@@ -1388,18 +1396,33 @@
     "hand_back": "Rendre la main",
     "hand_back_tip": "Rend la page au pilote automatique",
     "taken": "Vous avez la main",
-    "taken_strip": "Vous avez la main.\nLe pilote automatique s'est arrêté après le champ en cours et garde ce que vous écrivez.",
     "by_hand": "Vous écrivez",
     "hands": "Vos touches et vos clics vont à cette page",
-    "asked": "Casey vous le demande",
     "captcha_strip": "L'app n'a pas pu passer ce test.\nRésolvez-le ici, puis rendez la main. Rien n'a été envoyé.",
+    "yours_strip": "Corrigez ce que la page signale, puis appuyez sur Envoyer. L'app ne le fait pas, car vous avez peut-être déjà envoyé le formulaire.",
     "test_strip": "C'est un essai.\nVous ne pouvez pas prendre la main, car un clic de votre part pourrait envoyer la candidature.",
-    "title": "Candidature en direct",
-    "idle": "Rien n'est en cours de saisie.",
-    "none": "Aucun formulaire n'est ouvert.",
-    "queue": "Ouvrir la file d'attente",
     "nothing": "Rien à montrer.",
     "application": "Ouvrir la candidature"
+  },
+  "row": {
+    "resume_done": "CV écrit pour ce poste",
+    "open": "Ouvrir le formulaire",
+    "opened": "Formulaire ouvert",
+    "page": "Page {{number}}",
+    "filled": "Réponses dans le formulaire : {{number}}",
+    "decided": "Réponses prêtes : {{number}}",
+    "see": "Les voir",
+    "pressed": "Envoi pressé",
+    "submit": "Presser Envoyer",
+    "stop": "S'arrêter avant l'envoi",
+    "receipt": "Accusé de réception trouvé",
+    "writing": "Écrit la réponse à : {{question}}",
+    "typing": "Saisit la réponse à : {{question}}",
+    "paused": "En pause tant que vous avez la main",
+    "now": "Maintenant",
+    "live": "En direct",
+    "picture": "Image de la page, {{when}}",
+    "reopen": "Remettre dans En cours"
   },
   "mailbox": {
     "line": "La seule adresse de toute votre recherche d'emploi.",
@@ -1407,7 +1430,7 @@
     "consent": {
       "title": "Laisser l'app lire vos mails d'emploi",
       "reads": "Ce qu'elle lit",
-      "reads_text": "L'app ne fait que lire. Elle voit l'expéditeur et l'objet de chaque mail, et n'ouvre que les mails des sites de recrutement, ceux des entreprises où vous postulez et ceux dont l'objet parle d'une candidature.",
+      "reads_text": "L'app ne fait que lire. Elle n'ouvre un mail que si l'expéditeur ou l'objet ressemble à une réponse à une candidature.",
       "keeps": "Ce qu'elle garde",
       "keeps_text": "L'expéditeur, l'objet, la date, le type de réponse et un code ou un lien. Tout reste sur cet ordinateur. L'app ne garde pas le texte des mails.",
       "leaves": "Ce qui quitte cet ordinateur",
@@ -1463,7 +1486,7 @@
     "unlisted": "Les dossiers ne se sont pas chargés",
     "foot": "L'app n'envoie jamais de mail depuis votre adresse.",
     "uses_model": "Laisser l'IA trier les mails peu clairs",
-    "uses_model_line": "Quand l'app ne sait pas ce que dit un mail, l'expéditeur, l'objet et les 2 000 premiers caractères vont à votre fournisseur d'IA. Chaque mail de ce type est 1 appel à votre modèle d'IA.",
+    "uses_model_line": "Quand l'app ne sait pas ce que dit un mail, l'expéditeur, l'objet et les 2 000 premiers caractères vont à votre fournisseur d'IA. Chaque mail de ce type est 1 appel à votre modèle d'IA. L'app peut refaire un appel échoué.",
     "turn_off": "Désactiver",
     "turn_off_line": "L'app arrête aussitôt de lire. Elle garde la boîte mail et ce qu'elle a trouvé.",
     "kept": "Mails que l'app a gardés",
@@ -1508,6 +1531,7 @@
       "checkpoint": "{{site}} veut vérifier que c'est bien vous",
       "to_continue": "{{site}} fonctionne à nouveau",
       "paused": "{{site}} en pause jusqu'au : {{when}}",
+      "over": "{{site}} en pause jusqu'à ce que l'app puisse le lire",
       "for_good": "{{site}} limite votre compte pour de bon",
       "read": "réponses lues : {{when}}",
       "never_read": "réponses pas encore lues",
@@ -1521,7 +1545,9 @@
     },
     "signal": {
       "throttled": "a demandé de ralentir",
-      "limit": "1 type de demande ne part plus",
+      "limit_invites": "les invitations ne partent plus",
+      "limit_messages": "les messages ne partent plus",
+      "limit_searches": "les recherches de personnes ne partent plus",
       "restricted": "invitations limitées"
     },
     "meter": {
@@ -1537,6 +1563,7 @@
     "remaining": "reste {{number}}",
     "none_remain": "plus aucune",
     "next_free": "prochaine : {{when}}",
+    "next_search": "Prochaine recherche : {{when}}",
     "limits": "D'où viennent ces limites",
     "no_notes": "Plus de note d'invitation jusqu'au : {{when}}.",
     "no_notes_line": "Votre compte en a {{number}} par mois. D'ici là, chaque invitation part sans note et la demande suit l'acceptation.",
@@ -1646,6 +1673,7 @@
       "to_continue": "En pause jusqu'à ce que vous appuyiez sur « Continuer l'envoi ».",
       "off": "En pause jusqu'à ce que vous reconnectiez {{site}}.",
       "until": "En pause jusqu'au : {{when}}.",
+      "over": "En pause jusqu'à ce que l'app puisse lire {{site}}.",
       "for_good": "En pause. {{site}} limite votre compte pour de bon.",
       "asks_off": "En pause. La demande de recommandations est désactivée dans Réglages."
     },
@@ -1779,11 +1807,13 @@
       "continue": "Continuer l'envoi",
       "not_now": "Pas maintenant, garder les demandes en pause",
       "throttled": "{{site}} a demandé à l'app de ralentir : {{when}}.",
-      "limit": "{{site}} n'accepte plus 1 type de demande, constaté : {{when}}.",
+      "limit": "{{site}} a affiché une limite, constaté : {{when}}.",
       "restricted": "{{site}} a limité votre compte, constaté : {{when}}.",
       "until": "Tout ce que l'app fait sur {{site}} est en pause jusqu'au : {{when}}.",
+      "over": "Cette pause est finie. L'app reprend dès qu'elle peut lire {{site}}.",
       "until_invites": "Les invitations sont en pause jusqu'au : {{when}}.",
       "until_messages": "Les messages sont en pause jusqu'au : {{when}}.",
+      "until_searches": "L'app ne cherche plus de nouvelles personnes jusqu'au : {{when}}.",
       "for_good": "{{site}} n'annonce aucune fin, donc l'app n'y fait plus rien. Les candidatures continuent de partir.",
       "then": "Ensuite, l'app envoie au plus {{number}} invitations par jour.",
       "details": "Voir les détails"

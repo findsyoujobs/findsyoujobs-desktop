@@ -378,6 +378,7 @@ fn r2_3_every_table_of_the_latest_schema_has_a_writer() -> Outcome {
             "replies",
             "resume",
             "run_questions",
+            "run_steps",
             "search_prefs",
             "settings",
             "sources"
@@ -1616,13 +1617,19 @@ async fn r2_40_a_check_before_the_commit_sees_the_job_s_rows_and_can_break_it() 
 #[tokio::test]
 async fn r2_16_what_follows_a_commit_runs_when_its_caller_left() -> Outcome {
     let (_folder, store) = notebook()?;
+    let (release, released) = mpsc::channel();
     let (told, heard) = mpsc::channel();
-    let write = store.write_then(count, move |_| assert_eq!(told.send(()), Ok(())));
+    let counts = move |db: &_| {
+        assert_eq!(arrived(&released), Ok(()));
+        count(db)
+    };
+    let write = store.write_then(counts, move |_| assert_eq!(told.send(()), Ok(())));
     tokio::select! {
         biased;
         answer = write => return Err(format!("the write ended first: {answer:?}").into()),
         () = std::future::ready(()) => {}
     }
+    release.send(())?;
     store.write(count).await?;
     assert_eq!(heard.try_iter().count(), 1);
     Ok(())

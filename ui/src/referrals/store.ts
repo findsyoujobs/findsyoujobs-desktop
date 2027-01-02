@@ -43,7 +43,7 @@ export type ReferralsStore = {
 const kinds = /^(people|referral)_/;
 
 /** Keeps the people, the asks and the account in step with the core. `moved` hears that an application moved, and `signing` that a sign-in opens its page. */
-export function startReferrals(moved: () => void, signing: () => void): ReferralsStore {
+export function startReferrals(moved: () => void): ReferralsStore {
   const watchers = new Set<() => void>();
   let state: ReferralsState = { people: { phase: "loading" } };
   let asked = 0;
@@ -59,7 +59,6 @@ export function startReferrals(moved: () => void, signing: () => void): Referral
   function signIn(operation: string | null): void {
     if (operation === null || operation === state.signIn?.operation) return;
     show({ signIn: operation === over?.operation ? over : { operation } });
-    signing();
   }
 
   function signInEnds(operation: string, stands: OperationState, code: ErrorCode | null): void {

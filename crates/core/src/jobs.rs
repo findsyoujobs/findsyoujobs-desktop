@@ -16,7 +16,7 @@ use crate::error::{CoreError, ErrorCode};
 use crate::llm::CallPrice;
 use crate::places;
 use crate::postings;
-use crate::scan;
+use crate::scan::{self, ScanReport};
 use crate::scoring::{Fit, price};
 use crate::search::SearchPart;
 use crate::settings::known;
@@ -332,9 +332,9 @@ pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError>
     })
 }
 
-/// The query with no job of the first scan as a new one, because it found every job there was.
+/// The query with no job of the first scan that read a board as a new one, because it found every job there was.
 pub(crate) fn after_first_scan(db: &Connection, mut query: Query) -> Result<Query, StoreError> {
-    let first = ops::first_success(db, scan::KIND)?;
+    let first = ops::first_success(db, scan::KIND, |report: ScanReport| !report.read_none())?;
     query.new_since = query.new_since.max(first.map_or(i64::MAX, |end| end + 1));
     Ok(query)
 }
