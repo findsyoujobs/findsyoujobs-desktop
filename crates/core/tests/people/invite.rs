@@ -174,7 +174,11 @@ async fn r12_10_only_1_open_form_that_names_the_whole_person_gets_a_press() -> O
             "open('w368', 's356')".to_owned(),
             [0, 0, 0, 0],
         ),
-        ("2 forms", format!("{theirs}; {others}"), [0, 0, 0, 0]),
+        (
+            "2 forms, theirs on top",
+            format!("{theirs}.style.zIndex = 10; {others}"),
+            [0, 0, 0, 0],
+        ),
         (
             "an open chat beside it",
             format!("{chat}; {theirs}"),
@@ -183,7 +187,7 @@ async fn r12_10_only_1_open_form_that_names_the_whole_person_gets_a_press() -> O
         (
             "a box around it",
             format!(
-                "document.body.appendChild(Object.assign(document.createElement('dialog'), {{ open: true }})).append({theirs})"
+                "document.body.appendChild(Object.assign(document.createElement('dialog'), {{ open: true, style: 'width: 300px; height: 300px' }})).append({theirs})"
             ),
             [1, 1, 0, 0],
         ),
