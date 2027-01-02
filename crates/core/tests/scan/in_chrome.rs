@@ -1490,6 +1490,40 @@ async fn the_candidate_can_watch_the_page_that_a_scan_reads_and_not_control_it()
     app.close().await
 }
 
+/// The scan reads 8 boards at once. The first one fails, and waits for its second turn while the other 8 hang.
+#[tokio::test]
+async fn the_page_of_a_read_that_failed_is_not_live_while_its_board_waits() -> Outcome {
+    let names = [&["xing"][..], &["reed"; 8]].concat();
+    let app = App::in_chrome(&names, |request| match request.host.starts_with("xing") {
+        true => reply(503, &[], b"later"),
+        false => Answer::After(Arc::default(), Vec::new()),
+    })
+    .await?;
+    let places = json!({ "places": [berlin()["places"][0], london()["places"][0]] });
+    app.look_for("Software Engineer", places).await?;
+    let mut events = app.ctx.events.subscribe();
+    let mut ends = app.ctx.events.subscribe();
+    let asked = app.call("scan.run", json!({})).await?;
+    let xing_is = |state: &'static str| {
+        move |steps: &Value| {
+            let mut boards = steps["boards"].as_array().into_iter().flatten();
+            boards.any(|board| board["source"] == "xing" && board["state"] == state)
+        }
+    };
+    app.steps_at(&mut events, xing_is("now")).await?;
+    app.steps_at(&mut events, xing_is("waiting")).await?;
+    let live = app.call("browser.pages", json!({})).await?;
+    let mut pages = live["pages"].as_array().into_iter().flatten();
+    assert!(
+        pages.all(|page| !page["board"].to_string().contains("xing")),
+        "{live}"
+    );
+    app.call("operations.cancel", json!({ "id": asked["id"] }))
+        .await?;
+    ended(&mut ends, &asked["id"]).await?;
+    app.close().await
+}
+
 #[tokio::test]
 async fn a_job_board_that_refuses_the_app_is_never_done() -> Outcome {
     let refuses = |_: &server::Request| reply(403, &[], b"no");
