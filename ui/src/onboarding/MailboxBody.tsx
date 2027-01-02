@@ -1,11 +1,12 @@
 import type { MailboxStatus } from "../api/types";
 import { Failure } from "../Failure";
 import { Icon } from "../icons";
-import { Addressed, ConnectMailbox, Differs, Note } from "../settings/ConnectMailbox";
+import { Addressed, ConnectMailbox, Differs } from "../settings/ConnectMailbox";
 import { quiet } from "../settings/controls";
 import { healthOf, looks, whyUnread } from "../settings/Mailbox";
 import type { Kept, MailboxState, MailboxStore } from "../settings/mail";
 import type { Ready } from "../shell";
+import { joined } from "../usage/holds";
 
 const signUp = "https://accounts.google.com/signup";
 const all = { folder: null };
@@ -19,25 +20,19 @@ export function providerOf({ provider, host }: MailboxStatus): string | null {
 
 function Advice({ shell: { t }, store, resumeAddress }: Props) {
   return (
-    <>
       <div className="flex flex-wrap items-center gap-2.5 rounded-xl bg-accSoft px-3.5 py-3 text-13 leading-normal text-ink2">
         <span className="text-accText">
           <Icon name="spark" size={16} />
         </span>
-        <p className="min-w-0 flex-[1_1_300px]">
-          <strong className="font-bold text-ink">{t("onboarding.mailbox.best")}</strong> {t("onboarding.mailbox.best_line")}
-        </p>
+        <div className="min-w-0 flex-[1_1_300px]">
+          <p className="font-bold text-ink">{t("onboarding.mailbox.best")}</p>
+          {resumeAddress && <Addressed words={t("onboarding.mailbox.best_resume", { address: "\n" })} address={resumeAddress} />}
+        </div>
         <button type="button" onClick={() => store.openLink(signUp)} className="inline-flex min-h-8 items-center gap-[5px] rounded-[9px] bg-panel px-3 text-13 font-semibold text-ink ring-1 ring-line">
           {t("onboarding.mailbox.make")}
           <Icon name="external" size={13} />
         </button>
       </div>
-      {resumeAddress && (
-        <Note icon="info" look="bg-fill" ink="text-ink3">
-          <Addressed words={t("onboarding.mailbox.resume", { address: "\n" })} address={resumeAddress} />
-        </Note>
-      )}
-    </>
   );
 }
 
@@ -80,7 +75,7 @@ export function MailboxBody({ state, ...props }: Props & { state: MailboxState }
   const { mailbox } = state.status;
   return (
     <>
-      <p className="text-14 leading-1.55 text-ink2">{t("onboarding.mailbox.line")}</p>
+      <p className="text-14 leading-1.55 text-ink2">{joined(t("onboarding.mailbox.line"), t("mailbox.consent.reads_text"))}</p>
       {mailbox ? (
         <Connected {...props} kept={state} mailbox={mailbox} />
       ) : (

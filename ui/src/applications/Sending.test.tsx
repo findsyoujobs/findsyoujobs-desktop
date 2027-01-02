@@ -8,6 +8,7 @@ import type { EventOf } from "../api/client";
 import { type Application, type ApplicationCard, type ApplicationForm, type AskedQuestion, eventChannel, type FormRun } from "../api/types";
 import { hintOf } from "../tests/hints";
 import { violations } from "../tests/axe";
+import { filled } from "../tests/filled";
 import { codeOf, formOf } from "../tests/fake-applying";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { payers, pays } from "../tests/payers";
@@ -74,6 +75,7 @@ afterEach(() => {
 });
 
 async function review(user: ReturnType<typeof userEvent.setup>, form: ReturnType<typeof within>) {
+  expect(filled(screen.getByRole("dialog"))).toEqual(["Review and send"]);
   await user.click(form.getByRole("button", { name: "Review and send" }));
   return within(await screen.findByRole("dialog", { name: "Send this application?" }));
 }
@@ -161,7 +163,7 @@ test("a form that waits for a mailed code asks for it once, and goes on when it 
   const code = within(await form.findByRole("region", { name: "Your turn: the code from Tideline" }));
   expect(form.getByText("The form waits for a code from your email.")).toBeTruthy();
   expect(code.getByText("Tideline sent a code to asha@example.com at 9:08 AM. Type it below and the app finishes the form.")).toBeTruthy();
-  expect(code.getByText("Nothing was sent to Tideline yet. The app keeps the page open until 9:28 AM.")).toBeTruthy();
+  expect(code.getByText("The app keeps the page open until 9:28 AM.")).toBeTruthy();
   expect(await violations()).toEqual([]);
   const send = code.getByRole<HTMLButtonElement>("button", { name: "Send the code" });
   await user.type(code.getByRole("textbox", { name: "Type the code from Tideline" }), " hQ7r Tz2");
@@ -422,6 +424,16 @@ test("a form that may have gone out offers no second try, and only the user's wo
     { run_id: "run-1", sent: false },
   ]);
   expect(form.getByRole("button", { name: "Review and send" })).toBeTruthy();
+});
+
+test.each<[Partial<FormRun>, string]>([
+  [{ status: "unconfirmed", screenshots: 2 }, "Pictures of the filled form, and of the page after the press of submit, are in"],
+  [{ status: "submitted", evidence_from: "user", screenshots: 2 }, "Pictures of the filled form, and of the page after the press of submit, are in"],
+  [{ status: "unconfirmed", screenshots: 1 }, "Pictures of the filled form are in"],
+  [{ status: "submitted", screenshots: 2 }, "Pictures of the filled form are in"],
+])("a run with %o names what its pictures show", async (more, words) => {
+  const { form } = await launch({ runs: [run(more)] });
+  expect(form.getByText("/data/apply_runs/run-1").parentElement?.textContent).toBe(`${words} /data/apply_runs/run-1`);
 });
 
 test("a test run that filled the form does not say that the app could not fill it", async () => {

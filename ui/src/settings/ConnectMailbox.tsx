@@ -59,7 +59,7 @@ export function goodbye(t: Translate): Input<"mail.sign_in">["goodbye"] {
   };
 }
 
-export function Note({ icon, look, ink, children }: { icon: "info" | "spark"; look: string; ink: string; children: ReactNode }) {
+function Note({ icon, look, ink, children }: { icon: "info" | "spark"; look: string; ink: string; children: ReactNode }) {
   return (
     <div className={`flex gap-2.5 rounded-xl px-3.5 py-3 text-13 leading-normal text-ink2 ${look}`}>
       <span className={`pt-px ${ink}`}>

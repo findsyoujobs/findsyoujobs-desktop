@@ -249,7 +249,7 @@ pub async fn restore(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
     if is_removed {
         return Err(CoreError::new(ErrorCode::AlreadyTracked, input.id));
     }
-    tracker::known(found, input.id)
+    tracker::known(&ctx.caller, found, input.id)
 }
 
 async fn the_stopped_writing_ended(ctx: &Ctx, id: &str) -> Result<(), CoreError> {

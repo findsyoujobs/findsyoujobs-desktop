@@ -8,12 +8,11 @@ mod waits;
 use std::fs::{self, File};
 use std::io;
 use std::os::unix::process::ExitStatusExt;
-use std::path::Path;
 use std::process::{self, ExitStatus};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use chrome::{CHROME, Profile, launch};
+use chrome::{Profile, launch, started};
 use findsyoujobs_cdp::commands::browser::{Close, GetVersion};
 use findsyoujobs_cdp::commands::runtime::{CreateIsolatedWorld, Evaluate, ExecutionContextId};
 use findsyoujobs_cdp::commands::target::{
@@ -57,8 +56,7 @@ impl Tab {
 
 impl Browser {
     async fn start() -> Result<Self, Failure> {
-        let (profile, stderr) = Profile::new()?;
-        let chrome = within(MINUTE, launch(Path::new(CHROME), &profile.flags(), stderr)).await??;
+        let (profile, chrome) = started().await?;
         Ok(Self {
             client: chrome.client.clone(),
             chrome: Some(chrome),

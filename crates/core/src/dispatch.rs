@@ -136,6 +136,14 @@ impl Caller {
             Self::Agent(_) => RequestedBy::Agent,
         }
     }
+
+    /// `words` of an employer's page, for the user alone. What Casey reads goes to a model provider.
+    pub fn page_words(&self, words: String) -> String {
+        match self {
+            Self::User => words,
+            Self::Agent(_) => String::new(),
+        }
+    }
 }
 
 /// 1 action: what the UI, Casey and the tests can call through [`Dispatcher::dispatch`].
@@ -396,6 +404,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<apply::ApplicationForm>,
         call: |ctx, input| json_call(ctx, input, apply::start),
+    },
+    ActionSpec {
+        name: "apply.steps",
+        description: "The steps of the newest try to fill and send the form of 1 application, in order: what it did and when, what it does now, and what it will do next up to Submit",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::AtEveryLevel,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::RunSteps>,
+        call: |ctx, input| json_call(ctx, input, apply::steps),
     },
     ActionSpec {
         name: "apply.take_over",
