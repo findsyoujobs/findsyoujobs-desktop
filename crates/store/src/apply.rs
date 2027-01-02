@@ -21,6 +21,7 @@ macro_rules! run {
     };
 }
 
+const CANCELLED: &str = "cancelled";
 const START: &str = "INSERT INTO apply_runs
     (id, application_id, operation_id, document_id, status, source_url, sends, started_at)
     VALUES (?1, ?2, ?3, ?4, 'filling', ?5, ?6, ?7)";
@@ -338,7 +339,7 @@ impl End {
     pub fn cancelled() -> Self {
         Self {
             status: Status::Cancelled,
-            code: Some("cancelled".to_owned()),
+            code: Some(CANCELLED.to_owned()),
             ..Self::cut_off()
         }
     }
@@ -508,10 +509,13 @@ pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<End, StoreE
         Some(_) if !is_out => End {
             status: Status::Unconfirmed,
             code: Some("submit_unconfirmed".to_owned()),
-            detail: end.code.as_ref().map_or(String::new(), |code| {
-                let detail = &end.detail;
-                format!("the run stopped after the click with {code}: {detail}")
-            }),
+            detail: match end.code.as_deref() {
+                None | Some(CANCELLED) => String::new(),
+                Some(code) => {
+                    let detail = &end.detail;
+                    format!("the run stopped after the click with {code}: {detail}")
+                }
+            },
             ..end.clone()
         },
         _ => end.clone(),

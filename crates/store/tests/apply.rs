@@ -348,10 +348,7 @@ fn r11_16_a_run_that_clicked_ends_unconfirmed_whatever_stops_it() -> Outcome {
             },
             "the run stopped after the click with field_not_filled: Phone",
         ),
-        (
-            |db, _| apply::cancelled(db, "an-operation", 9),
-            "the run stopped after the click with cancelled: ",
-        ),
+        (|db, _| apply::cancelled(db, "an-operation", 9), ""),
         (|db, _| apply::recover(db, 9), ""),
         (
             |db, _| apply::start(db, &only(db)?, "next", "paper", FORM, true, 9).map(drop),
