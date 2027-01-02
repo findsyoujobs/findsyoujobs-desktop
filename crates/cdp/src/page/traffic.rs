@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::time::Instant;
 
 use super::state::Document;
@@ -19,20 +20,22 @@ pub struct Sent {
 /// What a page got for all its requests with data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answered {
-    /// It sent none.
+    /// It sent none, and opened no tab that could.
     NoRequest,
-    /// The server refused each of them, with a status of 400 to 499.
+    /// The server refused each of them, with a status of 400 to 499 that does not ask the page to try again.
     Refused,
     /// Each of them got its whole answer, and no status was 500 or above.
     Whole,
     /// A server that answers with 500 may have taken what it got, and so may one whose answer broke off or did
-    /// not come yet.
+    /// not come yet. The app does not hear what a tab sends that the page opened. And a page may send by itself again
+    /// what the server asked it to send later.
     Unclear,
 }
 
 struct Post {
     id: RequestId,
-    /// The document that waits for the answer. A form that Chrome itself sends has none.
+    /// The document that waits for the answer. A form that Chrome itself sends has none, and so has a request of a
+    /// worker.
     loader: Option<LoaderId>,
     request: Request,
     is_own_site: bool,
@@ -55,7 +58,8 @@ impl Post {
 
     /// The status of a page that the server sent it on to says nothing of it.
     fn is_refused(&self) -> bool {
-        !self.is_sent_on && matches!(self.status, Some(400..500))
+        let asks_again = matches!(self.status, Some(408 | 425 | 429));
+        !self.is_sent_on && !asks_again && matches!(self.status, Some(400..500))
     }
 }
 
@@ -63,17 +67,32 @@ impl Post {
 #[derive(Default)]
 pub(super) struct Traffic {
     posts: Vec<Post>,
+    /// Whether only the app fills the form now, so that each address it hears of is no address of a submit.
+    pub learns: bool,
+    known: HashSet<String>,
+    /// How many requests went to an address that the page sent nothing to while it learned.
+    pub news: usize,
+    /// How many tabs the page opened since the app listened.
+    pub tabs: usize,
     /// When the last of them began or got its answer, or the app acted on the page.
     pub last: Option<Instant>,
 }
 
 impl Traffic {
+    /// Forgets the requests before now, and keeps which addresses they went to.
+    pub fn listen(&mut self) {
+        self.posts.clear();
+        self.tabs = 0;
+        self.learns = false;
+        self.stir();
+    }
+
     pub fn stir(&mut self) {
         self.last = Some(Instant::now());
     }
 
     /// Hears of a request. One that repeats a request with a good answer is a poll, and counts no more.
-    pub fn begin(&mut self, sent: RequestWillBeSent) {
+    pub fn begin(&mut self, sent: RequestWillBeSent, is_of_worker: bool) {
         let (kind, method) = (sent.kind, sent.request.method.as_str());
         let has_data = !matches!(method, "GET" | "HEAD" | "OPTIONS");
         let mut posts = self.posts.iter_mut();
@@ -82,7 +101,7 @@ impl Traffic {
         }
         let post = Post {
             id: sent.request_id,
-            loader: (kind != ResourceType::Document).then_some(sent.loader_id),
+            loader: (kind != ResourceType::Document && !is_of_worker).then_some(sent.loader_id),
             is_own_site: origin(&sent.request.url) == origin(&sent.document_url),
             request: sent.request,
             is_sent_on: false,
@@ -93,7 +112,15 @@ impl Traffic {
             let is_poll = known.is_taken() && known.request == post.request;
             known.id == post.id || is_poll && !post.holds_file()
         };
-        if kind != ResourceType::Other && has_data && !self.posts.iter().any(is_known) {
+        if kind == ResourceType::Other || !has_data || self.posts.iter().any(is_known) {
+            return;
+        }
+        if self.learns {
+            self.known.insert(post.request.url.clone());
+        } else if !self.known.contains(&post.request.url) {
+            self.news += 1;
+        }
+        if self.last.is_some() {
             self.posts.push(post);
             self.stir();
         }
@@ -137,9 +164,16 @@ impl Traffic {
         self.posts.len()
     }
 
+    /// The status of each answer, or 0 for a request that failed.
+    pub fn statuses(&self) -> Vec<Option<u16>> {
+        self.posts.iter().map(|post| post.status).collect()
+    }
+
     pub fn answers(&self) -> Answered {
         let all = |is: fn(&Post) -> bool| self.posts.iter().all(is);
-        if self.posts.is_empty() {
+        if self.tabs > 0 {
+            Answered::Unclear
+        } else if self.posts.is_empty() {
             Answered::NoRequest
         } else if all(Post::is_refused) {
             Answered::Refused

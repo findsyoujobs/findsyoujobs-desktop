@@ -12,10 +12,12 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot::{self, error::RecvError};
 
 use super::fill::{Filler, Stop};
+use super::form::Sheet;
 use super::waits::{RunWants, Waiting};
 use super::{ApplicationForm, get};
 use crate::app::NoInput;
 use crate::applications::ApplicationInput;
+use crate::browser::BrowserError;
 use crate::clock::Deadline;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -246,12 +248,12 @@ impl CodeStep {
     }
 }
 
-/// Gets the code that the page wants, and types it there. No model sees it.
-pub(super) async fn enter(
+/// Gets the code that the page wants. No model sees it.
+pub(super) async fn got(
     filler: &Filler,
     refused: Option<String>,
     pressed_at: i64,
-) -> Result<(), Stop> {
+) -> Result<String, Stop> {
     let length = filler.sheet.code_boxes().await?.len();
     let step = CodeStep {
         application_id: filler.application_id.clone(),
@@ -263,13 +265,17 @@ pub(super) async fn enter(
     let told = || filler.run.progress(0.9, "code");
     let code = wait_for_code(&filler.run.core, step, told).await;
     let code = code.map_err(|error| Stop::new(Status::Blocked, error.code(), error.detail()))?;
-    let boxes = filler.sheet.code_boxes().await?;
-    if boxes.len() != length {
+    if filler.sheet.code_boxes().await?.len() != length {
         let detail = "the page took its boxes for the code away";
         return Err(Stop::new(Status::Failed, ErrorCode::FormStuck, detail));
     }
-    for (spot, character) in boxes.iter().zip(code.chars()) {
-        filler.sheet.type_code(spot, character).await?;
+    Ok(code)
+}
+
+/// Types the code where the page wants it. Some pages send the form at its last character.
+pub(super) async fn type_in(sheet: &Sheet, code: &str) -> Result<(), BrowserError> {
+    for (spot, character) in sheet.code_boxes().await?.iter().zip(code.chars()) {
+        sheet.type_code(spot, character).await?;
     }
     Ok(())
 }

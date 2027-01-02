@@ -1,5 +1,6 @@
 //! The `apply` operation, from a queued application to a settled one.
 
+use std::mem;
 use std::sync::Arc;
 
 use findsyoujobs_docs::about;
@@ -18,7 +19,9 @@ use super::fill::{Filler, Stop, did};
 use super::form::{Button, Sheet};
 use super::rules::Me;
 use super::steps::Then;
-use super::submit::{Clicked, Shown, Submit, keep_end, press_next, proves_no_press, settle};
+use super::submit::{
+    Clicked, Press, Shown, Submit, keep_end, passes, press_next, proves_no_press, settle,
+};
 use super::unsent::{self, refused};
 use super::waits::RunWants;
 use super::words::Said;
@@ -84,7 +87,7 @@ pub(super) type Settling = Arc<Mutex<()>>;
 
 pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreError> {
     let settling = Settling::default();
-    let cancel = run.cancel.clone();
+    let (cancel, core, id) = (run.cancel.clone(), run.core.clone(), run.id.clone());
     let ended = select! {
         biased;
         () = cancel.cancelled() => None,
@@ -94,6 +97,9 @@ pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreErro
         return ended;
     }
     drop(settling.lock().await);
+    let now = core.clock.now();
+    let cut_off = move |db: &_| apply::cut_off(db, &id, now);
+    core.store.write(cut_off).await?;
     Err(CoreError::new(
         ErrorCode::Cancelled,
         "the run was cancelled",
@@ -415,6 +421,7 @@ async fn to_the_button(
     let sheet = Arc::clone(&filler.sheet);
     for _ in 0..MOST_PAGES {
         filler.run.progress(0.3, "filling");
+        sheet.learn().await?;
         tries.before = Shown::before(&sheet).await?;
         filler.then = tries.before.then();
         filler.fill_page().await?;
@@ -433,14 +440,20 @@ async fn to_the_button(
             filler.picture().await?;
             tries.before = Shown::before(&sheet).await?;
             sheet.tab.begins(&button.text);
-            tries.next_at = Some(filler.run.core.clock.now());
+            if !stops {
+                let now = filler.run.core.clock.now();
+                tries.next_at = Some(now);
+                passes(&filler.run, &filler.run_id, now, false).await?;
+            }
             let next = press_next(&sheet, &tries.before, &node).await;
             let is_kept = match &next {
                 Ok(next) => next.may_be_out.is_none(),
                 Err(error) => proves_no_press(error),
             } || stops;
-            if is_kept {
-                tries.next_at = None;
+            if is_kept && tries.next_at.take().is_some() {
+                let id = filler.run_id.clone();
+                let back = move |db: &_| apply::go_back(db, &id, None);
+                filler.run.core.store.write(back).await?;
             }
             let next = next?;
             let errors = next.errors;
@@ -511,13 +524,16 @@ async fn through(
     stops: bool,
     settling: &Settling,
 ) -> Result<End, Stop> {
-    let (mut tries, mut blocked) = (Tries::default(), 0);
+    let (mut tries, mut blocked, mut code) = (Tries::default(), 0, None);
     let page = filler.sheet.tab.page().clone();
     loop {
-        let mut found = select! {
-            biased;
-            taken = page.taken() => taken.map(|()| None).map_err(|gone| BrowserError::from(gone).into()),
-            node = to_the_button(filler, sends, stops, &mut tries) => node.map(Some),
+        let mut found = match code.take() {
+            Some(code) => Ok(Press::Code(code)),
+            None => select! {
+                biased;
+                taken = page.taken() => taken.map(|()| Press::Hands).map_err(|gone| BrowserError::from(gone).into()),
+                node = to_the_button(filler, sends, stops, &mut tries) => node.map(Press::Click),
+            },
         };
         if let Some(pressed_at) = tries.next_at.take() {
             let id = filler.run_id.clone();
@@ -532,24 +548,24 @@ async fn through(
         if is_puzzle {
             filler.did(StepKind::Puzzle).await?;
         }
-        if is_puzzle || tries.is_theirs && !matches!(found, Ok(None)) {
+        if is_puzzle || tries.is_theirs && !matches!(found, Ok(Press::Hands | Press::Code(_))) {
             let step = if is_puzzle { "captcha" } else { "yours" };
             filler.run.progress(0.3, step);
-            found = Ok(None);
+            found = Ok(Press::Hands);
         }
-        let mut button = found?;
-        let is_paused = button.is_some() && filler.pauses().await?;
-        if is_paused {
-            button = None;
-        }
-        let is_by_hand = button.is_none();
+        let mut press = found?;
+        let is_paused =
+            matches!(press, Press::Click(_) | Press::Code(_)) && filler.pauses().await?;
+        let mut held = match is_paused.then(|| mem::replace(&mut press, Press::Hands)) {
+            Some(Press::Code(code)) => Some(code),
+            _ => None,
+        };
+        let is_clicked = matches!(press, Press::Click(_));
+        let is_by_hand = matches!(press, Press::Hands);
         if is_by_hand {
-            if tries.is_theirs {
-                filler.then = Then::Nothing;
-            }
             filler.lets_go();
         }
-        if !(is_by_hand && tries.before.wants_code) {
+        if is_clicked || is_by_hand && !tries.before.wants_code {
             tries.pressed_at = filler.run.core.clock.now();
         }
         let form = Submit {
@@ -570,12 +586,14 @@ async fn through(
             folder: filler.folder.clone(),
             pictures: filler.pictures,
         };
-        let clicked = settle(form, button).await?;
+        let clicked = settle(form, press).await?;
         if matches!(clicked, Clicked::Open(_) | Clicked::Code(_)) {
             tries.before = Shown::before(&filler.sheet).await?;
             let id = filler.run_id.clone();
             let run = filler.run.core.store.read(move |db| apply::get(db, &id));
-            tries.is_theirs = run.await?.is_some_and(|run| run.submitted_at.is_some());
+            let is_theirs = run.await?.is_some_and(|run| run.submitted_at.is_some());
+            held = held.filter(|_| is_theirs == tries.is_theirs);
+            tries.is_theirs = is_theirs;
             if is_by_hand {
                 tries.has_solved |= is_puzzle;
                 filler.adopt().await?;
@@ -584,12 +602,14 @@ async fn through(
         match clicked {
             Clicked::Ended(end) => return Ok(end),
             Clicked::Open(fields) => {
-                if !is_by_hand {
+                if is_clicked {
                     tries.clicks += 1;
                     filler.did(StepKind::Refused).await?;
                 }
                 filler.put_right(fields, tries.clicks == MOST_CLICKS);
+                code = held;
             }
+            Clicked::Code(None) if held.is_some() => code = held,
             Clicked::Code(refused) => {
                 filler.did(StepKind::CodeAsked).await?;
                 select! {
@@ -598,10 +618,7 @@ async fn through(
                         taken.map_err(BrowserError::from)?;
                         filler.run.progress(0.3, "filling");
                     }
-                    entered = code::enter(filler, refused, tries.pressed_at) => {
-                        entered?;
-                        filler.did(StepKind::CodeTyped).await?;
-                    }
+                    got = code::got(filler, refused, tries.pressed_at) => code = Some(got?),
                 }
             }
             Clicked::Not(BrowserError::Page(PageError::TakenOver)) => {}

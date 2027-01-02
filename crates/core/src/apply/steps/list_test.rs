@@ -272,6 +272,24 @@ fn a_form_that_comes_back_after_the_press_is_read_as_the_press_goes_on() {
 }
 
 #[test]
+fn a_page_that_the_app_turns_keeps_its_plan_while_the_form_may_be_out() {
+    let turning = Run {
+        submitted_at: Some(4),
+        ..run(Status::Submitting)
+    };
+    let ahead = Some(page(1, Then::NextPage));
+    let steps = list(&turning, &did(&[OPENED, PAGE_1]), &[], ahead, false);
+    assert_eq!(
+        rows(&steps)[1..],
+        [
+            (StepKind::Page, RunStepState::Now),
+            (StepKind::NextPage, RunStepState::Planned),
+            (StepKind::Submit, RunStepState::Planned),
+        ]
+    );
+}
+
+#[test]
 fn a_run_that_let_its_page_go_plans_nothing_more() {
     let steps = listed(Status::Filling, &[OPENED, PAGE_1], None, false);
     assert_eq!(
@@ -325,19 +343,20 @@ fn past_the_press_nothing_is_planned_until_the_form_wants_more() {
     );
 }
 
-/// The store says that a form may be out from the moment the candidate takes its page.
 #[test]
-fn a_page_that_the_candidate_has_plans_the_press_unless_they_pressed_before() {
+fn a_page_that_the_candidate_has_plans_the_press_until_they_press_themselves() {
     let taken = [OPENED, PAGE_1, (DidKind::Taken, 0)];
-    for (then, planned) in [
-        (Then::Submit, &[StepKind::Submit][..]),
-        (Then::Nothing, &[]),
+    for (submitted_at, status, planned) in [
+        (None, Status::Filling, &[StepKind::Submit][..]),
+        (Some(9), Status::Submitting, &[]),
+        (Some(9), Status::Filling, &[]),
     ] {
-        let pressed = Run {
-            submitted_at: Some(9),
-            ..run(Status::Submitting)
+        let run = Run {
+            submitted_at,
+            ..run(status)
         };
-        let steps = list(&pressed, &did(&taken), &[], Some(page(1, then)), false);
+        let live = Some(page(1, Then::Submit));
+        let steps = list(&run, &did(&taken), &[], live, false);
         let waits = [StepKind::Page, StepKind::Taken].map(|kind| (kind, RunStepState::Waiting));
         let planned = planned.iter().map(|&kind| (kind, RunStepState::Planned));
         let wanted: Vec<_> = waits.into_iter().chain(planned).collect();
@@ -345,7 +364,8 @@ fn a_page_that_the_candidate_has_plans_the_press_unless_they_pressed_before() {
     }
 }
 
-/// The list points at the press, also if it was the candidate's or if "Continue" may have sent the form.
+/// The list points at the press, also if it was the candidate's, or if "Continue" or the last character of a
+/// mailed code may have sent the form.
 #[test]
 fn a_form_that_may_be_out_is_at_the_press_and_plans_no_other() {
     let back = [(DidKind::Taken, 0), (DidKind::HandedBack, 0)];
@@ -354,11 +374,18 @@ fn a_form_that_may_be_out_is_at_the_press_and_plans_no_other() {
     let after_a_refusal = [&[OPENED, PAGE_1][..], &refused, &back].concat();
     let at_continue = [&by_hand[..], &[(DidKind::Page, 2)]].concat();
     let by_app = [&[OPENED, PAGE_1, (DidKind::Pressed, 0)][..], &back].concat();
+    let code = [
+        (DidKind::Pressed, 0),
+        (DidKind::CodeAsked, 0),
+        (DidKind::CodeTyped, 0),
+    ];
+    let code = [&[OPENED, PAGE_1][..], &code].concat();
     for (kinds, press) in [
         (by_hand, StepKind::HandedBack),
         (after_a_refusal, StepKind::HandedBack),
         (at_continue, StepKind::Page),
         (by_app, StepKind::Pressed),
+        (code, StepKind::CodeTyped),
     ] {
         for (status, state) in [
             (Status::Submitting, RunStepState::Now),
@@ -375,6 +402,48 @@ fn a_form_that_may_be_out_is_at_the_press_and_plans_no_other() {
             let open = steps.iter().filter(|step| step.state != RunStepState::Done);
             let open: Vec<_> = open.map(|step| (step.kind, step.state)).collect();
             assert_eq!(open, [(press, state)], "{kinds:?}");
+        }
+    }
+}
+
+#[test]
+fn a_form_that_no_press_of_the_app_sent_still_says_that_it_went_out() {
+    let pressed = [OPENED, PAGE_1, (DidKind::Pressed, 0)];
+    let after = |kinds: &[DidKind]| {
+        let kinds: Vec<_> = kinds.iter().map(|&kind| (kind, 0)).collect();
+        [&pressed[..], &kinds].concat()
+    };
+    let back = [
+        OPENED,
+        PAGE_1,
+        (DidKind::Taken, 0),
+        (DidKind::HandedBack, 0),
+    ];
+    let again = [DidKind::Refused, DidKind::Taken, DidKind::HandedBack];
+    let solved = [DidKind::Puzzle, DidKind::Taken, DidKind::HandedBack];
+    for (kinds, is_by_app) in [
+        (back.to_vec(), false),
+        (pressed[..2].to_vec(), false),
+        (after(&again), false),
+        (after(&[DidKind::CodeAsked, DidKind::CodeTyped]), false),
+        (after(&[]), true),
+        (after(&solved), true),
+    ] {
+        for (status, has_it) in [
+            (Status::Submitted, true),
+            (Status::AlreadyApplied, true),
+            (Status::Unconfirmed, false),
+        ] {
+            let run = Run {
+                submitted_at: Some(9),
+                ..run(status)
+            };
+            let steps = list(&run, &did(&kinds), &[], None, false);
+            let sent = steps[kinds.len()..].iter();
+            let sent: Vec<_> = sent.map(|one| (one.kind, one.state, one.at)).collect();
+            let wanted = (StepKind::Sent, RunStepState::Done, Some(9));
+            let wanted = (has_it && !is_by_app).then_some(wanted);
+            assert_eq!(sent, Vec::from_iter(wanted), "{status}: {kinds:?}");
         }
     }
 }

@@ -135,7 +135,7 @@ test("Send starts the form, the screen says each step, and the page's own words 
   await heard({ progress: 0.3, progress_note: "captcha" });
   expect(await form.findByText("An image CAPTCHA stopped the form. Solve it in the live view and the app finishes.")).toBeTruthy();
   await heard({ progress: 0.9, progress_note: "yours" });
-  expect(await form.findByText("You may have sent this form, so the app does not press Submit. Correct it in the live view and press Submit yourself.")).toBeTruthy();
+  expect(await form.findByText("The form may have gone out. Press Submit in the live view if it has not.")).toBeTruthy();
   core.answers.set(
     "apply.get",
     formOf(id, {

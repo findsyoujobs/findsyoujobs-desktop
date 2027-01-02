@@ -26,15 +26,15 @@ function question(label: string, more: Partial<AskedQuestion> = {}): AskedQuesti
   return { key: label, label, kind: "text", options: [], answer: null, refused: null, is_open: true, sends: [], ...more };
 }
 
-type Given = { card?: Partial<ApplicationCard>; form?: Partial<ApplicationForm>; steps?: RunStep[]; pages?: LivePage[]; width?: number };
+type Given = { card?: Partial<ApplicationCard>; form?: Partial<ApplicationForm>; steps?: RunStep[]; may_be_out?: boolean; pages?: LivePage[]; width?: number };
 
-async function launch({ card, form, steps = [], pages = [], width = 1280 }: Given) {
+async function launch({ card, form, steps = [], may_be_out = false, pages = [], width = 1280 }: Given) {
   const made = application(id, "Tideline", "queued");
   const resume = { kind: "resume_written", from_stage: null, to_stage: null, made_by: "app", at: 1, mail: null, form: null, reply: null, answer: null } as const;
   const core = fakeCore({ applications: [{ ...made, history: [resume], card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, resume: "ready", ...card } }, application("Data Engineer", "Nexwave")] });
   core.answers.set("apply.get", formOf(id, form));
   core.answers.set("operations.get", runOf("op-1", null));
-  core.answers.set("apply.steps", { ended_at: form?.going ? null : 2, steps });
+  core.answers.set("apply.steps", { ended_at: form?.going ? null : 2, may_be_out, steps });
   core.answers.set("documents.get", { application_id: id, writing: null, failed: null, refused: null, document: written });
   core.chats.know({ id, title: id, company: "Tideline" });
   core.live.hold(...pages);
@@ -211,6 +211,20 @@ test.each(["no", "asked"] as const)("while the form waits for a mailed code the 
   expect(await screen.findByText("Press Submit")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /pause/i })).toBeNull();
   expect(screen.queryByText("The app stops here and waits for you.")).toBeNull();
+});
+
+test("a candidate who pressed Submit in the page during the pause hands the page back above it", async () => {
+  const given = filling({ pause: "reached", is_taken: true, answers: { filled: 21, left: 0 } });
+  const steps: RunStep[] = [
+    { kind: "page", state: "waiting", at: 1, page: 1, fields: [] },
+    { kind: "taken", state: "waiting", at: 2, page: null, fields: [] },
+  ];
+  const { core, user } = await launch({ ...given, steps, may_be_out: true, card: { ...given.card, run_wants: "look", needs_user: true } });
+  const back = await screen.findByRole("button", { name: "Hand back" });
+  expect(screen.queryByText(/the app presses Submit when you say so/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Press Submit" })).toBeNull();
+  await user.click(back);
+  await waitFor(() => expect(sent(core, "browser.hand_back")).toEqual([{ page: 7 }]));
 });
 
 test("a run that stops before Submit by itself offers no pause", async () => {

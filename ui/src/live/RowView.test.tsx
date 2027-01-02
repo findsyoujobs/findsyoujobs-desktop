@@ -5,7 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Input } from "../api/client";
-import { eventChannel, type FormRun, type FormState, type Hand, type LivePage, type RunStep, type StepField } from "../api/types";
+import { eventChannel, type FormRun, type FormState, type Hand, type LivePage, type RunStep, type RunSteps, type RunWants, type StepField } from "../api/types";
 import { violations } from "../tests/axe";
 import { codeOf, formOf, runOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
@@ -44,8 +44,8 @@ const written = {
 const email = field("Email", "filled", "asha@example.com");
 const filling = [step("opened"), step("page", "now", { page: 1, fields: [email, field("Why us?", "writing")] }), step("next_page_or_submit", "planned")];
 
-function says(core: FakeCore, steps: readonly RunStep[], ended_at: number | null = null): void {
-  core.answers.set("apply.steps", { ended_at, steps });
+function says(core: FakeCore, steps: readonly RunStep[], more: Partial<RunSteps> = {}): void {
+  core.answers.set("apply.steps", { ended_at: null, may_be_out: false, steps, ...more });
 }
 
 /** Opens the row of an application whose run stands at `step` already. */
@@ -88,7 +88,7 @@ async function runGoes(step: string | null): Promise<void> {
 }
 
 async function runEnds(core: FakeCore, steps: readonly RunStep[], ...runs: FormRun[]): Promise<void> {
-  says(core, steps, at(9, 42));
+  says(core, steps, { ended_at: at(9, 42) });
   core.answers.set("apply.get", formOf(id, { runs }));
   await pagesChange(core);
   await runGoes(null);
@@ -103,6 +103,18 @@ function holdsBack(core: FakeCore, action: string): () => void {
 
 function sent(core: FakeCore, action: string): unknown[] {
   return core.sent.filter(({ name }) => name === action).map(({ input }) => input);
+}
+
+/** Says what the run wants from the candidate, or null once it goes on. */
+async function runWants(core: FakeCore, run_wants: RunWants | null): Promise<void> {
+  const { card, ...made } = application(id, "Tideline", "queued");
+  core.answers.set("applications.get", { ...made, history: [], card: { ...card, origin: "discovered", is_sent: false, resume: "ready", run_wants, needs_user: run_wants !== null } });
+  await emit(eventChannel, { type: "applications.changed" });
+}
+
+/** The steps that the list marks as the current one. */
+function current(): string[] {
+  return [...screen.getByRole("list").querySelectorAll("[aria-current='step']")].map((row) => row.querySelector("span.flex-1")?.textContent ?? "");
 }
 
 /** Gives the window a picture of the page, and the candidate the page. */
@@ -492,6 +504,15 @@ test("Stop this application cancels the run, a stop that fails says so, and the 
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("once the candidate may have sent the form, the hint of Stop no longer says that it stays unsent", async () => {
+  const { core } = await launch({ ...page, is_taken: true });
+  const stop = await screen.findByRole("button", { name: "Stop this application" });
+  expect(hintOf(stop)).toBe("Close the form and leave it unsent");
+  says(core, [step("opened"), step("page", "waiting", { page: 1, fields: [email] }), step("taken", "waiting")], { may_be_out: true });
+  await pagesChange(core, { ...page, is_taken: true });
+  await waitFor(() => expect(hintOf(stop)).toBe("Close the form. It may have gone out."));
+});
+
 test("after the press on Submit nothing stops or takes the form any more", async () => {
   const { core } = await launch(page);
   core.live.send(7, "the form");
@@ -576,7 +597,8 @@ test.each([
   ["the read of the page after the press", null, [step("pressed", "now")], false],
   ["a code that the form wants before it goes out", "code", [step("pressed"), step("code_asked", "waiting"), step("submit", "planned")], true],
   ["a form that refused the press", "filling", [step("pressed"), step("refused"), step("page", "now", { page: 1 }), step("submit", "planned")], true],
-] as const)("a run can stop only while a stop leaves the form unsent: %s", async (_what, now, steps, canStop) => {
+  ["a press of the candidate on the form that refused the app", "yours", [step("pressed"), step("refused"), step("page", "done", { page: 1 }), step("taken"), step("handed_back", "waiting")], true],
+] as const)("a run can stop until the press of the app may have sent the form: %s", async (_what, now, steps, canStop) => {
   const { core } = await launchAt(now, page);
   says(core, [step("opened"), ...steps]);
   await pagesChange(core, page);
@@ -586,12 +608,12 @@ test.each([
 
 test("a run that ended opens no form again while the app still reads how it ended", async () => {
   const { core } = await launchAt("code", page);
-  says(core, [step("opened"), step("pressed"), step("code_asked"), step("code_typed"), step("pressed")], at(9, 42));
+  says(core, [step("opened"), step("pressed"), step("code_asked"), step("code_typed"), step("pressed")], { ended_at: at(9, 42) });
   await pagesChange(core);
   await waitFor(() => expect(screen.queryByText("Live")).toBeNull());
   await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Pressed Submit | 9:38 AM", "It wants an email code | 9:38 AM", "Pressed Submit | 9:38 AM"]));
   expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
-  says(core, [step("opened"), step("page", "failed", { page: 1, fields: [email] })], at(9, 42));
+  says(core, [step("opened"), step("page", "failed", { page: 1, fields: [email] })], { ended_at: at(9, 42) });
   await pagesChange(core);
   await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Answers in the form: 1 | 9:38 AM"]));
   expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
@@ -749,10 +771,16 @@ test("a form that shows a CAPTCHA asks the candidate to solve it, and goes on af
   await screen.findByRole("button", { name: "Take control" });
   says(core, [step("opened"), step("page", "waiting", { page: 1, fields: [email] }), step("puzzle", "waiting"), step("submit", "planned")]);
   await runGoes("captcha");
+  await runWants(core, "captcha");
   await waitFor(() => expect(shown()).toContain("Stopped at a CAPTCHA | 9:38 AM | The app could not pass this one.\nSolve it here and hand back. Nothing has been sent."));
+  expect(current()).toEqual(["Stopped at a CAPTCHA"]);
+  await waitFor(() => expect(within(theFrame()).queryByText("Live")).toBeNull());
+  expect(theFrame().querySelector(".at-page")).toBeNull();
   expect(await violations()).toEqual([]);
   const steps = within(screen.getByRole("list"));
+  says(core, [step("opened"), step("page", "waiting", { page: 1, fields: [email] }), step("puzzle"), step("taken", "waiting"), step("submit", "planned")]);
   await user.click(steps.getByRole("button", { name: "Take control" }));
+  await pagesChange(core, { ...page, is_taken: true });
   expect(await screen.findByText("Paused while you have control")).toBeTruthy();
   expect(steps.queryByRole("button", { name: "Take control" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Hand back" }));
@@ -761,7 +789,7 @@ test("a form that shows a CAPTCHA asks the candidate to solve it, and goes on af
 
 test("a CAPTCHA after the press on Submit never says that nothing was sent", async () => {
   const { core } = await launch(page);
-  says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("pressed"), step("puzzle", "waiting")]);
+  says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("pressed"), step("puzzle", "waiting")], { may_be_out: true });
   await runGoes("captcha");
   await waitFor(() => expect(shown().at(-1)).toBe("Stopped at a CAPTCHA | 9:38 AM | The app can't tell if the application went out."));
   expect(screen.queryByText(/Nothing has been sent/)).toBeNull();
@@ -772,19 +800,49 @@ test("a form that the candidate may have sent leaves the press on Submit to them
   core.live.send(7, "the form with an error");
   says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("taken"), step("handed_back", "waiting")]);
   await runGoes("yours");
-  const asks = "The press on Submit is yours | Correct what the page marks, then press Submit. The app does not press it, because you may have sent the form.";
+  await runWants(core, "submit");
+  const asks = "Press Submit yourself | The form may have gone out. Press Submit if it has not.";
   await waitFor(() => expect(shown()).toEqual([expect.stringMatching(/^Opened the form/), expect.stringMatching(/^Page 1/), asks]));
+  await waitFor(() => expect(within(theFrame()).queryByText("Live")).toBeNull());
+  expect(theFrame().querySelector(".at-page")).toBeNull();
   const steps = within(screen.getByRole("list"));
+  says(core, [step("opened"), step("page", "waiting", { page: 1, fields: [email] }), step("taken", "waiting")], { may_be_out: true });
   await user.click(await steps.findByRole("button", { name: "Take control" }));
   const back = await within(theFrame()).findByRole("button", { name: "Hand back" });
   expect(steps.queryByRole("button", { name: "Take control" })).toBeNull();
+  expect(steps.queryByRole("button", { name: "It was not sent" })).toBeNull();
+  await pagesChange(core, { ...page, is_taken: true });
+  await waitFor(() => expect(steps.getByRole("button", { name: "See them" })).toBeTruthy());
   expect(shown().at(-1)).toBe(asks);
+  expect(current()).toEqual(["Press Submit yourself"]);
   expect(await violations()).toEqual([]);
   await user.click(back);
   await waitFor(() => expect(sent(core, "browser.hand_back")).toEqual([{ page: 7 }]));
   says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("taken"), step("handed_back", "now")]);
   await runGoes("sending");
-  await waitFor(() => expect(shown().some((row) => row.startsWith("The press on Submit is yours"))).toBe(false));
+  await runWants(core, null);
+  await pagesChange(core, page);
+  await waitFor(() => expect(shown().at(-1)).toBe("Page 1 | Now | The app checks if the form went out."));
+  expect(current()).toEqual(["Page 1"]);
+  expect(await within(theFrame()).findByText("Live")).toBeTruthy();
+  await runGoes("filling");
+  await waitFor(() => expect(shown().at(-1)).toBe("Page 1 | Now | The app fills the form."));
+});
+
+test("a form that the candidate sent by hand says that it went out", async () => {
+  const { core } = await launch(page);
+  await runEnds(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("taken"), step("handed_back"), step("sent", "done", { at: at(9, 41) })], run);
+  await waitFor(() => expect(shown()).toContain("The form went out | 9:41 AM"));
+});
+
+test("the candidate who says that the form was not sent gives its press back to the app", async () => {
+  const { core, user } = await launchAt("yours", page);
+  core.answers.set("apply.get", formOf(id, { going, runs: [{ ...run, status: "filling" }] }));
+  await runGoes("yours");
+  const unsent = await screen.findByRole("button", { name: "It was not sent" });
+  expect(unsent.title).toBe("The app then presses Submit");
+  await user.click(unsent);
+  await waitFor(() => expect(sent(core, "apply.settle")).toEqual([{ run_id: run.id, sent: false }]));
 });
 
 test("a page that waits for the AI provider says so, and a page that runs does not offer its answers yet", async () => {

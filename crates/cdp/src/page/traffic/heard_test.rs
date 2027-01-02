@@ -14,7 +14,7 @@ fn begins(traffic: &mut Traffic, id: &str, request: Value) -> Heard {
         "request": request,
         "type": "Fetch",
     });
-    traffic.begin(serde_json::from_value(sent)?);
+    traffic.begin(serde_json::from_value(sent)?, false);
     Ok(())
 }
 
@@ -23,10 +23,16 @@ fn posts(traffic: &mut Traffic, id: &str, to: &str) -> Heard {
     begins(traffic, id, request)
 }
 
+fn listening() -> Traffic {
+    let mut traffic = Traffic::default();
+    traffic.listen();
+    traffic
+}
+
 /// Each answer has its status, or 0 for a request that failed, and says whether the page has all of it.
 #[test]
 fn r11_16_1_refused_request_says_nothing_of_the_others() -> Heard {
-    let cases: [(&[(u16, bool)], Answered); 8] = [
+    let cases: [(&[(u16, bool)], Answered); 11] = [
         (&[], Answered::NoRequest),
         (&[(422, true)], Answered::Refused),
         (&[(400, true), (404, false)], Answered::Refused),
@@ -35,9 +41,12 @@ fn r11_16_1_refused_request_says_nothing_of_the_others() -> Heard {
         (&[(200, false), (400, true)], Answered::Unclear),
         (&[(500, true), (400, true)], Answered::Unclear),
         (&[(400, true), (0, false)], Answered::Unclear),
+        (&[(408, true)], Answered::Unclear),
+        (&[(425, true)], Answered::Unclear),
+        (&[(429, true), (200, true)], Answered::Unclear),
     ];
     for (answers, wanted) in cases {
-        let mut traffic = Traffic::default();
+        let mut traffic = listening();
         for (number, &(status, is_whole)) in answers.iter().enumerate() {
             let id = RequestId(number.to_string());
             posts(&mut traffic, &id.0, &format!("{FORM}/{number}"))?;
@@ -56,7 +65,7 @@ fn r11_16_1_refused_request_says_nothing_of_the_others() -> Heard {
 #[test]
 fn r11_16_a_form_that_the_server_took_and_sent_on_was_not_refused() -> Heard {
     for (status, wanted) in [(200, Answered::Whole), (404, Answered::Unclear)] {
-        let mut traffic = Traffic::default();
+        let mut traffic = listening();
         let id = RequestId("form".to_owned());
         posts(&mut traffic, &id.0, FORM)?;
         begins(&mut traffic, &id.0, json!({ "url": FORM, "method": "GET" }))?;

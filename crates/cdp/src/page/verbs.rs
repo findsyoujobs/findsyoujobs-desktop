@@ -351,9 +351,8 @@ impl Page {
         let send = async {
             let _input = self.input().await?;
             self.send_to(node, &network::Enable {}).await?;
-            let set = self.send_to(node, &set).await;
             self.0.state.send_modify(|state| state.traffic.stir());
-            set
+            self.send_to(node, &set).await
         };
         let (receipt, sent) = self.receipt_of(node, send).await;
         sent?;

@@ -1,5 +1,6 @@
 use std::sync::{Arc, OnceLock};
 
+use findsyoujobs_store::ops::State;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
@@ -194,6 +195,12 @@ impl OpCtx {
             .runner
             .news
             .progress(&self.id, self.kind, done, note.into());
+    }
+
+    /// Tells the window that the work of a cancelled run is over now, so its record has changed.
+    pub(crate) fn ended_late(&self) {
+        let news = &self.core.runner.news;
+        news.changed(&self.id, self.kind, State::Cancelled, None, None);
     }
 }
 

@@ -165,7 +165,7 @@ fn r11_25_the_press_on_submit_is_a_step_from_the_write_that_lets_it_through() ->
         "the form named what to put right"
     );
     assert!(apply::submitting(&db, &run, 5, true)?);
-    apply::never_pressed(&db, &run, None)?;
+    apply::never_pressed(&db, &run)?;
     assert_eq!(
         steps(&db, &run)?,
         [(StepKind::Pressed, None, 3)],
@@ -300,7 +300,10 @@ fn a_run_that_breaks_off_past_the_click_is_unconfirmed() -> Outcome {
         assert!(apply::submitting(&db, &run, 3, true)?);
         apply::cancelled(&db, "an-operation", 4)?;
         assert_eq!(apply::get(&db, &run)?.ok_or("no run")?.ended_at, None);
-        apply::end(&db, &run, &ended(status), 5)?;
+        match status {
+            Status::Cancelled => apply::cut_off(&db, "an-operation", 5)?,
+            _ => drop(apply::end(&db, &run, &ended(status), 5)?),
+        }
         let left = apply::get(&db, &run)?.ok_or("no run")?;
         assert_eq!(left.status, Status::Unconfirmed, "{status}");
         assert!(apply::is_sent(&db, &application)?);
@@ -345,10 +348,7 @@ fn r11_16_a_run_that_clicked_ends_unconfirmed_whatever_stops_it() -> Outcome {
             },
             "the run stopped after the click with field_not_filled: Phone",
         ),
-        (
-            |db, _| apply::cancelled(db, "an-operation", 9),
-            "the run stopped after the click with cancelled: ",
-        ),
+        (|db, _| apply::cancelled(db, "an-operation", 9), ""),
         (|db, _| apply::recover(db, 9), ""),
         (
             |db, _| apply::start(db, &only(db)?, "next", "paper", FORM, true, 9).map(drop),
@@ -421,6 +421,26 @@ fn a_restart_leaves_a_run_past_the_click_unconfirmed_until_the_candidate_tells()
         assert_eq!(apply::is_sent(&db, &application)?, was_sent);
         assert_eq!(stage(&db, &application)?, applied);
     }
+    Ok(())
+}
+
+#[test]
+fn r11_16_a_run_that_waits_for_the_candidate_hears_only_that_the_form_did_not_go_out() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    assert!(!apply::tell(&db, &run, false, 3)?, "the form is not out");
+    assert!(apply::submitting(&db, &run, 3, false)?);
+    assert!(!apply::tell(&db, &run, false, 4)?, "they have the page");
+    apply::go_back(&db, &run, Some(3))?;
+    assert!(!apply::tell(&db, &run, true, 5)?, "the page says that");
+    assert!(apply::tell(&db, &run, false, 6)?);
+    let open = apply::get(&db, &run)?.ok_or("no run")?;
+    assert_eq!((open.status, open.ended_at), (Status::Filling, None));
+    assert_eq!(open.submitted_at, None);
+    assert!(
+        apply::submitting(&db, &run, 7, true)?,
+        "the press is the app's"
+    );
     Ok(())
 }
 
