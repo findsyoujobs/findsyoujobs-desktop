@@ -3,11 +3,9 @@ use findsyoujobs_mail::message::{Headers, Mail};
 use findsyoujobs_mail::place::{self, Tracked, is_from_employer};
 use findsyoujobs_mail::sort::{self, is_about_applying};
 use findsyoujobs_store::mail::{self as rows, Account, Kind, New, Reads, Rule};
-use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{Connection, StoreError, new_id};
-use serde_json::json;
 
-use super::{SORT, answered, close, open, sort::can_ask};
+use super::{answered, close, open, sort::read_unsorted, write};
 use crate::app::{NoInput, NoOutput};
 use crate::applications::moved_by;
 use crate::dispatch::Ctx;
@@ -31,31 +29,43 @@ pub(crate) async fn run(run: OpCtx, _input: NoInput) -> Result<NoOutput, CoreErr
     };
     let code = read.as_ref().err().map(|error| error.code().to_string());
     let now = ctx.clock.now();
-    let keep = move |db: &Connection| match rows::is_current(db, &account)? {
-        true => rows::checked(db, code.as_deref(), now),
-        false => Ok(()),
-    };
-    ctx.store.write(keep).await?;
+    let keep = move |db: &Connection| rows::checked(db, code.as_deref(), now);
+    write(ctx, &account, keep).await?;
     read.map(|()| NoOutput {})
 }
 
+/// Reads what is new, and has a model read each mail that is still unsorted. That goes on when 1 folder
+/// fails, but not when the mailbox lets nobody in.
 async fn check(ctx: &Ctx, account: &Account, reads: &Reads) -> Result<(), CoreError> {
     let mut mailbox = open(ctx, account).await?;
+    let read = read_new(ctx, account, reads, &mut mailbox).await;
+    if read.is_ok() {
+        close(ctx, mailbox).await;
+    }
+    read_unsorted(ctx).await?;
+    read
+}
+
+async fn read_new(
+    ctx: &Ctx,
+    account: &Account,
+    reads: &Reads,
+    mailbox: &mut Mailbox,
+) -> Result<(), CoreError> {
     let folders = match reads {
         Reads::Folder(name) => vec![name.clone()],
-        Reads::All => every_folder(ctx, &mut mailbox).await?,
+        Reads::All => every_folder(ctx, mailbox).await?,
     };
     for folder in folders {
         Reader {
             ctx,
             account,
-            mailbox: &mut mailbox,
+            mailbox,
             folder,
         }
         .read()
         .await?;
     }
-    close(ctx, mailbox).await;
     Ok(())
 }
 
@@ -133,33 +143,17 @@ impl Reader<'_> {
             return Ok(());
         };
         let now = self.ctx.clock.now();
-        if new.kind != Kind::Unknown || new.beside.is_empty() {
-            let id = new.id.clone();
-            self.write(move |db| rows::take(db, &new, now).map(drop))
-                .await?;
-            return moved_by(self.ctx, id).await;
-        }
-        let account = self.account.clone();
-        let input = json!({ "id": new.id });
-        let claim = move |db: &Connection, _: &str| {
-            let is_current = rows::is_current(db, &account)?;
-            Ok(is_current && rows::take(db, &new, now)? && can_ask(db)?)
-        };
-        let runner = &self.ctx.runner;
-        runner.submit_if(SORT, RequestedBy::App, input, claim).await
+        let id = new.id.clone();
+        self.write(move |db| rows::take(db, &new, now).map(drop))
+            .await?;
+        moved_by(self.ctx, id).await
     }
 
-    /// Writes, unless the candidate turned mail off or changed the mailbox since the check began.
     async fn write(
         &self,
         job: impl FnOnce(&Connection) -> Result<(), StoreError> + Send + 'static,
     ) -> Result<(), CoreError> {
-        let account = self.account.clone();
-        let write = move |db: &Connection| match rows::is_current(db, &account)? {
-            true => job(db),
-            false => Ok(()),
-        };
-        Ok(self.ctx.store.write(write).await?)
+        write(self.ctx, self.account, job).await
     }
 }
 

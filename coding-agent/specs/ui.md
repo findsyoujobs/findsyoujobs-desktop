@@ -74,6 +74,9 @@ The app defines every value below once, as a CSS custom property on `:root` for 
 | `active` | `#FF9F0A` | `#FF9F0A` | A running segment or step, the score ring from 70 to 84, the "Casey asked" dot |
 | `alert` | `#FF453A` | `#FF453A` | A stopped segment or step and a failed step's dot |
 | `tour` | `#FFD60A` | `#FFD60A` | The tour's ring, its pulse and its progress bars |
+| `blue` | `#2F8CFF` | `#4DA3FF` | The ring and the dot of a browser at work |
+| `blueInk` | `#1763C6` | `#7DBBFF` | The label of the group Working |
+| `blueGlow` | `rgba(47,140,255,.45)` | `rgba(77,163,255,.5)` | The glow around that ring |
 
 The canvas writes `active`, `alert` and `tour` as raw values in both themes, and the app names them as tokens like the rest. The names `ringStrong` and `tour` are the agent's (Decision taken by the agent, implied by the canvas). Onboarding and Settings define `ring` as `#D1D1D6` and `#48484E`, while the shell defines it as `#E5E5EA` and `#3A3A3F`, so the app keeps both values under 2 names.
 
@@ -114,7 +117,7 @@ Onboarding defines its dark `rowSel` as `#2E2E33`, and every other component use
 | A figure on Usage | 24 px | 800 | title | `ink` |
 | The Settings nav title | 20 px | 800 | title | `ink` |
 | Application detail title | 19 px | 800 | panel | `ink` |
-| Live view title | 18 px | 800 | panel | `ink` |
+| The title of an open row | 18 px | 800 | panel | `ink` |
 | A dialog's title | 18 px | 800 | none | `ink` |
 | Onboarding step title, an empty state's line, and the title of the dialog that shows a document | 17 px | 800 | none | `ink` |
 | Card heading, such as "Fit", a group of Applicant details, and the Casey panel's title | 15 px | 800 | none | `ink` |
@@ -203,26 +206,36 @@ The boards draw a 1280 by 800 window and its narrowest size, 1024 by 680. The si
 |---|---|---|
 | Discover | sidebar 216, list 380, detail | sidebar 68, list 320, detail |
 | Applications, Referrals, Usage, Activity, My resume | sidebar 216, the screen | sidebar 68, the screen |
-| The live view | sidebar 216, the page, the step log 360 | sidebar 68, the page, the step log 300 |
+| A row, with the live view | sidebar 224, the steps 372, the page | sidebar 64, the steps 320, the page |
 | Settings | sidebar 216, Settings nav 236, pane | sidebar 68, Settings nav 212, pane |
 | Onboarding | the whole window | not drawn |
 
 ### 4.1 The sidebar
 
-The sidebar holds search, the screens, the autopilot card, the run inbox and a bottom row. It is 216 px wide at 1280 and 68 px at 1024, with a padding of 14, 10 and 12 px. Boards: `Shell`, `ShellDark`, `ShellSearch`, `ShellSearchDark`, `SignInSheet`, and every narrow board for the 68 px form.
+The sidebar holds search, the screens, the autopilot card, the rows and a bottom row. It is 224 px wide at 1280 and 64 px at 1024, with a padding of 14, 10 and 12 px. Boards: `Shell`, `ShellDark`, `ShellSearch`, `ShellSearchDark`, `SignInSheet`, the 8 `Thread` boards for the widths, the nav and the rows ([canvas of 2027-01-01][canvas-rows]), and every narrow board for the 64 px form.
 
 1. **Logo.** Casey in the `carry` pose, happy, 52 px (44 px narrow), and the wordmark "finds you jobs." beside it at 1280 only.
 2. **Search.** A 34 px field, radius 9, `fill`, with the placeholder "Search" and the accessible name "Search jobs, companies, applications, people, chats, documents and activity". With a query in it, the field gets a 1.5 px `acc` ring and a button that clears the search, named "Clear the search" with the same tooltip. The board labels it "Esc", and the app draws the x icon in its place ([section 6][s-notdrawn]).
-3. **Nav items.** 40 px tall, radius 10, icon 18 px, text 14 px. The items are "Discover" (search icon, the count of all jobs in the list, whatever the filters and the search box say), "Applications" (briefcase, the count in progress), "Referrals" (people, the count that needs the candidate), "My resume" (doc) and "Activity" (activity). The selected item is `navSel`, `navSh`, `accText` and weight 700. The rest are `ink2` at 500.
+3. **Nav items.** 38 px tall, radius 10, icon 18 px, text 14 px. The items are "Discover" (search icon, the count of all jobs in the list, whatever the filters and the search box say), "Applications" (briefcase, the count in progress), "Referrals" (people, the count that needs the candidate), "My resume" (doc) and "Activity" (activity). The selected item is `navSel`, `navSh`, `accText` and weight 700. The rest are `ink2` at 600.
 4. **The autopilot card.** A `panel` card, radius 12, `cardSh`, that opens the Queue. It holds a dot (`good` on, `mute` paused), "Autopilot on" or "Autopilot paused", a second line, and a right chevron. Its name is "Open the queue, 5 jobs", its tooltip "Queue". A 30 px pause button on the card reads "Pause autopilot" or "Resume autopilot", with the pause or play icon.
-5. **The run inbox.** Its groups, each with an uppercase label, a count and a chevron: "Working" (`accText`, open by default) and "Done" (`goodInk`, closed by default). A row has a 15 px icon, a title (13 px, 600), a line (11.5 px) and a badge pill (10.5 px, 700), such as "CAPTCHA" or "Offline". A done run leaves after 1 day, and Activity keeps it.
+5. **The rows.** Each application that the candidate did not archive is a row in 1 of 3 groups ([R8.23][R8.23]). A group is 32 px tall and has its name (12 px, 700), its count and a chevron, and a press folds it. An empty group does not show.
+
+| Group | Colour | Open at first | What is in it | Its hint |
+|---|---|---|---|---|
+| "Needs you" | `warnInk` | Yes | The rows that wait for the candidate ([the rule](08-tracker.md#r8-23)), except settled ones | "These rows wait for you" |
+| "Working" | `blueInk` | Yes | The rest, except settled ones. Those that the app works on now come first | "A blue ring is a browser at work" |
+| "Settled" | `ink3` | No | The settled rows | "A row settles 7 days after its last change, or when you mark it" |
+
+   A row is 46 px tall, radius 10. It has a 26 px avatar (radius 8), the company (13 px, 600) and 1 line (11.5 px) that says where it stands, both cut at the end of the row, also where a name runs against the direction of the app's language. Its hint has the whole text. A row that needs the candidate has its line in `warnInk` and a 9 px dot in `active` on its avatar. A blue ring of 2 px in `blue` with a glow in `blueGlow` marks an avatar whose browser works now. It pulses, and it stands still with reduced motion. While the candidate has control there is no ring, and the line reads "You have control". There is no ring either while the run waits for the candidate. That row stands in Needs you, and its line says what it wants, such as "It wants an email code" or "Stopped at a CAPTCHA".
+
+   "More" shows on a row while the pointer is on it or the keyboard focus is in it, and holds "Mark as settled". Its hint reads "Moves it to Settled. A later change brings it back." A settled row has no "More".
 6. **The bottom row.** "Usage" (chart icon) with "$4.12 this week" at the right end of its line, named "Usage: $4.12 this week", then "Settings" (gear). The amount is in whole cents, and a spend under 1 cent reads "<$0.01". Words that do not fit beside "Usage", as in French, go on in a second line and are never cut (the manager, 2027-01-01). On Usage or Settings, that item is the selected one.
 
-The card's second line takes 4 forms on the `Shell` board: "5 queued", "5 queued · nothing new starts", "Queue empty" and "Nothing new starts". A run that waits for the candidate stays in Working with a badge saying why, and its tooltip ends with "Casey asked you" ([R13.16][R13.16]). The inbox, when empty, reads "Nothing is running. The first scan starts at 9:00."
+The card's second line takes 4 forms on the `Shell` board: "5 queued", "5 queued · nothing new starts", "Queue empty" and "Nothing new starts".
 
-**Search results.** While the field holds a query, results replace the nav, the autopilot card and the run inbox. A line reads `9 matches for "north", newest first`, then the groups follow, each an uppercase label with its count: "Jobs", "Companies", "Applications", "People", "Casey chats", "Documents" and "Activity". A result row is an icon, a title and a line, and "Clear the search" or the Esc key brings the nav back (Decision, maintainer, 2026-12-14, the screen review).
+**Search results.** While the field holds a query, results replace the nav, the autopilot card and the rows. A line reads `9 matches for "north", newest first`, then the groups follow, each an uppercase label with its count: "Jobs", "Companies", "Applications", "People", "Casey chats", "Documents" and "Activity". A result row is an icon, a title and a line, and "Clear the search" or the Esc key brings the nav back (Decision, maintainer, 2026-12-14, the screen review).
 
-**At 1024 px.** The nav shows icons only, each with its label as a tooltip. The autopilot card becomes a 40 px button with a 9 px dot, and the inbox becomes a button named "Runs: 3 working" with the inbox icon and an 8 px dot.
+**At 1024 px.** The nav shows icons only, each with its label as a tooltip. The autopilot card becomes a 40 px button with a 9 px dot. The rows of Needs you and Working show as avatars with their ring or dot, and their hint has the company and the line. Settled rows and "More" do not show. While a row needs the candidate, the icon of Applications has an 8 px dot in `active`, and its name holds the count, as in "Applications: Needs you: 1" (the manager, 2027-01-01).
 
 **The banner.** A failure that stops one kind of work raises a banner across the top of the main pane, with `role="alert"`. The `Shell` board draws "**LinkedIn signed you out at 8:12.** Referral asks wait, applications keep going." with "Sign in to LinkedIn" (primary), "Show details" (opens Activity, Risk) and a Dismiss x.
 
@@ -240,9 +253,11 @@ A plan that is used up raises 1 of 2 banners, by the setting "Paid extra usage" 
 
 Built today, "Sign in to LinkedIn": the sheet holds LinkedIn's own page, so no second window opens and the candidate signs in inside the app. While the page is open the sheet is at most 1040 px wide. Its body reads "This is LinkedIn's own page, in the app's own Chrome. Your everyday Chrome stays as it is, and the app does not keep your password." If nobody signs in for 15 minutes, the app closes the page, and the sheet reads "You are not signed in" with "Try again" ([step 12 section 5.6][s12-built]).
 
-The app shows no toast and has no command palette. A finished run shows in Done, and that is its whole report (Decision, maintainer, 2026-12-14, the screen review). v0.1.0 has no sign-in and no account button.
+The app shows no toast and has no command palette. A finished run changes the line of its row, and that is its whole report (Decision, maintainer, 2026-12-14, the screen review). v0.1.0 has no sign-in and no account button.
 
-**Built today, the run inbox.** "Applications" has the line "Needs you: 5" under it while an application waits for the candidate ([section 4.5][s-apps]). The group "Working" lists each application that waits, then each that the app fills or writes a resume for. A row shows the company, the state and the action, and opens the application. At 1024 px the button is named "Working: 6. Needs you: 5" and opens Applications. The group "Done", the scans and the other kinds of run are not in it yet.
+**Built today, the rows.** A press on a row opens its steps beside its browser ([section 4.6][s-live]). The open row has `rowSel` behind it. The line of a row uses the words of its card in Applications ([section 4.5][s-apps]), and a sent application whose receipt the app found reads "Sent, receipt found". A row that waits for a look at a mail which its other words do not name reads "New mail · Interview", with the kind of the mail. That is so for a mail that fits 2 applications. Once the candidate opens the application, the app reads the list again, and the row leaves Needs you. When a row settles by itself while the app is open, the core tells the window at that moment. Search, the autopilot card and the rows of LinkedIn and the job scan are not built yet.
+
+The first board says that the mark also "stops watching for updates". The app keeps reading the mail of a settled row, because a later change brings it back (the manager, 2027-01-01).
 
 From v0.1.1 the workspace's name joins the bottom row above Usage and opens Workspaces, which the `V11Workspaces` board draws ([design section 13.3][s13.3]). It is the only change v0.1.1 makes to the sidebar.
 
@@ -608,7 +623,7 @@ An empty column is a dashed `ring` box.
 
 **The next step.** The boards draw these lines, and [section 6][s-notdrawn] adds the coding test and "Stopped" (Decision taken by the agent, implied by the canvas, for the order).
 
-1. A run that waits for the candidate gives "Open live view" in `warnInk`, and the badge says why.
+1. A run that waits for the candidate says why in its badge.
 2. Else a running segment gives its work, such as "Tailoring…" or "Applying…", in `warnInk`.
 3. Else a coding test read from mail gives "Coding test, due Dec 23", as [section 6][s-notdrawn] rules.
 4. Else a reply read from mail gives the event and its date, such as "Replied Dec 13" in `goodInk` or "Rejected Dec 9" in `mute`.
@@ -661,8 +676,9 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 | "It asks you something" | "Questions to answer: 8" | The form asked what only the candidate knows, or it refused an answer. The last answer sends the form ([section 8.5][s-flow-question]) |
 | "All answered, not sent yet" | "Send it now". It asks no second question, but it opens "Review and send" when the resume is old | Every question has an answer, and the app did not go on by itself: the resume was not ready or is old, or the candidate finishes the form themselves |
 | "Stopped at a CAPTCHA", "It wants an email code", "It wants an account", "It wants another file" | "Finish it yourself" opens the form in the candidate's browser. "I sent it myself" moves the card to Applied | The page wants what the app does not do yet |
+| "Stopped at a CAPTCHA", "It wants an email code", "The press on Submit is yours", while the run waits with the page open | No action on the card. The opened application has the field for the code and "Open live view" | The run goes on once the candidate typed the code, or took the page and handed it back. The press is theirs when they may have sent the form ([R11.16][R11.16]) |
 | "The posting closed" | "Remove" | The form or the job board says so, and nothing was sent |
-| "Was it sent?" | "Tell the app" | The app pressed submit and could not read what became of it |
+| "Was it sent?" | "Tell the app" | The form may have gone out, and the app could not read what became of it |
 | What the form waits for, such as "The AI provider got too many requests at once." | No action. The header counts it only when the wait needs the candidate, such as after a refused key | A model call of the form waits |
 | "Not sent" | "Try again" opens "Review and send" | The form refused, or the run failed or was cut off |
 | "No resume" | "Write it" | The writing of the resume failed |
@@ -671,83 +687,71 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 
 These parts differ from the boards (Decisions taken by the agent):
 
-- The badge does not say "Casey asked", and the footer does not say "Open live view", because neither is built. The footer names the action.
+- The badge does not say "Casey asked", because the application asks its questions itself. The footer names the action. "Open live view" stands in the window of the card, beside "Stop".
 - "Resume ready" shows only while the form needs nothing, because a card that is stopped must not look ready.
 - The top of the history holds the state and its action. "Questions to answer" and "Tell the app" go to the first control that takes the answer. Each try to send stands in the history with its reason and the page's own words. So does each reply to a referral ask, such as "Mira K. said yes to a referral" with "They replied:" and its first line, as `AppDetail` draws it. A reply that says neither yes nor no reads "Mira K. wrote back about a referral" ([R12.23][R12.23]).
 
 ### 4.6 The live view and the Queue
 
-The live view streams the form the app is filling, beside its step log. The Queue lists every job autopilot will work. Accounts and codes lists the site accounts the app made and the mail it read.
+A row of the sidebar opens a split view in the main area. Its steps stand on one side, and its browser on the other. The live view is that browser: it streams the form the app is filling. The Queue lists every job autopilot will work. Accounts and codes lists the site accounts the app made and the mail it read.
 
-Boards: `Live`, `LiveDark`, `LiveControl`, `LiveControlDark`, `LiveCode`, `LiveCaptcha`, `LiveBlocked`, `LiveBlockedDark`, `LiveSent`, `LiveUnconfirmed`, `LiveClosed`, `LiveLoading`, `LiveEmpty`, `LiveNarrow`, `Queue`, `QueueDark`, `QueueOpen`, `QueueEmpty`, `QueueLoading`, `QueueError`, `Accounts`, `AccountsDark`, `AccountsReveal`, `AccountsEmpty`, `AccountsError`.
+Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettled`, `ThreadScan`, `ThreadLight` and `ThreadNarrow` ([canvas of 2027-01-01][canvas-rows]), which replace the `Live` boards, and `Queue`, `QueueDark`, `QueueOpen`, `QueueEmpty`, `QueueLoading`, `QueueError`, `Accounts`, `AccountsDark`, `AccountsReveal`, `AccountsEmpty`, `AccountsError`.
 
-**The sidebar on the live view.** No nav item is selected. The run's row in Working is the selected item, with `navSel` and `navSh`. The live view has no back link (Decision, maintainer, 2026-12-17, the screen review, round 3).
+**Windows.** What the left column opens stands in the main area, and never in a window over the app. That also holds for every page of a browser: a form, LinkedIn, a sign-in page and the job scan. A card on a page, such as a queued one in Applications, keeps its window, and its "Open live view" opens the split view of its row (Decision, maintainer, 2027-01-01).
 
-**Header** (padding 12 and 16 px). A 36 px avatar (radius 10), the title "Forward Deployed Engineer, Halcyon Labs" (18 px, 800), and "Greenhouse · Page 4 of 5 · started 9:38:40" (12 px). A 30 px status pill with an 8 px dot follows, then the action buttons (34 px).
+**The sidebar on a row.** No nav item is selected. The open row is the selected item, with `rowSel`, and the group that holds it is open. The split view has no back link (Decision, maintainer, 2026-12-17, the screen review, round 3). "Close" goes back to the screen before it.
 
-| Status pill | Background | Text | Dot |
-|---|---|---|---|
-| "Watching", "Waiting for a code" (`LiveCode`), "Opening the page" (`LiveLoading`) | `accSoft` | `accText` | `acc` |
-| "You have control", "Sent and confirmed" | `goodSoft` | `goodInk` | `good` |
-| "Casey asked", "Blocked by the site", "Not confirmed" | `warnSoft` | `warnInk` | `active` |
-| "The job closed", "Queued" | `fill` | `ink2` | `mute` |
+**Header** (64 px). A 36 px avatar, the title of the job (18 px, 800), and the company with its place (12.5 px). Then come these controls, each 34 px tall:
 
-| State | Header buttons |
-|---|---|
-| Autopilot drives | "Take control" (tooltip "Type into the page yourself. Autopilot waits."), "Stop this application" (tooltip "Close the form and leave it unsent") |
-| The candidate drives | "Hand back" (primary, tooltip "Give the page back to autopilot"), "Stop this application" |
-| Sent | "Open the application" (primary), "Open posting" |
-| The job closed | "Open the application", "Open posting" |
-| Blocked | adds "Try again now" |
-| Not confirmed | adds "Read the page again" |
-
-**Forms open now.** A tab strip named "Forms open now": each tab is at most 280 px, 30 px tall, with a dot and "Halcyon Labs, AI Engineer". Its tooltip reads "The form you are watching" or "Another form open in the same Chrome". The strip ends with "Queue, 4 jobs", which opens the Queue, and the note "1 form at a time".
-
-**The page.** An address bar holds the lock, the URL, and "Live, 28 frames a second" or "You are typing". The frame, named "The page the app is working on", wears `glow` while autopilot drives and `flat` otherwise. With the candidate in control, a pill reads "Your keys and clicks go to this page".
-
-**The status strip** sits under the frame (radius 11): an icon, a bold title, a line and 1 action.
-
-| State | Title and line | Action |
+| Control | When | Its hint |
 |---|---|---|
-| Watching | "Autopilot is typing." "19 answers in, 2 to go on this page." | none |
-| In control | "You have control." "Autopilot stopped after the field it was on and kept what you type." | "Hand back" |
-| A code | "Waiting for a code." "Sent to asha.raman.jobs@gmail.com at 9:08:02. The app gives up at 9:11:02." | none |
-| A CAPTCHA | "The app could not pass this one." "Solve it here and hand back. Nothing has been sent." | "Take control" |
-| Blocked | "Cloudflare turned the app away." "Error 1020 came before the form loaded. Nothing was sent." | "Try again now" |
-| Sent | "Sent and confirmed at 9:42:06." "The confirmation page and the receipt mail both proved it." | "Open the application" |
-| Not confirmed | "The click went through. Nothing has proved it yet." "The app never presses Submit a second time." | "Read the page again" |
-| Closed | "Nothing was sent." "Tessera AI took the posting down at 11:03:20." | "Open the job" |
-| Loading | "Opening the form." | none |
-| Behind another form | "Queued for autopilot." "Autopilot fills 1 form at a time." | none |
-| A test run whose page the candidate asked for ([R11.46][R11.46]) | "This is a test run." "You can't take control, because a click of yours could send the application." | none, and "Take control" goes away |
+| "Stop this application" | While a run of this application waits or works. Not after the press on Submit | "Close the form and leave it unsent" |
+| The stage | Always. It changes the stage | |
+| "Open the posting" | When the posting has an address | Its name |
+| "Mark as settled", or "Move back to Working" on a settled row | Always ([R8.23][R8.23]) | Its name |
+| "More" | Always. It holds "Open the application", which opens the window of the card, and "Archive", "Bring back" or "Remove" | Its name |
+| "Close" | Always | Its name |
 
-While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the place of the strip, so the candidate can type the code there. It goes away while they have control.
+**The steps** (372 px, 320 px at 1024). The list shows only what the app knows. A page of the form joins it once it opens, so it never says "page 4 of 5". The core gives the steps of the run ([11-applier.md section 5.5][s11-5.5]), and the history and the mails of the application give the rest.
 
-An application that waits behind another form opens nothing, so its view shows no loading bars and no address bar. The page area shows Casey (calm, 96 px) and "Open the queue", and the header keeps "Stop this application". No board draws this state. Its words come from the Queue below.
+| A step | Its dot (20 px) | Its title (13.5 px) | At its end |
+|---|---|---|---|
+| Done | A `goodInk` check on `goodSoft` | 600 | Its time (11.5 px, `mute`), or its day when it is older than today |
+| Now | A 2 px ring and a dot in `blue`, which pulses | 700 | "Now" |
+| It waits for the candidate | A 2 px ring and a dot in `active`, which pulses | 700 | Its time |
+| To come | A 2 px ring in `ring` | 500, `ink3` | |
+| The run stopped there | An `ink2` cross on `fill` | 600 | Its time |
+| The run could not go on there | A `warnInk` cross on `warnSoft` | 600 | Its time |
+| The run ended there, and waits for the candidate or a mail | A 2 px ring in `active` | 600 | Its time |
 
-A page that went dead shows "No frame since 9:42:08" and "Greenhouse answered nothing after the Submit click and the tab went blank." With no form open (`LiveEmpty`), the title reads "Live application", "Nothing is being filled right now.", and the page area shows Casey (calm, 96 px), "No form is open. Tessera AI starts at 11:00." and "Open the queue".
+- **What the app does now.** Under the step that runs stands 1 line (13 px), such as "Writing the answer to: Why do you want to work here?" or "Typing the answer to: Email". A light moves over its words, and it stands still with reduced motion. The line changes with the question, and never with a keystroke. While the candidate has control it reads "Paused while you have control".
+- **What is to come.** "Press Submit" stands at the end, or "Stop before Submit" in a test run. A dotted line leads to it while the app does not know what comes before it.
+- **The answers.** "See them" on a page that is done opens its questions and answers in a card. Once the run ended, its pages are 1 step, such as "Answers in the form: 21". A run that stopped to ask had put none of the answers of that page in the form yet, so they are a step of their own, such as "Answers ready: 14". If a run ended on a page with no answer in it, the step is "Page 1".
+- **How a run ended.** The step that an ended run was at keeps the state that the core gives it, and never a check ([11-applier.md section 5.5][s11-5.5]). The next step says it in words, such as "Not sent" with the reason and "Try again". If both have the same words, such as "Stopped at a CAPTCHA", only the next step shows.
+- **The receipt.** "Found the receipt" is a step only when the app found it. So is each mail of the employer about an interview, a test, a rejection or an offer. Under it stands the subject of the mail, and the last day of a test, because a press on the row counts as a look at the mail.
+- **A resume that waits.** "Writing the resume" has the reason under it, such as "Your credits at the AI provider ran out.", when its model call waits.
+- **A CAPTCHA.** "Stopped at a CAPTCHA" has "Take control" and the line "The app could not pass this one. Solve it here and hand back. Nothing has been sent." After a press on Submit that nothing settled yet, the line is "The app can't tell if the application went out."
+- **A press that is theirs.** If the candidate may have sent the form, and the page still shows it, the app does not press Submit ([R11.16][R11.16]). "The press on Submit is yours" has "Take control" and the line "Correct what the page marks, then press Submit. The app does not press it, because you may have sent the form." The line stays while they have control, and "Hand back" stands above the page.
+- **A code.** While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the step, so the candidate can type the code there. It goes away while they have control.
+- **Behind another form.** "Open the form" has the line "Queued for autopilot. Autopilot fills 1 form at a time."
+- **Anything else the application needs** is a step with the words of its card ([section 4.5][s-apps]). Its button opens the window of the card, until the steps take the answers themselves.
 
-**The step log** (360 px, 300 px narrow). "What the app did" (14 px, 800), "21 steps", and a copy button named "Copy the step log". Each row has a 10 px timeline dot, the time (11 px), a title (13 px, 700) and a line (12 px).
+**The live view** takes the rest of the width, with a padding of 14 and 16 px.
 
-| Dot | Colour |
-|---|---|
-| Done | `good` |
-| Now | `active` |
-| Stopped | `bad` |
-| Waiting | `accText` |
-| Planned | `segTodo` |
+- The bar above the page (36 px, radius 10) holds the lock, the address, and "Live" in `blueInk` with a dot that pulses. "Take control" stands beside it once the form can take input. Its hint reads "Type into the page yourself. Autopilot waits."
+- The page is named "The page the app is working on". It has a radius of 12 and, while the app works on it, a ring of 3 px in `blue` with a glow of 26 px in `blueGlow`. The ring pulses, and it stands still with reduced motion.
+- The picture shows all of the page's own window. If the view is taller than that, the space under the picture is `fill`, so the end of the page shows.
+- While the candidate has control, the ring is off, the bar reads "You are typing", and a pill over the page reads "Your keys and clicks go to this page". The button is "Hand back" in `acc`, with the hint "Give the page back to autopilot".
+- A test run keeps its page ([R11.46][R11.46]). If the candidate presses "Take control", the button goes away, and a line under the bar reads "This is a test run. You can't take control, because a click of yours could send the application."
+- With no page open, it shows the last picture of the form, with "Picture of the page, 9:42 AM" in the bar. An application with no such picture shows its tailored resume. One with neither shows Casey (calm, 96 px) and "Nothing to show."
+- A page that nobody watches streams no pictures ([R9.4][R9.4]).
 
-A field box lists each field: its label (11 px), the value (12.5 px, 600), a note (11 px), and a source chip (10 px, 700). The chip is "Your facts" (`acc`), "Your resume" (`good`), "Learned answer" (`fill`), "Model" (warn), "The posting" or "A fixed rule". A field ends with "Read back", "Uploaded" or "Typing now".
+These parts differ from the boards, or are not built yet (Decisions taken by the agent):
 
-- The submit row reads "Pressed Submit. This was the point of no return." Then "Proof 1: the confirmation page" and "Proof 2: the receipt mail".
-- A run the candidate took over adds "You took control", "Autopilot stopped after the field it was typing.", and a box "Autopilot is waiting", "Nothing has been sent.", with "Hand back".
-- A sent run ends in a box "Sent and confirmed", "The application moved to Applied, with the exact files that went out.", with "Open the application" and "See the files that went out".
-- An unconfirmed run ends in "Not confirmed", "Your application may have gone in. The app reads your mailbox every 10 minutes for a receipt and settles this itself.", with "Read the page again" and "I know it went in".
-- A CAPTCHA ends in "This one needs you", "No solver key is set. Take control, solve the puzzle, and hand back. Nothing has been sent.", with "Take control" and "Add a solver key".
-- A blocked run ends in "What happens next", "Autopilot waits 20 minutes, then opens the form again with the signature Chrome itself sends. A second refusal puts this job at the end of the queue for tomorrow. Northwind Robotics started at 9:21.", with "Try again now" and "Open the posting in your browser".
-- A closed job ends in "Nothing was sent", "The job moved to Closed, with this page as the proof. Quokka Systems started at 11:04.", with "Open the job" and "Find jobs like this one".
-- A code box reads "Checked 4 times so far" and "If no code arrives by 9:11:02, the app asks for another." The planned last row reads "Page 5 of 5, then Submit" and names the click as the point of no return.
-- The footer reads "2 minutes 32 seconds · $0.05 · 3 model calls · 19 answers in" and links "Accounts and codes".
+- "Stop this application" is not on the boards. It stands in the header, because the candidate can stop a run at any time.
+- The app leaves out the moments when the candidate took control and gave it back, because neither changes what the form holds.
+- The live view ends 98 px above the window's edge, so Casey's bubble covers neither the page nor a button ([section 4.8][s-casey]).
+- These are not built yet: answers in the step that waits, "Read it" on the resume, "Your notes", Casey's field under the steps, "Pause here", and the rows of LinkedIn and the job scan.
 
 **The Queue.** The autopilot card opens it. A back link "Applications" (named "Back to Applications"), the title "Queue", and "5 jobs. Autopilot fills 1 form at a time." A pill reads "Autopilot on" (`good`) or "Autopilot stopped" (warn), beside "Pause autopilot".
 
@@ -815,7 +819,7 @@ The foot box reads "Nothing is left to do here" (`good`). For a pending invite (
 | Loading | Skeleton groups |
 | Signed out | The banner "**LinkedIn signed you out at 6:12.** It does that when you sign in on another device. Nothing is lost: 3 asks wait, and applications still go out after their 2-day wait." with "Sign in to LinkedIn" and "Show details". A paused row reads "Paused since 6:12. It goes out about 20 minutes after you sign in again." |
 | Restricted | The banner (`bad`, shield) "**LinkedIn limited invitations on your account on Dec 13 at 21:40.** Every LinkedIn action is paused until Dec 20 at 21:40, the week LinkedIn named. After it the daily invite cap is 10, not 13. Applications keep going out." with "Show details" |
-| Narrow | The inbox button reads "Runs: 3 referral asks working" |
+| Narrow | The 64 px sidebar ([section 4.1][s-side]) |
 
 **Built today, where the screen differs from its boards:**
 
@@ -853,7 +857,7 @@ Casey floats at the bottom right of every screen, the live view included. Dockin
 
 **The bubble.** A 64 px circle, 22 px from the right and the bottom, `accSoft`, with the shadow `0 8px 24px rgba(22,122,144,.28), 0 0 0 3px` in `bg`. Casey (wink, 46 px) sits inside. A badge of at least 20 px counts the unread chats, named "2 unread Casey chats" or "1 unread Casey chat" ([R13.16][R13.16]).
 
-A page that scrolls under the bubble ends with 98 px of space: the bubble's 22 px and 64 px, and 12 px more. So the last row of each page scrolls clear of the bubble. The board `Shell` ends the job's page with 48 px, and there the bubble covers the end of a long last line (Decision taken by the agent). The status strip of the live view ends 98 px before the window's edge for the same reason, until the step log stands there as on the board `LiveSent` ([section 4.6][s-live]).
+A page that scrolls under the bubble ends with 98 px of space: the bubble's 22 px and 64 px, and 12 px more. So the last row of each page scrolls clear of the bubble. The board `Shell` ends the job's page with 48 px, and there the bubble covers the end of a long last line (Decision taken by the agent). The live view ends 98 px before the window's edge for the same reason ([section 4.6][s-live]).
 
 **The nudge** ([13-chat-agent.md section 5.4][s13-ui]). A note beside the bubble tells 1 piece of news, and a press opens what it is about. While the window is open, the note does not show. Boards: [`CaseyNudge`][casey-nudge], [`CaseyNudgeFit`][casey-nudge-fit] and [`CaseyNudgeNew`][casey-nudge-new].
 
@@ -1376,7 +1380,7 @@ Each screen spec names these states, and the screen tests take a screenshot of e
 | Empty | Casey (calm, 96 to 104 px), 1 line and 1 button, such as "No jobs yet" and "Scan now" |
 | Error | A banner or a card, `role="alert"`, that names what failed in 1 line, then the fix as buttons, then "Show details" or the raw code in mono. The data already on screen stays, such as Discover's list from the last scan ([design section 19.7, coded errors][browser-6]) |
 | Working | The item's own progress, such as a segment, a step, "Tailoring…" or "Scanning, 12 of 19 sources". The rest of the screen stays usable |
-| Narrow | The 1024 by 680 window, with the 68 px sidebar |
+| Narrow | The 1024 by 680 window, with the 64 px sidebar |
 | Dark | The dark tokens of [section 3.1][s-color] |
 
 **The words on every screen.** A label that names its control carries no line under it. An empty state is 1 line and 1 button, and an error names what failed in 1 line, then the action. The text that stays is facts: numbers, times, names, sources, and what the app does next (Decision, maintainer, 2026-12-15, the screen review, round 2). The skill [`ux-review`](../../.claude/skills/ux-review/SKILL.md) holds the steps that decide where each text goes.
@@ -1404,7 +1408,6 @@ The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken
 | The sidebar search's accessible name | "Search jobs, companies, applications, people, chats, documents and activity" on every screen | The `Shell` board draws that name. The other screen components draw "Search your jobs, companies, applications, people, chats, documents and activity". The shell is the component that owns the sidebar |
 | An application that stopped with no question waiting | Its card's next step reads "Stopped" in `bad`, and Application detail's "What autopilot did" gives the reason in the stopped segment's line | The canvas draws no such card. Its next-step tones include `bad`, which no drawn card uses |
 | A run past its point of no return, in Activity's Runs | While the run holds an unsettled step, "How it ended" reads "Not confirmed" in warn, and the run pane's note box reads "Nothing has proved this yet". While its read waits or runs, the line under the note reads "The app is checking whether it went in. It never sends this twice.", with "I know it went in". Once a read ends with no answer, the line reads "The app reads the page again when it starts, when the network comes back, and when a mail about it arrives. It never sends this twice.", with "Read the page again" and "I know it went in". A read that proves the act ends the run "Done" with "Sent and confirmed". The candidate's word ends it "Done" with "You said it went in" and "No read proved it. The app counts it as sent." A read that proves nothing went out ends it "Failed" with "Not sent" in `mute`, "A read proved this did not go out. You can send it again." and "Try again now" ([step 2 section 5.9][s2-5.9], [R2.41][s2-r2-41]) | Decision taken by the agent, implied by the canvas. Runs' "How it ended" draws no word for this state, and "Interrupted" says nothing about what went out. The canvas draws "Not confirmed" in warn for the same state in Sends' "Settled" column and in the live view, the run pane's note "Nothing has proved this yet" with "Read the page again" and "I know it went in", and "Not sent" in `mute` in Sends. No board draws a line that says what the app does next |
-| The run inbox's "Not confirmed" group | From step 11, a third group, "Not confirmed", sits between Working and Done and holds every run that holds an unsettled step, for as long as it holds it, whatever its age. Each row has its kind's icon and title, and the line "It may have gone in. Open it to check or confirm." in warn. The row opens the run in Activity, with the run pane of the row above. At 1024 px the inbox button reads "Runs: 3 working, 1 not confirmed" ([step 2 section 5.9][s2-5.9], [R2.41][s2-r2-41]) | The build coordinator's ruling on the third review of step 2's plan. The `Shell` board draws Working and Done only. Done keeps a run for 1 day, so a run that may have sent something would leave the inbox while the candidate still needs to check it |
 | A request for an act that already ran or runs | From step 11, a button or a Casey request for an act whose act key another run holds shows the words for that run's state, with "Open the run": "This is already in progress." for a run that waits or runs with no step, "This may have gone in already, and the app never sends it twice." for a run that holds an unsettled step, and "This already went in." for a run that ended Done. The words show where the button's failure line shows, and in Casey's reply ([step 2 section 5.9][s2-5.9], [R2.43][s2-r2-43]) | Decision taken by the agent. No board draws a refused second request. Each line names what the other run did, so the candidate can open it |
 | How long things are kept | Under "Step logs" and "Runs" in Settings, Privacy and data, the line "Counted in time the app was running, so a wrong clock never deletes anything early." in `mute` ([R2.44][s2-r2-44]) | The build coordinator's ruling on the third review of step 2's plan: deletes by age count running time. The canvas draws "kept for 90 days", and a run stays longer than 90 calendar days when the app was not running, so the line says why |
 | "Add a referrer" | Under the job's Referral step, it opens a form with a name, an email or phone, the box "They said I may use their name", and "Save". The referrer is kept for this job only. Without the tick, the form's referral question gets No ([R12.26][R12.26]). Built on the job's detail, above the Fit card, because the 5 steps are not built yet. A saved referrer shows as a line with "Change" | The canvas draws the button. FlowReferral step 5 names the fields and the tick |
@@ -1415,7 +1418,7 @@ The canvas leaves these out, or draws them 2 ways. Each rule is a Decision taken
 | Onboarding's second "What the app does with it" line | "Sends each an invite with the referral ask in its note. With no note left, the ask follows the accept.", as `RefOff` draws it | `OnbLinkedIn` draws "Sends each a connection invite. Once they accept, it sends a short message asking for a referral.", which holds only for a bare invite. The default of `SetRef`'s "What the invite says" and FlowReferral step 2 put the ask in the note |
 | Settings names in other text | Text that names a Settings section uses the section's nav label. "Settings, Job discovery" becomes "Settings, Job search". "Settings, AI providers" becomes "Settings, AI models". "Settings, Data" becomes "Settings, Privacy and data". "Change in Your facts" and "in Job discovery" name "Applicant details" and "Job search". Casey's kicker "Setting changed, Job discovery" reads "Setting changed, Job search" | `DiscoverEmpty`, `Casey`, `CaseyNoModel`, `CaseyModel`, the Activity run pane, General's Indian forms row and Applicant details' expected CTC row use names the Settings nav doesn't have. The nav is the 1 place that draws the sections |
 | The autopilot card's second line | The 4 forms of the `Shell` board, listed in [section 4.1][s-shell] | The screen components draw other lines, such as "Applies at 75+ · next scan 9:00". The shell is the component that owns the sidebar |
-| Where the narrow layout starts | Below a window width of 1180 px, every screen uses its 1024 px layout | The canvas draws 1280 and 1024 only. At 1180 px the 216 px sidebar and the 380 px list leave too little for the detail pane |
+| Where the narrow layout starts | Below a window width of 1180 px, every screen uses its 1024 px layout | The canvas draws 1280 and 1024 only. At 1180 px the 224 px sidebar and the 380 px list leave too little for the detail pane |
 | Casey's footer with "Submit on autopilot" off | "Submit on autopilot is off, so an application waits for your click. Change it in Settings, Applying." | The canvas draws only the "on" line. The app has no button named "Apply now" |
 | Casey's halo with Reduce Motion | The halo holds still at opacity 0.9 | The canvas stops every transition and the tour's pulse, and leaves the halo running. An endless pulse is the motion Reduce Motion asks to stop |
 | An offline banner | No banner. Each screen shows the failure where the work failed, such as Discover's error card and the inbox's "Offline" badge | The canvas draws the offline case as "The 11:00 scan failed: no internet" |
@@ -1490,7 +1493,7 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 1. On Discover, the candidate selects a job. Job detail shows the ring, the Fit card and "Safety checks" ([section 4.4][s-job]).
 2. The candidate presses "Apply now". The job goes to the top of the Queue, and its application lands in Applications' "Queued" column ([section 4.5][s-apps]).
 3. Job detail shows "Autopilot · Tailoring · step 3 of 5" while the resume is tailored, and the card's segments fill.
-4. When the form ahead of it ends, the run starts, and its row shows in Working. The button reads "Applying now".
+4. When the form ahead of it ends, the run starts, and its row in Working gets a blue ring. The button reads "Applying now".
 5. Autopilot fills the form and reads each answer back, as the live view shows ([section 8.6][s-flow-watch]).
 6. Autopilot presses Submit, the point of no return. The status reads "Sent and confirmed" once the confirmation page and the receipt mail prove it.
 7. The card moves to "Applied", and its next step reads "Applied".
@@ -1519,7 +1522,7 @@ The app ticks a required box, such as "I agree to the privacy policy" or "I cert
 
 The app also asks when the form refused every answer of its own, so a refused field ends no application. A refused file still ends the run with "Not sent". The steps below are the boards'.
 
-1. The form asks a fact the app doesn't hold, such as the notice period, or shows a puzzle it can't pass. The run stops before it guesses, and its row stays in Working with a badge, such as "CAPTCHA".
+1. The form asks a fact the app doesn't hold, such as the notice period, or shows a puzzle it can't pass. The run stops before it guesses, and its row moves to Needs you with the reason, such as "Stopped at a CAPTCHA".
 2. The Casey bubble's badge counts 1 more unread chat, and that chat's face carries the rim dot ([section 4.8][s-casey]).
 3. The candidate opens Casey and that chat. Casey shows the question as a card, such as the notice card, or the "Your turn" alert with "Open the live view" and "Stop this application".
 4. The candidate answers in the card and presses "Save". An action card reads "Added to your facts", with Undo.
@@ -1529,9 +1532,9 @@ The app also asks when the form refused every answer of its own, so a refused fi
 
 ### 8.6 Watch and take control
 
-1. The candidate opens a run: its row in Working, "Open live view" on a card or a job, or "Watch" on the Queue ([section 4.6][s-live]).
-2. The live view shows "Watching". The page wears `glow`, and the step log lists each step and each field with its source.
-3. The candidate presses "Take control". The pill turns to "You have control", the page shows "Your keys and clicks go to this page", and autopilot stops after the field it was on.
+1. The candidate opens a run: its row in the sidebar, "Open live view" on a card, or "Watch" on the Queue ([section 4.6][s-live]).
+2. The steps stand beside the page. The page has the blue ring, and the line under the step that runs names the question that the app answers.
+3. The candidate presses "Take control". The ring goes off, the line reads "Paused while you have control", and the page shows "Your keys and clicks go to this page". Autopilot stops after the field it was on.
 4. The candidate types into the page or solves a puzzle.
 5. The candidate presses "Hand back". Autopilot reads the page again and carries on from there.
 6. "Stop this application" closes the form and leaves it unsent.
@@ -1563,7 +1566,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 `FlowMail` draws this flow. The candidate does nothing until step 4.
 
 1. The app reads new mail from senders tied to an application or a sign-in, and lists it in Accounts and codes ([section 4.6][s-live]).
-2. During an apply, the app reads a sign-in code from the mailbox and types it. The live view shows "Waiting for a code", and the app gives up after 3 minutes.
+2. During an apply, the app reads a sign-in code from the mailbox and types it. The row shows the step "It wants an email code", and the app gives up after 3 minutes.
 3. A receipt confirms the application as applied. A rejection moves its card to "Rejected". An interview invite moves it to "Interviewing" and notifies the candidate ([section 4.5][s-apps]).
 4. A coding test becomes the card's next step, "Coding test, due Dec 23", and its notification names the date ([section 6][s-notdrawn]). The candidate takes the test by that date. The app never opens it ([R10.18][R10.18]).
 5. Mail the app can't place becomes an unread Casey thread with "Attach to an application" ([section 6][s-notdrawn]). The candidate presses it and picks the application. The application moves, and later mail from that sender matches. [R10.17][R10.17] puts this list in Activity, and section 6 wins.
@@ -1582,9 +1585,9 @@ The app also asks when the form refused every answer of its own, so a refused fi
 
 `FlowCrash` draws this flow.
 
-1. The live view shows page 4 of 5 half filled, and the app quits or the network drops.
+1. The live view shows a page half filled, and the app quits or the network drops.
 2. After the restart, the run is still in the Queue at its last confirmed step. The form is gone, so autopilot opens it again and fills from page 1.
-3. If Submit was pressed with no proof yet, the live view shows "Not confirmed" ([section 4.6][s-live]). The app never presses Submit again. It reads the mailbox and the site account first, and the candidate can press "Read the page again" or "I know it went in".
+3. If Submit was pressed with no proof yet, the row asks "Was it sent?" ([section 4.5][s-apps]). The app never presses Submit again. It reads the mailbox and the site account first, and the candidate can press "Read the page again" or "I know it went in".
 4. With no mailbox and no site account, the job stays "Not confirmed" and is never submitted twice (Decision, maintainer, 2026-12-20, the screen review, round 6).
 5. In Activity, the candidate opens the run. Its step log shows where it stopped and what the app read after ([section 4.10][s-activity]).
 
@@ -1645,6 +1648,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
 [R11.36]: 11-applier.md#r11-36
+[R11.16]: 11-applier.md#r11-16
 [R11.46]: 11-applier.md#r11-46
 [R11.45]: 11-applier.md#r11-45
 [R12.1]: 12-linkedin-plugin.md#r12-1
@@ -1695,6 +1699,10 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [s11-5.4]: 11-applier.md#54-actions
 [s11-5.5]: 11-applier.md#55-the-ui
 [s-apps]: #45-applications-and-application-detail
+[s-side]: #41-the-sidebar
+[R8.23]: 08-tracker.md#r8-23
+[R9.4]: 09-browser.md#r9-4
+[canvas-rows]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/canvas/2027-01-01/README.md
 [s-live]: #46-the-live-view-and-the-queue
 [s-ref]: #47-referrals
 [s-casey]: #48-casey

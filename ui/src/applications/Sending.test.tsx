@@ -134,6 +134,8 @@ test("Send starts the form, the screen says each step, and the page's own words 
   expect(form.getByText("The app fills the form.")).toBeTruthy();
   await heard({ progress: 0.3, progress_note: "captcha" });
   expect(await form.findByText("An image CAPTCHA stopped the form. Solve it in the live view and the app finishes.")).toBeTruthy();
+  await heard({ progress: 0.9, progress_note: "yours" });
+  expect(await form.findByText("You may have sent this form, so the app does not press Submit. Correct it in the live view and press Submit yourself.")).toBeTruthy();
   core.answers.set(
     "apply.get",
     formOf(id, {
@@ -191,7 +193,7 @@ test("a form that waits for a mailed code asks for it once, and goes on when it 
   expect(sent(core, "apply.code")).toEqual([{ id, code: "hQ7rTz2M" }]);
   await waitFor(() => expect(form.queryByRole("region")).toBeNull());
   await heard({ progress: 0.9, progress_note: "sending" });
-  expect(await form.findByText("The app pressed submit and reads what the page says.")).toBeTruthy();
+  expect(await form.findByText("The app checks if the form went out.")).toBeTruthy();
 });
 
 test("a code that the page refused is asked for again, with the page's words and an empty field", async () => {
@@ -319,7 +321,7 @@ test("a form that the user took over says that no answer sends it, and still tak
 });
 
 test("a form that the user took over offers to send it once every question has its answer", async () => {
-  const core = fakeCore({ applications: [discovered({ form: "answered" })] });
+  const core = fakeCore({ applications: [discovered({ form: "answered", needs_user: true })] });
   const { user, form } = await launch({ ...waiting(question({ answer: "MH12 0001" })), is_taken_over: true }, core);
   expect(form.getByText("You finish this form yourself, so no answer sends it.")).toBeTruthy();
   expect(form.getByRole("button", { name: "I sent it myself" })).toBeTruthy();
@@ -328,7 +330,7 @@ test("a form that the user took over offers to send it once every question has i
 });
 
 test("with an old resume the last answer sends nothing, the form says why, and the application offers a new one", async () => {
-  const core = fakeCore({ applications: [discovered({ form: "questions", open_questions: 1, resume: "out_of_date" })] });
+  const core = fakeCore({ applications: [discovered({ form: "questions", needs_user: true, open_questions: 1, resume: "out_of_date" })] });
   const { user, form } = await launch(waiting(question()), core);
   expect(form.getByText("Questions to answer: 1. You changed My resume after the app wrote this one. Write it again to use the change.")).toBeTruthy();
   expect(form.queryByText(/sends the form by itself/)).toBeNull();
@@ -337,7 +339,7 @@ test("with an old resume the last answer sends nothing, the form says why, and t
 });
 
 test("Send it now asks first when the resume is old", async () => {
-  const core = fakeCore({ applications: [discovered({ form: "answered", resume: "out_of_date" })] });
+  const core = fakeCore({ applications: [discovered({ form: "answered", needs_user: true, resume: "out_of_date" })] });
   const { user, form } = await launch(waiting(question({ answer: "MH12 0001" })), core);
   await user.click(form.getByRole("button", { name: "Send it now" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Send this application?" }));
@@ -425,7 +427,7 @@ test("a form that may have gone out offers no second try, and only the user's wo
     refused: "already_sent",
     runs: [run({ status: "unconfirmed", code: "submit_unconfirmed", detail: "the page said nothing in time", evidence: "" })],
   });
-  expect(form.getByText("The app pressed submit and can't tell if it went out.")).toBeTruthy();
+  expect(form.getByText("The app can't tell if the form went out.")).toBeTruthy();
   expect(form.queryByRole("button", { name: "Review and send" })).toBeNull();
   core.refusals.set("apply.settle", { code: "store_failed", detail: "the disk is full" });
   await user.click(form.getByRole("button", { name: "No, it did not arrive" }));

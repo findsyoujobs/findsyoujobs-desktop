@@ -40,6 +40,8 @@ pub struct Hold {
         schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
     )]
     pub until: Option<i64>,
+    /// Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.
+    pub needs_user: bool,
     /// How many runs wait for its end.
     pub waiting: u32,
 }
@@ -48,6 +50,14 @@ impl Hold {
     pub(crate) fn of(row: Row) -> Result<Self, CoreError> {
         let provider = row.provider.as_deref();
         Ok(Self {
+            needs_user: row.until_at.is_none()
+                || matches!(
+                    row.reason,
+                    Reason::SpendLimitDay
+                        | Reason::SpendLimitMonth
+                        | Reason::AuthFailed
+                        | Reason::ExtraUsageOff
+                ),
             reason: row.reason,
             provider: provider.map(|name| known("provider", name)).transpose()?,
             model: row.model,

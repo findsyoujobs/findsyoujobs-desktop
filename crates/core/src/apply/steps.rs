@@ -152,6 +152,8 @@ pub(crate) enum Then {
     Unknown,
     NextPage,
     Submit,
+    /// The form may be out, so the next press is the candidate's.
+    Nothing,
 }
 
 /// What a run does on the page that it fills, as the run itself says.
@@ -243,6 +245,7 @@ fn rest(then: Then, sends: bool) -> Vec<RunStep> {
         (Then::Unknown, false) => vec![StepKind::NextPageOrStop],
         (Then::NextPage, _) => vec![StepKind::NextPage, last],
         (Then::Submit, _) => vec![last],
+        (Then::Nothing, _) => Vec::new(),
     };
     let planned = kinds.into_iter();
     planned
@@ -261,6 +264,7 @@ fn list(
 ) -> Vec<RunStep> {
     let (left, sends) = (left(run), run.sends && !stops);
     let is_live = left == RunStepState::Now;
+    let is_theirs = run.status == Status::Filling && run.submitted_at.is_some();
     let live = live.filter(|_| is_live);
     let Some(last) = did.last().map(|step| step.kind) else {
         return opening(Some(run.started_at), left, sends);
@@ -268,22 +272,25 @@ fn list(
     let newest = |kind| did.iter().rposition(|step| step.kind == kind);
     let (page, pressed) = (newest(DidKind::Page), newest(DidKind::Pressed));
     let goes_on = [DidKind::Refused, DidKind::CodeAsked, DidKind::CodeTyped];
-    let may_be_out = pressed.is_some_and(|at| {
+    let pressed = pressed.filter(|&at| {
         let after = &did[at..];
         !after.iter().any(|step| goes_on.contains(&step.kind))
     });
+    let is_taken = last == DidKind::Taken;
+    let may_be_out = pressed.is_some() || !is_taken && run.submitted_at.is_some();
+    let by_hand = run.submitted_at.and(newest(DidKind::HandedBack));
+    let own = pressed.or(by_hand.max(page));
     let waits = [DidKind::Taken, DidKind::Puzzle, DidKind::CodeAsked].contains(&last);
-    let is_at = |at: usize| match (waits, may_be_out || last == DidKind::CodeAsked) {
-        (true, _) if at == did.len() - 1 => true,
-        (_, false) => Some(at) == page,
-        (false, true) => Some(at) == pressed,
-        (true, true) => false,
+    let has_page = pressed.is_none() && last != DidKind::CodeAsked;
+    let is_at = |at: usize| match waits {
+        true => at == did.len() - 1 || has_page && Some(at) == page,
+        false => Some(at) == own,
     };
     let steps = did.iter().enumerate().map(|(at, step)| RunStep {
         kind: step.kind.into(),
         state: match is_at(at) {
             false => RunStepState::Done,
-            true if is_live && waits => RunStepState::Waiting,
+            true if is_live && (waits || is_theirs) => RunStepState::Waiting,
             true => left,
         },
         at: Some(step.at),

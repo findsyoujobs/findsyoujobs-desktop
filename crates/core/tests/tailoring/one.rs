@@ -251,7 +251,8 @@ async fn r8_10_an_undo_starts_a_writing_that_the_removal_stopped_before_it_began
     Ok(())
 }
 
-/// The store is busy, so the stopped writing has not ended when "Undo" comes.
+/// The store is busy, so the stopped writing has not ended when "Undo" comes. The removal or the archive is in the
+/// queue of the store once its call has ended.
 #[tokio::test]
 async fn r8_10_an_undo_at_once_starts_the_writing_again() -> Outcome {
     for away in ["applications.remove", "applications.archive"] {
@@ -263,31 +264,21 @@ async fn r8_10_an_undo_at_once_starts_the_writing_again() -> Outcome {
         let stopped = app.resume(&id).await?["writing"]["operation_id"].clone();
         app.fake.script(streamed(GOOD));
         let release = keeps_the_store_busy(&app)?;
-        let reads = async || {
-            for _ in 0..3 {
-                app.does("applications.get", &id).await?;
-            }
-            Ok::<_, CoreError>(())
-        };
-        let (left, undone, read) = tokio::join!(
-            app.does(away, &id),
-            async {
-                reads().await?;
-                let limit = Deadline::lasting(Duration::from_secs(30));
-                let undone = app.does("applications.restore", &id);
-                let late =
-                    |_| CoreError::new(ErrorCode::Cancelled, "the undo waits for more than 30 s");
-                Clock::start(0).within(limit, undone).await.map_err(late)?
-            },
-            async {
-                reads().await?;
-                reads().await?;
+        let (gone, undone) = tokio::join!(app.does(away, &id), async {
+            let limit = Deadline::lasting(Duration::from_secs(30));
+            let left = app.fake.until_a_client_left();
+            Clock::start(0).within(limit, left).await??;
+            let (undone, read) = tokio::join!(app.does("applications.restore", &id), async {
+                for _ in 0..3 {
+                    app.does("applications.get", &id).await?;
+                }
                 drop(release);
                 Ok::<_, CoreError>(())
-            }
-        );
-        read?;
-        left?;
+            });
+            read?;
+            Ok::<_, Box<dyn Error>>(undone?)
+        });
+        gone?;
         undone?;
         let resume = app.settled(&id).await?;
         assert!(resume["document"]["markdown"].is_string(), "{resume:#}");

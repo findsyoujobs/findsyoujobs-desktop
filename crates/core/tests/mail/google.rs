@@ -40,14 +40,14 @@ fn assert_shows(page: &str, words: &[&str]) {
 }
 
 /// 1 run of the app, beside a Google that knows it. `opened` gets each page that the app opens.
-struct AtGoogle {
-    app: App,
-    google: FakeGoogle,
+pub(super) struct AtGoogle {
+    pub(super) app: App,
+    pub(super) google: FakeGoogle,
     opened: tokio::sync::Mutex<UnboundedReceiver<Url>>,
 }
 
 impl AtGoogle {
-    async fn new() -> Outcome<Self> {
+    pub(super) async fn new() -> Outcome<Self> {
         let (_, opening) = channel();
         Self::start(opening, |registered| registered).await
     }
@@ -108,7 +108,7 @@ impl AtGoogle {
 
     /// Signs in as a candidate who says yes, and returns the state of mail and what their browser
     /// showed.
-    async fn signs_in(&self) -> Outcome<(Value, String)> {
+    pub(super) async fn signs_in(&self) -> Outcome<(Value, String)> {
         let yes = async {
             let page = self.page().await?;
             visit(&self.google.says_yes(&page)?).await
@@ -350,6 +350,21 @@ async fn r10_4_a_cancel_a_second_sign_in_and_10_minutes_each_end_the_wait() -> O
     let (timed_out, late) = tokio::join!(at.asks(None), late);
     late?;
     assert_eq!(code(timed_out), Some(ErrorCode::Timeout));
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_3_mail_that_is_turned_off_ends_a_sign_in_that_waits() -> Outcome {
+    let at = AtGoogle::new().await?;
+    let off = async {
+        at.page().await?;
+        Ok::<_, Box<dyn Error>>(at.app.call("mail.disable", json!({})).await?)
+    };
+    let limit = Deadline::lasting(Duration::from_secs(30));
+    let both = async { tokio::join!(at.asks(None), off) };
+    let (ended, off) = Clock::start(0).within(limit, both).await?;
+    assert_eq!(code(ended), Some(ErrorCode::Cancelled));
+    assert_eq!(off?["is_on"], false);
     Ok(())
 }
 
