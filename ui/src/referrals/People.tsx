@@ -8,7 +8,7 @@ import { Icon } from "../icons";
 import type { Ready } from "../shell";
 import { cell, chip, head, small } from "./looks";
 import type { ReferralsStore } from "./store";
-import { chips, chipWords, nextStep, readWords, type Row, waitPill, whyPicked } from "./words";
+import { chips, chipWords, isHeld, nextStep, readWords, type Row, stamp, waitPill, whyPicked } from "./words";
 
 type Props = { shell: Ready; store: ReferralsStore; account: PeopleAccount; cards: readonly ApplicationCard[]; jobs: readonly JobReferral[]; read: (row: Row) => void; change: () => void };
 
@@ -122,6 +122,8 @@ function Group({ shell, store, account, cards, job, read, change }: Omit<Props, 
   const pill = waitPill(shell, job, wait);
   const canApply = job.applies_at !== null;
   const isUnclear = job.companies.length > 0;
+  const { next_search_at: nextSearch } = account;
+  const canFind = !isHeld(account) && nextSearch === null;
   return (
     <section aria-label={`${job.title}, ${job.company}`} className="flex flex-col gap-[9px]">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -173,10 +175,13 @@ function Group({ shell, store, account, cards, job, read, change }: Omit<Props, 
       {isUnclear && <Which shell={shell} store={store} site={account.site} job={job} />}
       {job.people.length === 0 && !job.is_searching && !isUnclear && <p className="text-13 text-ink3">{t(job.is_searched ? "referrals.found_none" : "referrals.not_searched", { company: job.company })}</p>}
       {!isUnclear && (
-        <button type="button" disabled={job.is_searching} onClick={() => store.find(job.application_id)} className="flex min-h-8 items-center gap-[7px] self-start rounded-[9px] bg-panel px-3 text-12.5 font-semibold shadow-flat disabled:opacity-50">
-          <Icon name={job.is_searching ? "clock" : "plus"} size={14} />
-          {t(job.is_searching ? "referrals.finding" : "referrals.find", { company: job.company })}
-        </button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button type="button" disabled={job.is_searching || !canFind} onClick={() => store.find(job.application_id)} className="flex min-h-8 items-center gap-[7px] rounded-[9px] bg-panel px-3 text-12.5 font-semibold shadow-flat disabled:opacity-50">
+            <Icon name={job.is_searching ? "clock" : "plus"} size={14} />
+            {t(job.is_searching ? "referrals.finding" : "referrals.find", { company: job.company })}
+          </button>
+          {account.state === "connected" && nextSearch !== null && <p className="text-12 text-ink3">{t("referrals.next_search", { when: stamp(shell, nextSearch) })}</p>}
+        </div>
       )}
     </section>
   );

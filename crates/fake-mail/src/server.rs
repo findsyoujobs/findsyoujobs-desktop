@@ -6,7 +6,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_rustls::TlsAcceptor;
 
-use crate::{Folder, Kept, State, locked};
+use crate::{Folder, Held, Kept, State, locked};
 
 pub async fn listen(listener: TcpListener, acceptor: TlsAcceptor, state: Arc<Mutex<State>>) {
     while let Ok((stream, _)) = listener.accept().await {
@@ -39,6 +39,16 @@ async fn talk(stream: TcpStream, tls: TlsAcceptor, state: &Mutex<State>) -> io::
         let Some((tag, command)) = line.trim_end().split_once(' ') else {
             return Ok(());
         };
+        let held = locked(state)
+            .held
+            .take_if(|held| command.contains(&held.command));
+        if let Some(Held {
+            reached, goes_on, ..
+        }) = held
+        {
+            reached.send(()).unwrap_or_default();
+            goes_on.await.unwrap_or_default();
+        }
         let answer = {
             let mut state = locked(state);
             let logged = match command.starts_with("LOGIN ") {
