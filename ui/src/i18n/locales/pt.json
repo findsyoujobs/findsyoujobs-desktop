@@ -1892,7 +1892,9 @@
       "none": "Ainda sem confirmação.",
       "mail": "O e-mail de confirmação: “{{words}}”",
       "page": "A página disse: “{{words}}”",
-      "site": "Visto no {{site}}: {{when}}"
+      "site": "Visto no {{site}}: {{when}}",
+      "accepted": "Aceito: {{when}}",
+      "arrived": "O formulário levou à página de confirmação."
     },
     "never_twice": "O app nunca envia duas vezes.",
     "opens_application": "Abre a candidatura",

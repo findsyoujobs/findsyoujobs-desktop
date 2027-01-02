@@ -1872,7 +1872,9 @@
       "none": "Noch keine Bestätigung.",
       "mail": "Die Bestätigungsmail: „{{words}}“",
       "page": "Die Seite sagte: „{{words}}“",
-      "site": "Auf {{site}} gesehen: {{when}}"
+      "site": "Auf {{site}} gesehen: {{when}}",
+      "accepted": "Angenommen: {{when}}",
+      "arrived": "Das Formular führte zu seiner Bestätigungsseite."
     },
     "never_twice": "Die App sendet es nie zweimal.",
     "opens_application": "Öffnet die Bewerbung",

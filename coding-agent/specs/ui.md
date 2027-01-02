@@ -1020,13 +1020,14 @@ Activity keeps every run, every send, and each site's risk signals ([step 2 sect
 - "Activity" stands in the sidebar under "My resume", with no count. The screen has that title and no tabs, until Runs exists.
 - 2 filters, "Action" and "Settled", look as the filters of [Referrals][s-ref] do. Each one starts at "Any". If nothing matches, the screen says "Nothing matches these filters." with "Clear all".
 - A table has the columns "Action", "Who started it", "When", "Settled" and "What proved it". The second line of "Action" names the company and the job of a form, or the person, the company and the site of an ask.
-- "Who started it" reads "You", "Casey" or "Autopilot". It is empty if the run is not kept any more.
+- "Who started it" reads "You", "Casey" or "Autopilot". It is empty if the run is not kept any more, or if it does not say whose press sent the form.
+- "When" is a time for today, such as "9:42 AM", and a date with its time for another day. Another year stands in it: "Dec 15, 2025, 9:42 AM".
 - "Settled" is a pill: "Sent" in `good`, "Not confirmed" and "Not sent" in `mute`. The hint of "Not confirmed" says "The app never sends it twice."
-- "What proved it" quotes its source: "The page said: “…”", "The receipt mail: “…”", "You said it went in." or "Seen on LinkedIn: 9:43 AM". With no proof yet it reads "No receipt yet." An ask that did not go out says why, in the words of Referrals.
+- "What proved it" quotes its source: "The page said: “…”", "The receipt mail: “…”", "You said it went in.", "The form led to its confirmation page.", "Seen on LinkedIn: 9:43 AM" or "Accepted: 11:05 AM". It quotes only words of the page or of the mail. With no proof yet it reads "No receipt yet." An ask that did not go out says why, in the words of Referrals.
 - A press on the action opens the application, or Referrals for an ask. If the candidate removed the application, the action is plain text.
-- 10 lines make a page. Under a longer list stand "1 to 10 of 61", "Newer" and "Older".
+- 10 lines make a page. If the list is longer, "1 to 10 of 61", "Newer" and "Older" stand in a strip at the foot of the window, clear of Casey's button. The strip stays there while the lines scroll. Each page opens at its first line.
 - The list follows the work by itself: a receipt turns "Not confirmed" into "Sent" on the open screen.
-- Nothing sent: Casey, "Nothing has been sent" and "Open Applications". A list that the app can't read says "The app could not read what went out" with "Try again", and the lines on the screen stay.
+- Nothing sent: Casey, "Nothing has been sent" and "Open Applications". A list that the app can't read says "The app could not read what went out" with "Try again", and the lines on the screen stay. If it can't read the list for a filter or a page that the candidate just picked, the lines of the one before go.
 
 The title "Activity" heads the tabs named "What to look at", underlined in `accText`: "Runs" (activity icon, "2,306"), "Sends" (upload, "61") and "Risk" (shield).
 

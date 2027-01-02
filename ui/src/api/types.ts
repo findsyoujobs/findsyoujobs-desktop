@@ -4506,6 +4506,10 @@ export interface Sends {
  * 1 form, invite or message that went out or may have. Nobody can take it back.
  */
 export interface SentAct {
+  /**
+   * When the person accepted an invite.
+   */
+  accepted_at: number | null;
   action: SendAction;
   /**
    * The application it belongs to, or null once the user removed it.
@@ -4533,7 +4537,7 @@ export interface SentAct {
   settled_at: number | null;
   /**
    * Who started it. A form that the user sent by hand in the app's browser is theirs. It is null
-   * when the app does not know any more.
+   * when the app does not know whose press it was, or not any more.
    */
   started_by: RequestedBy | null;
   /**
@@ -4549,7 +4553,8 @@ export interface SentAct {
    */
   why: NotAsked | null;
   /**
-   * What the page said of the form, or the subject of the mail that proves it.
+   * What the page said of the form, word for word or as the address it led to, or the subject of the
+   * mail that proves it. Empty if neither says anything.
    */
   words: string;
 }
@@ -7021,8 +7026,9 @@ export function readSendsInput(value: unknown, at: string, fail: Fail): SendsInp
 }
 
 export function readSentAct(value: unknown, at: string, fail: Fail): SentAct {
-  const fields = readFields(value, at, fail, ["action", "application_id", "code", "company", "evidence_from", "id", "person", "sent_at", "settled", "settled_at", "started_by", "status", "title", "why", "words"]);
+  const fields = readFields(value, at, fail, ["accepted_at", "action", "application_id", "code", "company", "evidence_from", "id", "person", "sent_at", "settled", "settled_at", "started_by", "status", "title", "why", "words"]);
   return {
+    "accepted_at": (fields["accepted_at"] === null ? null : readInteger(fields["accepted_at"], child(at, "accepted_at"), fail, 0, 9007199254740991)),
     "action": readSendAction(fields["action"], child(at, "action"), fail),
     "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
     "code": (fields["code"] === null ? null : readErrorCode(fields["code"], child(at, "code"), fail)),

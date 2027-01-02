@@ -353,17 +353,20 @@ async fn a_form_that_is_sent_ends_the_wait_for_a_referral_and_one_that_is_only_f
 
 #[tokio::test]
 async fn a_restart_sends_the_answered_form_whose_run_the_end_of_the_app_cut_off() -> Outcome {
-    let app = Opened::queued().await?;
-    let keys = app.asked(&app.id, vec![(non_compete()?, None)]).await?;
-    app.answer(&keys[0], "No").await?;
-    app.write(|db, _| {
-        db.execute_batch("UPDATE operations SET state = 'interrupted' WHERE kind = 'apply'")?;
-        Ok(())
-    })
-    .await?;
-    assert!(app.on_the_way().await?.is_empty());
-    findsyoujobs_core::apply::recover(&app.ctx).await?;
-    assert_eq!(app.on_the_way().await?, [app.id.as_str()]);
+    for by in ["user", "agent", "app"] {
+        let app = Opened::queued().await?;
+        let keys = app.asked(&app.id, vec![(non_compete()?, None)]).await?;
+        app.answer(&keys[0], "No").await?;
+        app.write(move |db, _| {
+            let cut_off = "UPDATE operations SET state = 'interrupted', requested_by = ?1 WHERE kind = 'apply'";
+            db.execute(cut_off, [by])?;
+            Ok(())
+        })
+        .await?;
+        assert!(app.on_the_way().await?.is_empty());
+        findsyoujobs_core::apply::recover(&app.ctx).await?;
+        assert_eq!(app.next_run().await?, (true, by.to_owned()));
+    }
     Ok(())
 }
 

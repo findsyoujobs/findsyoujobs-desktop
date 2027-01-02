@@ -259,11 +259,15 @@ pub(crate) fn answered(
     Ok((companies, forms))
 }
 
-/// What to queue in the write that ends an operation: the same form again, when the candidate answered
-/// meanwhile all that it asked.
+/// What to queue in the write that ends an operation: the same form again for whoever asked for it, when
+/// the candidate answered meanwhile all that it asked.
 pub(crate) fn next(db: &Connection, ended: &Moved, now: i64) -> Result<Option<New>, StoreError> {
     if ended.kind == KIND
-        && let Some(ops::Operation { subject, .. }) = ops::get(db, &ended.id)?
+        && let Some(ops::Operation {
+            subject,
+            requested_by,
+            ..
+        }) = ops::get(db, &ended.id)?
         && let Some(id) = subject.application_id
         && let Some(form) = apply::answered(db, &id)?
         && may_go_on(db, &id)?
@@ -272,7 +276,7 @@ pub(crate) fn next(db: &Connection, ended: &Moved, now: i64) -> Result<Option<Ne
         return Ok(Some(New {
             id: new_id(),
             kind: KIND.to_owned(),
-            requested_by: RequestedBy::App,
+            requested_by,
             subject,
             input,
             retry_of: None,
@@ -472,14 +476,34 @@ pub async fn show_pictures(ctx: Ctx, input: ShowPictures) -> Result<NoOutput, Co
         .map_err(|reason| CoreError::new(ErrorCode::FolderNotOpened, reason))
 }
 
-/// Ends the runs that an earlier app left open, and starts those again that stopped before the click.
-/// The app calls it once, after the runner's own recovery and before its queue starts.
+/// Ends the runs that an earlier app left open, and starts those again that stopped before the click, each
+/// for whoever asked for it. The app calls it once, after the runner's own recovery and before its queue
+/// starts.
 pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
     let now = ctx.clock.now();
     ctx.store.write(move |db| apply::recover(db, now)).await?;
-    let find = |db: &_| {
-        let left = ready(db, apply::to_resume(db)?)?.into_iter();
-        Ok(left.map(again).collect())
-    };
-    ctx.runner.submit_batch(KIND, RequestedBy::App, find).await
+    for by in [RequestedBy::User, RequestedBy::Agent, RequestedBy::App] {
+        let find = move |db: &_| {
+            let mut own = Vec::new();
+            for form in ready(db, apply::to_resume(db)?)? {
+                if asked_by(db, &form)? == by {
+                    own.push(again(form));
+                }
+            }
+            Ok(own)
+        };
+        ctx.runner.submit_batch(KIND, by, find).await?;
+    }
+    Ok(())
 }
+
+/// Who asked for the last run of a form.
+fn asked_by(db: &Connection, form: &Form) -> Result<RequestedBy, StoreError> {
+    match documents::last_run(db, &form.application_id, KIND)? {
+        Some(run) => ops::requested_by(db, &run.operation_id),
+        None => Ok(RequestedBy::App),
+    }
+}
+
+#[cfg(test)]
+mod next_test;

@@ -7,6 +7,7 @@ import { formOf, runOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
 import { job as sought, person } from "../tests/fake-referrals";
 import { fakeCore, fakeDisplay, openPage } from "../tests/fakes";
+import { form } from "../tests/fake-sends";
 import { nothingUsed } from "../tests/fake-usage";
 import { job, jobList, row } from "../tests/jobs";
 import { laidOut, pageNow, type Window } from "../tests/laid-out";
@@ -25,22 +26,26 @@ function full() {
   core.answers.set("jobs.list", jobList([row("1", "AI Engineer")]));
   core.answers.set("jobs.get", job({ description: many.map((number) => `- Run service ${number}`).join("\n") }));
   core.referrals.hold({}, sought("Backend Engineer", "Tideline", { people: many.map((number) => person(`Mira ${number}`, { contact_id: number })) }));
+  core.sends.hold(...many.map((number) => form(`Company ${number}`)));
   core.usage.show({ total: { ...nothingUsed, calls: 30 }, models: many.map((number) => ({ provider: "openrouter", model: `open/${number}`, cost_sources: ["unknown"], used: nothingUsed })) });
   core.answers.set("apply.get", formOf("Engineer 1", { going: { operation_id: "op-1", state: "running", waits_for: null } }));
   core.answers.set("operations.get", runOf("op-1"));
   return core;
 }
 
-/** The px between Casey's button and the last row of a page that is scrolled to its end, or the strip under the live view. */
+/** The px between Casey's button and the last row of a page that is scrolled to its end, or the strip under the live view or the list of Activity. */
 function rooms(page: Document, title: string): number[] {
   const button = (page.querySelector("[aria-label='Open Casey']") as Element).getBoundingClientRect();
   const strip = page.querySelector("p[role='status']")?.parentElement;
   if (title === "Live view" && strip) return [button.left - strip.getBoundingClientRect().right];
+  const older = [...(strip?.querySelectorAll("button") ?? [])].map((turn) => turn.getBoundingClientRect());
+  const beside = title === "Activity" ? older.map((turn) => Math.min(button.left - turn.right, page.documentElement.clientHeight - turn.bottom)) : [];
   const panes = [...page.querySelectorAll("main .scroll-pane")].filter((pane) => pane.scrollHeight > pane.clientHeight);
-  return panes.map((pane) => {
+  const under = panes.map((pane) => {
     pane.scrollTop = pane.scrollHeight;
     return button.top - (pane.lastElementChild as Element).getBoundingClientRect().bottom;
   });
+  return [...under, ...beside];
 }
 
 afterEach(() => {
@@ -48,7 +53,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("in the smallest window the last row of each page scrolls clear of Casey's button, and the live view's strip ends before it", async () => {
+test("in the smallest window the last row of each page scrolls clear of Casey's button, and the strips under the live view and Activity end before it", async () => {
   mockIPC(full().answer, { shouldMockEvents: true });
   fakeDisplay({ width: smallest.width });
   fakeScreen(smallest);
@@ -59,6 +64,7 @@ test("in the smallest window the last row of each page scrolls clear of Casey's 
     ["Discover", "Discover", /^AI Engineer/],
     ["My resume", "My resume"],
     ["Referrals", "Referrals"],
+    ["Activity", "Activity"],
     ["Usage", /^Usage/],
     ["AI models", "Settings", "AI models"],
     ["Applicant details", "Applicant details"],

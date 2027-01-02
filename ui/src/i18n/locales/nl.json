@@ -1872,7 +1872,9 @@
       "none": "Nog geen bevestiging.",
       "mail": "De bevestigingsmail: “{{words}}”",
       "page": "De pagina zei: “{{words}}”",
-      "site": "Gezien op {{site}}: {{when}}"
+      "site": "Gezien op {{site}}: {{when}}",
+      "accepted": "Geaccepteerd: {{when}}",
+      "arrived": "Het formulier leidde naar de bevestigingspagina."
     },
     "never_twice": "De app verstuurt het nooit twee keer.",
     "opens_application": "Opent de sollicitatie",

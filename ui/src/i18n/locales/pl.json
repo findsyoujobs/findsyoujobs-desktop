@@ -1912,7 +1912,9 @@
       "none": "Nie ma jeszcze potwierdzenia.",
       "mail": "Mail z potwierdzeniem: „{{words}}”",
       "page": "Strona podała: „{{words}}”",
-      "site": "Widziane na {{site}}: {{when}}"
+      "site": "Widziane na {{site}}: {{when}}",
+      "accepted": "Przyjęte: {{when}}",
+      "arrived": "Formularz przeszedł do strony z potwierdzeniem."
     },
     "never_twice": "Aplikacja nigdy nie wysyła tego dwa razy.",
     "opens_application": "Otwiera zgłoszenie",

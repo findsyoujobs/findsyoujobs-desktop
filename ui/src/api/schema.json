@@ -7844,6 +7844,16 @@
     "SentAct": {
       "description": "1 form, invite or message that went out or may have. Nobody can take it back.",
       "properties": {
+        "accepted_at": {
+          "description": "When the person accepted an invite.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "action": {
           "$ref": "#/$defs/SendAction"
         },
@@ -7917,7 +7927,7 @@
               "type": "null"
             }
           ],
-          "description": "Who started it. A form that the user sent by hand in the app's browser is theirs. It is null\nwhen the app does not know any more."
+          "description": "Who started it. A form that the user sent by hand in the app's browser is theirs. It is null\nwhen the app does not know whose press it was, or not any more."
         },
         "status": {
           "anyOf": [
@@ -7946,7 +7956,7 @@
           "description": "Why an invite or a message did not go out."
         },
         "words": {
-          "description": "What the page said of the form, or the subject of the mail that proves it.",
+          "description": "What the page said of the form, word for word or as the address it led to, or the subject of the\nmail that proves it. Empty if neither says anything.",
           "type": "string"
         }
       },
@@ -7965,7 +7975,8 @@
         "evidence_from",
         "words",
         "code",
-        "why"
+        "why",
+        "accepted_at"
       ],
       "title": "SentAct",
       "type": "object"

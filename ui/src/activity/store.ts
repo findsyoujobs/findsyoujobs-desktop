@@ -9,7 +9,7 @@ export type ActivityState = {
   filter: Filter;
   /** How many lines come before the ones on the screen. */
   offset: number;
-  /** The last page that the core gave, which stays while the next one loads. */
+  /** The last page that the core gave. It stays while the next one loads, and goes if that one can't be read. */
   page: Sends | undefined;
   /** Why the core could not read the list the last time. */
   unread: { error: unknown } | undefined;
@@ -30,6 +30,7 @@ export function startActivity(): ActivityStore {
   const watchers = new Set<() => void>();
   let state: ActivityState = { filter: { action: null, settled: null }, offset: 0, page: undefined, unread: undefined };
   let listening = false;
+  let shown: Pick<ActivityState, "filter" | "offset"> | undefined;
   let reloading = false;
   let stale = false;
 
@@ -59,10 +60,12 @@ export function startActivity(): ActivityStore {
         stale = true;
         return;
       }
+      shown = { filter, offset };
       show({ page, unread: undefined });
     } catch (error: unknown) {
       reportError(error);
-      show({ unread: { error } });
+      const isShown = shown?.filter === filter && shown.offset === offset;
+      show({ page: isShown ? state.page : undefined, unread: { error } });
     }
   }
 

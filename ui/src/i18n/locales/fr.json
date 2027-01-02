@@ -1892,7 +1892,9 @@
       "none": "Pas encore d'accusé de réception.",
       "mail": "L'e-mail d'accusé de réception : « {{words}} »",
       "page": "La page a dit : « {{words}} »",
-      "site": "Vu sur {{site}} : {{when}}"
+      "site": "Vu sur {{site}} : {{when}}",
+      "accepted": "Acceptée : {{when}}",
+      "arrived": "Le formulaire a mené à sa page de confirmation."
     },
     "never_twice": "L'app ne l'envoie jamais deux fois.",
     "opens_application": "Ouvre la candidature",

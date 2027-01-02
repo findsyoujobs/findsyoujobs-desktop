@@ -19,6 +19,7 @@ export function form(company: string, more: Partial<SentAct> = {}): SentAct {
     words: "Thank you for applying.",
     code: null,
     why: null,
+    accepted_at: null,
     ...more,
   };
 }

@@ -1892,7 +1892,9 @@
       "none": "Aún no hay acuse de recibo.",
       "mail": "El correo de acuse de recibo: «{{words}}»",
       "page": "La página dijo: «{{words}}»",
-      "site": "Visto en {{site}}: {{when}}"
+      "site": "Visto en {{site}}: {{when}}",
+      "accepted": "Aceptada: {{when}}",
+      "arrived": "El formulario llevó a su página de confirmación."
     },
     "never_twice": "La app nunca lo envía dos veces.",
     "opens_application": "Abre la candidatura",

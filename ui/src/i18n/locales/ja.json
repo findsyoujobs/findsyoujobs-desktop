@@ -1872,7 +1872,9 @@
       "none": "受付確認はまだありません。",
       "mail": "受付メール:「{{words}}」",
       "page": "ページの表示:「{{words}}」",
-      "site": "{{site}}で確認: {{when}}"
+      "site": "{{site}}で確認: {{when}}",
+      "accepted": "承認: {{when}}",
+      "arrived": "フォームから完了ページに進みました。"
     },
     "never_twice": "アプリが同じものを2回送ることはありません。",
     "opens_application": "応募を開きます",

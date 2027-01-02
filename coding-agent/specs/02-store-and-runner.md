@@ -459,7 +459,7 @@ Status on 2027-01-01: branch 1, `activity-sends`, is built: the screen Activity 
 
 | What the screen shows | What holds it today | What is missing |
 |---|---|---|
-| Each submit: when, how it settled, what proved it | `apply_runs`: `submitted_at`, `status`, `evidence_from`, `evidence`, `code`, `clicks` | Nothing since branch 1. `sends.list` reads them over all applications |
+| Each submit: when, how it settled, what proved it | `apply_runs`: `submitted_at`, `status`, `evidence_from`, `evidence`, `code`. `run_steps`: whose press it was | Nothing since branch 1. `sends.list` reads them over all applications |
 | Each invite and message | `referral_asks`: `kind`, `text`, `state`, `why`, `reads`, `sent_at`, `settled_at` | Nothing since branch 1. The same read |
 | Each run: kind, who asked, times, end | `operations` | A title. `operations.list` gives ids, and no job, company or person |
 | The cost of a run | `llm_calls`, by `operation_id` | The sum for each run. `usage.summary` sums by kind and by model |
@@ -484,21 +484,30 @@ Status on 2027-01-01: branch 1, `activity-sends`, is built: the screen Activity 
 
 `operations.list` stays as it is, because Discover reads single scans from it.
 
-**Sends, line by line.** An act is in Sends once it passed its point of no return. That is a form with `submitted_at`, or an ask with `sent_at`. A test run and a stopped ask are not in it. An application that the candidate removed stays in it.
+**Sends, line by line.** An act is in Sends once it passed its point of no return. For an ask, that is a time in `sent_at`. For a form, it is a time in `submitted_at`, which says that the form may be out ([R11.16][r11-16-s]). A form whose press is proven to have sent nothing loses that time, and it is in Sends once its run ended. A test run and a stopped ask are not in it. An application that the candidate removed stays in it.
 
 | The store says | "Settled" | "What proved it" |
 |---|---|---|
 | A form `submitted`, evidence from the page | "Sent" | The words of the page |
 | A form `submitted`, evidence from a mail | "Sent" | The subject of the receipt mail |
 | A form `submitted`, evidence from the candidate | "Sent" | "You said it went in." |
-| A form `submitting` or `unconfirmed` | "Not confirmed" | "No receipt yet." The branch `apply-checks-receipt` adds the time of the last look, in the words of the card |
-| A form `already_applied` | "Not sent" | "The employer already had an application from you." |
-| A form `not_submitted` or `blocked` | "Not sent" | The words of the page, or the words of its code |
+| A form with a time in `submitted_at` and no proof, whatever its run does now | "Not confirmed" | "No receipt yet." The branch `apply-checks-receipt` adds the time of the last look, in the words of the card |
+| A form `already_applied` | "Sent", because the employer has the application | "The employer already had an application from you." |
+| A form whose run ended with no time in `submitted_at`, or that the candidate says did not go in | "Not sent" | The words of its code, then the words of the page if the page said any |
 | An ask `sent` | "Sent" | The site showed it, and the time of that read |
+| An invite that the person accepted, also if the app never saw it on the site | "Sent" | "Accepted:" and the time |
 | An ask `sending` or `unconfirmed` | "Not confirmed" | The words that Referrals has for it |
 | An ask `not_sent` | "Not sent" | The words that Referrals has for its reason |
 
-"Who started it" comes from the form's operation. If `clicks` is 0, the candidate had the page, and it reads "You". Each ask reads "Autopilot", because no action sends 1 ask by hand.
+The app quotes only what the page or the mail said. Its own reasons have words in each language. If the proof is the address that the form led to, the line says "The form led to its confirmation page."
+
+"Who started it" names whose press sent the form, as the steps of the run tell it:
+
+- If the candidate took the page for the last press, it reads "You", also if the app pressed before and the form refused it.
+- If the app made the last press and nobody took the page after it, it names who asked for the run. A run that follows an answer or a restart keeps who asked for the first one.
+- If the candidate took the page after the app's press, such as for a CAPTCHA, the run does not say which press sent the form. The cell is empty. It is empty too for a run from before the app kept its steps.
+
+Each ask reads "Autopilot", because no action sends 1 ask by hand.
 
 **Runs, how it ended.** An application's line reads its form, never its operation. A form that stops at a question ends its operation as `failed`, and a mail can confirm a form after its operation failed.
 
@@ -790,3 +799,4 @@ Each branch also measures its query in the built app, on the 48,840 operations o
 [ui-usage]: ui.md#49-usage
 [chat-r13-16]: 13-chat-agent.md#r13-16
 [s5-built]: 05-discovery.md#56-the-ui
+[r11-16-s]: 11-applier.md#r11-16

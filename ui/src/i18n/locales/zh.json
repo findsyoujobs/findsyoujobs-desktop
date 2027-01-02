@@ -1872,7 +1872,9 @@
       "none": "还没有回执。",
       "mail": "回执邮件：“{{words}}”",
       "page": "页面显示：“{{words}}”",
-      "site": "在 {{site}} 上看到：{{when}}"
+      "site": "在 {{site}} 上看到：{{when}}",
+      "accepted": "已接受：{{when}}",
+      "arrived": "表单跳转到了确认页面。"
     },
     "never_twice": "应用从不重复发送。",
     "opens_application": "打开此申请",

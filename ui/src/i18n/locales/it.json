@@ -1892,7 +1892,9 @@
       "none": "Ancora nessuna ricevuta.",
       "mail": "L'email di ricevuta: «{{words}}»",
       "page": "La pagina ha detto: «{{words}}»",
-      "site": "Visto su {{site}}: {{when}}"
+      "site": "Visto su {{site}}: {{when}}",
+      "accepted": "Accettato: {{when}}",
+      "arrived": "Il modulo ha portato alla sua pagina di conferma."
     },
     "never_twice": "L'app non lo invia mai due volte.",
     "opens_application": "Apre la candidatura",

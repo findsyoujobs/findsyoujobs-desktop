@@ -1,5 +1,6 @@
 //! What went out under the candidate's name: each form past its submit, and each invite and message
-//! past its click.
+//! past its click. A form is not confirmed while its run has a time in `submitted_at` and no proof, as
+//! [`crate::apply`] keeps it.
 
 use std::fmt;
 
@@ -15,24 +16,34 @@ use crate::people::NotAsked;
 macro_rules! sends {
     () => {
         "(SELECT run.id, run.application_id, NULL AS contact_id, 'submit' AS action,
-            iif(run.clicks = 0, 'user', operation.requested_by) AS started_by,
-            run.submitted_at AS sent_at, run.ended_at AS settled_at,
-            CASE WHEN run.status = 'submitted' THEN 'sent'
-                WHEN run.status IN ('submitting', 'unconfirmed') THEN 'not_confirmed'
-                ELSE 'not_sent' END AS settled,
-            run.status, run.evidence_from, iif(run.evidence = '', run.detail, run.evidence) AS words, run.code,
-            NULL AS why
+            CASE WHEN did.run_id IS NULL THEN NULL
+                WHEN did.taken_at IS NULL OR did.taken_at < coalesce(run.submitted_at, did.pressed_at)
+                    THEN operation.requested_by
+                WHEN did.pressed_at = coalesce(run.submitted_at, did.pressed_at) THEN NULL
+                ELSE 'user' END AS started_by,
+            coalesce(run.submitted_at, did.last_at, run.started_at) AS sent_at, run.ended_at AS settled_at,
+            CASE WHEN run.status IN ('submitted', 'already_applied') THEN 'sent'
+                WHEN run.submitted_at IS NULL OR run.evidence_from = 'user' THEN 'not_sent'
+                ELSE 'not_confirmed' END AS settled,
+            run.status, run.evidence_from, run.evidence AS words, run.code, NULL AS why, NULL AS accepted_at
         FROM apply_runs AS run LEFT JOIN operations AS operation ON operation.id = run.operation_id
-        WHERE run.submitted_at IS NOT NULL
+        LEFT JOIN (SELECT run_id, max(at) FILTER (WHERE kind = 'pressed') AS pressed_at,
+                max(at) FILTER (WHERE kind = 'taken') AS taken_at,
+                max(at) FILTER (WHERE kind IN ('page', 'pressed', 'taken')) AS last_at
+            FROM run_steps GROUP BY run_id) AS did ON did.run_id = run.id
+        WHERE run.submitted_at IS NOT NULL OR run.status = 'not_submitted'
+            OR run.ended_at IS NOT NULL AND did.pressed_at IS NOT NULL
         UNION ALL
-        SELECT id, application_id, contact_id,
-            CASE WHEN kind = 'message' THEN 'message' WHEN text = '' THEN 'invite'
+        SELECT ask.id, ask.application_id, ask.contact_id,
+            CASE WHEN ask.kind = 'message' THEN 'message' WHEN ask.text = '' THEN 'invite'
                 ELSE 'invite_with_note' END,
-            'app', sent_at, settled_at,
-            CASE WHEN state = 'sent' THEN 'sent' WHEN state = 'not_sent' THEN 'not_sent'
+            'app', ask.sent_at, ask.settled_at,
+            CASE WHEN ask.state = 'not_sent' THEN 'not_sent'
+                WHEN ask.state = 'sent' OR ask.kind = 'invite' AND contact.accepted_at IS NOT NULL THEN 'sent'
                 ELSE 'not_confirmed' END,
-            NULL, NULL, '', NULL, why
-        FROM referral_asks WHERE sent_at IS NOT NULL) AS send
+            NULL, NULL, '', NULL, ask.why, iif(ask.kind = 'invite', contact.accepted_at, NULL)
+        FROM referral_asks AS ask JOIN contacts AS contact ON contact.id = ask.contact_id
+        WHERE ask.sent_at IS NOT NULL) AS send
         WHERE (:action IS NULL OR action = :action) AND (:settled IS NULL OR settled = :settled)"
     };
 }
@@ -41,7 +52,7 @@ const COUNT: &str = concat!("SELECT count(*) FROM ", sends!());
 const LIST: &str = concat!(
     "SELECT page.id, iif(application.removed_at IS NULL, application.id, NULL) AS application_id,
         job.title, job.company, contact.name AS person, action, started_by, sent_at, settled_at,
-        settled, status, evidence_from, words, code, why
+        settled, status, evidence_from, words, code, why, page.accepted_at
     FROM (SELECT * FROM ",
     sends!(),
     " ORDER BY sent_at DESC, id DESC LIMIT :limit OFFSET :offset) AS page
@@ -113,7 +124,8 @@ pub struct Send {
     /// Who an invite or a message went to.
     pub person: Option<String>,
     pub action: Action,
-    /// `None` if the run that sent it is not kept any more.
+    /// The candidate for a press of theirs, and else who asked for the run. `None` if the run is not kept any
+    /// more, or if it does not say whose press sent the form.
     pub started_by: Option<RequestedBy>,
     pub sent_at: i64,
     pub settled_at: Option<i64>,
@@ -122,12 +134,14 @@ pub struct Send {
     pub status: Option<Status>,
     /// Who says what became of a form.
     pub evidence_from: Option<EvidenceFrom>,
-    /// The words of the page, or the subject of the mail.
+    /// The page's own words, or the subject of the mail. Empty if the app has no such words.
     pub words: String,
     /// Why a form is not proven, as the core's word for it.
     pub code: Option<String>,
     /// Why an invite or a message did not go out.
     pub why: Option<NotAsked>,
+    /// When the person accepted an invite.
+    pub accepted_at: Option<i64>,
 }
 
 /// Which of them to list. `None` lists every one.
@@ -170,6 +184,7 @@ pub fn list(
                 words: row.get("words")?,
                 code: row.get("code")?,
                 why: row.get("why")?,
+                accepted_at: row.get("accepted_at")?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;

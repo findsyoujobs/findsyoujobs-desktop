@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from "react";
 import type { SendAction, SentAct, Settled } from "../api/types";
 import { Casey } from "../Casey";
-import { count, soon } from "../discover/words";
+import { count } from "../discover/words";
 import { Failure } from "../Failure";
 import { Hint } from "../Hint";
 import { cell, head } from "../referrals/looks";
 import { Pick } from "../Select";
 import type { Ready } from "../shell";
 import { type ActivityStore, type Filter, pageSize } from "./store";
-import { proof, startedBy, wentTo } from "./words";
+import { happened, proof, startedBy, wentTo } from "./words";
 
 const actions = ["submit", "invite_with_note", "invite", "message"] as const satisfies readonly SendAction[];
 const ends = ["sent", "not_confirmed", "not_sent"] as const satisfies readonly Settled[];
@@ -17,7 +17,7 @@ const looks: Readonly<Record<Settled, { pill: string; dot: string }>> = {
   not_confirmed: { pill: "bg-fill text-ink2", dot: "bg-mute" },
   not_sent: { pill: "bg-fill text-ink2", dot: "bg-mute" },
 };
-const turn = "min-h-[34px] rounded-[9px] bg-panel px-3.5 text-13 font-semibold shadow-flat disabled:opacity-50";
+const turn = "min-h-[34px] rounded-[9px] bg-panel px-3.5 text-13 font-semibold shadow-flat aria-disabled:opacity-50";
 const main = "min-h-[38px] rounded-[10px] bg-acc px-4 text-13.5 font-bold text-white";
 
 export type Opens = { application: (id: string) => void; applications: () => void; referrals: () => void };
@@ -82,7 +82,7 @@ function Lines({ shell, sends, site, opens }: { shell: Ready; sends: readonly Se
                 <What shell={shell} act={act} site={site} opens={opens} />
               </th>
               <td className={`${cell} text-12.5 text-ink2`}>{startedBy(shell, act)}</td>
-              <td className={`${cell} text-12.5`}>{soon(settings.language, act.sent_at)}</td>
+              <td className={`${cell} text-12.5`}>{happened(settings, act.sent_at)}</td>
               <td className={cell}>
                 <End shell={shell} settled={act.settled} />
               </td>
@@ -118,6 +118,28 @@ function Filters({ shell: { t }, filter, look }: { shell: Ready; filter: Filter;
   );
 }
 
+/** The way to the other pages. A button that leads nowhere stays in the Tab order, so the keyboard keeps its place. */
+function Pages({ shell: { t, settings }, store, offset, total }: { shell: Ready; store: ActivityStore; offset: number; total: number }) {
+  const number = (value: number): string => count(settings.language, value);
+  const end = offset + pageSize;
+  const ways = [
+    ["newer", offset === 0, store.newer],
+    ["older", end >= total, store.older],
+  ] as const;
+  return (
+    <div className="-ms-[18px] flex shrink-0 items-center gap-2.5 border-t border-line py-[11px] ps-[18px] pe-[110px]">
+      <p role="status" className="flex-1 text-12.5 text-ink3">
+        {t("activity.range", { from: number(offset + 1), to: number(Math.min(end, total)), total: number(total) })}
+      </p>
+      {ways.map(([way, isOff, go]) => (
+        <button key={way} type="button" aria-disabled={isOff} onClick={isOff ? undefined : go} className={turn}>
+          {t(`activity.${way}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Skeleton() {
   return (
     <div className="shrink-0 overflow-hidden rounded-xl bg-panel shadow-cardSh">
@@ -136,16 +158,16 @@ function Skeleton() {
 
 /** Everything that went out under the candidate's name, who started it, how it settled and what proves it. */
 export function Activity({ shell, store, opens }: Props) {
-  const { t, settings } = shell;
+  const { t } = shell;
   const { filter, offset, page, unread } = useSyncExternalStore(store.subscribe, store.read);
   const isFiltered = filter.action !== null || filter.settled !== null;
   const isEmpty = page?.total === 0 && !isFiltered;
-  const number = (value: number): string => count(settings.language, value);
+  const hasPages = page !== undefined && page.total > pageSize;
   return (
     <main aria-busy={page === undefined && unread === undefined} className="flex min-h-0 min-w-0 flex-col ps-[18px] pt-[18px]">
       <h1 className="text-26 font-extrabold tracking-title">{t("nav.activity")}</h1>
-      {page && !isEmpty && <Filters shell={shell} filter={filter} look={store.look} />}
-      <div className="mt-2 flex min-h-0 flex-1 flex-col scroll-pane gap-3 pe-2 pt-1 pb-casey">
+      {(page || isFiltered) && !isEmpty && <Filters shell={shell} filter={filter} look={store.look} />}
+      <div key={offset} className={`mt-2 flex min-h-0 flex-1 flex-col scroll-pane gap-3 pe-2 pt-1 ${hasPages ? "pb-12" : "pb-casey"}`}>
         {unread && <Failure t={t} title={t("activity.unread")} error={unread.error} again={t("failed.retry")} retry={store.refresh} />}
         {page === undefined && unread === undefined && <Skeleton />}
         {isEmpty && (
@@ -166,20 +188,8 @@ export function Activity({ shell, store, opens }: Props) {
           </div>
         )}
         {page && page.total > 0 && <Lines shell={shell} sends={page.sends} site={page.site} opens={opens} />}
-        {page && page.total > pageSize && (
-          <div className="flex shrink-0 items-center gap-2.5 pe-2.5">
-            <p role="status" className="flex-1 text-12.5 text-ink3">
-              {t("activity.range", { from: number(offset + 1), to: number(Math.min(offset + pageSize, page.total)), total: number(page.total) })}
-            </p>
-            <button type="button" disabled={offset === 0} onClick={store.newer} className={turn}>
-              {t("activity.newer")}
-            </button>
-            <button type="button" disabled={offset + pageSize >= page.total} onClick={store.older} className={turn}>
-              {t("activity.older")}
-            </button>
-          </div>
-        )}
       </div>
+      {hasPages && <Pages shell={shell} store={store} offset={offset} total={page.total} />}
     </main>
   );
 }

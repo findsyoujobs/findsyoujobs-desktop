@@ -1872,7 +1872,9 @@
       "none": "No receipt yet.",
       "mail": "The receipt mail: “{{words}}”",
       "page": "The page said: “{{words}}”",
-      "site": "Seen on {{site}}: {{when}}"
+      "site": "Seen on {{site}}: {{when}}",
+      "accepted": "Accepted: {{when}}",
+      "arrived": "The form led to its confirmation page."
     },
     "never_twice": "The app never sends it twice.",
     "opens_application": "Opens the application",

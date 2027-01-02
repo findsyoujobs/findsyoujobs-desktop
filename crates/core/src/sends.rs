@@ -53,7 +53,7 @@ pub struct SentAct {
     /// Who an invite or a message went to.
     pub person: Option<String>,
     /// Who started it. A form that the user sent by hand in the app's browser is theirs. It is null
-    /// when the app does not know any more.
+    /// when the app does not know whose press it was, or not any more.
     pub started_by: Option<RequestedBy>,
     #[cfg_attr(
         feature = "schema",
@@ -71,12 +71,19 @@ pub struct SentAct {
     pub status: Option<Status>,
     /// Who says what became of a form.
     pub evidence_from: Option<EvidenceFrom>,
-    /// What the page said of the form, or the subject of the mail that proves it.
+    /// What the page said of the form, word for word or as the address it led to, or the subject of the
+    /// mail that proves it. Empty if neither says anything.
     pub words: String,
     /// Why a form is not proven or did not go in.
     pub code: Option<ErrorCode>,
     /// Why an invite or a message did not go out.
     pub why: Option<NotAsked>,
+    /// When the person accepted an invite.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
+    )]
+    pub accepted_at: Option<i64>,
 }
 
 pub async fn list(ctx: Ctx, input: SendsInput) -> Result<Sends, CoreError> {
@@ -108,6 +115,7 @@ pub async fn list(ctx: Ctx, input: SendsInput) -> Result<Sends, CoreError> {
             evidence_from: send.evidence_from,
             words: send.words,
             why: send.why,
+            accepted_at: send.accepted_at,
         })
     });
     Ok(Sends {
