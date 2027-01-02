@@ -737,6 +737,10 @@ export type PeopleMeter = "notes" | "invites" | "messages";
  */
 export type PeopleWindow = "hour" | "day" | "week" | "month";
 /**
+ * What the site takes no more of, when it names a limit.
+ */
+export type LimitOn = "invites" | "messages" | "searches";
+/**
  * What the site showed.
  */
 export type PeopleSignal =
@@ -2896,9 +2900,13 @@ export interface PeopleAccount {
    */
   name: string;
   /**
-   * What stops the work there now.
+   * When the site takes the next people search, or null when it takes one now or names no time.
    */
-  pause: SitePause | null;
+  next_search_at: number | null;
+  /**
+   * What stops work there now: 1 pause of all work, or 1 for each kind that met a limit.
+   */
+  pauses: SitePause[];
   /**
    * When it last read the replies.
    */
@@ -2944,9 +2952,9 @@ export interface WindowUse {
  */
 export interface SitePause {
   /**
-   * The meter that a limit stops. Any other signal stops all work.
+   * What a limit stops. Any other signal stops all work.
    */
-  meter: PeopleMeter | null;
+  meter: LimitOn | null;
   signal: PeopleSignal;
   since: number;
   /**
@@ -6021,6 +6029,10 @@ export function readLevel(value: unknown, at: string, fail: Fail): Level {
   return readOneOf(value, at, fail, ["autopilot", "no_sending", "read_only"]);
 }
 
+export function readLimitOn(value: unknown, at: string, fail: Fail): LimitOn {
+  return readOneOf(value, at, fail, ["invites", "messages", "searches"]);
+}
+
 export function readLimitUse(value: unknown, at: string, fail: Fail): LimitUse {
   const fields = readFields(value, at, fail, ["limit_usd", "resets_at", "spend_usd", "unpriced"]);
   return {
@@ -6456,13 +6468,14 @@ export function readPayFloor(value: unknown, at: string, fail: Fail): PayFloor {
 }
 
 export function readPeopleAccount(value: unknown, at: string, fail: Fail): PeopleAccount {
-  const fields = readFields(value, at, fail, ["checked_at", "is_reading", "meters", "name", "pause", "read_at", "sent_url", "settings", "signing_in", "site", "state", "state_since"]);
+  const fields = readFields(value, at, fail, ["checked_at", "is_reading", "meters", "name", "next_search_at", "pauses", "read_at", "sent_url", "settings", "signing_in", "site", "state", "state_since"]);
   return {
     "checked_at": (fields["checked_at"] === null ? null : readInteger(fields["checked_at"], child(at, "checked_at"), fail, 0, 9007199254740991)),
     "is_reading": readBoolean(fields["is_reading"], child(at, "is_reading"), fail),
     "meters": readList(fields["meters"], child(at, "meters"), fail, (item, at) => readMeterUse(item, at, fail)),
     "name": readString(fields["name"], child(at, "name"), fail),
-    "pause": (fields["pause"] === null ? null : readSitePause(fields["pause"], child(at, "pause"), fail)),
+    "next_search_at": (fields["next_search_at"] === null ? null : readInteger(fields["next_search_at"], child(at, "next_search_at"), fail, 0, 9007199254740991)),
+    "pauses": readList(fields["pauses"], child(at, "pauses"), fail, (item, at) => readSitePause(item, at, fail)),
     "read_at": (fields["read_at"] === null ? null : readInteger(fields["read_at"], child(at, "read_at"), fail, 0, 9007199254740991)),
     "sent_url": (fields["sent_url"] === null ? null : readString(fields["sent_url"], child(at, "sent_url"), fail)),
     "settings": readPeopleSettings(fields["settings"], child(at, "settings"), fail),
@@ -6994,7 +7007,7 @@ export function readSignInMailbox(value: unknown, at: string, fail: Fail): SignI
 export function readSitePause(value: unknown, at: string, fail: Fail): SitePause {
   const fields = readFields(value, at, fail, ["meter", "signal", "since", "until"]);
   return {
-    "meter": (fields["meter"] === null ? null : readPeopleMeter(fields["meter"], child(at, "meter"), fail)),
+    "meter": (fields["meter"] === null ? null : readLimitOn(fields["meter"], child(at, "meter"), fail)),
     "signal": readPeopleSignal(fields["signal"], child(at, "signal"), fail),
     "since": readInteger(fields["since"], child(at, "since"), fail, 0, 9007199254740991),
     "until": (fields["until"] === null ? null : readInteger(fields["until"], child(at, "until"), fail, 0, 9007199254740991)),
