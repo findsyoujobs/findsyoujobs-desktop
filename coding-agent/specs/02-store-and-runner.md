@@ -473,7 +473,7 @@ Status on 2027-01-02: branch 1, `activity-sends`, and branch 2, `activity-runs`,
 - The mailbox checks that the schedule starts are 1 line for each way they ended, with their number and the time of the newest.
 - Every other run is a line of its own. Forms share a `batch_id` too, and each form is its own line.
 
-2 indexes make it fast: 1 on `operations` over that grouping, and 1 on `apply_runs.operation_id`. On 48,840 made-up operations of 90 days, which are 5,942 lines, a page with its count and its costs took 40 ms of processor time. Without the index, a grouping by day took over 1 s on the clock of a busy Mac ([the measurements][ev-activity]).
+2 indexes make it fast: 1 on `operations` over that grouping, and 1 on `apply_runs.operation_id`. On 48,840 made-up operations of 90 days, which are 5,942 lines, a page with its count and its costs took 40 ms of processor time ([the measurements][ev-runs]). Without the index, a grouping by day took over 1 s on the clock of a busy Mac ([the first measurement][ev-activity]).
 
 **The 2 actions.** Both are Free and Read, and Casey has them at every level, so it can answer "What did you send today?".
 
@@ -570,13 +570,13 @@ Branch 5 waits for its own "go". The manager decided its shape on 2027-01-01: a 
 | 4 | The row "Maintenance" of [section 6][s6], and a form of 91 days still says who started it in Sends | Rust integration |
 | All | English, German and Arabic at 1280 by 800 and at 1024 by 680, light and dark: no cut word, axe clean, each state beside its board | UI, and pictures of the app |
 
-Each branch also measures its query in the built app, on the 48,840 operations of the measurement above. The bar is 100 ms from the press to the lines.
+Each branch also measures its query in the built app, on the 48,840 operations of the measurement above. The bar is 100 ms from the press to the lines. Runs took 14 to 34 ms at the median of 7 presses, and 134 ms at most ([the measurements][ev-runs]).
 
 **What can break it.**
 
 - **The list changes while it is open.** A new run moves every line down. The list reads itself again on `operation.changed` and `people.changed`, and the open page keeps its offset.
 - **1,815 scores end within minutes, and each sends an event.** The store of the screen reads again only after the read before it ended, as Usage does.
-- **The index costs a write on each change of a state.** The writes for the scoring of 1,800 jobs took 0.14 s of processor time without the index and 0.19 to 0.30 s with it ([the measurements][ev-activity]).
+- **The index costs a write on each change of a state.** The writes for the scoring of 1,800 jobs took 0.14 s of processor time without the index and 0.19 to 0.30 s with it ([the measurements][ev-runs]).
 - **Assumed, and not measured:** a slower computer.
 
 **The rollback.** Branches 1 to 3 add reads and change no row, so a revert is enough. An index that stays behind harms nothing. Branch 4 deletes rows, and no revert brings them back, so it ships last of the 4 and only after its keep rule is proven.
@@ -768,6 +768,7 @@ Each branch also measures its query in the built app, on the 48,840 operations o
 [s5.12]: #512-sleep-and-the-apps-life
 [s5.13]: #513-activity-the-plan-for-runs-and-sends
 [ev-activity]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2027-01-01-activity-plan/README.md
+[ev-runs]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2027-01-02-activity-runs/README.md
 [ux-review]: ../../.claude/skills/ux-review/SKILL.md
 [test-j2]: ../docs/test.md#112-step-2-store-and-runner
 [s6]: #6-tests
