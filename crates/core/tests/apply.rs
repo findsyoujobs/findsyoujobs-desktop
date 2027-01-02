@@ -3503,6 +3503,37 @@ async fn at_the_code(app: &App, id: &Value, types: bool) -> Outcome<Value> {
     Ok(app.ended(id).await?["runs"][0].clone())
 }
 
+/// Each page takes the last character of the code as the press. The button of the second is off until then.
+#[tokio::test]
+async fn r9_17_a_pause_holds_a_mailed_code_until_the_candidate_hands_back() -> Outcome {
+    let app = App::ready().await?;
+    let turns_off = format!(r#"{REFUSED} document.querySelector("{SUBMIT}").disabled = true;"#);
+    for asks in [REFUSED, &turns_off] {
+        let form = rillet_by_hand(NAME, &with_a_code(asks), AT_THE_LAST);
+        let (employer, id) = application_on(&app, form, "").await?;
+        app.start(&id).await?;
+        let is_over = |form: &Value| !form["code"].is_null() || form["going"].is_null();
+        let form = app.recorded(&id, is_over).await?;
+        assert!(!form["code"].is_null(), "{asks}: {form:#}");
+        let live = app.call("browser.pages", json!({})).await?;
+        let page = live["pages"][0]["id"].clone();
+        app.call("browser.pause", json!({ "page": page, "is_on": true }))
+            .await?;
+        app.call("apply.code", json!({ "id": id, "code": "hQ7rTz2M" }))
+            .await?;
+        app.reaches_the_pause(&page).await?;
+        wants(&app, &id, json!("look")).await?;
+        assert_eq!(asked_for(&employer, "/with-code"), 0, "{asks}");
+
+        app.call("browser.hand_back", json!({ "page": page }))
+            .await?;
+        let run = app.ended(&id).await?["runs"][0].clone();
+        assert_eq!(run["status"], "submitted", "{asks}: {run:#}");
+        assert_eq!(asked_for(&employer, "/with-code"), 1, "{asks}");
+    }
+    app.closed().await
+}
+
 const UNHEARD: &str = r#"await fetch("/application");"#;
 const REFUSED: &str = r#"await post("/refused", "the form");"#;
 
