@@ -478,19 +478,25 @@ impl App {
             .await
     }
 
+    /// Waits until the run has let its page go, and says that the form may be out.
+    async fn lets_go(&self, id: &Value) -> Outcome {
+        let is_out = async {
+            while self.call("apply.get", json!({ "id": id })).await?["runs"][0]["status"]
+                != "submitting"
+            {}
+            Ok(())
+        };
+        self.soon(false, is_out).await
+    }
+
     /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
     /// the run says that the form may be out.
     async fn given_away(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
         let page = self.page_with(is_time).await?;
         let drive = json!({ "page": page });
         self.call("browser.take_control", drive).await?;
-        let is_out = async {
-            while self.call("apply.get", json!({ "id": id })).await?["runs"][0]["status"]
-                != "submitting"
-            {}
-            Ok(page)
-        };
-        self.soon(false, is_out).await
+        self.lets_go(id).await?;
+        Ok(page)
     }
 
     /// Waits until the server of the form has it.
@@ -1235,6 +1241,7 @@ async fn r9_17_a_quit_at_the_pause_leaves_a_form_that_the_candidate_may_have_sen
     let asked = json!({ "page": page, "is_on": true });
     app.call("browser.pause", asked).await?;
     app.reaches_the_pause(&page).await?;
+    app.lets_go(&id).await?;
     apply::recover(&app.ctx).await?;
     let form = app.call("apply.get", json!({ "id": id })).await?;
     let run = &form["runs"][0];
