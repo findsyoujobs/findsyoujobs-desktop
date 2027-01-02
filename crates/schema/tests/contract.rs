@@ -78,6 +78,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "action_panicked",
             "link_refused",
             "link_not_opened",
+            "folder_not_opened",
             "unknown_kind",
             "no_lane",
             "unknown_operation",

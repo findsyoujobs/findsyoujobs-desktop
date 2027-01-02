@@ -2194,6 +2194,7 @@
         "action_panicked",
         "link_refused",
         "link_not_opened",
+        "folder_not_opened",
         "unknown_kind",
         "no_lane",
         "unknown_operation",
@@ -8067,6 +8068,21 @@
       "title": "ShowPage",
       "type": "object"
     },
+    "ShowPictures": {
+      "additionalProperties": false,
+      "description": "The input of `apply.show_pictures`.",
+      "properties": {
+        "run_id": {
+          "description": "The run that filled the form.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id"
+      ],
+      "title": "ShowPictures",
+      "type": "object"
+    },
     "SignInAt": {
       "description": "A provider with a sign-in of its own.",
       "enum": [
@@ -9621,6 +9637,22 @@
             },
             "output": {
               "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.show_pictures": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ShowPictures"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
             }
           },
           "required": [
@@ -11312,6 +11344,7 @@
         "apply.code",
         "apply.get",
         "apply.settle",
+        "apply.show_pictures",
         "apply.start",
         "apply.steps",
         "apply.take_over",

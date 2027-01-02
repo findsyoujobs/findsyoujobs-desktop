@@ -56,7 +56,10 @@ export function startShell(moved: () => void): ShellStore {
   const watchers = new Set<() => void>();
   const untilTheCoreAnswers = picksInTheAddress();
   let shell: Shell;
-  let settingsChanged = (): void => undefined;
+  let changedEarly = false;
+  let settingsChanged = (): void => {
+    changedEarly = true;
+  };
 
   function paint(): void {
     const { language, theme } = shell.phase === "waiting" ? untilTheCoreAnswers : shell.settings;
@@ -116,7 +119,9 @@ export function startShell(moved: () => void): ShellStore {
     async function take(kept: Settings): Promise<void> {
       if (kept.country !== now.settings.country) moved();
       const words = await translator(kept.language);
-      now = { ...now, t: words, settings: kept };
+      const { unsaved } = now;
+      const isHeld = unsaved && Object.entries(unsaved.change).every(([name, value]) => Object.is(kept[name as keyof Change], value));
+      now = { ...now, t: words, settings: kept, unsaved: isHeld ? undefined : unsaved };
     }
 
     function showKept(): void {
@@ -130,6 +135,7 @@ export function startShell(moved: () => void): ShellStore {
       saves = saves.then(readAgain);
     };
     show(now);
+    if (changedEarly) settingsChanged();
   }
 
   async function open(): Promise<void> {

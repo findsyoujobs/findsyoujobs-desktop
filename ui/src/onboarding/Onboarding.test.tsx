@@ -872,15 +872,16 @@ test("when the kept resume does not open, the step offers no upload over it, and
   expect(button("Continue").disabled).toBe(false);
 });
 
-test("the button of the last step stays in sight below the titles and the filters", async () => {
+test("the button of the step for the job search stands below the titles and the filters", async () => {
   await launch(fakeCore({ step: "wanted", prefs: { titles: ["Cook"] } }));
   await screen.findByText("Job types");
-  expect(foot("Continue").previousElementSibling?.className).toContain("scroll-pane");
   expect(foot("Continue").previousElementSibling?.contains(screen.getByRole("combobox", { name: "Add a title" }))).toBe(true);
 });
 
 test.each([
-  ["wanted", "What you want", false],
+  ["language", "Language and country", false],
+  ["resume", "Your resume", false],
+  ["wanted", "What you want", true],
   ["mailbox", "Job-search mailbox", true],
   ["people", "LinkedIn", true],
 ] as const)("at the step %s, the page scrolls and stays at its end: %s, %s", async (step, title, scrolls) => {
@@ -889,6 +890,7 @@ test.each([
   const page = screen.getByRole("main").className.split(" ");
   expect([page.includes("scroll-pane"), page.includes("flex-col-reverse")]).toEqual([scrolls, scrolls]);
   expect(screen.getByRole("main").firstElementChild?.classList.contains("min-h-0")).toBe(!scrolls);
+  expect(screen.getByRole("region", { name: title }).querySelectorAll(".scroll-pane")).toHaveLength(scrolls ? 0 : 1);
 });
 
 test("a preference that did not save keeps the user on the step", async () => {

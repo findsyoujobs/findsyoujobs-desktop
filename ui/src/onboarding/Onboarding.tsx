@@ -47,6 +47,8 @@ const marks: Readonly<Record<Mark, string>> = {
   blocked: "bg-warnSoft text-warnInk",
 };
 const optional: readonly OpenStep[] = ["mailbox", "people"];
+/** The steps whose body is too tall for what the other rows leave of the window. */
+const tall: readonly OpenStep[] = ["wanted", ...optional];
 const names: Readonly<Record<Mark, string>> = { done: "font-semibold", skipped: "font-semibold text-ink2", failed: "font-semibold", todo: "font-medium text-ink3", here: "font-semibold", open: "", blocked: "" };
 
 const ways: Readonly<Record<Way, string>> = {
@@ -122,7 +124,7 @@ function OpenedStep({ shell, onboarding, going, step, go, words, icon, disabled 
           {t("onboarding.number", { number: number(steps.indexOf(step) + 1), all: number(stepsOf(going).length) })}
         </span>
       </div>
-      <div className="more-below scroll-pane flex min-h-0 flex-col gap-3.5 ps-[54px] pe-3 py-1 *:shrink-0">{children}</div>
+      <div className={`flex min-h-0 flex-col gap-3.5 ps-[54px] py-1 *:shrink-0 ${tall.includes(step) ? "pe-[22px]" : "more-below scroll-pane pe-3"}`}>{children}</div>
       <div className="flex flex-col gap-3.5 ps-[54px] pe-[22px] pt-2.5 pb-[22px]">
         {failure}
         {going.error !== undefined && <Failure t={t} title={t("onboarding.failed")} error={going.error} />}
@@ -497,7 +499,7 @@ export function Onboarding(props: Props) {
   const number = (value: number): string => count(settings.language, value);
   const skipped = marked("skipped");
   const ready = { done: number(marked("done")), all: number(rows.length) };
-  const isWhole = optional.includes(going.view);
+  const isWhole = tall.includes(going.view);
   return (
     <div ref={sendReady} className="flex h-screen flex-col">
       <header className="flex h-14 shrink-0 items-center gap-2 px-6">

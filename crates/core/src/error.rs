@@ -15,6 +15,7 @@ pub enum ErrorCode {
     ActionPanicked,
     LinkRefused,
     LinkNotOpened,
+    FolderNotOpened,
     UnknownKind,
     NoLane,
     UnknownOperation,

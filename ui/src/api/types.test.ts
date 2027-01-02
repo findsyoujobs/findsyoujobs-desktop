@@ -31,6 +31,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "action_panicked",
     "link_refused",
     "link_not_opened",
+    "folder_not_opened",
     "unknown_kind",
     "no_lane",
     "unknown_operation",
