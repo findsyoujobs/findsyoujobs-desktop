@@ -27,6 +27,8 @@ export type ApplicationsState = {
   hideRejected: boolean;
   showArchived: boolean;
   moved?: Moved | undefined;
+  /** The row that did not settle, and why. */
+  unsettled?: { id: string; error: unknown } | undefined;
   drafts: ReadonlyMap<string, Draft>;
   opened?: Opened;
   logging?: Logging;
@@ -39,6 +41,8 @@ export type ApplicationsStore = {
   showArchived: (show: boolean) => void;
   /** Takes a card off the board, or brings it back. */
   put: (act: Away, card: ApplicationCard) => void;
+  /** Marks the row of an application as settled, or takes the mark back. */
+  settle: (id: string, is_settled: boolean) => void;
   /** Takes away the line that says what `put` did. */
   forget: () => void;
   open: (id: string) => void;
@@ -63,7 +67,7 @@ export function inProgress(cards: readonly ApplicationCard[]): number {
   return cards.filter(({ stage, is_archived }) => stage !== "rejected" && !is_archived).length;
 }
 
-/** Asks the core for the applications, again each time a resume moves or the app read new mail or a reply to a referral ask, and sends it 1 change at a time, so that the last answer holds every change before it. `putAway` hears that a job came back to Discover or left it. */
+/** Asks the core for the applications, again each time a resume moves, Casey did something, or the app read new mail or a reply to a referral ask, and sends it 1 change at a time, so that the last answer holds every change before it. `putAway` hears that a job came back to Discover or left it. */
 export function startApplications(putAway: () => void): ApplicationsStore {
   const watchers = new Set<() => void>();
   let state: ApplicationsState = { list: { phase: "loading" }, hideRejected: false, showArchived: false, drafts: new Map() };
@@ -128,8 +132,7 @@ export function startApplications(putAway: () => void): ApplicationsStore {
       reportError(error);
       return;
     }
-    if (state.list.phase !== "listed") return;
-    show({ list: { phase: "listed", cards: state.list.cards.map((card) => (card.id === id ? { ...card, has_new_mail: false } : card)) } });
+    await load();
   }
 
   async function move(id: string, stage: ApplicationStage): Promise<void> {
@@ -155,6 +158,18 @@ export function startApplications(putAway: () => void): ApplicationsStore {
     } catch (error: unknown) {
       reportError(error);
       show({ moved: { card, act, error } });
+    }
+  }
+
+  async function settle(id: string, is_settled: boolean): Promise<void> {
+    try {
+      const application = await call("applications.set_settled", { id, is_settled });
+      show({ unsettled: undefined });
+      showOpened(id, { detail: { phase: "found", application } });
+      await load();
+    } catch (error: unknown) {
+      reportError(error);
+      show({ unsettled: { id, error } });
     }
   }
 
@@ -220,6 +235,8 @@ export function startApplications(putAway: () => void): ApplicationsStore {
     reload();
     if (kind === "tailor") tailored.refresh();
   }).catch(reportError);
+  on("chat.changed", reload).catch(reportError);
+  on("applications.changed", reload).catch(reportError);
 
   return {
     tailored,
@@ -238,6 +255,7 @@ export function startApplications(putAway: () => void): ApplicationsStore {
       show({ moved: undefined, ...(act !== "restore" && { opened: undefined }) });
       inTurn(() => put(act, card));
     },
+    settle: (id, is_settled) => inTurn(() => settle(id, is_settled)),
     forget: () => show({ moved: undefined }),
     open(id) {
       show({ opened: { id, detail: { phase: "loading" } } });

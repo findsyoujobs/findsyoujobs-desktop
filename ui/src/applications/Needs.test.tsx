@@ -12,7 +12,7 @@ import { application } from "../tests/tracker";
 
 function queued(company: string, form: FormState | null, more: Partial<ApplicationCard> = {}): Application {
   const made = application(`Engineer at ${company}`, company, "queued");
-  return { ...made, card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume: "ready", form, ...more } };
+  return { ...made, card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume: "ready", form, needs_user: form !== null && form !== "filling" && form !== "stopped" && form !== "tested", ...more } };
 }
 
 function run(more: Partial<FormRun>): FormRun {
@@ -39,7 +39,8 @@ async function board(user: ReturnType<typeof userEvent.setup>, sidebar: ReturnTy
 }
 
 async function opened(user: ReturnType<typeof userEvent.setup>, sidebar: ReturnType<typeof within>, company: string) {
-  await user.click(await sidebar.findByRole("button", { name: new RegExp(`^${company}`) }));
+  const column = await board(user, sidebar);
+  await user.click(column.getByRole("button", { name: new RegExp(company) }));
   const section = await screen.findByRole("region", { name: "The employer's form" });
   await waitFor(() => expect(section.getAttribute("aria-busy")).toBe("false"));
   return { section, form: within(section), dialog: within(screen.getByRole("dialog", { name: "Application" })) };
@@ -62,10 +63,11 @@ const stops: [FormState, string, string, number?][] = [
   ["closed", "The posting closed", "Remove"],
 ];
 
-test("5 stopped forms show 5 different badges on the board with what moves each on, and the sidebar says that 5 need the user", async () => {
+test("5 stopped forms show 5 different badges on the board with what moves each on, and the sidebar holds 5 rows under Needs you", async () => {
   const applications = stops.map(([form, , , open_questions = 0]) => queued(form, form, { open_questions }));
   const { user, sidebar } = await launch([queued("Quiet Co", null), ...applications]);
-  expect((await sidebar.findByRole("button", { name: "Applications: Needs you: 5" })).textContent).toBe("ApplicationsNeeds you: 56");
+  expect((await sidebar.findByText("Needs you")).textContent).toBe("Needs you5");
+  expect(sidebar.getByRole("button", { name: "Applications" }).textContent).toBe("Applications6");
   const column = await board(user, sidebar);
   for (const [form, says, act] of stops) {
     const card = within(column.getByRole("button", { name: new RegExp(`Engineer at ${form}`) }));
@@ -81,12 +83,12 @@ test("5 stopped forms show 5 different badges on the board with what moves each 
 });
 
 test.each<[string, Partial<ApplicationCard>, string, string]>([
-  ["account", { form: "account" }, "It wants an account", "Finish it yourself"],
-  ["file", { form: "file" }, "It wants another file", "Finish it yourself"],
-  ["not sent", { form: "not_sent" }, "Not sent", "Try again"],
-  ["answered", { form: "answered" }, "All answered, not sent yet", "Send it now"],
-  ["no resume", { form: null, resume: "not_written" }, "No resume", "Write it"],
-  ["no resume for the form", { form: "not_sent", resume: "not_written" }, "No resume", "Write it"],
+  ["account", { form: "account", needs_user: true }, "It wants an account", "Finish it yourself"],
+  ["file", { form: "file", needs_user: true }, "It wants another file", "Finish it yourself"],
+  ["not sent", { form: "not_sent", needs_user: true }, "Not sent", "Try again"],
+  ["answered", { form: "answered", needs_user: true }, "All answered, not sent yet", "Send it now"],
+  ["no resume", { form: null, resume: "not_written", needs_user: true }, "No resume", "Write it"],
+  ["no resume for the form", { form: "not_sent", resume: "not_written", needs_user: true }, "No resume", "Write it"],
 ])("%s: the board, the sidebar and the history say the same words", async (_, card, says, act) => {
   const { user, sidebar } = await launch([queued("Kelpie Pay", null, card)]);
   expect((await sidebar.findByRole("button", { name: `Kelpie Pay: ${says}. ${act}` })).title).toBe(`Kelpie Pay: ${says}. ${act}`);
@@ -104,12 +106,13 @@ test("what the app does by itself, what the user stopped and what they put away 
     queued("Filling Co", "filling"),
     queued("Writing Co", null, { resume: "writing" }),
     queued("Stopped Co", "stopped"),
-    queued("Away Co", "captcha", { is_archived: true }),
+    queued("Away Co", "captcha", { is_archived: true, needs_user: false }),
   ];
   const { user, sidebar } = await launch(applications);
   expect(await sidebar.findByRole("button", { name: "Filling Co: Applying…" })).toBeTruthy();
   expect(sidebar.getByRole("button", { name: "Writing Co: Writing the resume" })).toBeTruthy();
-  expect(sidebar.queryByRole("button", { name: /Stopped Co|Away Co/ })).toBeNull();
+  expect(sidebar.getByRole("button", { name: "Stopped Co: Stopped. Try again" })).toBeTruthy();
+  expect(sidebar.queryByRole("button", { name: /Away Co/ })).toBeNull();
   expect(sidebar.queryByText(/Needs you/)).toBeNull();
   const column = await board(user, sidebar);
   const stopped = within(column.getByRole("button", { name: /Stopped Co/ }));
@@ -126,7 +129,7 @@ test("a test run that ended before Submit reads as no failure, and Review and se
   const card = column.getByRole("button", { name: /Kelpie Pay/ });
   expect(within(card).getByText("Test run ended")).toBeTruthy();
   expect(within(card).getByText("Review and send")).toBeTruthy();
-  expect(sidebar.queryByText(/Needs you|Kelpie Pay/)).toBeNull();
+  expect(sidebar.queryByText("Needs you")).toBeNull();
   await user.click(card);
   const dialog = within(await screen.findByRole("dialog", { name: "Application" }));
   expect(await dialog.findByText("This is a test run, so the app did not send the application.")).toBeTruthy();
@@ -141,14 +144,8 @@ test("a test run that ended before Submit reads as no failure, and Review and se
 test("those that need the user come first in the sidebar, whatever came last", async () => {
   const { sidebar } = await launch([queued("Filling Co", "filling"), queued("Kelpie Pay", "captcha"), queued("Later Co", "filling"), queued("Harbour Co", "closed")]);
   await sidebar.findByRole("button", { name: /^Filling Co/ });
-  const names = sidebar.getAllByRole("button", { name: / Co:|Kelpie Pay:/ }).map((one) => one.getAttribute("aria-label") ?? one.textContent ?? "");
+  const names = sidebar.getAllByRole("button", { name: /^(?!More).*(?: Co|Kelpie Pay):/ }).map((one) => one.getAttribute("aria-label") ?? one.textContent ?? "");
   expect(names.map((name) => name.split(":")[0])).toEqual(["Kelpie Pay", "Harbour Co", "Filling Co", "Later Co"]);
-});
-
-test("a narrow window has 1 button for the work, which names the count and opens the board", async () => {
-  const { user, sidebar } = await launch([queued("Kelpie Pay", "captcha"), queued("Filling Co", "filling")], {}, false);
-  await user.click(await sidebar.findByRole("button", { name: "Working: 2. Needs you: 1" }));
-  expect(await screen.findByRole("region", { name: "Queued" })).toBeTruthy();
 });
 
 test.each(["captcha", "email_code", "account", "file"] as const)("a form that a person must finish for %s opens in the user's browser, and their word moves it to Applied", async (stop) => {
@@ -248,14 +245,14 @@ test("Tell the app in the history leads to the first answer", async () => {
   expect(document.activeElement).toBe(form.getByRole("button", { name: "Yes, they have it" }));
 });
 
-const hold = { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: Date.UTC(2026, 11, 27, 5, 2), waiting: 1 } as const;
+const hold = { reason: "rate_limited", provider: "openrouter", model: null, detail: "429", until: Date.UTC(2026, 11, 27, 5, 2), needs_user: false, waiting: 1 } as const;
 
 test("a form that waits for the AI provider says so on the board and in the sidebar, and counts when the user must act", async () => {
   const limited = queued("Limited Co", "filling", { waits_for: hold });
-  const refused = queued("Refused Co", "filling", { waits_for: { ...hold, reason: "auth_failed", until: null } });
+  const refused = queued("Refused Co", "filling", { needs_user: true, waits_for: { ...hold, reason: "auth_failed", until: null, needs_user: true } });
   const { user, sidebar } = await launch([limited, refused]);
   expect(await sidebar.findByRole("button", { name: "Limited Co: The AI provider got too many requests at once." })).toBeTruthy();
-  expect(sidebar.getByRole("button", { name: "Applications: Needs you: 1" })).toBeTruthy();
+  expect(sidebar.getByText("Needs you").textContent).toBe("Needs you1");
   const column = await board(user, sidebar);
   const card = within(column.getByRole("button", { name: /Limited Co/ }));
   expect(card.getByText("The AI provider got too many requests at once.")).toBeTruthy();
@@ -265,11 +262,25 @@ test("a form that waits for the AI provider says so on the board and in the side
 test("a need goes away from the board and the sidebar once the form went out", async () => {
   const { core, user, sidebar } = await launch([queued("Kelpie Pay", "captcha")]);
   await board(user, sidebar);
-  expect(sidebar.getByRole("button", { name: "Applications: Needs you: 1" })).toBeTruthy();
+  expect(sidebar.getByText("Needs you").textContent).toBe("Needs you1");
   const { card } = application("Engineer at Kelpie Pay", "Kelpie Pay", "applied");
   core.answers.set("applications.list", { applications: [card] });
   const event: Event = { type: "operation.changed", id: "op-1", kind: "apply", state: "succeeded", progress: null, progress_note: null, error_code: null };
   await emit(eventChannel, event);
-  expect(await sidebar.findByRole("button", { name: "Applications" })).toBeTruthy();
+  await waitFor(() => expect(sidebar.queryByText("Needs you")).toBeNull());
+  expect(sidebar.getByRole("button", { name: "Kelpie Pay: Sent Nov 28" })).toBeTruthy();
   expect(screen.queryByText("Stopped at a CAPTCHA")).toBeNull();
+});
+
+test("a resume that waits for the AI provider says why in its row, as its form does", async () => {
+  const writing = { resume: "writing", waits_for: { ...hold, reason: "credits_out", until: null, needs_user: true }, needs_user: true } as const;
+  const { user, sidebar } = await launch([queued("Kelpie Pay", null, writing), queued("Harbour Co", null, { ...writing, stage: "applied", is_sent: true }), queued("Form Co", "filling", writing)]);
+  const says = async (company: string) => (await sidebar.findByRole("button", { name: new RegExp(`^${company}:`) })).title.replace(company, "");
+  expect(await says("Kelpie Pay")).toMatch(/^: Your credits at the AI provider ran out/);
+  expect(await says("Harbour Co")).toBe(await says("Kelpie Pay"));
+  expect(await says("Form Co")).toBe(await says("Kelpie Pay"));
+  const column = await board(user, sidebar);
+  const card = within(column.getByRole("button", { name: /Kelpie Pay/ }));
+  expect(card.getByText(/^Your credits at the AI provider ran out/)).toBeTruthy();
+  expect(card.queryByText("Writing the resume")).toBeNull();
 });

@@ -38,14 +38,9 @@ export function joined(...parts: readonly string[]): string {
   return parts.filter((part) => part !== "").join(" ");
 }
 
-/** A hold that ends only when the user does something, or sooner if they do, or that costs them a day when they do not. */
-export function needsTheUser({ reason, until }: Hold): boolean {
-  return isLimit(reason) || reason === "auth_failed" || reason === "extra_usage_off" || until === null;
-}
-
 /** Tells if the user can let the calls go on now, by another model for a used-up plan. */
-export function canGoOnSooner(hold: Hold): boolean {
-  return needsTheUser(hold) || hold.reason === "quota_exceeded";
+export function canGoOnSooner({ needs_user, reason }: Hold): boolean {
+  return needs_user || reason === "quota_exceeded";
 }
 
 type Place = "usage" | "models";
@@ -117,7 +112,7 @@ export function Banners({ shell, holds, paidExtra, summary, open }: BannersProps
         <PaidExtra key={plan} shell={shell} plan={plan} summary={summary} open={open} />
       ))}
       {holds
-        .filter((hold) => needsTheUser(hold) && !hidden.includes(identity(hold)))
+        .filter((hold) => hold.needs_user && !hidden.includes(identity(hold)))
         .map((hold) => (
           <Banner key={identity(hold)} shell={shell} hold={hold} summary={summary} open={open} hide={() => setHidden([...hidden, identity(hold)])} />
         ))}

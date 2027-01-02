@@ -319,7 +319,7 @@ test("a form that the user took over says that no answer sends it, and still tak
 });
 
 test("a form that the user took over offers to send it once every question has its answer", async () => {
-  const core = fakeCore({ applications: [discovered({ form: "answered" })] });
+  const core = fakeCore({ applications: [discovered({ form: "answered", needs_user: true })] });
   const { user, form } = await launch({ ...waiting(question({ answer: "MH12 0001" })), is_taken_over: true }, core);
   expect(form.getByText("You finish this form yourself, so no answer sends it.")).toBeTruthy();
   expect(form.getByRole("button", { name: "I sent it myself" })).toBeTruthy();
@@ -328,7 +328,7 @@ test("a form that the user took over offers to send it once every question has i
 });
 
 test("with an old resume the last answer sends nothing, the form says why, and the application offers a new one", async () => {
-  const core = fakeCore({ applications: [discovered({ form: "questions", open_questions: 1, resume: "out_of_date" })] });
+  const core = fakeCore({ applications: [discovered({ form: "questions", needs_user: true, open_questions: 1, resume: "out_of_date" })] });
   const { user, form } = await launch(waiting(question()), core);
   expect(form.getByText("Questions to answer: 1. You changed My resume after the app wrote this one. Write it again to use the change.")).toBeTruthy();
   expect(form.queryByText(/sends the form by itself/)).toBeNull();
@@ -337,7 +337,7 @@ test("with an old resume the last answer sends nothing, the form says why, and t
 });
 
 test("Send it now asks first when the resume is old", async () => {
-  const core = fakeCore({ applications: [discovered({ form: "answered", resume: "out_of_date" })] });
+  const core = fakeCore({ applications: [discovered({ form: "answered", needs_user: true, resume: "out_of_date" })] });
   const { user, form } = await launch(waiting(question({ answer: "MH12 0001" })), core);
   await user.click(form.getByRole("button", { name: "Send it now" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Send this application?" }));
