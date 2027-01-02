@@ -1629,7 +1629,7 @@ function tracks(core: FakeCore, resume?: ResumeState): void {
   const made = started(resume);
   core.answers.set("jobs.apply", made);
   core.answers.set("applications.get", made);
-  core.answers.set("applications.list", { applications: [made.card] });
+  core.answers.set("applications.list", { applications: [made.card], autopilot: null });
   core.answers.set("jobs.list", list(rows.slice(1)));
   core.answers.set("jobs.get", job({ is_tracked: true, can_score: false }));
 }
@@ -1744,7 +1744,7 @@ test("a job keeps its referrer while its application waits, and offers none once
   tracks(core, "ready");
   await user.click(press("Start application"));
   expect(await screen.findByRole("button", { name: "Add a referrer" })).toBeTruthy();
-  core.answers.set("applications.list", { applications: [{ ...made.card, is_sent: true }] });
+  core.answers.set("applications.list", { applications: [{ ...made.card, is_sent: true }], autopilot: null });
   await emit(eventChannel, { type: "operation.changed", id: "op-2", kind: "apply", state: "succeeded", progress: null, progress_note: null, error_code: null } satisfies Event);
   await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Add a referrer" })).toBeNull());
   core.answers.set("jobs.get", job({ closed_at: now }));
@@ -1781,7 +1781,7 @@ test("SRI-81: Undo beside the started application takes it back, and the job can
   await user.click(press("Start application"));
   await screen.findByText("The app is writing a resume for it. Nothing is sent.");
   core.answers.set("applications.remove", {});
-  core.answers.set("applications.list", { applications: [] });
+  core.answers.set("applications.list", { applications: [], autopilot: null });
   core.answers.set("jobs.list", list(rows));
   core.answers.set("jobs.get", job());
   await user.click(press("Undo"));
@@ -1870,7 +1870,7 @@ test("a score that failed names the call and its cost beside Try again, and also
 test("Discover and Applications ask again who pays each time they open, because a plan can be used up since the start", async () => {
   const core = full();
   const made = started("ready");
-  core.answers.set("applications.list", { applications: [made.card] });
+  core.answers.set("applications.list", { applications: [made.card], autopilot: null });
   core.answers.set("applications.get", made);
   await pays(core, { connects: { provider: "claude" } });
   const { user } = await launch(core);

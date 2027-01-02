@@ -136,7 +136,7 @@ test.each([["email_code", "It wants an email code"], ["captcha", "Stopped at a C
   const mail = { has_new_mail: true, mail_to_answer: "interview" } as const;
   const { core, user, sidebar } = await launch({ applications: [waits, fills], pages: [page("Brightloop")] });
   await waitFor(() => expect(ringed(sidebar, "Brightloop")).toBe(true));
-  core.answers.set("applications.list", { applications: [waits.card, { ...fills.card, ...mail, run_wants, needs_user: true }] });
+  core.answers.set("applications.list", { applications: [waits.card, { ...fills.card, ...mail, run_wants, needs_user: true }], autopilot: null });
   await emit(eventChannel, { type: "applications.changed" } satisfies Event);
   await waitFor(() => expect(companies(group(sidebar, "Needs you"))).toContain("Brightloop"));
   const moved = sidebar.getByRole("button", { name: `Brightloop: ${reason}` });
@@ -145,7 +145,7 @@ test.each([["email_code", "It wants an email code"], ["captcha", "Stopped at a C
   expect(ringed(sidebar, "Brightloop")).toBe(false);
   await user.click(sidebar.getByRole("button", { name: "Applications" }));
   expect(await screen.findByText("2 in progress · Needs you: 2")).toBeTruthy();
-  core.answers.set("applications.list", { applications: [waits.card, fills.card] });
+  core.answers.set("applications.list", { applications: [waits.card, fills.card], autopilot: null });
   await emit(eventChannel, { type: "applications.changed" } satisfies Event);
   await waitFor(() => expect(companies(group(sidebar, "Working"))).toEqual(["Brightloop"]));
   expect(ringed(sidebar, "Brightloop")).toBe(true);
@@ -182,7 +182,7 @@ test("the menu of a row that a reply brings back stays closed", async () => {
   await user.click(sidebar.getByRole("button", { name: "More: Nexwave" }));
   await user.click(screen.getByRole("button", { name: "Mark as settled" }));
   await waitFor(() => expect(companies(group(sidebar, "Settled"))).toContain("Nexwave"));
-  core.answers.set("applications.list", { applications: [waits, row("Nexwave", { stage: "interviewing" }), fills, gone].map(({ card }) => card) });
+  core.answers.set("applications.list", { applications: [waits, row("Nexwave", { stage: "interviewing" }), fills, gone].map(({ card }) => card), autopilot: null });
   await emit(eventChannel, { type: "chat.changed", id: "chat-1" });
   await waitFor(() => expect(companies(group(sidebar, "Working"))).toContain("Nexwave"));
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -271,7 +271,7 @@ test("in a narrow window the icon of Applications has a dot and names the count 
   const { core, sidebar } = await launch({ width: 1024 });
   const icon = await sidebar.findByRole("button", { name: "Applications: Needs you: 1" });
   expect(icon.querySelector(".bg-active")).toBeTruthy();
-  core.answers.set("applications.list", { applications: [fills.card, sent.card] });
+  core.answers.set("applications.list", { applications: [fills.card, sent.card], autopilot: null });
   await emit(eventChannel, { type: "operation.changed", id: "op-1", kind: "apply", state: "succeeded", progress: null, progress_note: null, error_code: null });
   await waitFor(() => expect(sidebar.getByRole("button", { name: "Applications" }).querySelector(".bg-active")).toBeNull());
 });

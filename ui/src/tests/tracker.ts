@@ -44,7 +44,7 @@ export function fakeTracker(applications: Application[]) {
   return function run(name: string, input: unknown): unknown {
     switch (name) {
       case "applications.list":
-        return { applications: kept.map(({ card }) => card) };
+        return { applications: kept.map(({ card }) => card), autopilot: null };
       case "applications.get":
         return find((input as Input<"applications.get">).id);
       case "mail.seen": {

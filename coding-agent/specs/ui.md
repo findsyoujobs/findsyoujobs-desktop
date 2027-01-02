@@ -1204,6 +1204,8 @@ Under the "JOB BOARDS" group come the counts "11 company board systems", "2 web 
 | | "Add a rule" | A plus tile and "Write one". Tooltip "Write it as a sentence, or tell Casey. Both write the same rule." |
 | "The facts a form asks" | "Applicant details" | A warn doc tile and "Open Applicant details". "26 answers on file. 3 guesses are waiting for you to check, from Questions to answer." |
 
+Built of Applying: "Submit on autopilot" and "Minimum score". Under them stands 1 line that no board draws (the manager, 2027-01-02, [R11.50](11-applier.md#r11-50)): "Last look: 9:00 AM. Next look: 9:30 AM. Started in the last 24 hours: 3." If something is missing, it reads "Autopilot waits for your resume. Add it in My resume." or "Autopilot waits for an AI model that tailors resumes. Pick one in AI models."
+
 An open rule (`SetRules`) shows a text area named "The rule, in your words", with "Saved as you type. The next scan checks every job against it." and "Remove". Its tooltip reads "An application already running stops if the rule now blocks it."
 
 **Referrals.**

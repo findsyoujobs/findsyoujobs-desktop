@@ -11,7 +11,8 @@ const tones = {
   weak: { ring: "var(--bad)", badge: "bg-badSoft text-bad", label: "text-bad" },
 } as const;
 
-function toneOf(score: number): keyof typeof tones {
+/** How well a score says that a job fits. */
+export function toneOf(score: number): keyof typeof tones {
   if (score >= 85) return "great";
   return score >= 70 ? "good" : "weak";
 }

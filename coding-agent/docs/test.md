@@ -112,7 +112,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.39][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
-| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.88][t-j11], [J11.93 to J11.104][t-j11], [J11.107 to J11.125][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
+| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.88][t-j11], [J11.93 to J11.104][t-j11], [J11.107 to J11.127][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
 | Autopilot and notifications | v0.1.0 | 11 | Work that waits on a click nobody makes, or a flood of alerts | [P11][vp11] | [J11.18 to J11.21][t-j11] | Inside the Applier gate |
 | The LinkedIn module | v0.1.0 | 12 | A restricted account, or a message sent twice | [P10][vp10], [P25][vp25] | [J12.1 to J12.14][t-j12], [J12.16 to J12.21][t-j12] | [J12.15][t-j12], [section 5.4][t5.4] |
 | Casey: tools, threads, levels, tours | v0.1.0 | 13 | An action outside the candidate's switches, or a planted instruction obeyed | [P11][vp11] | [J13.1 to J13.16][t-j13], [J13.21 to J13.23][t-j13], [J13.27 to J13.29][t-j13] | None |
@@ -914,6 +914,8 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.123 | Turn "Submit on autopilot" off while autopilot has a form open and 2 more are due, then on again | The open form stops before Submit and nothing goes out. After the switch is on, the 3 forms go out | [R11.49][sp11-49] |
 | J11.124 | Autopilot takes 2 jobs. The form of the first one asks what only the candidate knows | The first one stands in Needs you. The second one goes out with no press | [R11.49][sp11-49] |
 | J11.125 | Take control of a form that autopilot has open, turn "Submit on autopilot" off, and hand the page back | The page stays open, and the app finishes that form. It starts no other one | [R11.49][sp11-49] |
+| J11.126 | Open Settings, Applying, after autopilot took 2 jobs. Turn the switch off, then on. Remove the model for tailoring | The line names the last look, the next one 30 minutes later, and 2. It goes away with the switch. Without the model it says what autopilot waits for | [R11.50][sp11-50] |
+| J11.127 | Move "Minimum score" to 90 with a job at 85 and a job at 90 in the feed | The next look takes the job at 90 only | [R11.22][sp11-22] |
 
 ### 11.12 Step 12: LinkedIn
 
@@ -1636,3 +1638,4 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [verus]: https://github.com/verus-lang/verus
 [sp11-48]: ../specs/11-applier.md#r11-48
 [sp11-49]: ../specs/11-applier.md#r11-49
+[sp11-50]: ../specs/11-applier.md#r11-50

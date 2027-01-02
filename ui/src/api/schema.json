@@ -779,10 +779,22 @@
             "$ref": "#/$defs/ApplicationCard"
           },
           "type": "array"
+        },
+        "autopilot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Looks"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What autopilot did last, or null while \"Submit on autopilot\" is off or before its first look."
         }
       },
       "required": [
-        "applications"
+        "applications",
+        "autopilot"
       ],
       "title": "Applications",
       "type": "object"
@@ -5042,6 +5054,48 @@
         "applied_at"
       ],
       "title": "LogApplication",
+      "type": "object"
+    },
+    "Looks": {
+      "description": "What autopilot did last and when it goes on. A time is in milliseconds since 1970, UTC.",
+      "properties": {
+        "last_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "missing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Missing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it needs before it starts any, or null when it has it all."
+        },
+        "next_at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "started": {
+          "description": "How many applications it started in the last 24 hours.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "last_at",
+        "next_at",
+        "started",
+        "missing"
+      ],
+      "title": "Looks",
       "type": "object"
     },
     "MailApplication": {

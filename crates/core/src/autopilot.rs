@@ -4,10 +4,14 @@ use std::time::Duration;
 
 use findsyoujobs_store::autopilot as rows;
 use findsyoujobs_store::ops::{self, Moved, RequestedBy, State};
-use findsyoujobs_store::{Connection, StoreError, onboarding};
+use findsyoujobs_store::{Connection, StoreError, onboarding, settings};
+#[cfg(feature = "schema")]
+use schemars::JsonSchema;
+use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::select;
 
+use crate::applications;
 use crate::apply;
 use crate::dispatch::{ACTIONS, Caller, Ctx, call};
 use crate::documents;
@@ -18,6 +22,7 @@ use crate::onboarding::Step;
 use crate::scoring::Missing;
 
 const LOOK_EVERY: Duration = Duration::from_mins(30);
+const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 /// How often autopilot writes 1 resume, and fills 1 form, while the line is lost.
 const TRIES: u32 = 3;
 /// How an operation fails when the line is lost.
@@ -27,6 +32,43 @@ const LOST_LINE: [ErrorCode; 4] = [
     ErrorCode::Network,
     ErrorCode::Timeout,
 ];
+
+/// What autopilot did last and when it goes on. A time is in milliseconds since 1970, UTC.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct Looks {
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = -9_007_199_254_740_991_i64, max = 9_007_199_254_740_991_i64))
+    )]
+    pub last_at: i64,
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = -9_007_199_254_740_991_i64, max = 9_007_199_254_740_991_i64))
+    )]
+    pub next_at: i64,
+    /// How many applications it started in the last 24 hours.
+    pub started: u32,
+    /// What it needs before it starts any, or null when it has it all.
+    pub missing: Option<Missing>,
+}
+
+/// What autopilot did last, or `None` while the switch is off or before its first look.
+pub(crate) fn looks(
+    db: &Connection,
+    last_at: Option<i64>,
+    now: i64,
+) -> Result<Option<Looks>, StoreError> {
+    match last_at {
+        Some(last_at) if settings::get(db)?.autopilot_apply => Ok(Some(Looks {
+            last_at,
+            next_at: ops::next_run(Some(last_at), LOOK_EVERY, now).at_ms(),
+            started: rows::started(db, now - DAY_MS)?,
+            missing: Missing::find(db, Kind::Tailor)?,
+        })),
+        _ => Ok(None),
+    }
+}
 
 /// Starts an application for each job that the candidate wants, and then its form, as long as the app runs. Only 1
 /// loop runs in the app.
@@ -44,6 +86,8 @@ pub async fn watch(ctx: Ctx) {
             if let Err(error) = look(&ctx).await {
                 eprintln!("autopilot could not look for jobs: {error}");
             }
+            ctx.schedule.looked_at.send_replace(last);
+            applications::changed(&ctx);
         }
         if let Err(error) = start_the_next_form(&ctx).await {
             eprintln!("autopilot could not start a form: {error}");

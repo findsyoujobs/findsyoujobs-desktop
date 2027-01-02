@@ -10,7 +10,7 @@ use futures_util::future::OptionFuture;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 
 use crate::dispatch::Ctx;
 use crate::error::CoreError;
@@ -60,6 +60,8 @@ pub struct Signals {
     pub(crate) changed: Notify,
     /// The user turned "Submit on autopilot" on.
     pub(crate) autopilot_on: Notify,
+    /// When autopilot last looked for jobs, in milliseconds since 1970, UTC.
+    pub(crate) looked_at: watch::Sender<Option<i64>>,
 }
 
 /// What says when the next scan is due.

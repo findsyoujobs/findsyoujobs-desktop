@@ -1,5 +1,5 @@
 import { call, type Input, on } from "../api/client";
-import type { Application, ApplicationCard, ApplicationStage } from "../api/types";
+import type { Application, ApplicationCard, Applications, ApplicationStage } from "../api/types";
 import { startTailored, type TailoredStore } from "./resumes";
 import { type SendingStore, startSending } from "./forms";
 
@@ -8,7 +8,8 @@ export const stages: readonly ApplicationStage[] = ["queued", "seeking_referral"
 
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
-type Listed = { phase: "listed"; cards: readonly ApplicationCard[] };
+/** `autopilot` is what autopilot did last, or null while it is off. */
+type Listed = { phase: "listed"; cards: readonly ApplicationCard[]; autopilot: Applications["autopilot"] };
 type Found = { phase: "found"; application: Application };
 /** An action on the open application that failed, and what runs it again. */
 export type Unsaved = { what: "stage" | "posting" | "form" | "link"; error: unknown; retry: () => void };
@@ -92,7 +93,7 @@ export function startApplications(putAway: () => void): ApplicationsStore {
 
   function putFirst(card: ApplicationCard): void {
     if (state.list.phase !== "listed") return;
-    show({ list: { phase: "listed", cards: [card, ...state.list.cards.filter(({ id }) => id !== card.id)] } });
+    show({ list: { ...state.list, cards: [card, ...state.list.cards.filter(({ id }) => id !== card.id)] } });
   }
 
   function setDraft(id: string, draft: Draft | undefined): void {
@@ -104,8 +105,8 @@ export function startApplications(putAway: () => void): ApplicationsStore {
 
   async function load(): Promise<void> {
     try {
-      const { applications } = await call("applications.list", {});
-      show({ list: { phase: "listed", cards: applications } });
+      const { applications, autopilot } = await call("applications.list", {});
+      show({ list: { phase: "listed", cards: applications, autopilot } });
     } catch (error: unknown) {
       reportError(error);
       show({ list: { phase: "unopened", error } });

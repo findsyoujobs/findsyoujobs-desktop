@@ -23,6 +23,7 @@ use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Dispatcher, call};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
+use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Reply};
@@ -1080,5 +1081,44 @@ async fn r11_49_a_new_resume_that_fails_is_not_asked_for_again() -> Outcome {
         json!(["out_of_date", null, true]),
         "{card:#}"
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_50_the_list_says_when_autopilot_looks_and_how_many_it_started() -> Outcome {
+    let app = App::ready().await?;
+    let says = async |app: &App| {
+        let list = app.call("applications.list", json!({})).await?;
+        Ok::<_, Box<dyn Error>>(list["autopilot"].clone())
+    };
+    let looks = |last: i64, started: u32| json!({ "last_at": last, "next_at": last + 1_800_000, "started": started, "missing": null });
+    assert_eq!(says(&app).await?, Value::Null, "it did not look yet");
+    let by_hand = app.job("By hand", 90).await?;
+    app.does("jobs.apply", &by_hand).await?;
+    for title in ["One", "Two"] {
+        app.job(title, 90).await?;
+    }
+    let app = app.watched();
+    app.has_filled(2).await?;
+    assert_eq!(says(&app).await?, looks(NOW, 2));
+
+    let mut events = app.ctx.events.subscribe();
+    app.passes(HALF_AN_HOUR).await?;
+    let told = std::iter::from_fn(|| events.try_recv().ok());
+    assert!(
+        told.into_iter()
+            .any(|event| matches!(event, Event::ApplicationsChanged)),
+        "the window did not hear of the look"
+    );
+    assert_eq!(says(&app).await?, looks(NOW + 1_800_000, 2));
+
+    app.call("llm.routes.set", json!({ "kind": "tailor" }))
+        .await?;
+    assert_eq!(says(&app).await?["missing"], "model");
+    app.submits_on_autopilot(false).await?;
+    assert_eq!(says(&app).await?, Value::Null);
+    app.submits_on_autopilot(true).await?;
+    app.passes(Duration::from_hours(24)).await?;
+    assert_eq!(says(&app).await?["started"], 0);
     Ok(())
 }

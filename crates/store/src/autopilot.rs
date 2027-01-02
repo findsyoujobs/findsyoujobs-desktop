@@ -41,9 +41,11 @@ const TAKE_BACK: &str = "UPDATE applications SET form_due_at = ?2 WHERE id = ?1
         ORDER BY rowid DESC LIMIT 1) = 'schedule'";
 const OPEN: &str = "SELECT id, application_id FROM operations WHERE kind = 'apply'
     AND requested_by = 'schedule' AND state IN ('queued', 'running', 'waiting')";
+const STARTED: &str = "SELECT count(*) FROM application_events
+    WHERE kind = 'started' AND made_by = 'schedule' AND created_at > ?1";
 
 pub(crate) const STATEMENTS: &[&str] = &[
-    WANTED, IS_WANTED, NEXT_FORM, IS_DUE, SET_DUE, TRY_AGAIN, TAKE_BACK, OPEN,
+    WANTED, IS_WANTED, NEXT_FORM, IS_DUE, SET_DUE, TRY_AGAIN, TAKE_BACK, OPEN, STARTED,
 ];
 
 /// An application whose form autopilot may start now.
@@ -79,6 +81,11 @@ pub fn next_form(db: &Connection, now: i64) -> Result<Option<DueForm>, StoreErro
 /// Whether autopilot owes the form of this application at `now`.
 pub fn is_due(db: &Connection, application_id: &str, now: i64) -> Result<bool, StoreError> {
     Ok(db.query_row(IS_DUE, (application_id, now), |row| row.get(0))?)
+}
+
+/// How many applications autopilot started after `since`.
+pub fn started(db: &Connection, since: i64) -> Result<u32, StoreError> {
+    Ok(db.query_row(STARTED, [since], |row| row.get(0))?)
 }
 
 /// From when autopilot may start the form of an application, or `None` when it owes none.

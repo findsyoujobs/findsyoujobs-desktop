@@ -1,10 +1,10 @@
 /** @vitest-environment jsdom */
 import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { screen, within } from "@testing-library/dom";
+import { fireEvent, screen, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { type AppInfo, eventChannel, type Language, type SettingsPatch, type Theme } from "../api/types";
+import { type AppInfo, type Applications, type Event, eventChannel, type Language, type SettingsPatch, type Theme } from "../api/types";
 import type de from "../i18n/locales/de.json";
 import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, openPage, openSettings } from "../tests/fakes";
@@ -423,6 +423,47 @@ test("R13.6: Submit on autopilot is on until the user turns it off in Applying, 
   await user.click(within(alert).getByRole("button", { name: "Save again" }));
   await vi.waitFor(() => expect(core.settings().autopilot_apply).toBe(false));
   expect(submits.checked).toBe(false);
+});
+
+test("R11.22: the slider in Applying sets the lowest score that autopilot applies to, and a save that fails names it", async () => {
+  const { core, user } = await launch();
+  await user.click(screen.getByRole("button", { name: "Applying" }));
+  const slider = await screen.findByRole<HTMLInputElement>("slider", { name: "Minimum score, from targeted at 95 to broad at 50" });
+  const says = () => [slider.getAttribute("aria-valuetext"), ...["Great fits only", "Good fits and better", "Weak fits included"].filter((words) => screen.queryByText(words))];
+  expect(says()).toEqual(["75", "Good fits and better"]);
+  for (const [end, score, words] of [[slider.min, 95, "Great fits only"], [slider.max, 50, "Weak fits included"]] as const) {
+    fireEvent.change(slider, { target: { value: end } });
+    await vi.waitFor(() => expect(core.settings().autopilot_min_score).toBe(score));
+    expect(says()).toEqual([String(score), words]);
+  }
+  expect(await violations()).toEqual([]);
+  core.refusals.set("settings.update", refusal);
+  fireEvent.change(slider, { target: { value: slider.min } });
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("heading", { name: "Minimum score did not save" })).toBeTruthy();
+  expect(lines(alert)[0]).toMatch(/^The app still uses 50\./);
+  expect(says()).toEqual(["50", "Weak fits included"]);
+});
+
+test("R11.50: Applying says when autopilot looks for jobs and how many applications it started, or what it waits for", async () => {
+  const core = fakeCore();
+  const [last_at, next_at] = [new Date().setHours(9, 0, 0, 0), new Date().setHours(9, 30, 0, 0)];
+  const looks = { last_at, next_at, started: 3, missing: null } as const;
+  const tells = async (autopilot: Applications["autopilot"]) => {
+    core.answers.set("applications.list", { applications: [], autopilot });
+    await emit(eventChannel, { type: "applications.changed" } satisfies Event);
+  };
+  const { user } = await launch(core);
+  await user.click(screen.getByRole("button", { name: "Applying" }));
+  await tells(looks);
+  await screen.findByText("Last look: 9:00 AM. Next look: 9:30 AM. Started in the last 24 hours: 3.");
+  await tells({ ...looks, missing: "resume" });
+  await screen.findByText("Autopilot waits for your resume. Add it in My resume.");
+  await tells({ ...looks, missing: "model" });
+  await screen.findByText("Autopilot waits for an AI model that tailors resumes. Pick one in AI models.");
+  expect(screen.queryByText(/Last look/)).toBeNull();
+  await tells(null);
+  await vi.waitFor(() => expect(screen.queryByText(/Autopilot waits/)).toBeNull());
 });
 
 test("R1.16: a theme and a language picked leave nothing in the browser's storage", async () => {

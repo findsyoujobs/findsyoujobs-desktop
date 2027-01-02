@@ -113,7 +113,7 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
     let app = Opened::at(&folder)?;
     assert_eq!(
         app.run("applications.list", json!({})).await,
-        Ok(json!({ "applications": [] }))
+        Ok(json!({ "applications": [], "autopilot": null }))
     );
     let logged = app
         .dispatcher
@@ -185,7 +185,7 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
     );
     assert_eq!(
         again.run("applications.list", json!({})).await,
-        Ok(json!({ "applications": [noted["card"]] }))
+        Ok(json!({ "applications": [noted["card"]], "autopilot": null }))
     );
     Ok(())
 }

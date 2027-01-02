@@ -181,7 +181,7 @@ test("an answer reaches the board and the sidebar at once", async () => {
     questions: [{ key: "team", label: "Which team?", kind: "choice", options: ["Data", "Core"], answer: null, refused: null, is_open: true, sends: [] }],
   });
   const { form } = await opened(user, sidebar, "Kelpie Pay");
-  core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "filling").card] });
+  core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "filling").card], autopilot: null });
   await user.selectOptions(await form.findByRole("combobox"), "Core");
   expect(await sidebar.findByRole("button", { name: "Kelpie Pay: Applying…", hidden: true })).toBeTruthy();
 });
@@ -190,7 +190,7 @@ test("the user's word on a form that may have gone out reaches the board and the
   const { core, user, sidebar } = await launch([queued("Kelpie Pay", "unconfirmed")], { runs: [run({ status: "unconfirmed", code: "submit_unconfirmed" })], refused: "already_sent" });
   const { form } = await opened(user, sidebar, "Kelpie Pay");
   core.answers.set("apply.settle", formOf("Engineer at Kelpie Pay", { runs: [run({ status: "not_submitted", code: null, evidence_from: "user" })] }));
-  core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "not_sent").card] });
+  core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "not_sent").card], autopilot: null });
   await user.click(form.getByRole("button", { name: "No, it did not arrive" }));
   expect(await sidebar.findByRole("button", { name: "Kelpie Pay: Not sent. Try again", hidden: true })).toBeTruthy();
 });
@@ -265,7 +265,7 @@ test("a need goes away from the board and the sidebar once the form went out", a
   await board(user, sidebar);
   expect(sidebar.getByText("Needs you").textContent).toBe("Needs you1");
   const { card } = application("Engineer at Kelpie Pay", "Kelpie Pay", "applied");
-  core.answers.set("applications.list", { applications: [card] });
+  core.answers.set("applications.list", { applications: [card], autopilot: null });
   const event: Event = { type: "operation.changed", id: "op-1", kind: "apply", state: "succeeded", progress: null, progress_note: null, error_code: null };
   await emit(eventChannel, event);
   await waitFor(() => expect(sidebar.queryByText("Needs you")).toBeNull());

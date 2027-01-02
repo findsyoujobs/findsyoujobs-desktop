@@ -22,6 +22,7 @@ use tokio::task::AbortHandle;
 
 use crate::app::{NoInput, NoOutput};
 use crate::apply::RunWants;
+use crate::autopilot::{self, Looks};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event as CoreEvent;
@@ -34,6 +35,8 @@ use crate::settings::known as known_name;
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Applications {
     pub applications: Vec<ApplicationCard>,
+    /// What autopilot did last, or null while "Submit on autopilot" is off or before its first look.
+    pub autopilot: Option<Looks>,
 }
 
 /// The wait for the next row that settles by itself. Each new list begins it again, because each change of a
@@ -615,12 +618,14 @@ impl Found {
 }
 
 pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Applications, CoreError> {
-    let read = |db: &_| {
+    let (now, looked_at) = (ctx.clock.now(), *ctx.schedule.looked_at.borrow());
+    let read = move |db: &_| {
         let rows = applications::list(db)?.into_iter();
-        rows.map(|row| Ok((hold_of(db, &row)?, row))).collect()
+        let rows = rows.map(|row| Ok((hold_of(db, &row)?, row)));
+        let rows = rows.collect::<Result<Vec<_>, StoreError>>()?;
+        Ok((rows, autopilot::looks(db, looked_at, now)?))
     };
-    let rows: Vec<_> = ctx.store.read(read).await?;
-    let now = ctx.clock.now();
+    let (rows, autopilot) = ctx.store.read(read).await?;
     let mut next = None;
     let card = |(hold, row): (_, Row)| {
         let settles = row.settles_at(now);
@@ -639,7 +644,10 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Applications, CoreError> 
         .map(card)
         .collect::<Result<_, CoreError>>()?;
     ctx.settling.at(&ctx, next);
-    Ok(Applications { applications })
+    Ok(Applications {
+        applications,
+        autopilot,
+    })
 }
 
 pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {

@@ -92,7 +92,7 @@ export function Settings({ shell, discover, applicant, models, wanted, mailbox, 
               <p className={foot}>{t("wanted.next_scan")}</p>
             </>
           )}
-          {section === "applying" && <Applying shell={shell} />}
+          {section === "applying" && <Applying shell={shell} store={applications} />}
           {section === "applicant" && <Details shell={shell} store={applicant} />}
           {section === "mailbox" && <Mailbox shell={shell} store={mailbox} models={models} applications={applications} />}
           {section === "asks" && <Referrals shell={shell} store={referrals} />}

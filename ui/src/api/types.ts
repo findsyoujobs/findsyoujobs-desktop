@@ -460,6 +460,7 @@ export type ReplyAnswer =
  * Who found out what a mail says.
  */
 export type SortedBy = "rule" | "model";
+export type Missing = "resume" | "model";
 /**
  * Where an answer in a form came from.
  */
@@ -1226,7 +1227,6 @@ export type ResumeWarningCode =
  * markdown from plain text.
  */
 export type ResumeFormat = "pdf" | "docx" | "odt" | "rtf" | "pages" | "md" | "txt";
-export type Missing = "resume" | "model";
 /**
  * How a score was made.
  */
@@ -2269,6 +2269,25 @@ export interface ApplicationInput {
  */
 export interface Applications {
   applications: ApplicationCard[];
+  /**
+   * What autopilot did last, or null while "Submit on autopilot" is off or before its first look.
+   */
+  autopilot: Looks | null;
+}
+/**
+ * What autopilot did last and when it goes on. A time is in milliseconds since 1970, UTC.
+ */
+export interface Looks {
+  last_at: number;
+  /**
+   * What it needs before it starts any, or null when it has it all.
+   */
+  missing: Missing | null;
+  next_at: number;
+  /**
+   * How many applications it started in the last 24 hours.
+   */
+  started: number;
 }
 /**
  * The input of `applications.move`.
@@ -5157,9 +5176,10 @@ export function readApplicationStage(value: unknown, at: string, fail: Fail): Ap
 }
 
 export function readApplications(value: unknown, at: string, fail: Fail): Applications {
-  const fields = readFields(value, at, fail, ["applications"]);
+  const fields = readFields(value, at, fail, ["applications", "autopilot"]);
   return {
     "applications": readList(fields["applications"], child(at, "applications"), fail, (item, at) => readApplicationCard(item, at, fail)),
+    "autopilot": (fields["autopilot"] === null ? null : readLooks(fields["autopilot"], child(at, "autopilot"), fail)),
   };
 }
 
@@ -6236,6 +6256,16 @@ export function readLogApplication(value: unknown, at: string, fail: Fail): LogA
     ...(fields["text"] === undefined ? {} : { "text": (fields["text"] === null ? null : readString(fields["text"], child(at, "text"), fail)) }),
     "title": readString(fields["title"], child(at, "title"), fail),
     ...(fields["url"] === undefined ? {} : { "url": (fields["url"] === null ? null : readString(fields["url"], child(at, "url"), fail)) }),
+  };
+}
+
+export function readLooks(value: unknown, at: string, fail: Fail): Looks {
+  const fields = readFields(value, at, fail, ["last_at", "missing", "next_at", "started"]);
+  return {
+    "last_at": readInteger(fields["last_at"], child(at, "last_at"), fail, -9007199254740991, 9007199254740991),
+    "missing": (fields["missing"] === null ? null : readMissing(fields["missing"], child(at, "missing"), fail)),
+    "next_at": readInteger(fields["next_at"], child(at, "next_at"), fail, -9007199254740991, 9007199254740991),
+    "started": readInteger(fields["started"], child(at, "started"), fail, 0, 4294967295),
   };
 }
 
