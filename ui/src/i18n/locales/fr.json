@@ -7,7 +7,15 @@
     "settings": "Réglages",
     "usage": "Utilisation",
     "spent": "{{spend}} en 7 jours",
+    "needs": "À vous de jouer",
+    "needs_tip": "Ces lignes vous attendent",
     "working": "En cours",
+    "working_tip": "Un anneau bleu est un navigateur au travail",
+    "settled": "Classées",
+    "settled_tip": "Une ligne est classée 7 jours après son dernier changement, ou quand vous la marquez",
+    "more": "Plus",
+    "settle": "Marquer comme classée",
+    "settle_tip": "La place dans Classées. Un changement ultérieur la ramène.",
     "referrals": "Recommandations"
   },
   "onboarding": {
@@ -423,7 +431,8 @@
     "next": {
       "test": "Test de code, avant le {{date}}",
       "test_open": "Test de code",
-      "replied": "Réponse le {{date}}"
+      "replied": "Réponse le {{date}}",
+      "receipt": "Envoyée, accusé reçu"
     },
     "mail": {
       "title": "Dans vos mails",
@@ -466,7 +475,8 @@
     "failed": {
       "remove": "La candidature n'a pas été retirée",
       "archive": "La candidature n'a pas été archivée",
-      "restore": "La candidature n'est pas revenue"
+      "restore": "La candidature n'est pas revenue",
+      "settle": "La ligne n'a pas été classée"
     },
     "needs": {
       "count": "À vous de jouer : {{number}}",
@@ -1373,16 +1383,8 @@
     "open": "Ouvrir la vue en direct",
     "page": "La page sur laquelle l'app travaille",
     "failed": "La page ne s'est pas affichée",
-    "watching": "Vous regardez",
-    "opening": "Ouverture de la page",
     "stop": "Arrêter cette candidature",
     "stop_tip": "Ferme le formulaire sans l'envoyer",
-    "frame": "En direct, {{number}} image par seconde",
-    "frames": "En direct, {{number}} images par seconde",
-    "typing": "Le pilote automatique écrit.",
-    "answer": "{{number}} réponse saisie, encore {{left}} sur cette page.",
-    "answers": "{{number}} réponses saisies, encore {{left}} sur cette page.",
-    "form": "Ouverture du formulaire.",
     "queued": "En attente du pilote automatique.",
     "turn": "Le pilote automatique remplit 1 formulaire à la fois.",
     "take": "Prendre la main",
@@ -1390,18 +1392,32 @@
     "hand_back": "Rendre la main",
     "hand_back_tip": "Rend la page au pilote automatique",
     "taken": "Vous avez la main",
-    "taken_strip": "Vous avez la main.\nLe pilote automatique s'est arrêté après le champ en cours et garde ce que vous écrivez.",
     "by_hand": "Vous écrivez",
     "hands": "Vos touches et vos clics vont à cette page",
-    "asked": "Casey vous le demande",
     "captcha_strip": "L'app n'a pas pu passer ce test.\nRésolvez-le ici, puis rendez la main. Rien n'a été envoyé.",
     "test_strip": "C'est un essai.\nVous ne pouvez pas prendre la main, car un clic de votre part pourrait envoyer la candidature.",
-    "title": "Candidature en direct",
-    "idle": "Rien n'est en cours de saisie.",
-    "none": "Aucun formulaire n'est ouvert.",
-    "queue": "Ouvrir la file d'attente",
     "nothing": "Rien à montrer.",
     "application": "Ouvrir la candidature"
+  },
+  "row": {
+    "resume_done": "CV écrit pour ce poste",
+    "open": "Ouvrir le formulaire",
+    "opened": "Formulaire ouvert",
+    "page": "Page {{number}}",
+    "filled": "Réponses dans le formulaire : {{number}}",
+    "decided": "Réponses prêtes : {{number}}",
+    "see": "Les voir",
+    "pressed": "Envoi pressé",
+    "submit": "Presser Envoyer",
+    "stop": "S'arrêter avant l'envoi",
+    "receipt": "Accusé de réception trouvé",
+    "writing": "Écrit la réponse à : {{question}}",
+    "typing": "Saisit la réponse à : {{question}}",
+    "paused": "En pause tant que vous avez la main",
+    "now": "Maintenant",
+    "live": "En direct",
+    "picture": "Image de la page, {{when}}",
+    "reopen": "Remettre dans En cours"
   },
   "mailbox": {
     "line": "La seule adresse de toute votre recherche d'emploi.",

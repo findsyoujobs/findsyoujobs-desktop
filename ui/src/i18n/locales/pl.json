@@ -7,7 +7,15 @@
     "settings": "Ustawienia",
     "usage": "Zużycie",
     "spent": "{{spend}} w 7 dni",
+    "needs": "Potrzebuje cię",
+    "needs_tip": "Te wiersze czekają na ciebie",
     "working": "W toku",
+    "working_tip": "Niebieski pierścień to przeglądarka przy pracy",
+    "settled": "Zakończone",
+    "settled_tip": "Wiersz kończy się 7 dni po ostatniej zmianie albo gdy go oznaczysz",
+    "more": "Więcej",
+    "settle": "Oznacz jako zakończone",
+    "settle_tip": "Przenosi do Zakończonych. Późniejsza zmiana go przywróci.",
     "referrals": "Polecenia"
   },
   "onboarding": {
@@ -427,7 +435,8 @@
     "next": {
       "test": "Test programistyczny, termin: {{date}}",
       "test_open": "Test programistyczny",
-      "replied": "Odpowiedź: {{date}}"
+      "replied": "Odpowiedź: {{date}}",
+      "receipt": "Wysłana, potwierdzona"
     },
     "mail": {
       "title": "Z Twojej poczty",
@@ -470,7 +479,8 @@
     "failed": {
       "remove": "Nie udało się usunąć",
       "archive": "Nie udało się zarchiwizować",
-      "restore": "Nie udało się przywrócić"
+      "restore": "Nie udało się przywrócić",
+      "settle": "Nie udało się oznaczyć wiersza"
     },
     "needs": {
       "count": "Potrzebuje cię: {{number}}",
@@ -1381,16 +1391,8 @@
     "open": "Otwórz podgląd na żywo",
     "page": "Strona, nad którą pracuje aplikacja",
     "failed": "Strona się nie pokazała",
-    "watching": "Oglądasz",
-    "opening": "Otwieranie strony",
     "stop": "Zatrzymaj tę aplikację",
     "stop_tip": "Zamyka formularz bez wysyłania",
-    "frame": "Na żywo, klatki na sekundę: {{number}}",
-    "frames": "Na żywo, klatki na sekundę: {{number}}",
-    "typing": "Autopilot pisze.",
-    "answer": "Wpisane odpowiedzi: {{number}}, zostało na tej stronie: {{left}}.",
-    "answers": "Wpisane odpowiedzi: {{number}}, zostało na tej stronie: {{left}}.",
-    "form": "Otwieranie formularza.",
     "queued": "W kolejce do autopilota.",
     "turn": "Autopilot wypełnia 1 formularz naraz.",
     "take": "Przejmij stronę",
@@ -1398,18 +1400,32 @@
     "hand_back": "Oddaj stronę",
     "hand_back_tip": "Oddaje stronę autopilotowi",
     "taken": "Ty sterujesz",
-    "taken_strip": "Ty sterujesz.\nAutopilot zatrzymał się po bieżącym polu i zachowa to, co wpiszesz.",
     "by_hand": "Ty piszesz",
     "hands": "Twoje klawisze i kliknięcia trafiają na tę stronę",
-    "asked": "Casey prosi",
     "captcha_strip": "Aplikacja nie przeszła tej próby.\nRozwiąż ją tutaj i oddaj stronę. Nic nie zostało wysłane.",
     "test_strip": "To próba.\nNie możesz przejąć strony, bo Twoje kliknięcie mogłoby wysłać zgłoszenie.",
-    "title": "Aplikacja na żywo",
-    "idle": "Teraz nic nie jest wypełniane.",
-    "none": "Żaden formularz nie jest otwarty.",
-    "queue": "Otwórz kolejkę",
     "nothing": "Nie ma nic do pokazania.",
     "application": "Otwórz aplikację"
+  },
+  "row": {
+    "resume_done": "Napisano CV pod tę ofertę",
+    "open": "Otworzyć formularz",
+    "opened": "Otwarto formularz",
+    "page": "Strona {{number}}",
+    "filled": "Odpowiedzi w formularzu: {{number}}",
+    "decided": "Gotowe odpowiedzi: {{number}}",
+    "see": "Zobacz je",
+    "pressed": "Naciśnięto Wyślij",
+    "submit": "Nacisnąć Wyślij",
+    "stop": "Zatrzymać się przed wysłaniem",
+    "receipt": "Znaleziono potwierdzenie",
+    "writing": "Pisze odpowiedź na: {{question}}",
+    "typing": "Wpisuje odpowiedź na: {{question}}",
+    "paused": "Wstrzymane, dopóki ty sterujesz",
+    "now": "Teraz",
+    "live": "Na żywo",
+    "picture": "Obraz strony, {{when}}",
+    "reopen": "Przenieś z powrotem do W toku"
   },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",

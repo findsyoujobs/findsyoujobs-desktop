@@ -92,7 +92,7 @@ test("a connected mailbox waits until the user picks what the app may read", asy
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check now" }).disabled).toBe(true);
   expect(document.body.innerHTML).not.toContain(password);
   await user.click(screen.getByRole("radio", { name: "All mail" }));
-  await screen.findByText("Working");
+  await within(screen.getByRole("main")).findByText("Working");
   expect(asked(core, "mail.settings.set")).toEqual([{ reads: { folder: null } }]);
   expect(asked(core, "mail.folders")).toEqual([]);
 });
@@ -144,7 +144,7 @@ test("Check now shows that the app reads, and the mails it kept show when it is 
   await screen.findByText("Reading");
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check now" }).disabled).toBe(true);
   await emit(eventChannel, core.mail.end([mail()]));
-  await screen.findByText("Working");
+  await within(screen.getByRole("main")).findByText("Working");
   const [row] = within(screen.getByRole("list", { name: "Mail the app kept" })).getAllByRole("listitem");
   expect(row?.textContent).toMatch(/^Your application to TidelineRejection · Dec 9, .* · TidelineIt fits no application/);
   expect(screen.getByText(/^Last read Dec 9/)).toBeTruthy();
@@ -159,7 +159,7 @@ test("R10.15: a mailbox that refuses the password says so and offers Reconnect, 
   expect(screen.getByLabelText<HTMLInputElement>("Email address").value).toBe("asha@example.com");
   await user.type(screen.getByLabelText("App password"), password);
   await press(user, "Connect and check");
-  await screen.findByText("Working");
+  await within(screen.getByRole("main")).findByText("Working");
   expect(asked(core, "mail.connect")).toHaveLength(1);
 });
 
@@ -371,7 +371,7 @@ test("a Google that signed the app out says so, and the sign-in names the same m
   const { core, user } = await launch(connected({ ...google, error_code: "mail_refused" }));
   expect((await screen.findByRole("alert")).textContent).toContain("Google signed the app out.");
   await press(user, "Sign in with Google");
-  await screen.findByText("Working");
+  await within(screen.getByRole("main")).findByText("Working");
   expect(asked(core, "mail.sign_in")).toEqual([{ provider: "google", address: "asha@gmail.com", goodbye }]);
   expect(screen.queryByRole("button", { name: "Sign in with Google" })).toBeNull();
 });

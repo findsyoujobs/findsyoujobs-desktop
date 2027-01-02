@@ -9,7 +9,7 @@ import { viewOf } from "./casey/view";
 import { Discover } from "./discover/Discover";
 import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
-import { LiveView } from "./live/LiveView";
+import { RowView } from "./live/RowView";
 import type { LiveStore } from "./live/store";
 import type { ChromeStore } from "./onboarding/chrome";
 import { Onboarding } from "./onboarding/Onboarding";
@@ -34,7 +34,7 @@ import { useWide } from "./useWide";
 import type { WantedStore } from "./wanted/store";
 
 function columns(wide: boolean): string {
-  return `grid h-screen ${wide ? "grid-cols-[216px_minmax(0,1fr)]" : "grid-cols-[68px_minmax(0,1fr)]"}`;
+  return `grid h-screen ${wide ? "grid-cols-[224px_minmax(0,1fr)]" : "grid-cols-[64px_minmax(0,1fr)]"}`;
 }
 
 function Waiting({ wide }: { wide: boolean }) {
@@ -50,7 +50,7 @@ function Waiting({ wide }: { wide: boolean }) {
 
 type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; live: LiveStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; usage: UsageStore; referrals: ReferralsStore };
 
-type Place = Exclude<Screen, "settings"> | Section | "live";
+type Place = Exclude<Screen, "settings"> | Section | "row";
 
 function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, ask, wide, place, open, track }: Stores & { shell: Ready; ask: (job: string) => void; wide: boolean; place: Place; open: (place: Place) => void; track: (id: string) => void }) {
   switch (place) {
@@ -58,8 +58,8 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
       return <Discover shell={shell} store={discover} models={models} usage={usage} referrals={referrals} wide={wide} set={open} applications={applications} track={track} ask={ask} />;
     case "applications":
       return <Applications shell={shell} store={applications} models={models} go={open} />;
-    case "live":
-      return <LiveView shell={shell} store={live} applications={applications} go={open} />;
+    case "row":
+      return <RowView shell={shell} live={live} applications={applications} wide={wide} go={open} card={track} />;
     case "referrals":
       return <Referrals shell={shell} store={referrals} applications={applications} discover={() => open("discover")} settings={() => open("asks")} />;
     case "resume":
@@ -79,40 +79,51 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
 }
 
 function Screens({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, chats, wide }: Stores & { shell: Ready; chats: ChatsStore; wide: boolean }) {
-  const [place, setPlace] = useState<Place>("discover");
+  const [at, setPlace] = useState<Place>("discover");
   const found = useSyncExternalStore(discover.subscribe, discover.read);
   const tracked = useSyncExternalStore(applications.subscribe, applications.read);
   const { people } = useSyncExternalStore(referrals.subscribe, referrals.read);
   const { jobs } = found;
-  const { list } = tracked;
   const { usage: spend, holds, paidExtra } = useSyncExternalStore(usage.subscribe, usage.read);
   const summary = spend.phase === "shown" ? spend.summary : undefined;
-  const behind = place === "live" ? "applications" : place;
+  const row = at === "row" ? tracked.opened?.id : undefined;
+  const place = at === "row" && row === undefined ? "applications" : at;
+  const behind = place === "row" ? "applications" : place;
   const screen = behind === "discover" || behind === "applications" || behind === "referrals" || behind === "resume" || behind === "usage" ? behind : "settings";
+
+  /** The application of a split view closes with it, so it does not stand over the next screen. */
+  function leave(next: Place): void {
+    if (row !== undefined && next !== "row") applications.close();
+    setPlace(next);
+  }
 
   function go(screen: Screen): void {
     if (screen === "discover") discover.refresh();
     if (screen === "applications") applications.refresh();
     if (screen === "referrals") referrals.refresh();
     if (screen === "discover" || screen === "applications") models.load();
-    setPlace(screen === "settings" ? "general" : screen);
+    leave(screen === "settings" ? "general" : screen);
   }
 
   function open(next: Place): void {
     if (next === "models" || next === "wanted") models.open();
     if (next === "wanted") wanted.open();
     if (next === "applicant") applicant.open();
-    if (next === "live") live.open();
     if (next === "mailbox") {
       models.load();
       mailbox.open();
     }
-    setPlace(next);
+    leave(next);
   }
 
   function track(id: string): void {
-    applications.open(id);
     open("applications");
+    applications.open(id);
+  }
+
+  function watch(id: string): void {
+    applications.open(id);
+    open("row");
   }
 
   function follow(nudge: Nudge): void {
@@ -127,13 +138,15 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
       <Sidebar
         shell={shell}
         wide={wide}
-        open={place === "live" ? place : screen}
+        open={place === "row" ? undefined : screen}
+        row={row}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
-        cards={list.phase === "listed" ? list.cards : []}
+        applications={applications}
+        live={live}
         waiting={people.phase === "listed" ? waitingOnYou(people.list) : 0}
         spent={summary?.last_7_days_usd}
         go={go}
-        track={track}
+        track={watch}
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
         <div>

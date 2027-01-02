@@ -115,7 +115,7 @@ function Facts({ shell, document }: { shell: Ready; document: TailoredResume }) 
 }
 
 /** The core escaped every tag of the text, so the HTML holds only the renderer's own. A link opens outside the app. */
-function Page({ name, store, html }: { name: string; store: TailoredStore; html: string }) {
+export function Page({ name, store, html }: { name: string; store: TailoredStore; html: string }) {
   function follow(event: MouseEvent<HTMLElement>): void {
     const link = event.target instanceof Element ? event.target.closest("a") : null;
     if (link === null) return;

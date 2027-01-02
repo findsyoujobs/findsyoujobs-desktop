@@ -122,6 +122,7 @@ pub(super) fn reads(tool: &str) -> Option<&'static str> {
         "applications.move"
         | "applications.update"
         | "applications.archive"
+        | "applications.set_settled"
         | "applications.remove" => "applications.get",
         "jobs.trash" | "jobs.restore" | "jobs.apply" | "jobs.set_referrer" => "jobs.get",
         _ => return None,
