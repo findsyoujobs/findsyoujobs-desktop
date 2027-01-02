@@ -2,7 +2,10 @@ use std::error::Error;
 
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::ops::RequestedBy;
-use findsyoujobs_store::{Connection, MIGRATIONS, Store, applications, mail};
+use findsyoujobs_store::{
+    Connection, MIGRATIONS, STATEMENTS, Store, StoreError, add_functions, applications, mail,
+};
+use rusqlite::StatementStatus;
 use tempfile::TempDir;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
@@ -18,24 +21,64 @@ const KEPT: &str = "
     INSERT INTO application_events (id, application_id, kind, from_stage, to_stage, made_by, created_at, mail_id)
       SELECT 'move', id, 'stage_change', 'queued', 'applied', 'app', 5, 'receipt' FROM applications;";
 
+const COUNT: &str = "
+    CREATE TEMP TABLE many AS WITH RECURSIVE up (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM up LIMIT ?1)
+      SELECT n FROM up";
+/// 2 mails for each `n`, which no rule could sort, and an open read of 1 of them.
+const UNSORTED: &str = "
+    INSERT INTO mails (id, folder, server_id, sender, sender_name, subject, received_at, kind, sorted_by)
+      SELECT printf('%036d', 2 * n + is_read), 'INBOX', 2 * n + is_read, 'a@b.example', 'A', 'News', n, 'unknown', 'rule'
+      FROM many, (SELECT 0 AS is_read UNION SELECT 1);
+    INSERT INTO mail_applications SELECT mails.id, applications.id, 'name', NULL FROM mails, applications;
+    INSERT INTO operations (id, kind, state, requested_by, input, created_at)
+      SELECT 'read ' || n, 'mail', 'queued', 'app', json_object('id', printf('%036d', 2 * n + 1)), n FROM many;";
+
+/// Starts an application, and returns its id.
+fn apply(db: &Connection) -> Result<Option<String>, StoreError> {
+    let job = ManualJob {
+        canonical_url: Some("https://jobs.example/1".to_owned()),
+        content_hash: None,
+        fingerprint: None,
+        title: "Engineer".to_owned(),
+        company: "Kelpie Pay".to_owned(),
+        description: String::new(),
+        search_text: String::new(),
+        role_key: None,
+    };
+    let job = jobs::find_or_insert(db, &job, 1)?;
+    applications::start(db, &job, RequestedBy::User, 1)
+}
+
+/// The steps that SQLite takes to find `many` mails for a model beside as many that it reads already.
+fn steps_to_find(many: u32) -> Outcome<i32> {
+    let db = Connection::open_in_memory()?;
+    add_functions(&db)?;
+    db.execute_batch(&MIGRATIONS.concat())?;
+    apply(&db)?;
+    db.execute(COUNT, [many])?;
+    db.execute_batch(UNSORTED)?;
+    let statements = STATEMENTS.concat();
+    let find = statements.iter().find(|sql| sql.contains("input ->> 'id'"));
+    let mut find = db.prepare(find.ok_or("no such query")?)?;
+    let found = find.query_map([None::<&str>], |row| row.get::<_, String>(0))?;
+    assert_eq!(found.count(), usize::try_from(many)?);
+    Ok(find.get_status(StatementStatus::VmStep))
+}
+
+#[test]
+fn r10_13_4_times_the_mails_take_4_times_the_steps_to_find_what_a_model_can_read() -> Outcome {
+    let (few, many) = (steps_to_find(100)?, steps_to_find(400)?);
+    assert!(many < 5 * few, "{few} steps for 100, {many} for 400");
+    Ok(())
+}
+
 #[tokio::test]
 async fn r10_5_an_update_keeps_each_mail_its_application_its_move_and_how_far_a_folder_is_read()
 -> Outcome {
     let folder = TempDir::new()?;
     let old = Store::open_with(folder.path(), &MIGRATIONS[..31])?;
     let fill = |db: &Connection| {
-        let job = ManualJob {
-            canonical_url: Some("https://jobs.example/1".to_owned()),
-            content_hash: None,
-            fingerprint: None,
-            title: "Engineer".to_owned(),
-            company: "Kelpie Pay".to_owned(),
-            description: String::new(),
-            search_text: String::new(),
-            role_key: None,
-        };
-        let job = jobs::find_or_insert(db, &job, 1)?;
-        let application = applications::start(db, &job, RequestedBy::User, 1)?;
+        let application = apply(db)?;
         db.execute_batch(KEPT)?;
         Ok(application)
     };
