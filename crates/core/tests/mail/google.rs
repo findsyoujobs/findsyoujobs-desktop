@@ -22,6 +22,7 @@ pub(super) fn goodbye() -> Value {
             { "code": "mail_denied", "words": "You said no." },
             { "code": "mail_app_refused", "words": "It refused the app." },
             { "code": "mail_unreachable", "words": "It is out of reach." },
+            { "code": "mail_needs_approval", "words": "It needs an approval." },
             { "code": "mail_no_inbox", "words": "It has no mailbox." },
             { "code": "cancelled", "words": "You stopped it." },
         ],

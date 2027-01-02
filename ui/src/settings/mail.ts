@@ -1,15 +1,17 @@
 import { CoreError, call, type Input, on } from "../api/client";
-import type { MailFolder, MailSignals, MailStatus } from "../api/types";
+import type { MailFolder, MailSignals, MailStatus, SignInAt } from "../api/types";
 
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
 export type Folders = Loading | { phase: "listed"; folders: MailFolder[] } | { phase: "unlisted"; error: unknown };
+/** The way to connect a mailbox. A try that waits has the page of the provider `at` open in the user's browser. */
+type Form = { phase: "open" | "connecting"; error: unknown } | { phase: "waiting"; at: SignInAt; error: undefined };
 export type Kept = {
   phase: "kept";
   status: MailStatus;
   kept: MailSignals;
-  /** The way to connect a mailbox, while the user connects the same one again or a try runs or failed. A try that waits has the provider's page open in the user's browser. */
-  form: { phase: "open" | "connecting" | "waiting"; error: unknown } | undefined;
+  /** Here while the user connects the same mailbox again, or a try runs or failed. */
+  form: Form | undefined;
   /** The folders of the mailbox, once the user wants the app to read only 1. */
   folders: Folders | undefined;
   /** Why the last change did not happen. */
@@ -128,8 +130,8 @@ export function startMailbox(changed: () => void): MailboxStore {
     }
   }
 
-  async function connect(phase: "connecting" | "waiting", ask: () => Promise<MailStatus>): Promise<void> {
-    change({ form: { phase, error: undefined }, failed: undefined });
+  async function connect(form: Form, ask: () => Promise<MailStatus>): Promise<void> {
+    change({ form, failed: undefined });
     try {
       if (state.phase === "kept" && !state.status.is_on) await call("mail.enable", {});
       await ask();
@@ -179,8 +181,8 @@ export function startMailbox(changed: () => void): MailboxStore {
     open: () => void open(),
     enable: () => void attempt(() => refresh(() => call("mail.enable", {}))),
     disable: () => void attempt(() => refresh(() => call("mail.disable", {}))),
-    connect: (input) => void connect("connecting", () => call("mail.connect", input)),
-    signIn: (input) => void connect("waiting", () => call("mail.sign_in", input)),
+    connect: (input) => void connect({ phase: "connecting", error: undefined }, () => call("mail.connect", input)),
+    signIn: (input) => void connect({ phase: "waiting", at: input.provider, error: undefined }, () => call("mail.sign_in", input)),
     cancelSignIn: () => void attempt(() => refresh(() => call("mail.cancel_sign_in", {}))),
     reconnect: (isOpen) => change({ form: isOpen ? { phase: "open", error: undefined } : undefined }),
     signOut: () => void attempt(signOut),

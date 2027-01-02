@@ -15,7 +15,7 @@ type Props = { shell: Ready; store: MailboxStore; /** The address on the user's 
 
 /** The provider of a mailbox, or its server where it has no provider that the app knows by name. */
 export function providerOf({ provider, host }: MailboxStatus): string | null {
-  return provider === "google" ? "Gmail" : host;
+  return { google: "Gmail", microsoft: "Microsoft", imap: host }[provider];
 }
 
 function Advice({ shell: { t }, store, resumeAddress }: Props) {

@@ -672,6 +672,7 @@ impl From<Failure> for CoreError {
             Failure::Unreachable(_) => ErrorCode::MailUnreachable,
             Failure::Refused => ErrorCode::MailRefused,
             Failure::Denied => ErrorCode::MailDenied,
+            Failure::NeedsApproval => ErrorCode::MailNeedsApproval,
             Failure::NoInbox => ErrorCode::MailNoInbox,
             Failure::AppRefused(_) => ErrorCode::MailAppRefused,
             Failure::Unreadable(_) => ErrorCode::MailUnreadable,

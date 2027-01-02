@@ -193,6 +193,8 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "mail_refused",
             "mail_denied",
             "mail_app_refused",
+            "mail_needs_approval",
+            "mail_no_inbox",
             "mail_unregistered",
             "mail_unreachable",
             "mail_unreadable",

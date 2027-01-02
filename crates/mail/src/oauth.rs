@@ -151,7 +151,7 @@ impl App {
                 address: said.id_token.as_deref().map(address).transpose()?.flatten(),
             }),
             (None, Some("invalid_grant" | "interaction_required")) => Err(Failure::Refused),
-            (None, Some(error)) => Err(refused(error, said.error_description)),
+            (None, Some(error)) => Err(refused(error, said.error_description.as_deref())),
             (None, None) => Err(unreadable("it gave no token")),
         }
     }
@@ -168,21 +168,23 @@ fn address(id_token: &str) -> Result<Option<String>, Failure> {
     Ok(person.email)
 }
 
-/// The provider refused the app, with an error code and maybe a sentence. Microsoft puts the numbers of the
+/// What Microsoft says when an employer or a school has to allow the app first
+/// (<https://learn.microsoft.com/en-us/entra/identity-platform/reference-error-codes>).
+const NEEDS_APPROVAL: [&str; 2] = ["AADSTS90094", "AADSTS90095"];
+
+/// Why a provider gave nothing, from its error code and maybe a sentence. Microsoft puts the numbers of the
 /// question after its sentence.
-fn refused(error: &str, description: Option<String>) -> Failure {
-    let sentence = description
-        .as_deref()
-        .and_then(|words| words.split("Trace ID:").next());
+fn refused(error: &str, description: Option<&str>) -> Failure {
+    let says = |code: &&str| description.is_some_and(|words| words.contains(code));
+    if NEEDS_APPROVAL.iter().any(says) {
+        return Failure::NeedsApproval;
+    }
+    if error == "access_denied" {
+        return Failure::Denied;
+    }
+    let sentence = description.and_then(|words| words.split("Trace ID:").next());
     let words = [Some(error), sentence.map(str::trim)];
     Failure::AppRefused(words.into_iter().flatten().collect::<Vec<_>>().join(": "))
-}
-
-/// Whether the page sent the candidate back because their employer has to allow the app first
-/// (<https://learn.microsoft.com/en-us/entra/identity-platform/reference-error-codes>).
-fn needs_an_administrator(description: &str) -> bool {
-    let codes = ["AADSTS90094", "AADSTS90095"];
-    codes.iter().any(|code| description.contains(code))
 }
 
 async fn post(trust: &Trust, to: &Url, fields: &[(&str, &str)]) -> Result<Response, Failure> {
@@ -294,11 +296,7 @@ impl<'a> SignIn<'a> {
         }
         Some(match (value("code"), value("error").as_deref()) {
             (Some(code), _) => Ok(code),
-            (None, Some(error)) => Err(match value("error_description") {
-                Some(words) if needs_an_administrator(&words) => refused(error, Some(words)),
-                _ if error == "access_denied" => Failure::Denied,
-                words => refused(error, words),
-            }),
+            (None, Some(error)) => Err(refused(error, value("error_description").as_deref())),
             (None, None) => Err(unreadable("it gave no code")),
         })
     }

@@ -148,11 +148,8 @@ async fn r10_4_a_sign_in_that_fails_at_microsoft_connects_nothing_and_says_why()
         ),
         (
             FakeMicrosoft::asks_an_administrator,
-            ErrorCode::MailAppRefused,
-            &[
-                "It refused the app.",
-                "access_denied: AADSTS90094: Administrator consent is required.",
-            ],
+            ErrorCode::MailNeedsApproval,
+            &["It needs an approval."],
         ),
         (
             |microsoft, page| {

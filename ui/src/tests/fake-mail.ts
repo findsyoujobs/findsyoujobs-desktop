@@ -49,10 +49,10 @@ export function fakeMail() {
     status = { ...status, mailbox: { ...mailbox, reads: picked ? { folder: null, label: null } : before, read_at: null, error_code: null } };
   }
 
-  /** The user says yes on Google's page, with the account the app named or their own. */
+  /** The user says yes on the provider's page, with the account the app named or their own. */
   function signIn({ provider, address, reads }: Input<"mail.sign_in">): void {
-    if (provider === "microsoft") throw { code: "mail_unregistered", detail: "the app has no reader for Microsoft yet" };
-    connect({ provider, address: address ?? "asha.jobs@gmail.com", host: null, port: null }, reads);
+    const own = { google: "asha.jobs@gmail.com", microsoft: "asha.jobs@outlook.com" }[provider];
+    connect({ provider, address: address ?? own, host: null, port: null }, reads);
   }
 
   function set({ reads, uses_model }: Input<"mail.settings.set">): void {

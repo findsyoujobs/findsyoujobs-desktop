@@ -15,6 +15,8 @@ pub enum Failure {
     Refused,
     /// The candidate said no at the provider, or left out the right to read mail.
     Denied,
+    /// The candidate's employer or school has to allow the app first.
+    NeedsApproval,
     /// The account that the candidate signed in with has no mail at this provider.
     NoInbox,
     /// The provider refused the app itself, whoever signs in. It holds the provider's own words.
@@ -29,6 +31,7 @@ impl fmt::Display for Failure {
             Self::Unreachable(why) => write!(formatter, "the mail server is out of reach: {why}"),
             Self::Refused => formatter.write_str("the mail server refused the sign-in"),
             Self::Denied => formatter.write_str("the candidate did not let the app read the mail"),
+            Self::NeedsApproval => formatter.write_str("an administrator has to allow the app"),
             Self::NoInbox => formatter.write_str("the account has no inbox"),
             Self::AppRefused(words) => formatter.write_str(words),
             Self::Unreadable(why) => write!(formatter, "the mail server's answer: {why}"),
