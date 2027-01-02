@@ -220,6 +220,7 @@ export function startApplications(putAway: () => void): ApplicationsStore {
     reload();
     if (kind === "tailor") tailored.refresh();
   }).catch(reportError);
+  on("applications.changed", reload).catch(reportError);
 
   return {
     tailored,

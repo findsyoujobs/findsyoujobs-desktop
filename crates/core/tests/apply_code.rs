@@ -9,6 +9,7 @@ use findsyoujobs_core::apply::{CodeStep, wait_for_code};
 use findsyoujobs_core::clock::{Clock, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
+use findsyoujobs_core::event::Event;
 use findsyoujobs_store::Store;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -75,6 +76,13 @@ impl App {
     async fn code(&self) -> Outcome<Value> {
         let input = json!({ "id": self.id });
         Ok(self.dispatcher.dispatch("apply.get", input).await?["code"].take())
+    }
+
+    /// What the run wants from the candidate, as the card says it.
+    async fn needs(&self) -> Outcome<Value> {
+        let input = json!({ "id": self.id });
+        let mut application = self.dispatcher.dispatch("applications.get", input).await?;
+        Ok(application["card"]["run_wants"].take())
     }
 
     async fn types(&self, id: &str, code: &str) -> Result<Value, ErrorCode> {
@@ -146,5 +154,23 @@ async fn a_cancelled_run_takes_its_question_away() -> Outcome {
     wait.abort();
     assert!(wait.await.is_err_and(|error| error.is_cancelled()));
     assert_eq!(app.code().await?, Value::Null);
+    assert_eq!(app.needs().await?, Value::Null);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_23_a_form_needs_the_candidate_for_as_long_as_it_asks_them_for_a_code() -> Outcome {
+    let app = App::new().await?;
+    assert_eq!(app.needs().await?, Value::Null);
+    let mut events = app.ctx.events.subscribe();
+    let wait = app.waits(None).await?;
+    assert_eq!(app.needs().await?, "email_code");
+    assert!(matches!(events.try_recv()?, Event::ApplicationsChanged));
+    app.types(&app.id, "hQ7rTz2M")
+        .await
+        .map_err(|code| code.to_string())?;
+    wait.await??;
+    assert_eq!(app.needs().await?, Value::Null);
+    assert!(matches!(events.try_recv()?, Event::ApplicationsChanged));
     Ok(())
 }

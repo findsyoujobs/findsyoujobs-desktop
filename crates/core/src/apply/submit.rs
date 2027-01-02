@@ -14,6 +14,7 @@ use super::refusal;
 use super::run::Settling;
 use super::steps::Then;
 use super::unsent::refused;
+use super::waits::{RunWants, Waiting};
 use super::words::Said;
 use crate::browser::{BrowserError, Driver, Node, PageError};
 use crate::clock::Deadline;
@@ -142,6 +143,7 @@ impl Verdict {
 /// A form that may go out now, by the app's click or by the candidate's.
 pub(super) struct Submit {
     pub run: OpCtx,
+    pub application_id: String,
     pub run_id: String,
     pub sheet: Arc<Sheet>,
     pub before: Shown,
@@ -465,11 +467,19 @@ async fn keep(form: &Submit, kind: StepKind) {
     }
 }
 
+/// Ends once the candidate has the page. They take it by themselves, or a CAPTCHA waits for them.
+async fn taken(form: &Submit) -> Result<(), PageError> {
+    let page = form.sheet.tab.page();
+    let _waits = (page.driver() == Driver::App)
+        .then(|| Waiting::begin(&form.run.core, &form.application_id, RunWants::Captcha));
+    page.taken().await
+}
+
 /// `false` says that the candidate stopped the run, or that the page ended.
 async fn handed_back(form: &Submit) -> bool {
     let page = form.sheet.tab.page();
     let back = async {
-        page.taken().await?;
+        taken(form).await?;
         keep(form, StepKind::Taken).await;
         page.handed_back().await?;
         keep(form, StepKind::HandedBack).await;
@@ -547,7 +557,7 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
     let (ctx, run_id) = (&form.run.core, &form.run_id);
     if button.is_none() {
         select! {
-            taken = form.sheet.tab.page().taken() => taken.map_err(BrowserError::from)?,
+            taken = taken(form) => taken.map_err(BrowserError::from)?,
             () = form.run.cancel.cancelled() => return Ok(Clicked::Open(Vec::new())),
         }
     }

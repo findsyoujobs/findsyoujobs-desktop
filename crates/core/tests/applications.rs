@@ -138,6 +138,7 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
                 "score": null,
                 "resume": null,
                 "form": null,
+                "run_wants": null,
                 "waits_for": null,
                 "open_questions": 0,
                 "news": null,
