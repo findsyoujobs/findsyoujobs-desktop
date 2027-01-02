@@ -235,12 +235,20 @@ impl Command for StopScreencast {
 }
 
 /// A picture of the page, in base64.
-#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[derive(Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScreencastFrame {
     pub data: String,
     /// The picture's own number, for its [`ScreencastFrameAck`].
     pub session_id: i64,
+    pub metadata: ScreencastFrameMetadata,
+}
+
+/// The view that a [`ScreencastFrame`] shows.
+#[derive(Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreencastFrameMetadata {
+    pub device_height: f64,
 }
 
 impl EventKind for ScreencastFrame {

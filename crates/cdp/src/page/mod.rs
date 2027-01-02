@@ -59,6 +59,8 @@ struct Tab {
     state: Arc<watch::Sender<PageState>>,
     mouse: Mutex<Point>,
     input: tokio::sync::Mutex<()>,
+    /// How tall Chrome made the view for the last picture of the whole page.
+    stretched: Mutex<Option<f64>>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
@@ -169,6 +171,7 @@ impl Page {
             state,
             mouse: Mutex::default(),
             input: tokio::sync::Mutex::default(),
+            stretched: Mutex::default(),
         }));
         listener.prepare(&page.0.session).await?;
         page.call(&SetFocusEmulationEnabled { enabled: true })
