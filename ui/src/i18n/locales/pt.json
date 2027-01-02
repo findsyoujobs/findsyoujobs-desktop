@@ -1395,6 +1395,7 @@
     "turn": "O piloto automático preenche 1 formulário por vez.",
     "take": "Assumir o controle",
     "take_tip": "Digite você mesmo na página. O piloto automático espera.",
+    "locked": "Assuma o controle para mudar algo",
     "hand_back": "Devolver o controle",
     "hand_back_tip": "Devolve a página ao piloto automático",
     "taken": "Você está no controle",
@@ -1445,6 +1446,20 @@
     "ask_change": "Diga ao Casey o que mudar",
     "ask_about": "Pergunte ao Casey sobre isto",
     "to_casey": "Enviar ao Casey"
+  },
+  "scan": {
+    "title": "Busca de vagas",
+    "of": "{{done}} de {{total}} fontes",
+    "so_far": "Vagas novas até agora: {{number}}",
+    "new_jobs": "Vagas novas: {{number}}",
+    "companies": "Sites de vagas das empresas",
+    "new": "Novas: {{number}}",
+    "results": "Lendo os resultados de: {{title}}",
+    "job": "Lendo a vaga: {{title}}",
+    "not_read": "Não lido por completo",
+    "ended": "A busca terminou antes da hora",
+    "no_browser": "Os sites de vagas das empresas não precisam do navegador.",
+    "ask": "Diga ao Casey o que buscar"
   },
   "mailbox": {
     "line": "O único endereço que toda a sua busca de emprego usa.",

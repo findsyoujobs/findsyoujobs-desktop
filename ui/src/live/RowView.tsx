@@ -12,26 +12,28 @@ import { Failure } from "../Failure";
 import { Hint } from "../Hint";
 import { Icon, type IconName } from "../icons";
 import { Menu, type Place, under } from "../Menu";
+import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { Ask } from "./Ask";
 import { ToCasey } from "./Foot";
+import { FinishIt, SendIt, WriteIt } from "./Moves";
 import { Address, Picture, Skeleton, Still } from "./Picture";
 import { type Act, canStop, isStarting, type Step, stepsOf, timeOf } from "./steps";
 import type { LiveState, LiveStore } from "./store";
 
-const tool = "grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-fill text-ink2";
+export const tool = "grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-fill text-ink2";
 const link = "shrink-0 text-12.5 font-bold text-accText";
 const quiet = "h-[34px] shrink-0 rounded-[9px] bg-fill px-[13px] text-13 font-semibold";
 
 type Hand = { name: string; tip: string; go: () => void };
-type Props = { shell: Ready; live: LiveStore; applications: ApplicationsStore; chats: ChatsStore; wide: boolean; go: Go; card: (id: string) => void };
+type Props = { shell: Ready; live: LiveStore; applications: ApplicationsStore; chats: ChatsStore; models: ModelsStore; wide: boolean; go: Go; card: (id: string) => void };
 
 /** Keeps what the app does now on the screen, until the user points at the list to read it. */
 function bring(row: HTMLElement | null): void {
   if (row?.closest("ol")?.matches(":hover") === false) row.scrollIntoView({ block: "nearest" });
 }
 
-function Fields({ fields }: { fields: readonly StepField[] }) {
+export function Fields({ fields }: { fields: readonly Pick<StepField, "section" | "label" | "answer">[] }) {
   return (
     <dl className="mt-2 flex flex-col gap-2 rounded-xl bg-panel px-3 py-2.5 text-12.5 leading-1.4 shadow-cardSh">
       {fields.map(({ section, label, answer }, at) => (
@@ -47,29 +49,30 @@ function Fields({ fields }: { fields: readonly StepField[] }) {
 const dots = { done: "bg-goodSoft text-goodInk", now: "border-2 border-blue", ask: "border-2 border-active", next: "border-2 border-ring", waits: "border-2 border-active", stopped: "bg-fill text-ink2", failed: "bg-warnSoft text-warnInk" } as const;
 const halts = { stopped: "applications.needs.is.stopped", failed: "applications.needs.is.not_sent" } as const;
 
-function StepRow({ shell, step: { says, is, at, line, fields = [], act, other, pause }, next, isPaused, press, read, hold, children }: { shell: Ready; step: Step; next: Step | undefined; isPaused: boolean; press: (of: Act["of"]) => void; read: (() => void) | undefined; hold: (is_on: boolean) => void; children: ReactNode }) {
+export function StepRow({ shell, step: { says, is, at, line, fields = [], act, other, pause, cross, isBeside = false }, next, isPaused = false, press, read, hold, children }: { shell: Ready; step: Step; next: Step | undefined; isPaused?: boolean; press?: ((of: Act["of"]) => void) | undefined; read?: (() => void) | undefined; hold?: (is_on: boolean) => void; children: ReactNode }) {
   const { t } = shell;
   const [isSeen, setSeen] = useState(false);
-  const isCurrent = is === "now" || is === "ask";
+  const isBusy = is === "now" || is === "ask";
+  const isCurrent = isBusy && !isBeside;
   return (
     <li ref={isCurrent ? bring : undefined} aria-current={isCurrent ? "step" : undefined} className={`group/step relative flex scroll-mt-4 gap-3 ${next?.isFar ? "pb-11" : "pb-3.5"}`}>
       {next && <span aria-hidden="true" className={`absolute start-[9px] top-[22px] -bottom-0.5 border-s-2 ${next.isFar ? "border-dotted border-mute" : is === "done" ? "border-goodSoft" : "border-line"}`} />}
-      <span {...(is === "stopped" || is === "failed" ? { role: "img", "aria-label": t(halts[is]) } : { "aria-hidden": true })} className={`relative grid size-5 shrink-0 place-items-center rounded-full ${dots[is]}`}>
+      <span {...(is === "stopped" || is === "failed" ? { role: "img", "aria-label": cross ?? t(halts[is]) } : { "aria-hidden": true })} className={`relative grid size-5 shrink-0 place-items-center rounded-full ${dots[is]}`}>
         {(is === "stopped" || is === "failed") && <Icon name="x" size={12} />}
         {is === "done" && <Icon name="check" size={12} />}
-        {isCurrent && <span className={`size-2 rounded-full pulse ${is === "ask" ? "bg-active" : "bg-blue"}`} />}
+        {isBusy && <span className={`size-2 rounded-full pulse ${is === "ask" ? "bg-active" : "bg-blue"}`} />}
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex min-h-5 items-baseline gap-2">
-          <span className={`min-w-0 flex-1 text-13.5 leading-1.5 ${isCurrent ? "font-bold" : is === "next" ? "font-medium text-ink3" : "font-semibold"}`}>{says}</span>
+          <span className={`min-w-0 flex-1 text-13.5 leading-1.5 ${isBusy ? "font-bold" : is === "next" ? "font-medium text-ink3" : "font-semibold"}`}>{says}</span>
           {fields.length > 0 && <button type="button" aria-expanded={isSeen} onClick={() => setSeen(!isSeen)} className={link}>{t("row.see")}</button>}
           {read && <button type="button" onClick={read} className={link}>{t("row.read")}</button>}
-          {pause && <Hint words={pause === "no" ? t("row.pause_tip") : ""}>{(hint) => <button type="button" aria-describedby={hint} onClick={() => hold(pause === "no")} className={`min-h-[22px] shrink-0 rounded-[7px] bg-fill px-[9px] text-12 font-semibold text-ink2 ${pause === "no" ? "opacity-0 group-focus-within/step:opacity-100 group-hover/step:opacity-100" : ""}`}>{t(pause === "no" ? "row.pause" : "row.pause_off")}</button>}</Hint>}
+          {pause && <Hint words={pause === "no" ? t("row.pause_tip") : ""}>{(hint) => <button type="button" aria-describedby={hint} onClick={() => hold?.(pause === "no")} className={`min-h-[22px] shrink-0 rounded-[7px] bg-fill px-[9px] text-12 font-semibold text-ink2 ${pause === "no" ? "opacity-0 group-focus-within/step:opacity-100 group-hover/step:opacity-100" : ""}`}>{t(pause === "no" ? "row.pause" : "row.pause_off")}</button>}</Hint>}
           {(is === "now" || at) && <span className="shrink-0 text-11.5 text-mute">{is === "now" ? t("row.now") : timeOf(shell, at ?? 0)}</span>}
         </div>
-        {isPaused && is === "now" ? <p role="status" className="mt-[3px] text-13 leading-1.45 text-ink3">{t("row.paused")}</p> : line && <p role={is === "now" ? "status" : undefined} className={`mt-[3px] text-13 leading-1.45 wrap-anywhere whitespace-pre-line ${is === "now" ? "thinking" : "text-ink3"}`}>{line}</p>}
+        {isPaused && is === "now" ? <p role="status" className="mt-[3px] text-13 leading-1.45 text-ink3">{t("row.paused")}</p> : line && <p role={is === "now" && !isBeside ? "status" : undefined} className={`mt-[3px] text-13 leading-1.45 wrap-anywhere whitespace-pre-line ${is === "now" ? "thinking" : "text-ink3"}`}>{line}</p>}
         <div className="flex flex-wrap gap-x-2">
-          {[act, other].map((one) => one && <button key={one.of} type="button" title={one.tip} onClick={() => press(one.of)} className={`mt-2 min-h-9 rounded-[9px] px-3.5 text-13 font-bold ${is === "ask" && one === act ? "bg-acc text-white" : "bg-fill"}`}>{one.name}</button>)}
+          {[act, other].map((one) => one && <button key={one.of} type="button" title={one.tip} onClick={() => press?.(one.of)} className={`mt-2 min-h-9 rounded-[9px] px-3.5 text-13 font-bold ${is === "ask" && one === act ? "bg-acc text-white" : "bg-fill"}`}>{one.name}</button>)}
         </div>
         {children}
         {isSeen && <Fields fields={fields} />}
@@ -106,13 +109,13 @@ function Header({ shell: { t }, applications, opened, application: { card, locat
 }
 
 /** The browser of a row while it works, or what the app last had on the screen for it. */
-function Pane({ shell, live, applications, page, hand, isOpening, isWaiting, state: { drawn, withheld, failed, last, resume } }: Pick<Props, "shell" | "live" | "applications"> & { page: LivePage | undefined; hand: Hand | undefined; isOpening: boolean; isWaiting: boolean; state: LiveState }) {
+export function Pane({ shell, live, applications, page, hand, isOpening = false, isWaiting = false, nothing = shell.t("live.nothing"), state: { drawn, withheld, failed, last, resume } }: Pick<Props, "shell" | "live" | "applications"> & { page: LivePage | undefined; hand?: Hand | undefined; isOpening?: boolean; isWaiting?: boolean; nothing?: string; state: Omit<LiveState, "pages"> }) {
   const { t } = shell;
   const isAtWork = page !== undefined && !page.is_taken && !isWaiting;
   const isLoading = (page !== undefined && drawn !== page.id) || isOpening;
   const resting = resume === undefined ? (page || isOpening ? undefined : last) : { is: "paper" as const, html: resume };
   const cover = failed ? <div className="absolute inset-0 bg-panel p-[18px]"><Failure t={t} title={t("live.failed")} error={failed.error} again={t("failed.retry")} retry={failed.retry} /></div> : isLoading && <Skeleton />;
-  const rests = resting === undefined ? t("live.nothing") : resting.is === "paper" ? t("tailored.title") : t("row.picture", { when: timeOf(shell, resting.at) });
+  const rests = resting === undefined ? nothing : resting.is === "paper" ? t("tailored.title") : t("row.picture", { when: timeOf(shell, resting.at) });
   return (
     <section aria-label={page || isOpening ? t("live.page") : rests} aria-busy={isLoading && failed === undefined} className="flex min-h-0 min-w-0 flex-col gap-3 px-4 pt-3.5 pb-4">
       <div className="flex h-9 shrink-0 items-center gap-2">
@@ -122,11 +125,11 @@ function Pane({ shell, live, applications, page, hand, isOpening, isWaiting, sta
         {hand && <Hint words={hand.tip}>{(hint) => <button type="button" aria-describedby={hint} onClick={hand.go} className={`h-9 shrink-0 rounded-[10px] px-3.5 text-13 font-bold whitespace-nowrap ${page?.is_taken ? "bg-acc text-white" : "bg-fill"}`}>{hand.name}</button>}</Hint>}
       </div>
       {page && withheld === page.id && <p role="status" className="shrink-0 text-13 leading-1.45 whitespace-pre-line text-ink2">{t("live.test_strip")}</p>}
-      {page ? <Picture key={page.id} t={t} store={live} page={page} isAtWork={isAtWork} cover={cover} /> : (
+      {page ? <Picture key={page.id} t={t} store={live} page={page} isAtWork={isAtWork} canTake={hand !== undefined} cover={cover} /> : (
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel shadow-flat">
           {resting?.is === "picture" && <div tabIndex={0} role="group" aria-label={rests} className="scroll-pane h-full bg-white outline-offset-[-2px]"><Still name={rests} picture={resting.picture} /></div>}
           {resting?.is === "paper" && <div tabIndex={0} role="group" aria-label={rests} className="scroll-pane h-full p-4 outline-offset-[-2px]"><Page name={t("tailored.preview")} store={applications.tailored} html={resting.html} /></div>}
-          {!resting && !cover && <div className="grid h-full place-items-center content-center gap-3"><Casey width={96} pose="calm" /><p className="text-13 text-ink3">{t("live.nothing")}</p></div>}
+          {!resting && !cover && <div className="grid h-full place-items-center content-center gap-3"><Casey width={96} pose="calm" /><p className="text-13 text-ink3">{nothing}</p></div>}
           {cover}
         </div>
       )}
@@ -149,7 +152,7 @@ function Failures({ shell: { t }, state, sending, tracked: { opened, unsettled }
 }
 
 /** 1 application: its steps on one side, and its browser on the other. */
-export function RowView({ shell, live, applications, chats, wide, go, card: openCard }: Props) {
+export function RowView({ shell, live, applications, chats, models, wide, go, card: openCard }: Props) {
   const { t } = shell;
   const state = useSyncExternalStore(live.subscribe, live.read);
   const tracked = useSyncExternalStore(applications.subscribe, applications.read);
@@ -170,8 +173,7 @@ export function RowView({ shell, live, applications, chats, wide, go, card: open
   const hand = canTake ? { name: t(isTaken ? "live.hand_back" : "live.take"), tip: t(isTaken ? "live.hand_back_tip" : "live.take_tip"), go: () => live.drive(page.id, !isTaken) } : undefined;
   const press = (of: Act["of"]) => {
     const run = form?.runs[0];
-    if (of === "card") openCard(id);
-    else if (of === "page") hand?.go();
+    if (of === "page") hand?.go();
     else if (run) applications.sending.settle(run.id, false);
   };
   const pause = state.steps?.may_be_out ? undefined : page?.pause;
@@ -181,12 +183,15 @@ export function RowView({ shell, live, applications, chats, wide, go, card: open
   const isOpening = page === undefined && going?.state === "running" && isStarting(step);
   const isResumeShown = isReading || (page === undefined && !isOpening && state.last?.is === "paper");
   const newest = steps.map(({ isResume }) => isResume === true).lastIndexOf(true);
-  const says = steps.some(({ asks }) => asks === "questions") ? "row.ask_questions" : going ? "row.ask_change" : "row.ask_about";
+  const says = steps.some(({ asks }) => asks === "questions") ? "row.ask_questions" : page?.answers && !state.steps?.may_be_out ? "row.ask_change" : "row.ask_about";
 
-  function said(asks: Step["asks"]): ReactNode {
+  function said({ asks, name = "", is }: Step): ReactNode {
     const [run] = form?.runs ?? [];
     if (application === undefined || form === undefined) return null;
-    if (asks === "questions") return <Ask shell={shell} store={applications.sending} card={application.card} form={form} />;
+    if (asks === "questions") return <><Ask shell={shell} store={applications.sending} card={application.card} form={form} /><FinishIt shell={shell} store={applications} application={application} form={form} /></>;
+    if (asks === "finish") return <FinishIt shell={shell} store={applications} application={application} form={form} />;
+    if (asks === "send") return <SendIt shell={shell} store={applications} models={models} application={application} form={form} name={name} isStrong={is === "ask"} />;
+    if (asks === "write") return <WriteIt shell={shell} store={applications} models={models} application={application} name={name} isStrong />;
     if (asks === "sent") return run && <div className="mt-2"><WasItSent t={t} store={applications.sending} run={run} /></div>;
     return asks && <div className="mt-2"><CodeCard shell={shell} store={applications.sending} company={application.card.company} go={go} /></div>;
   }
@@ -210,7 +215,7 @@ export function RowView({ shell, live, applications, chats, wide, go, card: open
                   read={at === newest && !isResumeShown && (!isTaken || isReached) ? () => live.reading(true) : undefined}
                   hold={(is_on) => page && live.pause(page.id, is_on)}
                 >
-                  {said(one.asks)}
+                  {said(one)}
                 </StepRow>
               ))}
             </ol>
@@ -221,7 +226,7 @@ export function RowView({ shell, live, applications, chats, wide, go, card: open
                 <summary id="row-notes" className="flex h-[30px] cursor-pointer list-none items-center gap-2 px-0.5 text-12.5 font-semibold text-ink2"><span className="-rotate-90 group-open:rotate-0 rtl:rotate-90 rtl:group-open:rotate-0"><Icon name="down" size={13} /></span>{t("row.notes")}</summary>
                 <div className="flex flex-col gap-1.5"><NotesField shell={shell} store={applications} draft={tracked.drafts.get(id)} application={application} labelledBy="row-notes" look="h-32 bg-fill" /></div>
               </details>
-              <ToCasey shell={shell} chats={chats} card={application.card} asks={t(says)} />
+              <ToCasey shell={shell} chats={chats} job={application.card.job_id} sees={{ screen: "applications", application_id: id, job_id: null }} asks={t(says)} />
             </div>
           )}
         </section>

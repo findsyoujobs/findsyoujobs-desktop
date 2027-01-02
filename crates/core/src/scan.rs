@@ -1,3 +1,5 @@
+pub mod steps;
+
 use std::collections::{HashSet, VecDeque};
 use std::iter;
 use std::mem;
@@ -29,6 +31,7 @@ use crate::runner::kinds::OpCtx;
 use crate::runner::{self, ListInput, Operation, OperationInput};
 use crate::search::{self, Fits, Search, SearchPart};
 use crate::titles;
+use steps::{Going, Planned};
 
 /// The kind of operation a scan is.
 pub const KIND: &str = "scan";
@@ -172,12 +175,20 @@ pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
 /// Reads every board that is turned on, until the candidate cancels. What it kept by then stays. At its end
 /// it checks every job once more, because a board can change a job and the user their search meanwhile.
 pub(crate) async fn scan(ctx: OpCtx, _input: NoInput) -> Result<ScanReport, CoreError> {
+    let scanned = Arc::clone(&ctx.core.scanned);
+    let going = scanned.begin();
+    let report = read(ctx, &going).await;
+    going.ends(report.as_ref().err().map(CoreError::code));
+    report
+}
+
+async fn read(ctx: OpCtx, going: &Going<'_>) -> Result<ScanReport, CoreError> {
     let store = &ctx.core.store;
     let (index, now) = (places::index().await?, ctx.core.clock.now());
     let search = store.read(move |db| Ok(Search::read(db, index, now)));
     let search = Arc::new(search.await??);
     let boards = tokio::select! {
-        boards = read_boards(&ctx, &search) => boards,
+        boards = read_boards(&ctx, &search, going) => boards,
         () = ctx.cancel.cancelled() => Err(CoreError::new(ErrorCode::Cancelled, "the scan stopped")),
     };
     let mut next = Some(String::new());
@@ -229,7 +240,11 @@ fn count(counts: &mut [u32], named: &[bool]) {
     }
 }
 
-async fn read_boards(ctx: &OpCtx, search: &Arc<Search>) -> Result<Vec<BoardReport>, CoreError> {
+async fn read_boards(
+    ctx: &OpCtx,
+    search: &Arc<Search>,
+    going: &Going<'_>,
+) -> Result<Vec<BoardReport>, CoreError> {
     let core = &ctx.core;
     let read = |db: &_| Ok((sources::enabled(db)?, sources::turned_off(db)?));
     let (mut sources, off) = core.store.read(read).await?;
@@ -240,6 +255,7 @@ async fn read_boards(ctx: &OpCtx, search: &Arc<Search>) -> Result<Vec<BoardRepor
     }));
     sources.retain(|board| !off.contains(&board.source));
     let total = sources.len();
+    going.reads(sources.iter().map(|source| planned(core, source)).collect());
     let mut waiting: VecDeque<Turn> = sources
         .into_iter()
         .map(|source| Turn::new(source, search))
@@ -252,6 +268,7 @@ async fn read_boards(ctx: &OpCtx, search: &Arc<Search>) -> Result<Vec<BoardRepor
         while reading.len() < BOARDS_AT_ONCE
             && let Some(turn) = waiting.pop_front()
         {
+            core.scanned.starts(&turn.report.url);
             reading.spawn(read_board(core.clone(), turn, search.clone()));
         }
         let read = boards.len();
@@ -278,6 +295,13 @@ async fn read_boards(ctx: &OpCtx, search: &Arc<Search>) -> Result<Vec<BoardRepor
         silent_turns = silent_turns
             .filter(|_| turn.is_silent())
             .map(|silent| silent + 1);
+        match &next {
+            Next::Over => {
+                let failure = turn.report.failure.as_ref().map(|failure| failure.code);
+                core.scanned.is_over(&turn.report.url, failure);
+            }
+            Next::Again | Next::After(_) => core.scanned.rests(&turn.report.url),
+        }
         match next {
             Next::Over => boards.push(turn.report),
             Next::Again => waiting.push_back(turn),
@@ -286,6 +310,15 @@ async fn read_boards(ctx: &OpCtx, search: &Arc<Search>) -> Result<Vec<BoardRepor
             }
         }
     }
+}
+
+fn planned(ctx: &Ctx, Source { url, source, .. }: &Source) -> Planned {
+    let board = ctx.job_boards.iter().find(|board| board.url == *url);
+    let country = board.and_then(|board| match &board.countries[..] {
+        [only] => Some(only.clone()),
+        _ => None,
+    });
+    Planned::new(url.clone(), source.clone(), country, board.is_some())
 }
 
 fn panicked(stopped: JoinError) -> CoreError {
@@ -675,7 +708,7 @@ async fn describe(
                 Ok(())
             };
             let added = write_each(ctx, search, batch, add_unread).await?;
-            search.found.fetch_add(added, Ordering::Relaxed);
+            found(ctx, search, &turn.report.url, added);
             turn.report.waiting += added;
             turn.report.seen_again -= added;
         }
@@ -756,10 +789,15 @@ async fn keep(
         },
     );
     let (inserted, seen_again) = kept.await?;
-    search.found.fetch_add(inserted, Ordering::Relaxed);
+    found(ctx, search, &report.url, inserted);
     report.inserted += inserted;
     report.seen_again += seen_again;
     Ok(())
+}
+
+fn found(ctx: &Ctx, search: &Search, board: &str, new_jobs: u32) {
+    search.found.fetch_add(new_jobs, Ordering::Relaxed);
+    ctx.scanned.found(board, new_jobs);
 }
 
 /// Runs `job` once no other board of this scan writes, so the rest of the app waits for 1 write of the scan at most.

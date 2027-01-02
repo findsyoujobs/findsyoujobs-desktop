@@ -140,37 +140,49 @@ function Shown({ step, go, ...shows }: Shows & Pick<Running, "step" | "go">) {
   );
 }
 
-/** What goes out and to whom, before the app starts on the form. */
-function Review({ shell: { t }, cost, card, url, again, send, close }: What & { shell: Ready; cost: string; send: () => void; close: () => void }) {
+type Reviewed = What & { shell: Ready; cost: string; send: () => void; close: () => void };
+
+/** What goes out and to whom, with the 1 button that sends it. */
+export function GoesOut({ shell: { t }, cost, card, url, again, send, close }: Reviewed) {
   const { title, company, resume } = card;
   const facts = [
     { name: t("sending.review.to"), words: [title, company].filter(Boolean).join(" · "), host: url === null ? undefined : new URL(url).hostname },
     { name: t("sending.review.what"), words: t("sending.review.papers"), host: undefined },
   ];
   return (
-    <Dialog name={t("sending.review.title")} panel="w-full max-w-[540px] rounded-[18px]" close={close}>
-      <div className="scroll-pane flex flex-col gap-3.5 py-5 ps-5 pe-2.5">
-        <h2 className="text-18 font-extrabold">{t("sending.review.title")}</h2>
-        <dl className="flex flex-col gap-3 rounded-xl bg-bg px-3.5 py-3">
-          {facts.map(({ name, words, host }) => (
-            <div key={name} className="flex flex-col gap-0.5">
-              <dt className="text-12 text-ink3">{name}</dt>
-              <dd dir="auto" className="text-13.5 leading-1.45 font-semibold wrap-anywhere">{words}{host !== undefined && <bdi className="block">{host}</bdi>}</dd>
-            </div>
-          ))}
-        </dl>
-        {resume === "out_of_date" && (
-          <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-warnSoft px-3.5 py-3">
-            <p className="min-w-0 flex-[1_1_220px] text-13 leading-1.45 font-semibold text-warnInk">{t("tailored.out_of_date")}</p>
-            <button type="button" onClick={again} className={quiet}>{t("tailored.again")}</button>
+    <>
+      <dl className="flex flex-col gap-3 rounded-xl bg-bg px-3.5 py-3">
+        {facts.map(({ name, words, host }) => (
+          <div key={name} className="flex flex-col gap-0.5">
+            <dt className="text-12 text-ink3">{name}</dt>
+            <dd dir="auto" className="text-13.5 leading-1.45 font-semibold wrap-anywhere">{words}{host !== undefined && <bdi className="block">{host}</bdi>}</dd>
           </div>
-        )}
-        {resume === "writing" && <p className="text-13 leading-1.45 text-ink2">{t("sending.review.waits")}</p>}
-        <p className="text-13 leading-1.45 text-ink2">{joined(t("sending.review.how"), cost)}</p>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={close} className={quiet}>{t("resume.cancel")}</button>
-          <button type="button" onClick={send} className={`${strong} min-w-0 wrap-anywhere`}>{t("sending.review.send", { company })}</button>
+        ))}
+      </dl>
+      {resume === "out_of_date" && (
+        <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-warnSoft px-3.5 py-3">
+          <p className="min-w-0 flex-[1_1_220px] text-13 leading-1.45 font-semibold text-warnInk">{t("tailored.out_of_date")}</p>
+          <button type="button" onClick={again} className={quiet}>{t("tailored.again")}</button>
         </div>
+      )}
+      {resume === "writing" && <p className="text-13 leading-1.45 text-ink2">{t("sending.review.waits")}</p>}
+      <p className="text-13 leading-1.45 text-ink2">{joined(t("sending.review.how"), cost)}</p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={close} className={quiet}>{t("resume.cancel")}</button>
+        <button type="button" onClick={send} className={`${strong} min-w-0 wrap-anywhere`}>{t("sending.review.send", { company })}</button>
+      </div>
+    </>
+  );
+}
+
+/** Asks for the press that sends, before the app starts on the form. */
+function Review(what: Reviewed) {
+  const name = what.shell.t("sending.review.title");
+  return (
+    <Dialog name={name} panel="w-full max-w-[540px] rounded-[18px]" close={what.close}>
+      <div className="scroll-pane flex flex-col gap-3.5 py-5 ps-5 pe-2.5">
+        <h2 className="text-18 font-extrabold">{name}</h2>
+        <GoesOut {...what} />
       </div>
     </Dialog>
   );
@@ -193,7 +205,7 @@ export function moveOn(board: ApplicationsStore, card: ApplicationCard, posting:
 }
 
 /** The 1 action that moves a stopped form on, when it is not another try. The user can finish a form by hand that refused an answer, and one they took over. */
-function Finish({ shell, board, card, form, url }: { shell: Ready; board: ApplicationsStore; card: ApplicationCard; form: ApplicationForm; url: string | null }) {
+export function Finish({ shell, board, card, form, url }: { shell: Ready; board: ApplicationsStore; card: ApplicationCard; form: ApplicationForm; url: string | null }) {
   const { t } = shell;
   const page = form.runs[0]?.final_url || url;
   const isByHand = form.questions.some(({ is_open, refused }) => is_open && (form.is_taken_over || refused !== null));

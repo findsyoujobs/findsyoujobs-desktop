@@ -1395,6 +1395,7 @@
     "turn": "Il pilota automatico compila 1 modulo alla volta.",
     "take": "Prendi il controllo",
     "take_tip": "Scrivi tu nella pagina. Il pilota automatico aspetta.",
+    "locked": "Prendi il controllo per cambiare qualcosa",
     "hand_back": "Restituisci il controllo",
     "hand_back_tip": "Restituisce la pagina al pilota automatico",
     "taken": "Hai il controllo",
@@ -1445,6 +1446,20 @@
     "ask_change": "Di' a Casey cosa cambiare",
     "ask_about": "Chiedi a Casey di questo",
     "to_casey": "Invia a Casey"
+  },
+  "scan": {
+    "title": "Ricerca di offerte",
+    "of": "{{done}} fonti su {{total}}",
+    "so_far": "Nuove offerte finora: {{number}}",
+    "new_jobs": "Nuove offerte: {{number}}",
+    "companies": "Siti di lavoro delle aziende",
+    "new": "Nuove: {{number}}",
+    "results": "Lettura dei risultati per: {{title}}",
+    "job": "Lettura dell'offerta: {{title}}",
+    "not_read": "Non letto per intero",
+    "ended": "La ricerca è finita prima del previsto",
+    "no_browser": "I siti di lavoro delle aziende non richiedono il browser.",
+    "ask": "Di' a Casey cosa cercare"
   },
   "mailbox": {
     "line": "L'unico indirizzo che usa tutta la tua ricerca di lavoro.",

@@ -21,7 +21,7 @@ const sent = row("Nexwave", { stage: "applied" });
 const gone = row("Northwind", { stage: "rejected", is_settled: true });
 
 function page(company: string, is_taken = false): LivePage {
-  return { id: 7, application_id: company, url: "https://boards.example/7", frames_a_second: 0, answers: null, is_taken, pause: "no" };
+  return { id: 7, application_id: company, board: null, url: "https://boards.example/7", frames_a_second: 0, answers: null, is_taken, pause: "no" };
 }
 
 type Start = { applications?: Application[]; pages?: LivePage[]; width?: number; language?: "de" | "ar" };

@@ -17,7 +17,7 @@ import { application } from "../tests/tracker";
 
 const id = "Backend Engineer";
 const going = { operation_id: "op-1", state: "running", waits_for: null } as const;
-const page: LivePage = { id: 7, application_id: id, url: "https://boards.tideline.example/jobs/7", frames_a_second: 28, answers: { filled: 19, left: 2 }, is_taken: false, pause: "no" };
+const page: LivePage = { id: 7, application_id: id, board: null, url: "https://boards.tideline.example/jobs/7", frames_a_second: 28, answers: { filled: 19, left: 2 }, is_taken: false, pause: "no" };
 const run: FormRun = { id: "run-1", status: "submitted", code: null, detail: "", final_url: "", evidence_from: "page", evidence: "Thank you.", folder: "/data/run-1", screenshots: 0, started_at: 1, submitted_at: 2 };
 
 async function launch(...pages: LivePage[]) {
@@ -232,6 +232,27 @@ test("a shortcut of the window stays with the window, and Shift and Tab lead out
   }
   fireEvent.keyDown(canvas, { key: "@", code: "KeyQ", keyCode: 81, ctrlKey: true, altKey: true });
   await waitFor(() => expect(hands(app.core)).toEqual([{ type: "key", down: true, key: "@", code: "KeyQ", key_code: 81 }]));
+});
+
+test("the page takes no click, no wheel, no key and no paste while the app works on it, and says what to do first", async () => {
+  const { core, user } = await launch(page);
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  expect(screen.queryByText("Take control to change something"), "nobody can take a page that does not show yet").toBeNull();
+  core.live.send(7, "the form");
+  await screen.findByRole("button", { name: "Take control" });
+  expect(theFrame().querySelector(".at-page")).toBeTruthy();
+  const canvas = theFrame().querySelector("canvas") as HTMLCanvasElement;
+  await user.click(canvas);
+  await user.keyboard("60 days");
+  fireEvent.wheel(canvas, { deltaY: 100 });
+  fireEvent.keyDown(canvas, { key: "a", code: "KeyA", keyCode: 65 });
+  fireEvent.paste(canvas, { clipboardData: { getData: () => "60 days" } });
+  expect([canvas.tabIndex, sent(core, "browser.input"), sent(core, "browser.take_control")]).toEqual([-1, [], []]);
+  expect(canvas.parentElement?.contains(screen.getByText("Take control to change something")), "the words stand on the page").toBe(true);
+  await user.click(screen.getByRole("button", { name: "Take control" }));
+  await user.click(await screen.findByRole("application", { name: "Your keys and clicks go to this page" }));
+  await waitFor(() => expect(hands(core).length, "the same click goes to the page once the candidate has it").toBeGreaterThan(0));
+  expect(screen.queryByText("Take control to change something")).toBeNull();
 });
 
 test("the candidate who leaves the row hands the page back", async () => {
@@ -653,7 +674,7 @@ test("a CAPTCHA that ended the run is 1 step", async () => {
   await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Answers in the form: 1 | 9:38 AM", expect.stringMatching(/^Stopped at a CAPTCHA \| /), "Press Submit"]));
 });
 
-test("an application whose form nothing opened shows its resume, and the next step leads to its card", async () => {
+test("an application whose form nothing opened shows its resume, and the next step says what goes out before it sends", async () => {
   const { core, user } = await launch();
   core.answers.set("documents.get", { application_id: id, writing: null, failed: null, refused: null, document: written });
   core.answers.set("apply.get", formOf(id));
@@ -662,7 +683,10 @@ test("an application whose form nothing opened shows its resume, and the next st
   expect(await screen.findByRole("heading", { name: "Asha Verma" })).toBeTruthy();
   await waitFor(() => expect(shown().slice(-2)).toEqual(["Open the form", "Press Submit"]));
   await user.click(screen.getByRole("button", { name: "Review and send" }));
-  expect(await screen.findByRole("dialog", { name: "Application" })).toBeTruthy();
+  const review = within(screen.getByRole("region", { name: "Send this application?" }));
+  expect([screen.queryByRole("dialog"), sent(core, "apply.start")]).toEqual([null, []]);
+  await user.click(review.getByRole("button", { name: "Send to Tideline" }));
+  await waitFor(() => expect(sent(core, "apply.start")).toEqual([{ id }]));
 });
 
 test.each(["filling", "captcha", "sending"])("a form that just closed at the step %s does not look like one that opens, while the app writes down how the run ended", async (step) => {

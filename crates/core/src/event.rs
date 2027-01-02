@@ -33,6 +33,9 @@ pub enum Event {
     /// A live page came, went or moved to another address. `browser.pages` names those that are left.
     #[serde(rename = "browser.pages_changed")]
     PagesChanged,
+    /// The newest scan went on, and `scan.steps` has a new answer.
+    #[serde(rename = "scan.changed")]
+    ScanChanged,
     /// A chat has a new message, name, level or turn.
     #[serde(rename = "chat.changed")]
     ChatChanged { id: String },

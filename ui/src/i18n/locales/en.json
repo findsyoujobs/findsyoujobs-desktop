@@ -1387,6 +1387,7 @@
     "turn": "Autopilot fills 1 form at a time.",
     "take": "Take control",
     "take_tip": "Type into the page yourself. Autopilot waits.",
+    "locked": "Take control to change something",
     "hand_back": "Hand back",
     "hand_back_tip": "Give the page back to autopilot",
     "taken": "You have control",
@@ -1437,6 +1438,20 @@
     "ask_change": "Tell Casey what to change",
     "ask_about": "Ask Casey about this application",
     "to_casey": "Send to Casey"
+  },
+  "scan": {
+    "title": "Job scan",
+    "of": "{{done}} of {{total}} sources",
+    "so_far": "New jobs so far: {{number}}",
+    "new_jobs": "New jobs: {{number}}",
+    "companies": "Company job boards",
+    "new": "New: {{number}}",
+    "results": "Reading the {{title}} results",
+    "job": "Reading the job: {{title}}",
+    "not_read": "Not fully read",
+    "ended": "The scan ended early",
+    "no_browser": "Company job boards need no browser.",
+    "ask": "Tell Casey what to look for"
   },
   "mailbox": {
     "line": "The 1 address your whole job search uses.",

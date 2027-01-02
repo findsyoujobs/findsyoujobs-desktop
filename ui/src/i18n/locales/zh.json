@@ -1387,6 +1387,7 @@
     "turn": "自动投递一次填写 1 份申请表。",
     "take": "接管",
     "take_tip": "由你亲自在页面上输入，自动投递会等待。",
+    "locked": "要修改内容，请先接管",
     "hand_back": "交还",
     "hand_back_tip": "把页面交还给自动投递",
     "taken": "由你控制",
@@ -1437,6 +1438,20 @@
     "ask_change": "告诉 Casey 要改什么",
     "ask_about": "就这份申请问 Casey",
     "to_casey": "发送给 Casey"
+  },
+  "scan": {
+    "title": "职位扫描",
+    "of": "已完成 {{done}} 个来源,共 {{total}} 个",
+    "so_far": "目前的新职位:{{number}}",
+    "new_jobs": "新职位:{{number}}",
+    "companies": "公司招聘网站",
+    "new": "新增:{{number}}",
+    "results": "正在读取搜索结果:{{title}}",
+    "job": "正在读取职位:{{title}}",
+    "not_read": "未能完整读取",
+    "ended": "扫描提前结束",
+    "no_browser": "公司招聘网站不需要浏览器。",
+    "ask": "告诉 Casey 要找什么"
   },
   "mailbox": {
     "line": "你整个求职过程使用的唯一地址。",

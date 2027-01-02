@@ -34,8 +34,11 @@ pub struct LivePages {
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct LivePage {
     pub id: u32,
-    /// The application whose form it holds, or null for a page that the candidate signs in on.
+    /// The application whose form it holds, or null for any other page.
     pub application_id: Option<String>,
+    /// The address of the job board that a scan reads there, as `scan.steps` has it. The candidate can only watch such a
+    /// page.
+    pub board: Option<String>,
     /// Its address.
     pub url: String,
     /// How many pictures of it the window got in the last second. A page that stands still sends none.
@@ -118,6 +121,7 @@ pub struct Frame {
 struct Open {
     id: u32,
     application_id: Option<String>,
+    board: Option<String>,
     page: Page,
     ended: CancellationToken,
     frames_a_second: u32,
@@ -232,10 +236,25 @@ impl Live {
 
     /// Makes `page` live for as long as the run on it keeps what this returns.
     pub fn watch(self: &Arc<Self>, application_id: Option<String>, page: &Page) -> Watched {
+        self.add(application_id, None, page)
+    }
+
+    /// Makes the page of a job board live while a scan reads it.
+    pub(crate) fn watch_board(self: &Arc<Self>, board: &str, page: &Page) -> Watched {
+        self.add(None, Some(board.to_owned()), page)
+    }
+
+    fn add(
+        self: &Arc<Self>,
+        application_id: Option<String>,
+        board: Option<String>,
+        page: &Page,
+    ) -> Watched {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         self.open().push(Open {
             id,
             application_id,
+            board,
             page: page.clone(),
             ended: CancellationToken::new(),
             frames_a_second: 0,
@@ -320,6 +339,17 @@ impl Live {
         let found = found.map(|open| (open.page.clone(), open.ended.child_token()));
         let detail = format!("no run works on page {id} any more");
         found.ok_or_else(|| CoreError::new(ErrorCode::PageClosed, detail))
+    }
+
+    /// The page with this id, where the candidate can do something.
+    fn drivable(&self, id: u32) -> Result<Page, CoreError> {
+        let (page, _) = self.found(id)?;
+        let is_of_a_scan = |open: &Open| open.id == id && open.board.is_some();
+        if self.open().iter().any(is_of_a_scan) {
+            let detail = format!("a scan reads page {id}, and nobody can take control there");
+            return Err(CoreError::new(ErrorCode::InvalidInput, detail));
+        }
+        Ok(page)
     }
 
     async fn acted<T>(
@@ -421,6 +451,7 @@ pub async fn pages(ctx: Ctx, _input: NoInput) -> Result<LivePages, CoreError> {
     let pages = open.iter().map(|open| LivePage {
         id: open.id,
         application_id: open.application_id.clone(),
+        board: open.board.clone(),
         url: open.page.url(),
         frames_a_second: open.frames_a_second,
         answers: open.answers,
@@ -453,7 +484,7 @@ pub async fn hide_page(ctx: Ctx, _input: NoInput) -> Result<NoOutput, CoreError>
 /// Gives a page to the candidate. The input that the app sends now ends first, and then the app waits.
 pub async fn take_control(ctx: Ctx, input: DrivePage) -> Result<NoOutput, CoreError> {
     may_send(&ctx).await?;
-    let (page, _) = ctx.live.found(input.page)?;
+    let page = ctx.live.drivable(input.page)?;
     ctx.live.acted(page.take_control()).await?;
     ctx.live.changed();
     Ok(NoOutput {})
@@ -474,7 +505,7 @@ pub async fn hand_back(ctx: Ctx, input: DrivePage) -> Result<NoOutput, CoreError
 
 /// Asks the app to stop before it presses Submit on a page, or takes that back while the app is not there yet.
 pub async fn pause(ctx: Ctx, input: PausePage) -> Result<NoOutput, CoreError> {
-    ctx.live.found(input.page)?;
+    ctx.live.drivable(input.page)?;
     ctx.live.keep(input.page, |open| {
         let asked = match input.is_on {
             true => Pause::Asked,

@@ -1395,6 +1395,7 @@
     "turn": "Le pilote automatique remplit 1 formulaire à la fois.",
     "take": "Prendre la main",
     "take_tip": "Écrivez vous-même dans la page. Le pilote automatique attend.",
+    "locked": "Prenez la main pour changer quelque chose",
     "hand_back": "Rendre la main",
     "hand_back_tip": "Rend la page au pilote automatique",
     "taken": "Vous avez la main",
@@ -1445,6 +1446,20 @@
     "ask_change": "Dire à Casey ce qu'il faut changer",
     "ask_about": "Interroger Casey à ce sujet",
     "to_casey": "Envoyer à Casey"
+  },
+  "scan": {
+    "title": "Recherche d'offres",
+    "of": "{{done}} sources sur {{total}}",
+    "so_far": "Nouvelles offres pour l'instant : {{number}}",
+    "new_jobs": "Nouvelles offres : {{number}}",
+    "companies": "Sites d'emploi des entreprises",
+    "new": "Nouvelles : {{number}}",
+    "results": "Lecture des résultats pour : {{title}}",
+    "job": "Lecture de l'offre : {{title}}",
+    "not_read": "Non lu en entier",
+    "ended": "La recherche s'est arrêtée avant la fin",
+    "no_browser": "Les sites d'emploi des entreprises n'ont pas besoin du navigateur.",
+    "ask": "Dire à Casey quoi chercher"
   },
   "mailbox": {
     "line": "La seule adresse de toute votre recherche d'emploi.",

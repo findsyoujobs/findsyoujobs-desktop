@@ -255,7 +255,9 @@ Built today, "Sign in to LinkedIn": the sheet holds LinkedIn's own page, so no s
 
 The app shows no toast and has no command palette. A finished run changes the line of its row, and that is its whole report (Decision, maintainer, 2026-12-14, the screen review). v0.1.0 has no sign-in and no account button.
 
-**Built today, the rows.** A press on a row opens its steps beside its browser ([section 4.6][s-live]). The open row has `rowSel` behind it. The line of a row uses the words of its card in Applications ([section 4.5][s-apps]), and a sent application whose receipt the app found reads "Sent, receipt found". A row that waits for a look at a mail which its other words do not name reads "New mail · Interview", with the kind of the mail. That is so for a mail that fits 2 applications. Once the candidate opens the application, the app reads the list again, and the row leaves Needs you. When a row settles by itself while the app is open, the core tells the window at that moment. Search, the autopilot card and the rows of LinkedIn and the job scan are not built yet.
+**Built today, the rows.** A press on a row opens its steps beside its browser ([section 4.6][s-live]). The open row has `rowSel` behind it. The line of a row uses the words of its card in Applications ([section 4.5][s-apps]), and a sent application whose receipt the app found reads "Sent, receipt found". A row that waits for a look at a mail which its other words do not name reads "New mail · Interview", with the kind of the mail. That is so for a mail that fits 2 applications. Once the candidate opens the application, the app reads the list again, and the row leaves Needs you. When a row settles by itself while the app is open, the core tells the window at that moment. Search, the autopilot card and the row of LinkedIn are not built yet.
+
+**The job scan** is a row too ([R5.41][R5.41]). It has the search icon on its avatar, the name "Job scan" and the line "38 of 366 sources". It stands in Working under the rows that the app works on, with the blue ring while a job board is open in Chrome. Once the scan ends, the row stands in Settled with "New jobs: 12", or with "Scan failed.", until the next scan starts or the app ends. It has no "More", because the candidate has nothing to settle there.
 
 The first board says that the mark also "stops watching for updates". The app keeps reading the mail of a settled row, because a later change brings it back (the manager, 2027-01-01).
 
@@ -741,17 +743,22 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 - **Was it sent?** When the app can't tell if a form went out, the step asks it with 2 buttons, "Yes, they have it" and "No, it did not arrive".
 - **The resume.** "Read it" stands on the newest step that wrote or changed the resume. It shows the resume in place of the page, with "Back to the page" beside its title. The app goes on meanwhile.
 - **A pause.** "Pause here" (22 px) shows on the coming "Press Submit" while the pointer or the keyboard focus is on that step. Its hint reads "The app stops before this step and waits for you". Once pressed, the step says so in a line, with "Don't pause". At the press the app gives the page to the candidate ([R9.17][R9.17]), and the row moves to Needs you with the line "Ready for Submit". The step then reads "The form is full. Check it, and the app presses Submit when you say so." with the button "Press Submit". If the candidate presses Submit in the page themselves, that step goes away, and "Hand back" stands above the page. A pause outlasts a visit to another screen.
-- **Anything else the application needs** is a step with the words of its card ([section 4.5][s-apps]). Its button opens the window of the card.
+- **Anything else the application needs** is a step with the words of its card ([section 4.5][s-apps]). Its button acts in the step, and opens no window over the app (director, 2027-01-02). The list scrolls until all of what it opens shows, or its end with the buttons where it is higher than the list:
+  - "Review and send" and "Try again" show in the step what the dialog "Send this application?" shows ([section 8.3][s-flow-now]), with "Cancel" and "Send to Tideline". So does "Send it now" when the resume is old.
+  - "Send it now", "Remove" and "Finish it yourself" act at once. "I sent it myself" stands beside "Finish it yourself", and moves the card to Applied.
+  - "Write it", and "Write it again" for an old resume, ask in the step what the version should do differently, with what the candidate asked for before. If the last writing failed, the reason stands over it.
+  - A form that the app must not open again has the reason in place of the button.
 
 **Under the steps** stand 2 parts that do not scroll:
 
 - "Your notes" (30 px, a chevron) opens the notes of the application. The app saves them as the candidate types.
-- The field for Casey (46 px, radius 14) has Casey (wink, 26 px) at its start and "Send to Casey" (34 px, radius 10) at its end. It reads "Ask Casey about these questions" while the form asks something, "Tell Casey what to change" while the app works, and "Ask Casey about this application" at any other time. In the narrow window these words have 12 px, so all of them show. The message goes to the chat about this job, and Casey's window opens on it. A message that did not go stays in the field. A press on Casey opens his window with no message.
+- The field for Casey (46 px, radius 14) has Casey (wink, 26 px) at its start and "Send to Casey" (34 px, radius 10) at its end. It reads "Ask Casey about these questions" while the form asks something. While the app fills the form, it reads "Tell Casey what to change", because Casey can put another answer in a field ([R11.48][R11.48]). At any other time it reads "Ask Casey about this application". In the narrow window these words have 12 px, so all of them show. The message goes to the chat about this job, and Casey's window opens on it. A message that did not go stays in the field. A press on Casey opens his window with no message.
 
 **The live view** takes the rest of the width, with a padding of 14 and 16 px.
 
 - The bar above the page (36 px, radius 10) holds the lock, the address, and "Live" in `blueInk` with a dot that pulses. "Live" goes away while the run waits for the candidate. "Take control" stands beside it once the form can take input. Its hint reads "Type into the page yourself. Autopilot waits."
 - The page is named "The page the app is working on". It has a radius of 12 and, while the app works on it, a ring of 3 px in `blue` with a glow of 26 px in `blueGlow`. The ring pulses, and it stands still with reduced motion. There is no ring while the run waits for the candidate, as on its avatar.
+- While the app works on the page, it takes no click, no wheel, no key and no paste of the candidate (director, 2027-01-02: "you have to interrupt to make any changes. Otherwise, it's locked"). While the pointer is over it, a pill in the corner of the page says why: "Take control to change something". A page that the candidate can't take, such as a job board, shows no pill.
 - The picture shows all of the page's own window, and its frame has the shape of that window. So the frame ends where the page ends, and the space under it is empty. Until the first picture the frame takes the whole view.
 - While the candidate has control, the ring is off, the bar reads "You are typing", and a pill over the page reads "Your keys and clicks go to this page". The button is "Hand back" in `acc`, with the hint "Give the page back to autopilot".
 - A test run keeps its page ([R11.46][R11.46]). If the candidate presses "Take control", the button goes away, and a line under the bar reads "This is a test run. You can't take control, because a click of yours could send the application."
@@ -763,7 +770,19 @@ These parts differ from the boards, or are not built yet (Decisions taken by the
 - "Stop this application" is not on the boards. It stands in the header, because the candidate can stop a run at any time.
 - The app leaves out the moments when the candidate took control and gave it back, because neither changes what the form holds.
 - A row shows no bubble of Casey, because his field stands under the steps ([section 4.8][s-casey]).
-- These are not built yet: the rows of LinkedIn and the job scan.
+- The row of LinkedIn is not built yet.
+
+**The job scan** opens the same split view ([R5.41][R5.41]). The candidate watches it and controls nothing. It differs in these parts:
+
+- The header has the search icon on its avatar, "Job scan", "New jobs so far: 12" and "Close", which leads to Discover. After the scan the line reads "New jobs: 12".
+- "Company job boards" is the first step. It holds every source that the app reads with no browser. While the app reads them, the line says "38 of 356 sources". A card under it has each kind of board with its new jobs, such as "Greenhouse" and "New: 6", the most first.
+- Each job board in Chrome is a step, such as "Indeed". If 2 of them have 1 name, the country follows, such as "Indeed, Germany". The app reads several at once, so more than 1 step can read "Now". The page on the right is the first of them that has loaded its results. Until one has, the live view shows the placeholder of a page that opens.
+- Under a board that the app reads stands "Reading the AI Engineer results", or "Reading the job: Data Engineer" while the app opens the jobs that it found. Under a board that is done stands "New: 5", if it had new jobs.
+- A board that the app could not read to its end has the cross of a step that failed, named "Not fully read". Under it stand the new jobs that it gave, such as "New: 27", and the reason. If some company boards failed, their step says how many, in the words of Discover.
+- A scan that ends early keeps the boards that it read. The last step reads "The scan ended early", with the reason, and the boards to come go away.
+- With no board open in Chrome, the live view says "Company job boards need no browser." while the app reads those alone.
+- There is no "Take control", no notes and no "More". The field for Casey reads "Tell Casey what to look for", and a message starts a new chat.
+- The board has a last step "Score the new jobs". The app leaves it out, because no scan starts a paid call ([R6.26][R6.26]). The candidate starts the scoring in Discover.
 
 **The Queue.** The autopilot card opens it. A back link "Applications" (named "Back to Applications"), the title "Queue", and "5 jobs. Autopilot fills 1 form at a time." A pill reads "Autopilot on" (`good`) or "Autopilot stopped" (warn), beside "Pause autopilot".
 
@@ -1492,10 +1511,10 @@ If the candidate quits during onboarding, the next launch reopens it at the firs
 ### 8.2 A scan fills Discover
 
 1. A scan starts on its schedule, or from "Scan now" on an empty Discover ([section 4.3][s-disc]).
-2. Discover's header reads "Scanning, 12 of 19 sources", and the sidebar's Working group shows a "Scan" row with "12 of 19 sources" ([section 4.1][s-shell]).
+2. Discover's header reads "Scanning, 12 of 19 sources", and the sidebar's Working group shows the row "Job scan" with "12 of 19 sources" ([section 4.1][s-shell]). A press on it shows the steps of the scan beside the page that it reads ([section 4.6][s-live]).
 3. Each new job lands in the list with a "New" chip and its score badge.
 4. A job at or above the minimum score gets "Queued" and joins the Queue. A job below it stays in Discover.
-5. The header turns to "Last scan: 9:00 AM.", and the scan's row moves to Done.
+5. The header turns to "Last scan: 9:00 AM.", and the scan's row moves to Settled.
 6. If the scan fails, the header reads "Scan failed.", and the error card sits above the old list with "Scan now" and "Show details".
 
 ### 8.3 Apply now
@@ -1648,6 +1667,8 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R5.37]: 05-discovery.md#r5-37
 [R5.39]: 05-discovery.md#r5-39
 [R5.40]: 05-discovery.md#r5-40
+[R5.41]: 05-discovery.md#r5-41
+[R6.26]: 06-scoring.md#r6-26
 [R6.22]: 06-scoring.md#r6-22
 [R6.23]: 06-scoring.md#r6-23
 [R6.24]: 06-scoring.md#r6-24
@@ -1665,6 +1686,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.36]: 11-applier.md#r11-36
 [R11.16]: 11-applier.md#r11-16
 [R11.46]: 11-applier.md#r11-46
+[R11.48]: 11-applier.md#r11-48
 [R11.45]: 11-applier.md#r11-45
 [R12.1]: 12-linkedin-plugin.md#r12-1
 [s12-differs]: 12-linkedin-plugin.md#56-the-ui

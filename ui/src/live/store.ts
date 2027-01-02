@@ -1,12 +1,12 @@
 import { CoreError, call, type Frame, frames, type Input, on } from "../api/client";
-import type { Hand, LivePage, RunSteps } from "../api/types";
+import type { Hand, LivePage, RunSteps, ScanRun } from "../api/types";
 
 type Shown = Input<"browser.show">;
 type Failed = { error: unknown; retry: () => void };
 /** What the app last had on the screen for an application whose browser rests: the picture of its form, or its resume. */
 type Last = { is: "picture"; picture: ImageBitmap; at: number } | { is: "paper"; html: string };
 /** The pages that runs work on, and what the app knows of the application on the screen. `drawn` is the page whose picture is on the canvas, and `withheld` the page of a test run that the candidate asked for. */
-export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; withheld?: number; failed?: Failed | undefined; steps?: RunSteps | undefined; last?: Last | undefined; resume?: string | undefined; unread?: Failed | undefined };
+export type LiveState = { pages: readonly LivePage[]; scan: ScanRun | null; drawn?: number | undefined; withheld?: number; failed?: Failed | undefined; steps?: RunSteps | undefined; last?: Last | undefined; resume?: string | undefined; unread?: Failed | undefined };
 export type LiveStore = {
   read: () => LiveState;
   subscribe: (changed: () => void) => () => void;
@@ -42,7 +42,7 @@ export function paint(canvas: HTMLCanvasElement, picture: ImageBitmap): void {
 /** Brings the pictures of 1 live page to the window. The core makes them only while a canvas in a visible window shows them. */
 export function startLive(): LiveStore {
   const watchers = new Set<() => void>();
-  let state: LiveState = { pages: [] };
+  let state: LiveState = { pages: [], scan: null };
   let turn = Promise.resolve();
   let canvas: HTMLCanvasElement | undefined;
   let wanted: Shown | undefined;
@@ -55,6 +55,8 @@ export function startLive(): LiveStore {
   let isReading = false;
   let isStale = false;
   let held: string | undefined;
+  let isScanStale = false;
+  let isReadingScan = false;
 
   function show(next: Partial<LiveState>): void {
     state = { ...state, ...next };
@@ -110,6 +112,22 @@ export function startLive(): LiveStore {
       }
     }
     isReading = false;
+  }
+
+  /** Asks once more after any change that comes while it asks. A scan of 366 boards changes more often than the window can ask. */
+  async function readScan(): Promise<void> {
+    isScanStale = true;
+    if (isReadingScan) return;
+    isReadingScan = true;
+    while (isScanStale) {
+      isScanStale = false;
+      try {
+        show(await call("scan.steps", {}));
+      } catch (error: unknown) {
+        reportError(error);
+      }
+    }
+    isReadingScan = false;
   }
 
   async function bring(): Promise<void> {
@@ -186,6 +204,8 @@ export function startLive(): LiveStore {
   }
 
   inTurn(load);
+  void readScan();
+  on("scan.changed", () => void readScan()).catch(reportError);
   on("browser.pages_changed", () => {
     inTurn(load);
     void read();

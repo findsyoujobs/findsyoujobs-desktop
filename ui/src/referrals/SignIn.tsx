@@ -18,7 +18,7 @@ type Props = { shell: Ready; store: ReferralsStore; live: LiveStore };
 
 function SitePage({ shell: { t }, live, account: { site } }: { shell: Ready; live: LiveStore; account: PeopleAccount }) {
   const { pages, drawn, failed } = useSyncExternalStore(live.subscribe, live.read);
-  const page = pages.find(({ application_id }) => application_id === null);
+  const page = pages.find(({ application_id, board }) => application_id === null && board === null);
   const isShown = page !== undefined && drawn === page.id;
   const cover = failed ? <div className="absolute inset-0 bg-panel p-[18px]"><Failure t={t} title={t("live.failed")} error={failed.error} again={t("failed.retry")} retry={failed.retry} /></div> : !isShown && <Skeleton />;
   return (

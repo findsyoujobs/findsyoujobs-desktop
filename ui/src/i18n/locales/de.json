@@ -1387,6 +1387,7 @@
     "turn": "Der Autopilot füllt 1 Formular nach dem anderen aus.",
     "take": "Übernehmen",
     "take_tip": "Du tippst selbst auf der Seite. Der Autopilot wartet.",
+    "locked": "Übernimm die Seite, um etwas zu ändern",
     "hand_back": "Zurückgeben",
     "hand_back_tip": "Gibt die Seite an den Autopiloten zurück",
     "taken": "Du hast die Kontrolle",
@@ -1437,6 +1438,20 @@
     "ask_change": "Was soll Casey ändern?",
     "ask_about": "Frag Casey zu dieser Bewerbung",
     "to_casey": "An Casey senden"
+  },
+  "scan": {
+    "title": "Jobsuche",
+    "of": "{{done}} von {{total}} Quellen",
+    "so_far": "Neue Jobs bisher: {{number}}",
+    "new_jobs": "Neue Jobs: {{number}}",
+    "companies": "Jobseiten der Firmen",
+    "new": "Neu: {{number}}",
+    "results": "Liest die Treffer für: {{title}}",
+    "job": "Liest den Job: {{title}}",
+    "not_read": "Nicht ganz gelesen",
+    "ended": "Die Suche endete vorzeitig",
+    "no_browser": "Die Jobseiten der Firmen brauchen keinen Browser.",
+    "ask": "Was soll Casey suchen?"
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",

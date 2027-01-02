@@ -1387,6 +1387,7 @@
     "turn": "De automatische piloot vult 1 formulier tegelijk in.",
     "take": "Overnemen",
     "take_tip": "Typ zelf op de pagina. De automatische piloot wacht.",
+    "locked": "Neem de pagina over om iets te wijzigen",
     "hand_back": "Teruggeven",
     "hand_back_tip": "Geeft de pagina terug aan de automatische piloot",
     "taken": "Jij hebt de besturing",
@@ -1437,6 +1438,20 @@
     "ask_change": "Vertel Casey wat er anders moet",
     "ask_about": "Vraag Casey naar deze sollicitatie",
     "to_casey": "Naar Casey sturen"
+  },
+  "scan": {
+    "title": "Vacatures zoeken",
+    "of": "{{done}} van {{total}} bronnen",
+    "so_far": "Nieuwe vacatures tot nu toe: {{number}}",
+    "new_jobs": "Nieuwe vacatures: {{number}}",
+    "companies": "Vacaturesites van bedrijven",
+    "new": "Nieuw: {{number}}",
+    "results": "Leest de resultaten voor: {{title}}",
+    "job": "Leest de vacature: {{title}}",
+    "not_read": "Niet volledig gelezen",
+    "ended": "Het zoeken stopte te vroeg",
+    "no_browser": "Vacaturesites van bedrijven hebben geen browser nodig.",
+    "ask": "Vertel Casey wat hij moet zoeken"
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",

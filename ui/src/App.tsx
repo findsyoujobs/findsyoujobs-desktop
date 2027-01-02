@@ -10,6 +10,7 @@ import { Discover } from "./discover/Discover";
 import type { DiscoverStore } from "./discover/store";
 import { Failure } from "./Failure";
 import { RowView } from "./live/RowView";
+import { ScanView } from "./live/ScanView";
 import type { LiveStore } from "./live/store";
 import type { ChromeStore } from "./onboarding/chrome";
 import { Onboarding } from "./onboarding/Onboarding";
@@ -26,7 +27,7 @@ import type { MailboxStore } from "./settings/mail";
 import type { ModelsStore } from "./settings/models";
 import { type Section, Settings } from "./settings/Settings";
 import type { Ready, ShellStore } from "./shell";
-import { type Screen, Sidebar } from "./Sidebar";
+import { type Screen, Sidebar, scanRow } from "./Sidebar";
 import { Banners } from "./usage/holds";
 import type { UsageStore } from "./usage/store";
 import { Usage } from "./usage/Usage";
@@ -50,7 +51,7 @@ function Waiting({ wide }: { wide: boolean }) {
 
 type Stores = { discover: DiscoverStore; applicant: ApplicantStore; applications: ApplicationsStore; live: LiveStore; resume: ResumeStore; models: ModelsStore; wanted: WantedStore; mailbox: MailboxStore; usage: UsageStore; referrals: ReferralsStore };
 
-type Place = Exclude<Screen, "settings"> | Section | "row";
+type Place = Exclude<Screen, "settings"> | Section | "row" | typeof scanRow;
 
 function Main({ shell, discover, applicant, applications, live, resume, models, wanted, mailbox, usage, referrals, chats, wide, place, open, track }: Stores & { shell: Ready; chats: ChatsStore; wide: boolean; place: Place; open: (place: Place) => void; track: (id: string) => void }) {
   switch (place) {
@@ -59,7 +60,9 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
     case "applications":
       return <Applications shell={shell} store={applications} models={models} go={open} />;
     case "row":
-      return <RowView shell={shell} live={live} applications={applications} chats={chats} wide={wide} go={open} card={track} />;
+      return <RowView shell={shell} live={live} applications={applications} chats={chats} models={models} wide={wide} go={open} card={track} />;
+    case "scan":
+      return <ScanView shell={shell} live={live} applications={applications} chats={chats} wide={wide} close={() => open("discover")} />;
     case "referrals":
       return <Referrals shell={shell} store={referrals} applications={applications} discover={() => open("discover")} settings={() => open("asks")} />;
     case "resume":
@@ -88,7 +91,8 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
   const summary = spend.phase === "shown" ? spend.summary : undefined;
   const row = at === "row" ? tracked.opened?.id : undefined;
   const place = at === "row" && row === undefined ? "applications" : at;
-  const behind = place === "row" ? "applications" : place;
+  const isScan = place === scanRow;
+  const behind = place === "row" ? "applications" : isScan ? "discover" : place;
   const screen = behind === "discover" || behind === "applications" || behind === "referrals" || behind === "resume" || behind === "usage" ? behind : "settings";
 
   /** The application of a split view closes with it, so it does not stand over the next screen. */
@@ -138,8 +142,8 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
       <Sidebar
         shell={shell}
         wide={wide}
-        open={place === "row" ? undefined : screen}
-        row={row}
+        open={place === "row" || isScan ? undefined : screen}
+        row={isScan ? scanRow : row}
         jobs={jobs.phase === "shown" ? jobs.list.unfiltered : 0}
         applications={applications}
         live={live}
@@ -147,6 +151,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
         spent={summary?.last_7_days_usd}
         go={go}
         track={watch}
+        watchScan={() => leave(scanRow)}
       />
       <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
         <div>
@@ -156,7 +161,7 @@ function Screens({ shell, discover, applicant, applications, live, resume, model
         <Main shell={shell} discover={discover} applicant={applicant} applications={applications} live={live} resume={resume} models={models} wanted={wanted} mailbox={mailbox} usage={usage} referrals={referrals} chats={chats} wide={wide} place={place} open={open} track={track} />
       </div>
       <SignInSheet shell={shell} store={referrals} live={live} />
-      <CaseyWindow shell={shell} store={chats} models={models} view={viewOf(shell.t, screen, found, tracked)} wide={wide} hasField={place === "row"} open={open} follow={follow} />
+      <CaseyWindow shell={shell} store={chats} models={models} view={viewOf(shell.t, screen, isScan ? { ...found, detail: undefined } : found, tracked)} wide={wide} hasField={place === "row" || isScan} open={open} follow={follow} />
     </div>
   );
 }
