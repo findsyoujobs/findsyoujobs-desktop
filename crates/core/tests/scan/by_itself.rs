@@ -96,7 +96,9 @@ impl Rig {
         self
     }
 
+    /// Scans 1 second after the last thing that happened.
     async fn scans(&self) -> Outcome {
+        self.app.seam.run(Duration::from_secs(1));
         assert_eq!(last(&self.app.scan().await?, "state"), "succeeded");
         Ok(())
     }
@@ -439,7 +441,7 @@ async fn r6_27_calls_that_all_fail_at_once_stop_the_scoring_too() -> Outcome {
 
 #[tokio::test]
 async fn r6_27_a_refused_key_still_needs_the_candidate() -> Outcome {
-    let rig = Rig::with(&jobs(1, "New", 2, TODAY)).await?;
+    let rig = Rig::with(&jobs(1, "New", 8, TODAY)).await?;
     let no = json!({ "error": { "code": 401, "message": "no" } }).to_string();
     rig.fake
         .otherwise(move |_| Reply::new(401, &[]).chunk(no.clone()));
@@ -451,6 +453,11 @@ async fn r6_27_a_refused_key_still_needs_the_candidate() -> Outcome {
     let hold = &waits["run"]["waits_for"];
     assert_eq!(hold["reason"], "auth_failed");
     assert_eq!(hold["needs_user"], true);
+    assert_eq!(
+        rig.asked().len(),
+        5,
+        "5 refused calls in a row stop the rest"
+    );
     Ok(())
 }
 

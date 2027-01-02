@@ -331,7 +331,7 @@ const MAY_SCORE_UNASKED: &str = concat!(
     " IS NOT NULL AND NOT EXISTS (SELECT 1 FROM operations WHERE kind = 'score' AND (
         state IN ('queued', 'waiting') OR state = 'running' AND requested_by <> 'schedule'
         OR (state = 'cancelled' OR error_code IN (SELECT value FROM json_each(?1)))
-            AND finished_at > ",
+            AND finished_at >= ",
     last_scan!("started_at"),
     "))"
 );

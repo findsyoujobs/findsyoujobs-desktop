@@ -49,8 +49,8 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
   const { usage: spend } = useSyncExternalStore(usage.subscribe, usage.read);
   const { missing, run, ended } = scoring;
   const { gave_up_by, price } = list;
-  const left = run?.left ?? null;
-  const to_score = left === null ? list.to_score : [];
+  const unscored = run === null ? null : run.left;
+  const to_score = unscored === null ? list.to_score : [];
   const number = (value: number): string => count(settings.language, value);
   const needs = run === null ? missing : null;
   const act = (["score", "stop"] as const).find((name) => name === failed?.act);
@@ -60,7 +60,7 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
 
   const rest = run === null ? 0 : run.total - run.scored;
   const [priced, calls, before] = to_score.length > 0 ? [to_score.length, to_score.length, rest] : [run?.total ?? 0, rest, 0];
-  const runMost = left === null ? (run?.most_usd ?? null) : null;
+  const runMost = unscored === null ? (run?.most_usd ?? null) : null;
   const most = to_score.length === 0 ? runMost : price && price.each_usd !== null ? price.each_usd * priced : null;
   const canStart = to_score.length > 0 || hold === null;
   const limit = canStart && spend.phase === "shown" && most !== null ? limitWords(shell, spend.summary, most / priced, calls, before) : "";
@@ -87,16 +87,16 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
                 <Head
                   isGoing
                   words={
-                    left === null
+                    unscored === null
                       ? withMost(shell, t(hold ? "discover.score.waits" : "discover.score.going", { done: number(run.scored), total: number(run.total) }), run.most_usd)
-                      : t(hold ? "discover.score.new_waits" : "discover.score.new", { left: number(left) })
+                      : t(hold ? "discover.score.new_waits" : "discover.score.new", { left: number(unscored) })
                   }
                   name={t("discover.score.stop")}
-                  hint={left === null ? "" : t("discover.score.until_scan")}
+                  hint={unscored === null ? "" : t("discover.score.until_scan")}
                   press={store.stopScoring}
                 />
               )}
-              {run?.is_resumed && left === null && <p className={`${small} text-ink2`}>{t("discover.score.resumed")}</p>}
+              {run?.is_resumed && unscored === null && <p className={`${small} text-ink2`}>{t("discover.score.resumed")}</p>}
               {(to_score.length > 0 || run === null) && (
                 <Head
                   words={withPrice(shell, known, t("discover.score.to_score", { number: number(to_score.length) }), price, to_score.length)}
@@ -118,7 +118,7 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
                     {t(ways[place])}
                   </button>
                 ))}
-                {(run === null || left !== null) && isHeld && (
+                {(run === null || unscored !== null) && isHeld && (
                   <button type="button" onClick={store.sortAgain} className={link}>
                     {t("discover.score.sort_again")}
                   </button>

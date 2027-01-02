@@ -291,7 +291,7 @@
       "stay": "Vacatures zonder score blijven staan.",
       "chip": "Score {{score}} of hoger",
       "waits": "Scoren wacht, {{done}} van {{total}} vacatures",
-      "new": "Bezig met scoren van nieuwe vacatures, nog {{left}}",
+      "new": "Nieuwe vacatures scoren, nog {{left}}",
       "new_waits": "Scoren van nieuwe vacatures wacht, nog {{left}}",
       "until_scan": "De app gaat verder na de volgende zoekopdracht."
     },

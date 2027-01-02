@@ -528,14 +528,18 @@ fn a_job_elsewhere_is_hidden_and_only_a_job_that_passes_the_rest_is_asked_about(
 
 #[test]
 fn r6_27_a_title_is_as_close_as_the_words_it_adds_to_the_wanted_title_that_it_names_best() {
-    let wanted = titles(&["Backend Engineer", "Senior Payments Engineer"]);
+    let wanted = titles(&[
+        "Backend Engineer",
+        "Data Engineer",
+        "Senior Payments Engineer",
+    ]);
     for (title, added) in [
         ("Backend Engineer", Some(0)),
         ("Back-End Engineers", Some(0)),
         ("Engineer, Backend", Some(0)),
         ("Staff Backend Engineer", Some(1)),
         ("Backend Engineer II, Ledger (Remote)", Some(3)),
-        ("Senior Backend Payments Engineer", Some(1)),
+        ("Senior Data Payments Engineer", Some(1)),
         ("Product Designer", None),
     ] {
         assert_eq!(added_words(title, &wanted), added, "{title}");
