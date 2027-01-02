@@ -154,7 +154,7 @@ function Reads({ shell, store, kept: { folders }, reads }: KeptProps & { reads: 
 }
 
 function KeptMail({ shell: { t, settings }, store, mail, cards }: Props & { mail: MailSignal; cards: readonly ApplicationCard[] }) {
-  const { id, kind, sender, sender_name, subject, received_at, beside, moved_to } = mail;
+  const { id, kind, sender, sender_name, subject, received_at, beside, moved_to, gave_up_by } = mail;
   const isLoose = beside.length !== 1 && moved_to === null;
   return (
     <li className={`flex flex-col gap-1 border-t border-line px-[15px] py-3 first:border-t-0 ${rowLine}`}>
@@ -169,6 +169,7 @@ function KeptMail({ shell: { t, settings }, store, mail, cards }: Props & { mail
       ))}
       {beside.length === 0 && <p className="text-warnInk">{t("mailbox.fits_none")}</p>}
       {beside.length > 1 && <p className="text-warnInk">{t("applications.mail.many")}</p>}
+      {gave_up_by !== null && <p className="text-warnInk">{joined(t(`error.${gave_up_by}`), t("applications.mail.gave_up"))}</p>}
       {isLoose && cards.length > 0 && (
         <div className="max-w-[320px] pt-1">
           <Select name={t("mailbox.attach_name", { subject })} value="" pick={(application_id) => store.attach({ mail_id: id, application_id })}>

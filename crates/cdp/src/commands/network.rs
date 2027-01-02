@@ -118,6 +118,17 @@ impl EventKind for ResponseReceived {
     const METHOD: &'static str = "Network.responseReceived";
 }
 
+/// The page has the whole answer to a request.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadingFinished {
+    pub request_id: RequestId,
+}
+
+impl EventKind for LoadingFinished {
+    const METHOD: &'static str = "Network.loadingFinished";
+}
+
 /// A request ended with no answer, or the page gave it up.
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]

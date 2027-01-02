@@ -98,8 +98,18 @@ struct Message {
 #[serde(rename_all = "camelCase")]
 struct Seen {
     id: String,
+    #[serde(default)]
+    label_ids: Vec<String>,
     internal_date: String,
     payload: Payload,
+}
+
+/// The labels of 1 mail and nothing else of it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Labelled {
+    #[serde(default)]
+    label_ids: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -128,6 +138,15 @@ pub struct Mailbox {
 
 fn gone() -> Failure {
     unreadable("the mailbox does not answer")
+}
+
+/// Whether the folder of a label holds a mail with these labels. `None` is the folder with all mail.
+fn holds(label: Option<&str>, labels: &[String]) -> bool {
+    let has = |label: &str| labels.iter().any(|one| one == label);
+    match label {
+        None => !NOT_IN_ALL.into_iter().any(has),
+        Some(label) => has(label) && !has("TRASH") && (label == "SPAM" || !has("SPAM")),
+    }
 }
 
 impl Mailbox {
@@ -188,15 +207,11 @@ impl Mailbox {
         Ok(std::iter::once(all).chain(labels).collect())
     }
 
-    /// The id of a label, or `None` for the folder with all mail.
-    async fn label(&mut self, folder: &str) -> Result<Option<String>, Failure> {
-        if folder == ALL {
-            return Ok(None);
-        }
+    /// The id of the label with this name.
+    async fn label(&mut self, name: &str) -> Result<Option<String>, Failure> {
         let mut labels = self.labels().await?.iter();
-        let label = labels.find(|label| label.name == folder);
-        let label = label.ok_or_else(|| unreadable("the mailbox has no such label"))?;
-        Ok(Some(label.id.clone()))
+        let label = labels.find(|label| label.name == name);
+        Ok(label.map(|label| label.id.clone()))
     }
 
     /// The mail of a folder after `from`, the oldest first. With no `from`, or one that is too old
@@ -210,7 +225,13 @@ impl Mailbox {
         from: Option<&str>,
         since: i64,
     ) -> Result<Part, Failure> {
-        let label = self.label(folder).await?;
+        let label = match folder {
+            ALL => None,
+            name => {
+                let label = self.label(name).await?;
+                Some(label.ok_or_else(|| unreadable("the mailbox has no such label"))?)
+            }
+        };
         let label = label.as_deref();
         let (history, after) = match from.and_then(|from| from.split_once(' ')) {
             Some((history, after)) => (history.to_owned(), after.parse().map_err(unreadable)?),
@@ -227,7 +248,7 @@ impl Mailbox {
         ids.reverse();
         let has_more = ids.len() > AT_ONCE;
         ids.truncate(AT_ONCE);
-        let listed = self.headers(ids).await?;
+        let listed = self.headers(label, ids).await?;
         let last = listed
             .last()
             .map_or(after, |last| last.received_at.div_euclid(1_000) - 1);
@@ -276,14 +297,11 @@ impl Mailbox {
         let mut query = vec![
             ("startHistoryId", history),
             ("historyTypes", "messageAdded"),
+            ("historyTypes", "labelAdded"),
             ("maxResults", "500"),
         ];
         query.extend(label.map(|label| ("labelId", label)));
-        query.extend(label.map(|_| ("historyTypes", "labelAdded")));
-        let is_wanted = |message: &Message| {
-            let mut labels = message.label_ids.iter();
-            label.is_some() || !labels.any(|label| NOT_IN_ALL.contains(&label.as_str()))
-        };
+        let is_wanted = |message: &Message| label.is_some() || holds(None, &message.label_ids);
         let mut ids: Vec<String> = Vec::new();
         let mut last = history.to_owned();
         let mut page: Option<String> = None;
@@ -296,7 +314,7 @@ impl Mailbox {
             for change in changes.history {
                 if ids.len() >= AT_ONCE {
                     return Ok(Some(Part {
-                        listed: self.headers(ids).await?,
+                        listed: self.headers(label, ids).await?,
                         cursor: Some(last.clone()),
                         next: Some(last),
                         rest: REST,
@@ -313,7 +331,7 @@ impl Mailbox {
             page = changes.next_page_token;
             if page.is_none() {
                 return Ok(Some(Part {
-                    listed: self.headers(ids).await?,
+                    listed: self.headers(label, ids).await?,
                     cursor: Some(changes.history_id),
                     ..Part::default()
                 }));
@@ -321,14 +339,14 @@ impl Mailbox {
         }
     }
 
-    async fn headers(&self, ids: Vec<String>) -> Result<Vec<Listed>, Failure> {
-        let every = stream::iter(ids.into_iter().map(|id| self.header(id)));
+    async fn headers(&self, label: Option<&str>, ids: Vec<String>) -> Result<Vec<Listed>, Failure> {
+        let every = stream::iter(ids.into_iter().map(|id| self.header(label, id)));
         let every: Vec<_> = every.buffered(SIDE_BY_SIDE).try_collect().await?;
         Ok(every.into_iter().flatten().collect())
     }
 
-    /// The headers of 1 mail, or `None` when it is gone.
-    async fn header(&self, id: String) -> Result<Option<Listed>, Failure> {
+    /// The headers of 1 mail, or `None` when the folder of the label does not hold it now.
+    async fn header(&self, label: Option<&str>, id: String) -> Result<Option<Listed>, Failure> {
         let query = [
             ("format", "metadata"),
             ("metadataHeaders", "From"),
@@ -336,7 +354,7 @@ impl Mailbox {
             ("metadataHeaders", "Message-ID"),
         ];
         let seen = self.get::<Seen>(&format!("messages/{id}"), &query).await?;
-        let Some(seen) = seen else {
+        let Some(seen) = seen.filter(|seen| holds(label, &seen.label_ids)) else {
             return Ok(None);
         };
         let lines = seen.payload.headers.iter();
@@ -349,9 +367,24 @@ impl Mailbox {
         }))
     }
 
-    /// 1 whole mail, or `None` when it is gone.
-    pub async fn mail(&self, id: &str) -> Result<Option<Mail>, Failure> {
+    /// 1 whole mail, or `None` when this folder does not hold it now. Gmail finds a mail by its id
+    /// wherever it is, so the app asks for the labels first. `fields` keeps out the `snippet`, which is
+    /// a part of the text
+    /// (<https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages>).
+    pub async fn mail(&mut self, folder: &str, id: &str) -> Result<Option<Mail>, Failure> {
+        let label = match folder {
+            ALL => None,
+            name => match self.label(name).await? {
+                None => return Ok(None),
+                label => label,
+            },
+        };
         let path = format!("messages/{id}");
+        let only_labels = [("format", "minimal"), ("fields", "labelIds")];
+        let now: Option<Labelled> = self.get(&path, &only_labels).await?;
+        if !now.is_some_and(|mail| holds(label.as_deref(), &mail.label_ids)) {
+            return Ok(None);
+        }
         let Some(Raw { raw }) = self.get(&path, &[("format", "raw")]).await? else {
             return Ok(None);
         };

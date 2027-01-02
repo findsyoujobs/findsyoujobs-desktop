@@ -1161,7 +1161,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "mail.check_now",
-        description: "Queues a check for new mail, unless 1 runs. It changes nothing in the mailbox. Returns the state of mail",
+        description: "Queues a check for new mail, unless 1 runs. If the user lets the AI model read mail, each mail that 3 tries could not sort gets 1 more. It changes nothing in the mailbox. Returns the state of mail",
         cost: Cost::Free,
         reversibility: Reversibility::Read,
         autonomy: None,

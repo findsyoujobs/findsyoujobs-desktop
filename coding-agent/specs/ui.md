@@ -676,9 +676,9 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 | "It asks you something" | "Questions to answer: 8" | The form asked what only the candidate knows, or it refused an answer. The last answer sends the form ([section 8.5][s-flow-question]) |
 | "All answered, not sent yet" | "Send it now". It asks no second question, but it opens "Review and send" when the resume is old | Every question has an answer, and the app did not go on by itself: the resume was not ready or is old, or the candidate finishes the form themselves |
 | "Stopped at a CAPTCHA", "It wants an email code", "It wants an account", "It wants another file" | "Finish it yourself" opens the form in the candidate's browser. "I sent it myself" moves the card to Applied | The page wants what the app does not do yet |
-| "Stopped at a CAPTCHA", "It wants an email code", while the run waits with the page open | No action on the card. The opened application has the field for the code and "Open live view" | The run goes on once the candidate typed the code, or took the page and handed it back |
+| "Stopped at a CAPTCHA", "It wants an email code", "The press on Submit is yours", while the run waits with the page open | No action on the card. The opened application has the field for the code and "Open live view" | The run goes on once the candidate typed the code, or took the page and handed it back. The press is theirs when they may have sent the form ([R11.16][R11.16]) |
 | "The posting closed" | "Remove" | The form or the job board says so, and nothing was sent |
-| "Was it sent?" | "Tell the app" | The app pressed submit and could not read what became of it |
+| "Was it sent?" | "Tell the app" | The form may have gone out, and the app could not read what became of it |
 | What the form waits for, such as "The AI provider got too many requests at once." | No action. The header counts it only when the wait needs the candidate, such as after a refused key | A model call of the form waits |
 | "Not sent" | "Try again" opens "Review and send" | The form refused, or the run failed or was cut off |
 | "No resume" | "Write it" | The writing of the resume failed |
@@ -730,7 +730,8 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 - **How a run ended.** The step that an ended run was at keeps the state that the core gives it, and never a check ([11-applier.md section 5.5][s11-5.5]). The next step says it in words, such as "Not sent" with the reason and "Try again". If both have the same words, such as "Stopped at a CAPTCHA", only the next step shows.
 - **The receipt.** "Found the receipt" is a step only when the app found it. So is each mail of the employer about an interview, a test, a rejection or an offer. Under it stands the subject of the mail, and the last day of a test, because a press on the row counts as a look at the mail.
 - **A resume that waits.** "Writing the resume" has the reason under it, such as "Your credits at the AI provider ran out.", when its model call waits.
-- **A CAPTCHA.** "Stopped at a CAPTCHA" has "Take control" and the line "The app could not pass this one. Solve it here and hand back. Nothing has been sent." After a press on Submit that nothing settled yet, the line is "The app pressed submit and can't tell if the application went out."
+- **A CAPTCHA.** "Stopped at a CAPTCHA" has "Take control" and the line "The app could not pass this one. Solve it here and hand back. Nothing has been sent." After a press on Submit that nothing settled yet, the line is "The app can't tell if the application went out."
+- **A press that is theirs.** If the candidate may have sent the form, and the page still shows it, the app does not press Submit ([R11.16][R11.16]). "The press on Submit is yours" has "Take control" and the line "Correct what the page marks, then press Submit. The app does not press it, because you may have sent the form." The line stays while they have control, and "Hand back" stands above the page.
 - **A code.** While a form waits for a mailed code that the app does not find in a mailbox, the card of `CaseyCode` ([section 4.8][s-casey]) stands in the step, so the candidate can type the code there. It goes away while they have control.
 - **Behind another form.** "Open the form" has the line "Queued for autopilot. Autopilot fills 1 form at a time."
 - **Anything else the application needs** is a step with the words of its card ([section 4.5][s-apps]). Its button opens the window of the card, until the steps take the answers themselves.
@@ -1661,6 +1662,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R11.5]: 11-applier.md#r11-5
 [R11.21]: 11-applier.md#r11-21
 [R11.36]: 11-applier.md#r11-36
+[R11.16]: 11-applier.md#r11-16
 [R11.46]: 11-applier.md#r11-46
 [R11.45]: 11-applier.md#r11-45
 [R12.1]: 12-linkedin-plugin.md#r12-1
