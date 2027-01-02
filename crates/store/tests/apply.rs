@@ -83,16 +83,27 @@ fn an_application_that_went_out_or_may_have_takes_no_second_submit() -> Outcome 
         );
         apply::end(&db, &first, &ended(status), 5)?;
         assert!(apply::is_sent(&db, &application)?, "{status}");
-        let second = start(&db, &application, 6)?;
-        let refused = apply::submitting(&db, &second, 7, true);
+        let second = apply::start(&db, &application, "another", "paper", FORM, true, 6)?;
+        assert_eq!(second, None, "{status}");
+        assert_eq!(apply::of_application(&db, &application)?.len(), 1);
         let moved = status != Status::Unconfirmed;
-        if moved {
-            assert!(!refused?, "{status}: it stands in Applied");
-        } else {
-            assert!(refused.is_err(), "{status}: the database let it through");
-        }
         assert_eq!(stage(&db, &application)? == Stage::Applied, moved);
     }
+    Ok(())
+}
+
+/// No run starts beside one that may have sent the form. The gate of each click asks for both all the same.
+#[test]
+fn r11_16_a_click_passes_only_if_no_run_of_the_application_may_have_sent_it() -> Outcome {
+    let (db, application) = database()?;
+    let first = start(&db, &application, 2)?;
+    let second = start(&db, &application, 3)?;
+    let pressed = "UPDATE apply_runs SET submitted_at = ?2 WHERE id = ?1";
+    db.execute(pressed, (&first, 2))?;
+    assert!(!apply::submitting(&db, &second, 4, true)?);
+    assert_eq!(apply::get(&db, &second)?.ok_or("no run")?.clicks, 0);
+    db.execute(pressed, (&first, None::<i64>))?;
+    assert!(apply::submitting(&db, &second, 5, true)?);
     Ok(())
 }
 
@@ -363,16 +374,23 @@ fn only(db: &Connection) -> Result<String, StoreError> {
     Ok(db.query_row("SELECT id FROM applications", [], |row| row.get(0))?)
 }
 
-/// What the page said of the form is no guess, so it stays the end of the run.
+/// The words of the page prove that the form did not go out only once the app took its press back.
 #[test]
-fn r11_16_what_the_page_said_of_a_form_stays_after_a_click() -> Outcome {
-    for status in [Status::NotSubmitted, Status::WaitingForUser] {
-        let (db, application) = database()?;
-        let run = start(&db, &application, 2)?;
-        assert!(apply::submitting(&db, &run, 3, true)?);
-        apply::go_back(&db, &run, Some(3))?;
-        assert_eq!(apply::end(&db, &run, &ended(status), 5)?.status, status);
-        assert_eq!(how(&db, &run)?.0, status);
+fn r11_16_a_run_that_may_have_sent_the_form_never_ends_as_not_sent() -> Outcome {
+    for status in [
+        Status::NotSubmitted,
+        Status::WaitingForUser,
+        Status::Blocked,
+    ] {
+        for (pressed_at, kept) in [(Some(3), Status::Unconfirmed), (None, status)] {
+            let (db, application) = database()?;
+            let run = start(&db, &application, 2)?;
+            assert!(apply::submitting(&db, &run, 3, true)?);
+            apply::go_back(&db, &run, pressed_at)?;
+            assert_eq!(apply::end(&db, &run, &ended(status), 5)?.status, kept);
+            assert_eq!(how(&db, &run)?.0, kept);
+            assert_eq!(apply::is_sent(&db, &application)?, pressed_at.is_some());
+        }
     }
     Ok(())
 }
@@ -400,6 +418,7 @@ fn a_restart_leaves_a_run_past_the_click_unconfirmed_until_the_candidate_tells()
             told.code, None,
             "the candidate knows, so nothing is unclear"
         );
+        assert_eq!(apply::is_sent(&db, &application)?, was_sent);
         assert_eq!(stage(&db, &application)?, applied);
     }
     Ok(())
@@ -425,6 +444,23 @@ fn r9_5_a_form_in_the_hands_of_the_candidate_may_be_out_until_the_app_has_read_i
     apply::recover(&db, 9)?;
     let left = apply::get(&db, &run)?.ok_or("no run")?;
     assert_eq!(left.status, Status::Unconfirmed);
+    assert!(apply::to_resume(&db)?.is_empty(), "it could go out twice");
+    Ok(())
+}
+
+#[test]
+fn r9_5_a_run_that_the_candidate_may_have_sent_takes_no_click_of_the_app() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    assert!(apply::submitting(&db, &run, 3, false)?);
+    for again in 4..6 {
+        apply::go_back(&db, &run, Some(3))?;
+        assert!(!apply::submitting(&db, &run, again, true)?);
+        assert!(apply::submitting(&db, &run, again, false)?);
+    }
+    apply::recover(&db, 9)?;
+    let left = apply::get(&db, &run)?.ok_or("no run")?;
+    assert_eq!((left.status, left.clicks), (Status::Unconfirmed, 0));
     assert!(apply::to_resume(&db)?.is_empty(), "it could go out twice");
     Ok(())
 }
@@ -902,6 +938,59 @@ fn the_update_keeps_an_ask_whose_words_hold_a_semicolon() -> Outcome {
         let asks = apply::questions(&db, run)?.into_iter();
         let words: Vec<String> = asks.map(|one| one.question.asking.words).collect();
         assert_eq!(words, wanted, "{run}");
+    }
+    Ok(())
+}
+
+/// The version before the time in `submitted_at` became the 1 fact that the form may be out.
+const BEFORE_THE_GATE: usize = 45;
+
+/// What an older version left of 2 runs of an application, and what the update makes of each.
+#[test]
+fn r11_16_the_update_keeps_a_form_closed_that_an_older_version_called_not_sent() -> Outcome {
+    let (open, closed) = (None, Some("submit_unconfirmed"));
+    let waits = ("waiting_for_user", Some(2), None);
+    for (first, second, last, code) in [
+        (waits, None, ("unconfirmed", Some(2)), closed),
+        (
+            ("failed", Some(2), None),
+            None,
+            ("unconfirmed", Some(2)),
+            closed,
+        ),
+        (("failed", None, None), None, ("failed", None), open),
+        (
+            ("not_submitted", Some(2), Some("user")),
+            None,
+            ("not_submitted", None),
+            open,
+        ),
+        (
+            ("submitted", None, None),
+            None,
+            ("submitted", Some(1)),
+            open,
+        ),
+        (waits, Some("submitted"), ("waiting_for_user", None), open),
+        (waits, Some("failed"), ("waiting_for_user", None), open),
+    ] {
+        let db = Connection::open_in_memory()?;
+        add_functions(&db)?;
+        db.execute_batch(&MIGRATIONS[..BEFORE_THE_GATE].concat())?;
+        let (status, submitted_at, from) = first;
+        old_run(&db, "run-1", "first", status, "Phone")?;
+        db.execute(
+            "UPDATE apply_runs SET submitted_at = ?1, evidence_from = ?2",
+            (submitted_at, from),
+        )?;
+        if let Some(status) = second {
+            old_run(&db, "run-2", "first", status, "")?;
+        }
+        db.execute_batch(&MIGRATIONS[BEFORE_THE_GATE..].concat())?;
+        let run = apply::get(&db, "run-1")?.ok_or("no run")?;
+        let left = (run.status.to_string(), run.submitted_at);
+        assert_eq!(left, (last.0.to_owned(), last.1), "{first:?} {second:?}");
+        assert_eq!(run.code.as_deref(), code, "{first:?} {second:?}");
     }
     Ok(())
 }

@@ -62,6 +62,11 @@ impl Page {
         self.0.state.borrow().driver
     }
 
+    /// Whether the candidate ever pressed the mouse or a key on the page. No later hand back takes it away.
+    pub fn has_candidates_press(&self) -> bool {
+        self.0.state.borrow().has_candidates_press
+    }
+
     /// Ends once the candidate has taken the page.
     pub async fn taken(&self) -> Result<(), PageError> {
         self.until(|state| (state.driver != Driver::App).then_some(()))
@@ -95,6 +100,14 @@ impl Page {
     }
 
     async fn pass_on(&self, hand: Hand, size: Point) -> Result<(), PageError> {
+        let presses = match &hand {
+            Hand::Mouse { action, .. } => *action == MouseAction::Press,
+            Hand::Key { down, .. } => *down,
+            Hand::Text { .. } => false,
+        };
+        self.0
+            .state
+            .send_modify(|state| state.has_candidates_press |= presses);
         match hand {
             Hand::Mouse {
                 action,
