@@ -1442,6 +1442,7 @@
     "new": "Nowe: {{number}}",
     "results": "Czyta wyniki dla: {{title}}",
     "job": "Czyta ofertę: {{title}}",
+    "unread": "Źródła nieodczytane w całości: {{number}}. Następne wyszukiwanie odczyta je ponownie.",
     "not_read": "Nie odczytano w całości",
     "ended": "Wyszukiwanie zakończyło się przed czasem",
     "no_browser": "Strony z ofertami firm nie wymagają przeglądarki.",

@@ -1436,6 +1436,7 @@
     "new": "Novas: {{number}}",
     "results": "Lendo os resultados de: {{title}}",
     "job": "Lendo a vaga: {{title}}",
+    "unread": "Fontes não lidas por completo: {{number}}. A próxima busca lê essas fontes de novo.",
     "not_read": "Não lido por completo",
     "ended": "A busca terminou antes da hora",
     "no_browser": "Os sites de vagas das empresas não precisam do navegador.",

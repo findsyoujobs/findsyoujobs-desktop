@@ -1430,6 +1430,7 @@
     "new": "Neu: {{number}}",
     "results": "Liest die Treffer für: {{title}}",
     "job": "Liest den Job: {{title}}",
+    "unread": "Nicht ganz gelesene Quellen: {{number}}. Die nächste Suche liest sie noch einmal.",
     "not_read": "Nicht ganz gelesen",
     "ended": "Die Suche endete vorzeitig",
     "no_browser": "Die Jobseiten der Firmen brauchen keinen Browser.",
