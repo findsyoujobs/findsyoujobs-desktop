@@ -268,6 +268,22 @@ fn r8_23_a_need_that_begins_after_the_mark_brings_the_row_back_also_while_the_ap
 }
 
 #[test]
+fn r8_23_a_row_that_was_marked_while_it_needed_the_candidate_comes_back_once_its_work_goes_on()
+-> Outcome {
+    for was_needed in [true, false] {
+        let (db, id) = database()?;
+        operation(&db, &id, "waiting", STARTED, None)?;
+        applications::set_settled(&db, &id, true, was_needed, MARKED)?;
+        assert!(is_settled(&db, &id, LATER)?);
+        db.execute("UPDATE operations SET started_at = ?1", [LATER])?;
+        assert_eq!(is_settled(&db, &id, LATER)?, !was_needed);
+        let (row, _) = applications::get(&db, &id)?.ok_or("no application")?;
+        assert!(row.settled_since(LATER, true).is_none(), "{was_needed}");
+    }
+    Ok(())
+}
+
+#[test]
 fn r8_23_a_mail_from_over_7_days_before_the_first_connection_brings_no_row_back() -> Outcome {
     let first = LATER + 3 * WEEK;
     for (received, is_news) in [(first - WEEK - 1, false), (first - WEEK, true)] {

@@ -43,6 +43,7 @@ pub(crate) use run::run;
 pub(crate) use steps::Ahead;
 pub use steps::{FieldState, RunStep, RunStepState, RunSteps, StepField, StepKind, steps};
 pub(crate) use unsent::may_send;
+pub(crate) use waits::Wait;
 pub use waits::{RunWants, Waits};
 
 /// The kind of operation that fills and sends 1 form.
