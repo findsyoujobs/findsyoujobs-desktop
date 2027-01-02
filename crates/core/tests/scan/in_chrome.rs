@@ -1377,7 +1377,6 @@ fn by_the_hour(port: u16) -> Result<&'static [JobBoard], Box<dyn Error>> {
     let mut rows = rows(&["indeed"], port)?.to_vec();
     for row in &mut rows {
         row.pages_an_hour = Some(2);
-        row.walls = vec!["/authwall".to_owned()];
     }
     Ok(rows.leak())
 }
@@ -1414,7 +1413,7 @@ async fn r12_4_a_scan_loads_no_more_pages_of_a_board_than_it_gives_in_an_hour() 
 /// The app asks such a board nothing for an hour, and never as another browser.
 #[tokio::test]
 async fn r12_4_a_board_that_gives_pages_by_the_hour_gets_no_second_try() -> Outcome {
-    let refusals: [(fn() -> Answer, &str); 5] = [
+    let refusals: [(fn() -> Answer, &str); 6] = [
         (|| reply(429, &[], b"slow down"), "board_busy"),
         (|| reply(999, &[], b"no"), "board_refused"),
         (|| reply(403, &[], b"no"), "board_refused"),
@@ -1422,6 +1421,7 @@ async fn r12_4_a_board_that_gives_pages_by_the_hour_gets_no_second_try() -> Outc
             || reply(302, &[("location", "/authwall?from=jobs")], b""),
             "board_refused",
         ),
+        (|| reply(302, &[("location", "/")], b""), "board_refused"),
         (
             || reply(200, &[("refresh", "0;url=/authwall")], b""),
             "board_refused",

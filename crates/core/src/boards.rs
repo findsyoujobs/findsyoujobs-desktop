@@ -48,7 +48,7 @@ const CARDS: &str = "(verbs, row) => {
     return verbs.find(row.card).map((card) => {
         const link = card.querySelector(row.link);
         const posted = row.posted && card.querySelector(row.posted);
-        const id = [card, link].map((node) => row.by_id && node?.getAttribute(row.by_id.attribute)).find(Boolean) ?? '';
+        const id = [card, link].map((node) => row.by_id && node?.getAttribute(row.by_id.attribute)).find(Boolean)?.split(':').pop() ?? '';
         const own = row.by_id ? id && row.by_id.address.replace('{id}', id) : link ? link.origin + link.pathname : '';
         return [link ?? card, {
             id,

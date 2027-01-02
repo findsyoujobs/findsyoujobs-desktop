@@ -1,0 +1,22 @@
+# The search for jobs of a visitor who is not signed in (coding-agent/specs/12-linkedin-plugin.md, section 5.7).
+name = "linkedin"
+url = "https://www.linkedin.com/jobs"
+countries = []
+needs_sign_in = false
+apply = "by_hand"
+search = "https://www.linkedin.com/jobs/search?keywords={title}&location={place}&f_TPR=r604800&sortBy=DD&position=1&pageNum=0"
+with_country = true
+pages_an_hour = 7
+seconds_a_job = 10
+total = ".results-context-header__job-count"
+card = ".jobs-search__results-list [data-entity-urn]"
+link = ".base-card__full-link"
+by_id = { attribute = "data-entity-urn", address = "https://www.linkedin.com/jobs/view/{id}" }
+title = ".base-search-card__title"
+company = ".base-search-card__subtitle"
+place = ".job-search-card__location"
+facts = ".job-posting-benefits__text"
+posted = "time"
+text = ".two-pane-serp-page__detail-view .show-more-less-html__markup"
+opens = "beside"
+dismiss = ".contextual-sign-in-modal__modal-dismiss"

@@ -65,11 +65,9 @@ pub struct JobBoard {
     /// The pace of a board that refuses a faster reader.
     pub seconds_a_job: Option<u64>,
     /// The most pages of results that the app loads in any hour. A scan gives such a board 1 try. When the board refuses
-    /// it, the app asks nothing of the board for an hour, and Chrome goes on to say the same of itself.
+    /// it, the app asks nothing of the board for an hour, and Chrome goes on to say the same of itself. Such a board
+    /// refuses also with a page of its own in place of the results, such as a sign-in or its front page.
     pub pages_an_hour: Option<u32>,
-    /// How the path starts where the board wants a sign-in or a check in place of its own pages.
-    #[serde(default)]
-    pub walls: Vec<String>,
     /// The button that takes away the box over the results: it refuses the cookies, or declines alerts by mail.
     pub dismiss: Option<String>,
     /// What the board calls a place that it does not find by the app's name for it. A city that comes with its state is
@@ -91,7 +89,8 @@ pub struct JobBoard {
     whole: HashMap<String, String>,
 }
 
-/// The attribute of a card or of its link that holds the job's id, and the job's own address with `{id}` in it.
+/// The attribute of a card or of its link that holds the job's id, and the job's own address with `{id}` in it. The id
+/// is what stands after the last colon there, as in `job:42`.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ById {
@@ -193,10 +192,19 @@ impl JobBoard {
         self.countries.iter().map(at).collect()
     }
 
-    /// Whether the board shows this address in place of its own page, because it wants a sign-in or a check.
+    /// Whether a board that gives a number of pages an hour shows this page in place of its results and its jobs.
     pub fn is_wall(&self, url: &str) -> bool {
-        let path = Url::parse(url).map(|url| url.path().to_owned());
-        path.is_ok_and(|path| self.walls.iter().any(|wall| path.starts_with(wall)))
+        let path = |url: &str| {
+            let url = Url::parse(url).ok().filter(Url::has_host)?;
+            Some(url.path().trim_end_matches('/').to_owned())
+        };
+        let Some(shown) = path(url).filter(|_| self.pages_an_hour.is_some()) else {
+            return false;
+        };
+        let of_a_job = |by_id: &ById| path(&by_id.address.replace("{id}", ""));
+        let job = self.by_id.as_ref().and_then(of_a_job);
+        let is_job = job.is_some_and(|job| shown.starts_with(&job));
+        !is_job && path(&self.results("", "", 1)).is_some_and(|results| shown != results)
     }
 
     /// Whether the candidate applies by hand to the job at this link, whatever board or mail named it.

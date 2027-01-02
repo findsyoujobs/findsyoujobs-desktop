@@ -246,12 +246,15 @@ The screens are [`ui.md` sections 4.7][ui-47] and [4.11][ui-411]. This table nam
 `crates/linkedin/data/job_search.toml` is the board's row, in the form of a row of `boards.toml` ([spec 05 section 5.7][s05-5.7]). The core adds it to the other rows in a build that has the crate. So the scan, the switch in Settings, the texts and the list work as for every other job board. These parts of a row are new, and the code for them knows no board by name:
 
 - `pages_an_hour` is the most pages of results that the app loads in any hour. The table `board_pages` keeps each load and each refusal, with its time and its address, for 30 days. A scan gives such a board 1 try. With none left, the scan ends for the board with no error, and `last_read.left` counts the pages it did not read. Settings says how many searches wait.
-- `walls` names how the path of an address starts where the board wants a sign-in or a check. While the app loads a page, reads it or waits for a job's text, it watches the address. At such an address it stops, and never clicks or types there.
+- On such a board each page counts as a wall, unless its path is that of the results or of a job. So a sign-in, a check and the front page are all walls. While the app loads a page, reads it or waits for a job's text, it watches the address. At a wall it stops, and never clicks or types there. On 2 January 2027 the front page came in place of the first search ([the recording][jobs-recorded]).
 - `with_country` makes a search name a place with its state and its country, such as "Pune, Maharashtra, India", because 1 site serves every country. A search with no place names the candidate's own country.
 - `apply = "by_hand"` says that only the candidate can apply on the board's pages. `jobs.apply` refuses such a job with `only_by_hand`, before it writes a resume, and so does a run of an application that is older than this rule. The rule looks at the link's host, so it holds for a link from a mail or from the candidate too.
 
-2 parts of this are not proven:
+LinkedIn fills a search that finds nothing with other jobs of the place. The search for 2 invented words in Bengaluru showed 60 jobs under "6,000+ Zzqx Blorf Jobs in Bengaluru" ([the recording][jobs-recorded]). So the heading's number says nothing about the candidate's titles. The scan keeps and counts only the jobs whose title passes the candidate's own check, as on every board.
 
+3 parts of this are not proven:
+
+- Hypothesis: the search needs `position=1&pageNum=0` in its address. In a new profile the address with neither part ended on the front page. 66 s later the same address with other words showed results, and LinkedIn had added both parts. [X19][x19] asked for both parts each time, in a new profile each time, and got the jobs at once. So the row has both.
 - Hypothesis: the signed-out search at this pace costs the candidate's account nothing. The app reads it from the same home address as the account. The signed-out tier answered 429 right after a signed-in run ([X7][x7]), and LinkedIn limits that tier by address ([L9][l9]). So the 2 can share 1 limit. The rest of 1 hour is the answer to that case.
 - Hypothesis: 1 job's text in 10 s is slow enough. [X19][x19] read 616 jobs at 2 to 5 s a call with no refusal. [X27][x27] asked for 1 job in 32 s over 9 hours, and 8 of its 1,048 answers were 429.
 
@@ -348,6 +351,7 @@ A job that LinkedIn and the employer's own board both list shows as 2 rows today
 [s5.7]: 12-linkedin-plugin.md#57-the-jobs-of-the-signed-out-search
 [x7]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-19-browser-detection-lab/lab-report.md#66-linkedin-signed-out-x7
 [x19]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2026-10-22-linkedin-automation-tools/linkedin-automation-tools.md#105-x19-linkedins-logged-out-job-search
+[jobs-recorded]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/evidence/2027-01-02-linkedin-jobs/README.md
 [l9]: https://github.com/findsyoujobs/findsyoujobs-lab/blob/main/coding-agent/docs/design/evidence.md#l9
 [R12.1]: 12-linkedin-plugin.md#r12-1
 [R12.10]: 12-linkedin-plugin.md#r12-10

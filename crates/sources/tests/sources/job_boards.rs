@@ -310,25 +310,26 @@ fn a_board_without_a_country_serves_every_country() -> Checked {
 }
 
 #[test]
-fn r12_4_only_a_page_that_starts_as_a_wall_does_is_one() -> Checked {
-    let mut reed = row("reed")?.clone();
-    reed.walls = ["/login", "/check/"].map(str::to_owned).to_vec();
-    let walls = ["/login", "/login-submit?next=/jobs", "/check/7", "/login#a"];
+fn r12_4_a_board_by_the_hour_walls_the_app_off_with_every_page_but_its_results_and_its_jobs()
+-> Checked {
+    let mut indeed = row("indeed")?.clone();
+    let site = Url::parse(&indeed.url)?;
+    let is_wall = |board: &JobBoard, path: &str| {
+        let shown = site.join(path)?;
+        Ok::<_, url::ParseError>(board.is_wall(shown.as_str()))
+    };
+    let walls = ["/", "/login?next=/jobs", "/jobs/login", "/job", "/Jobs"];
     for path in walls {
-        assert!(
-            reed.is_wall(&format!("https://www.reed.co.uk{path}")),
-            "{path}"
-        );
+        assert!(!is_wall(&indeed, path)?, "{path} on a board with no pace");
     }
-    for path in ["", "/jobs/login", "/jobs?next=/login", "/check", "/Login"] {
-        assert!(
-            !reed.is_wall(&format!("https://www.reed.co.uk{path}")),
-            "{path}"
-        );
+    indeed.pages_an_hour = Some(2);
+    for path in walls {
+        assert!(is_wall(&indeed, path)?, "{path}");
     }
-    assert!(!reed.is_wall("about:blank"));
-    reed.walls.clear();
-    assert!(!reed.is_wall("https://www.reed.co.uk/login"));
+    for path in ["/jobs?q=Pilot", "/jobs/", "/jobs#login", "/viewjob?jk=7"] {
+        assert!(!is_wall(&indeed, path)?, "{path}");
+    }
+    assert!(!indeed.is_wall("about:blank"));
     Ok(())
 }
 
