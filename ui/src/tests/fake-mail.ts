@@ -25,6 +25,7 @@ export function mail(more: Partial<MailSignal> = {}): MailSignal {
     received_at: Date.UTC(2026, 11, 9, 9, 40),
     kind: "rejection",
     sorted_by: "rule",
+    gave_up_by: null,
     code: null,
     link: null,
     due_on: null,

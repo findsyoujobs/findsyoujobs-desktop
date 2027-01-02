@@ -1,4 +1,4 @@
-import type { JobReferral, PeopleAccount, PersonStanding, ReferralPerson, Referrals, SentAsk } from "../api/types";
+import type { JobReferral, PeopleAccount, PersonStanding, ReferralPerson, Referrals, SentAsk, SitePause } from "../api/types";
 import { count, daysWords, moment } from "../discover/words";
 import type { IconName } from "../icons";
 import type { Ready } from "../shell";
@@ -105,9 +105,19 @@ export function queued({ jobs }: Referrals): SentAsk[] {
   return rowsOf(jobs).flatMap(({ person }) => person.asks.filter(({ state }) => state === "queued"));
 }
 
+/** The pause that stops all work on the site. A limit stops 1 kind alone. */
+export function pauseOfAll({ pauses }: PeopleAccount): SitePause | undefined {
+  return pauses.find(({ meter }) => meter === null);
+}
+
+/** Tells if the time that a pause names has passed. The app goes on once it has read the site. */
+export function isOver({ until }: SitePause): boolean {
+  return until !== null && until <= Date.now();
+}
+
 /** Tells if nothing goes out now, because of the site or because the candidate has to do something there. */
-export function isHeld({ state, pause }: PeopleAccount): boolean {
-  return state !== "connected" || pause?.meter === null;
+export function isHeld(account: PeopleAccount): boolean {
+  return account.state !== "connected" || pauseOfAll(account) !== undefined;
 }
 
 /** What the header says after the screen's name. */
@@ -128,13 +138,18 @@ export function summary(shell: Ready, list: Referrals): string {
   ].join(" · ");
 }
 
-function held(shell: Ready, { state, state_since, pause, settings, site }: PeopleAccount): string {
+function held(shell: Ready, account: PeopleAccount): string {
   const { t } = shell;
+  const { state, state_since, settings, site } = account;
+  const pause = pauseOfAll(account);
   if (state === "signed_out") return t("referrals.held.signed_out", { when: stamp(shell, state_since) });
   if (state === "checkpoint") return t("referrals.held.checkpoint", { site });
   if (state === "to_continue") return t("referrals.held.to_continue");
   if (state === "off") return t("referrals.held.off", { site });
-  if (pause !== null) return pause.until === null ? t("referrals.held.for_good", { site }) : t("referrals.held.until", { when: stamp(shell, pause.until) });
+  if (pause !== undefined) {
+    if (pause.until === null) return t("referrals.held.for_good", { site });
+    return isOver(pause) ? t("referrals.held.over", { site }) : t("referrals.held.until", { when: stamp(shell, pause.until) });
+  }
   return settings.asks_first ? t("referrals.step.soon") : t("referrals.held.asks_off");
 }
 
@@ -202,7 +217,7 @@ export function readWords({ t }: Ready, { asks, replies }: ReferralPerson): stri
 export function waitPill(shell: Ready, { applies_at, applies_because, ended_at, people }: JobReferral, wait: number): { icon: IconName; tone: string; words: string } | undefined {
   const { t, settings } = shell;
   if (applies_at !== null && applies_because !== null) {
-    const isAsked = people.some(({ asks }) => asks.some(({ goes_at, sent_at }) => goes_at !== null || sent_at !== null));
+    const isAsked = people.some(({ asks }) => asks.some(({ goes_at, sent_at }) => sent_at !== null || (goes_at !== null && goes_at < applies_at)));
     const because = applies_because === "days_over" && !isAsked ? "days_unasked" : applies_because;
     const words = t(`referrals.applies.${because}`, { when: whenSaid(shell, applies_at), days: daysWords(settings.language, wait) });
     return { icon: "clock", tone: "bg-accSoft text-accText", words };

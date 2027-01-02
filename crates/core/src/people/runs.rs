@@ -1,4 +1,6 @@
-use findsyoujobs_people::{Ask as Want, Card, Fault, Found, Line, Outcome, Person, Talk, Why};
+use findsyoujobs_people::{
+    Ask as Want, Card, Fault, Found, Line, Meter, Outcome, Person, Talk, Why,
+};
 use findsyoujobs_store::people::{
     self as store, AccountState, Ask, AskKind, AskState, Employer, NotAsked, Referral, Signal,
 };
@@ -7,9 +9,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::limits::{self, Shown};
-use super::plan::{LOOK_AGAIN_MS, meter};
+use super::plan::{LOOK_AGAIN_MS, Work, meter};
 use super::site;
-use super::{changed, employer, words};
+use super::{allowed, changed, employer, words};
 use crate::app::{NoInput, NoOutput};
 use crate::applications::ApplicationInput;
 use crate::error::{CoreError, ErrorCode};
@@ -75,6 +77,10 @@ pub(crate) async fn find(run: OpCtx, input: ApplicationInput) -> Result<NoOutput
     let Some((referral, known)) = run.core.store.read(read).await? else {
         return Err(CoreError::new(ErrorCode::UnknownApplication, input.id));
     };
+    if referral.is_archived {
+        let detail = "the application is archived";
+        return Err(CoreError::new(ErrorCode::Cancelled, detail));
+    }
     let known = match known {
         Some(known) => Some(known),
         None => look_up(&run, &referral).await?,
@@ -332,7 +338,23 @@ fn off_script(wanted: &str) -> CoreError {
     CoreError::new(ErrorCode::RunPanicked, detail)
 }
 
+fn work(want: &Want) -> Option<Work> {
+    match want {
+        Want::Budgets { .. } | Want::SignIn => None,
+        Want::Session => Some(Work::Check),
+        Want::IsInvited { .. } | Want::IsMessaged { .. } | Want::Inbox | Want::Thread { .. } => {
+            Some(Work::Look)
+        }
+        Want::Companies { .. } | Want::People { .. } => Some(Work::Spend(Meter::Searches)),
+        Want::Invite { .. } => Some(Work::Spend(Meter::Invites)),
+        Want::Message { .. } => Some(Work::Spend(Meter::Messages)),
+    }
+}
+
 async fn asked(run: &OpCtx, want: Want, ask: Option<&Ask>) -> Result<Found, CoreError> {
+    if let Some(work) = work(&want) {
+        allowed(&run.core, work).await?;
+    }
     let fault = match site::ask(run, want, ask.map(|ask| ask.id.clone())).await? {
         Ok(found) => return Ok(found),
         Err(fault) => fault,
@@ -384,8 +406,8 @@ fn keep_fault(
             shown(db, Signal::Restricted, None, *for_ms, *is_final, now)?;
         }
         Fault::LimitReached { for_ms } => {
-            let kind = ask.map_or(AskKind::Invite, |ask| ask.kind);
-            shown(db, Signal::Limit, Some(kind), *for_ms, false, now)?;
+            let met = ask.map_or(Meter::Searches, |ask| meter(ask.kind));
+            shown(db, Signal::Limit, Some(met), *for_ms, false, now)?;
             if let Some(ask) = ask.filter(|ask| ask.state == AskState::Queued) {
                 store::put_back(db, &ask.id, now)?;
             }
@@ -439,14 +461,14 @@ fn become_state(db: &Connection, state: AccountState, now: i64) -> Result<(), St
 fn shown(
     db: &Connection,
     signal: Signal,
-    kind: Option<AskKind>,
+    meter: Option<Meter>,
     for_ms: Option<u64>,
     is_final: bool,
     now: i64,
 ) -> Result<(), StoreError> {
     let shown = Shown {
         signal,
-        meter: kind.map(meter),
+        meter,
         for_ms,
         is_final,
     };

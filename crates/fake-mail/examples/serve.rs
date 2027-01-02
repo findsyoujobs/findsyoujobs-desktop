@@ -5,7 +5,8 @@
 //!
 //! It writes its certificate to the authority file, prints its port, and then follows each line of
 //! its input until the input ends. `deliver <name>` puts the mail `fixtures/mail/<name>.eml` in the
-//! inbox, as if it came now. `refuse` makes it refuse every sign-in, and `accept` ends that.
+//! inbox, as if it came now. `folder <name>` adds an empty folder. `refuse` makes it refuse every
+//! sign-in, and `accept` ends that.
 
 use std::error::Error;
 use std::path::Path;
@@ -22,9 +23,10 @@ fn follow(fake: &FakeMail, line: &str) -> Result<(), Box<dyn Error>> {
             let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
             fake.deliver("INBOX", i64::try_from(now)?, &raw)?;
         }
+        Some(("folder", name)) => fake.add_folder(name, ""),
         _ if line == "refuse" => fake.refuse(Some("[AUTHENTICATIONFAILED] Invalid credentials")),
         _ if line == "accept" => fake.refuse(None),
-        _ => return Err(format!("{line:?} is none of deliver <name>, refuse and accept").into()),
+        _ => return Err(format!("{line:?} is none of its 4 commands").into()),
     }
     Ok(())
 }
