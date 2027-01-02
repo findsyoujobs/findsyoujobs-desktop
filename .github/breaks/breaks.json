@@ -1,0 +1,546 @@
+[
+ {
+  "name": "the second press finds its card still open",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "casey",
+   "--",
+   "undo::",
+   "change::"
+  ],
+  "edits": [
+   [
+    "crates/core/src/agent/change.rs",
+    "                let change = to_undo(db, chat, message)?;\n",
+    "                let messages = chats::messages(db, chat)?;\n                let step = messages.iter().find(|one| &one.id == message);\n                let change = step.map(Change::of).transpose()?.flatten().map(|(change, _)| change);\n"
+   ]
+  ]
+ },
+ {
+  "name": "an undo leaves its card open",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "casey",
+   "--",
+   "undo::",
+   "change::"
+  ],
+  "edits": [
+   [
+    "crates/core/src/agent/change.rs",
+    "                chats::set_card(db, message, Some(&(json!(change), CardState::Done)))?;\n",
+    "                chats::set_card(db, message, Some(&(json!(change), CardState::Open)))?;\n"
+   ]
+  ]
+ },
+ {
+  "name": "a change leaves no card",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "casey",
+   "--",
+   "undo::",
+   "change::"
+  ],
+  "edits": [
+   [
+    "crates/core/src/agent/change.rs",
+    "                    keep(db, turn, &change)?;\n                }\n                Ok(acted)",
+    "                    drop((turn, change));\n                }\n                Ok(acted)"
+   ]
+  ]
+ },
+ {
+  "name": "the calls of an undo of models run 1 by 1",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "casey",
+   "--",
+   "undo::",
+   "change::"
+  ],
+  "edits": [
+   [
+    "crates/core/src/agent/chats.rs",
+    "        \"llm.routes.set\" => set_routes(ctx, inputs(calls)?).await.map(drop),\n",
+    "        \"llm.routes.set\" => {\n            for call in calls {\n                set_routes(ctx.clone(), inputs(vec![call])?).await?;\n            }\n            Ok(())\n        }\n"
+   ]
+  ]
+ },
+ {
+  "name": "the calls of an undo of the limits run 1 by 1",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "casey",
+   "--",
+   "undo::",
+   "change::"
+  ],
+  "edits": [
+   [
+    "crates/core/src/agent/chats.rs",
+    "        \"people.set\" => people::set_each(ctx, inputs(calls)?).await.map(drop),\n",
+    "        \"people.set\" => {\n            for call in calls {\n                people::set_each(ctx.clone(), inputs(vec![call])?).await?;\n            }\n            Ok(())\n        }\n"
+   ]
+  ]
+ },
+ {
+  "name": "a limit set by hand has no undo",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "casey",
+   "--",
+   "undo::",
+   "change::"
+  ],
+  "edits": [
+   [
+    "crates/core/src/agent/change.rs",
+    "            (fields, [back, numbers].concat())",
+    "            drop(numbers);\n            (fields, back)"
+   ]
+  ]
+ },
+ {
+  "name": "the check of a scan starts with the oldest job",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "scan",
+   "--",
+   "r5_22"
+  ],
+  "edits": [
+   [
+    "crates/store/src/jobs.rs",
+    " AND id < ?1 ORDER BY id DESC LIMIT ?2",
+    " AND id > iif(?1 = '~', '', ?1) ORDER BY id LIMIT ?2"
+   ]
+  ]
+ },
+ {
+  "name": "an undo looks at the oldest writing",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "tailoring",
+   "--",
+   "back::"
+  ],
+  "edits": [
+   [
+    "crates/store/src/applications.rs",
+    "WHERE application_id = a.id AND kind = 'tailor' ORDER BY rowid DESC LIMIT 1)\n    WHERE a.id",
+    "WHERE application_id = a.id AND kind = 'tailor' ORDER BY rowid LIMIT 1)\n    WHERE a.id"
+   ]
+  ]
+ },
+ {
+  "name": "a rewrite does not start again",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "tailoring",
+   "--",
+   "back::"
+  ],
+  "edits": [
+   [
+    "crates/store/src/applications.rs",
+    "    WHERE a.id = ?1 AND o.state IN ('cancelled', 'interrupted')",
+    "    WHERE a.id = ?1 AND NOT EXISTS (SELECT 1 FROM documents WHERE application_id = a.id) AND o.state IN ('cancelled', 'interrupted')"
+   ]
+  ]
+ },
+ {
+  "name": "a rewrite loses its guidance",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "tailoring",
+   "--",
+   "back::"
+  ],
+  "edits": [
+   [
+    "crates/core/src/documents/mod.rs",
+    "one(&writing.job_id, &id, &writing.guidance)",
+    "one(&writing.job_id, &id, \"\")"
+   ]
+  ]
+ },
+ {
+  "name": "a crash loses the writing",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "tailoring",
+   "--",
+   "back::"
+  ],
+  "edits": [
+   [
+    "crates/store/src/applications.rs",
+    "o.state IN ('cancelled', 'interrupted')",
+    "o.state = 'cancelled'"
+   ]
+  ]
+ },
+ {
+  "name": "the wait has no end",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "tailoring",
+   "--",
+   "back::"
+  ],
+  "edits": [
+   [
+    "crates/core/src/documents/mod.rs",
+    "ctx.clock.within(Deadline::STOP_SAVED, ended).await;",
+    "Ok::<_, crate::clock::TimedOut>(ended.await);"
+   ]
+  ]
+ },
+ {
+  "name": "a missed event is ignored",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "tailoring",
+   "--",
+   "back::"
+  ],
+  "edits": [
+   [
+    "crates/core/src/event.rs",
+    "            Ok(Event::OperationChanged { .. }) | Err(RecvError::Lagged(_)) => return Ok(()),\n",
+    "            Ok(Event::OperationChanged { .. }) => return Ok(()),\n            Err(RecvError::Lagged(_)) => {}\n"
+   ]
+  ]
+ },
+ {
+  "name": "the app listens only after it looked",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "tailoring",
+   "--",
+   "back::"
+  ],
+  "edits": [
+   [
+    "crates/core/src/documents/mod.rs",
+    "            an_operation_ended(&mut events).await?;\n",
+    "            events = ctx.events.subscribe();\n            an_operation_ended(&mut events).await?;\n"
+   ]
+  ]
+ },
+ {
+  "name": "a writing on hold counts as ended",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "tailoring",
+   "--",
+   "back::"
+  ],
+  "edits": [
+   [
+    "crates/store/src/applications.rs",
+    "AND o.kind = 'tailor'\n        AND o.state IN ('queued', 'running', 'waiting')",
+    "AND o.kind = 'tailor'\n        AND o.state IN ('queued', 'running')"
+   ]
+  ]
+ },
+ {
+  "name": "an undo waits for a form run too",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "tailoring",
+   "--",
+   "back::"
+  ],
+  "edits": [
+   [
+    "crates/store/src/applications.rs",
+    "AND o.kind = 'tailor'\n        AND o.state IN",
+    "\n        AND o.state IN"
+   ]
+  ]
+ },
+ {
+  "name": "mark: the end of a stopped form is news",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-store",
+   "--test",
+   "settled",
+   "--test",
+   "apply"
+  ],
+  "edits": [
+   [
+    "crates/store/src/applications.rs",
+    "AND started_at <= a.settled_at AND ended_at = e.created_at",
+    "AND FALSE"
+   ]
+  ]
+ },
+ {
+  "name": "mark: the end of stopped work is news",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-store",
+   "--test",
+   "settled",
+   "--test",
+   "apply"
+  ],
+  "edits": [
+   [
+    "crates/store/src/applications.rs",
+    "max(iif(created_at <= a.settled_at, created_at,\n                    ifnull(finished_at, created_at)))",
+    "max(ifnull(finished_at, created_at))"
+   ]
+  ]
+ },
+ {
+  "name": "mark: an ask that was going out is news",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-store",
+   "--test",
+   "settled",
+   "--test",
+   "apply"
+  ],
+  "edits": [
+   [
+    "crates/store/src/applications.rs",
+    "max(iif(created_at <= a.settled_at, created_at,\n                    ifnull(sent_at, created_at)))",
+    "max(ifnull(sent_at, created_at))"
+   ]
+  ]
+ },
+ {
+  "name": "mark: a clock that went back loses the mark",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-store",
+   "--test",
+   "settled",
+   "--test",
+   "apply"
+  ],
+  "edits": [
+   [
+    "crates/store/src/applications.rs",
+    "now.max(changed_at)",
+    "now.min(now.max(changed_at))"
+   ]
+  ]
+ },
+ {
+  "name": "mark: a restart fills the form of a settled application",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-store",
+   "--test",
+   "settled",
+   "--test",
+   "apply"
+  ],
+  "edits": [
+   [
+    "crates/store/src/apply.rs",
+    "a.taken_over_at IS NULL\n        AND NOT EXISTS (SELECT 1 FROM put_away WHERE id = a.id)",
+    "a.taken_over_at IS NULL\n        AND a.archived_at IS NULL"
+   ]
+  ]
+ },
+ {
+  "name": "mark: it stops nothing",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "form_state"
+  ],
+  "edits": [
+   [
+    "crates/core/src/applications.rs",
+    "if is_settled { Ends::All } else { Ends::Nothing }",
+    "if is_settled { Ends::Nothing } else { Ends::Nothing }"
+   ]
+  ]
+ },
+ {
+  "name": "mark: the way back stops the work too",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "form_state"
+  ],
+  "edits": [
+   [
+    "crates/core/src/applications.rs",
+    "if is_settled { Ends::All } else { Ends::Nothing }",
+    "if is_settled { Ends::All } else { Ends::All }"
+   ]
+  ]
+ },
+ {
+  "name": "mark: an answer sends the form of a settled application",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "form_state"
+  ],
+  "edits": [
+   [
+    "crates/store/migrations/0050_put_away.sql",
+    "AND NOT EXISTS (SELECT 1 FROM put_away WHERE id = a.id)\n",
+    "AND a.archived_at IS NULL\n"
+   ]
+  ]
+ },
+ {
+  "name": "mark: it holds after the candidate starts the form again",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "form_state"
+  ],
+  "edits": [
+   [
+    "crates/store/migrations/0050_put_away.sql",
+    "OR settled_at >= ifnull((SELECT max(created_at) FROM operations WHERE application_id = a.id), 0);",
+    "OR settled_at IS NOT NULL;"
+   ]
+  ]
+ },
+ {
+  "name": "mark: a search for people starts for a settled application",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "people",
+   "--",
+   "put_away"
+  ],
+  "edits": [
+   [
+    "crates/store/src/people.rs",
+    "EXISTS (SELECT 1 FROM put_away WHERE id = a.id) AS is_put_away",
+    "a.archived_at IS NOT NULL AS is_put_away"
+   ]
+  ]
+ }
+]
