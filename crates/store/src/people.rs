@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::ops::{State, named};
+use crate::ops::{RequestedBy, State, named};
 use crate::{StoreError, new_id};
 
 macro_rules! ask {
@@ -108,7 +108,8 @@ const STOP_OF: &str = "UPDATE referral_asks SET state = 'cancelled', settled_at 
     WHERE contact_id = ?1 AND state = 'queued'";
 const STOP_OF_APPLICATION: &str = "UPDATE referral_asks SET state = 'cancelled', settled_at = ?2
     WHERE application_id = ?1 AND state = 'queued'";
-const TRIES: &str = "SELECT application_id, state, finished_at, error_code, max(rowid)
+const TRIES: &str = "SELECT application_id, state, finished_at, error_code, id, requested_by,
+        (SELECT state FROM operations AS first WHERE first.id = operations.retry_of), max(rowid)
     FROM operations WHERE kind = ?1 AND application_id IS NOT NULL GROUP BY application_id";
 const NEVER: &str = "UPDATE contacts SET never_at = ?2 WHERE id = ?1 AND never_at IS NULL";
 const ACCEPTED: &str = "UPDATE contacts SET accepted_at = ?2, degree = 1
@@ -491,10 +492,14 @@ pub struct Referral {
 /// The last operation of 1 kind for an application.
 #[derive(Clone, Debug)]
 pub struct Try {
+    pub id: String,
     pub application_id: String,
+    pub requested_by: RequestedBy,
     pub state: State,
     pub ended_at: Option<i64>,
     pub error_code: Option<String>,
+    /// How the one ended that this one repeats.
+    pub repeats: Option<State>,
 }
 
 /// A person the app found for an application.
@@ -738,6 +743,9 @@ pub fn tries(db: &Connection, kind: &str) -> Result<Vec<Try>, StoreError> {
             state: row.get(1)?,
             ended_at: row.get(2)?,
             error_code: row.get(3)?,
+            id: row.get(4)?,
+            requested_by: row.get(5)?,
+            repeats: row.get(6)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)

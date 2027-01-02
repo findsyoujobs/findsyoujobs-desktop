@@ -22,7 +22,7 @@ use crate::clock::Clock;
 use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event;
-use crate::llm;
+use crate::{llm, people};
 
 pub use dispatch_loop::dispatch_loop;
 use kinds::{KindSpec, Retry};
@@ -205,6 +205,21 @@ impl Runner {
         Ok(self.end_what_waits_then(id, move || drop(stop)).await?)
     }
 
+    /// Gives an unfinished operation to `requested_by`, in the caller's write. Once it is the user's, a
+    /// Stop of the turn that queued it no longer reaches it.
+    pub(crate) fn hurry(
+        &self,
+        db: &Connection,
+        id: &str,
+        requested_by: RequestedBy,
+    ) -> Result<(), StoreError> {
+        ops::hurry(db, id, requested_by)?;
+        if requested_by == RequestedBy::User {
+            self.news.leaves_its_turn(id);
+        }
+        Ok(())
+    }
+
     /// Every operation that was told to stop, up to its end in the store.
     pub(crate) fn told_to_stop(&self) -> HashSet<OperationId> {
         self.news.told_to_stop()
@@ -242,13 +257,19 @@ impl Runner {
     /// Tells every running operation of `kind` to stop, also one that the store starts meanwhile, and
     /// stops each one that is queued or waits for a hold.
     pub async fn cancel_all(&self, kind: &str) -> Result<(), CoreError> {
-        let stop = self.news.stop_all(kind);
+        let stop = self.stop_all(kind);
         let kind = kind.to_owned();
         let queued = move |db: &Connection| ops::not_started(db, &kind);
         Ok(self.cancel_each(queued, move || drop(stop)).await?)
     }
 
-    async fn cancel_each(
+    /// Tells every running operation of `kind` to stop, and each one that starts before the answer
+    /// drops.
+    pub(crate) fn stop_all(&self, kind: &str) -> Stop {
+        self.news.stop_all(kind)
+    }
+
+    pub(crate) async fn cancel_each(
         &self,
         waits: impl FnOnce(&Connection) -> Result<Vec<(String, State)>, StoreError> + Send + 'static,
         then: impl FnOnce() + Send + 'static,
@@ -314,6 +335,34 @@ impl Runner {
         Ok(id)
     }
 
+    /// Queues an operation again for whoever asked for it first, if `is_due` says so in the write that
+    /// queues it.
+    pub(crate) async fn repeat_if(
+        &self,
+        id: &str,
+        is_due: impl FnOnce(&Connection) -> Result<bool, StoreError> + Send + 'static,
+    ) -> Result<(), CoreError> {
+        let (id, created_at) = (id.to_owned(), self.clock.now());
+        self.enqueue(move |db| {
+            let (true, Some(old)) = (is_due(db)?, ops::get(db, &id)?) else {
+                return Ok(Vec::new());
+            };
+            let input = ops::input(db, &id)?;
+            Ok(vec![New {
+                id: new_id(),
+                kind: old.kind,
+                requested_by: old.requested_by,
+                subject: old.subject,
+                input,
+                retry_of: Some(id),
+                batch_id: None,
+                parent_id: None,
+                created_at,
+            }])
+        })
+        .await
+    }
+
     fn new_operation(
         &self,
         kind: &str,
@@ -362,7 +411,7 @@ impl Runner {
     }
 }
 
-struct Stop {
+pub(crate) struct Stop {
     news: Arc<News>,
     stopped: Stopped,
 }
@@ -504,9 +553,9 @@ impl News {
     fn ended(&self, ended: &Moved, error_code: Option<ErrorCode>) {
         self.now.send_modify(|now| {
             now.running.remove(&ended.id);
-            now.stopped
-                .retain(|stopped| !matches!(stopped, Stopped::One(id) if *id == ended.id));
             if ended.state != State::Waiting {
+                now.stopped
+                    .retain(|stopped| !matches!(stopped, Stopped::One(id) if *id == ended.id));
                 let of_turn = |run: &&mut Running| run.turn.as_ref() == Some(&ended.id);
                 for run in now.running.values_mut().filter(of_turn) {
                     run.turn = None;
@@ -576,6 +625,14 @@ impl News {
             });
             true
         })
+    }
+
+    fn leaves_its_turn(&self, id: &str) {
+        self.now.send_modify(|now| {
+            if let Some(run) = now.running.get_mut(id) {
+                run.turn = None;
+            }
+        });
     }
 
     fn goes_on(&self, turn: &str) {
@@ -741,6 +798,7 @@ pub struct OperationInput {
 
 pub async fn cancel(ctx: Ctx, input: OperationInput) -> Result<Operation, CoreError> {
     ctx.runner.cancel(&input.id).await?;
+    people::give_up(&ctx, &input.id).await?;
     get(ctx, input).await
 }
 

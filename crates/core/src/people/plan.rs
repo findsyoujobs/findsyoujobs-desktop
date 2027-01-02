@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use findsyoujobs_people::{Budget, Meter};
 use findsyoujobs_store::applications::Stage;
-use findsyoujobs_store::ops::{self, State};
+use findsyoujobs_store::ops::{self, RequestedBy, State};
 use findsyoujobs_store::people::{
     self as store, Account, AccountState, Answer, Ask, AskKind, AskState, Company, Employer,
     NotAsked, Pause, Person, Referral, Reply, Spend, Try,
@@ -11,7 +11,7 @@ use findsyoujobs_store::{Connection, StoreError};
 use serde::{Deserialize, Serialize};
 
 use super::{CHECK, FIND, PITCH, READ, REPLY, SEND, SIGN_IN, employer, limits, words};
-use crate::error::ErrorCode;
+use crate::error::{CoreError, ErrorCode};
 
 const MINUTE_MS: i64 = 60 * 1_000;
 const HOUR_MS: i64 = 60 * MINUTE_MS;
@@ -42,13 +42,23 @@ pub(super) struct Desk {
     labelled_at: Option<i64>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Work {
+    Check,
+    Look,
+    Spend(Meter),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Step {
     Check,
     Settle(String),
     Send(String),
     Read,
-    Find(String),
+    Find {
+        application: String,
+        repeats: Option<String>,
+    },
     Pitch(String),
     Label(Vec<String>),
     Apply(String),
@@ -112,6 +122,38 @@ impl Desk {
 
     pub fn is_site_open(&self) -> bool {
         self.account.state == AccountState::Connected && limits::stops_all(&self.pauses).is_none()
+    }
+
+    pub fn allows(&self, work: Work, budgets: &[Budget], now: i64) -> Result<(), CoreError> {
+        let is_over = |pause: &Pause| pause.until_at.is_some_and(|until| until <= now);
+        let is_stopped = match limits::stops_all(&self.pauses) {
+            Some(pause) => !(work == Work::Check && is_over(pause)),
+            None => match work {
+                Work::Spend(meter) => self.free_at(meter, budgets, now) != Some(now),
+                Work::Check | Work::Look => false,
+            },
+        };
+        let (code, detail) = match self.account.state {
+            AccountState::Off => (ErrorCode::PeopleOff, "no account is connected"),
+            AccountState::SignedOut => (ErrorCode::PeopleSignedOut, "the site asks for a sign-in"),
+            AccountState::Checkpoint | AccountState::ToContinue => (
+                ErrorCode::PeopleCheckpoint,
+                "the site asks who the candidate is",
+            ),
+            AccountState::Connected if is_stopped => {
+                (ErrorCode::PeoplePaused, "a limit stops this work now")
+            }
+            AccountState::Connected => return Ok(()),
+        };
+        Err(CoreError::new(code, detail))
+    }
+
+    pub fn searches_at(&self, budgets: &[Budget], now: i64) -> Option<i64> {
+        let at = self.free_at(Meter::Searches, budgets, now)?;
+        match limits::stops_all(&self.pauses) {
+            Some(pause) => pause.until_at.map(|until| at.max(until)),
+            None => Some(at),
+        }
     }
 
     pub fn is_searching(&self, application: &str) -> bool {
@@ -241,12 +283,16 @@ impl Desk {
         }
     }
 
-    fn may_send_at(&self, ask: &Ask, budgets: &[Budget], now: i64) -> Option<i64> {
-        let meter = meter(ask.kind);
-        let mut at = limits::free_at(meter, budgets, &self.spends, now)?;
-        if let Some(pause) = limits::stops_send(&self.pauses, meter) {
-            at = at.max(pause.until_at?);
+    fn free_at(&self, meter: Meter, budgets: &[Budget], now: i64) -> Option<i64> {
+        let at = limits::free_at(meter, budgets, &self.spends, now)?;
+        match limits::stops_meter(&self.pauses, meter) {
+            Some(pause) => pause.until_at.map(|until| at.max(until)),
+            None => Some(at),
         }
+    }
+
+    fn may_send_at(&self, ask: &Ask, budgets: &[Budget], now: i64) -> Option<i64> {
+        let at = self.free_at(meter(ask.kind), budgets, now)?;
         Some(at.max(ask.due_at).max(self.account.next_send_at))
     }
 
@@ -354,11 +400,17 @@ impl Desk {
         let mut dues = Vec::new();
         let not_before =
             |last: Option<i64>, at: i64| last.map_or(at, |last| at.max(last + HOUR_MS));
-        let open = self
-            .pauses
-            .iter()
-            .filter(|pause| pause.cleared_at.is_none());
-        if let Some(until) = open.filter_map(|pause| pause.until_at).min() {
+        let over_at = match limits::stops_all(&self.pauses) {
+            Some(pause) => pause.until_at,
+            None => {
+                let open = self
+                    .pauses
+                    .iter()
+                    .filter(|pause| pause.cleared_at.is_none());
+                open.filter_map(|pause| pause.until_at).min()
+            }
+        };
+        if let Some(until) = over_at {
             let tried = self.checked_at.filter(|at| *at >= until);
             let at = not_before(tried, until);
             dues.push(Due {
@@ -399,22 +451,43 @@ impl Desk {
                 at,
             });
         }
-        if self.asks_people()
-            && let Some(free_at) = limits::free_at(Meter::Searches, budgets, &self.spends, now)
-        {
-            let open = self.referrals.iter().filter(|one| waits(one));
-            let open = open.filter(|one| one.searched_at.is_none());
-            for referral in open.filter(|one| self.asks_which(one).is_empty()) {
-                let tried = self.finds.get(&referral.application_id);
-                let tried = tried.filter(|one| one.state != State::Succeeded);
-                if let Some(at) = try_at(tried, now) {
-                    let step = Step::Find(referral.application_id.clone());
-                    let at = at.max(free_at);
-                    dues.push(Due { step, at });
-                }
+        if let Some(free_at) = self.free_at(Meter::Searches, budgets, now) {
+            let open = self
+                .referrals
+                .iter()
+                .filter(|one| self.asks_which(one).is_empty());
+            for due in open.filter_map(|referral| self.next_find(referral, now)) {
+                let at = due.at.max(free_at);
+                dues.push(Due { at, ..due });
             }
         }
         dues
+    }
+
+    fn next_find(&self, referral: &Referral, now: i64) -> Option<Due> {
+        let application = referral.application_id.clone();
+        let last = self.finds.get(&application);
+        let is_wanted = self.asks_people() && waits(referral);
+        if let Some(last) = last.filter(|last| runs_again(last)) {
+            let is_by_hand = last.requested_by != RequestedBy::App;
+            let goes_on = is_wanted || is_by_hand && !referral.is_archived;
+            return goes_on.then(|| Due {
+                step: Step::Find {
+                    application,
+                    repeats: Some(last.id.clone()),
+                },
+                at: last.ended_at.unwrap_or(now),
+            });
+        }
+        if !is_wanted || referral.searched_at.is_some() {
+            return None;
+        }
+        let at = try_at(last.filter(|last| last.state != State::Succeeded), now)?;
+        let step = Step::Find {
+            application,
+            repeats: None,
+        };
+        Some(Due { step, at })
     }
 
     fn waits_for_word(&self, ask: &Ask) -> bool {
@@ -441,6 +514,29 @@ fn is_alive(ask: &Ask) -> bool {
 
 fn is_going(one: &Try) -> bool {
     matches!(one.state, State::Queued | State::Running | State::Waiting)
+}
+
+fn runs_again(last: &Try) -> bool {
+    let by_site = [
+        ErrorCode::PeoplePaused,
+        ErrorCode::PeopleSignedOut,
+        ErrorCode::PeopleCheckpoint,
+    ];
+    let code = last.error_code.as_deref();
+    match last.state {
+        State::Failed => by_site.iter().any(|one| code == Some(&one.to_string())),
+        State::Interrupted => last.repeats == Some(State::Failed),
+        _ => false,
+    }
+}
+
+pub(super) fn search_to_repeat(
+    db: &Connection,
+    id: &str,
+) -> Result<Option<(String, State)>, StoreError> {
+    let mut finds = store::tries(db, FIND)?.into_iter();
+    let last = finds.find(|last| last.id == id && runs_again(last));
+    Ok(last.map(|last| (last.id, last.state)))
 }
 
 pub(super) fn waits(referral: &Referral) -> bool {
@@ -590,3 +686,6 @@ fn spare_notes(db: &Connection, budgets: &[Budget], now: i64) -> Result<usize, S
     }
     Ok(bare.count())
 }
+
+#[cfg(test)]
+mod desk_test;

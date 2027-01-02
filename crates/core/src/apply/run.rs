@@ -1,5 +1,6 @@
 //! The `apply` operation, from a queued application to a settled one.
 
+use std::mem;
 use std::sync::Arc;
 
 use findsyoujobs_docs::about;
@@ -528,10 +529,9 @@ async fn through(
     let (mut tries, mut blocked, mut code) = (Tries::default(), 0, None);
     let (page, run) = (filler.sheet.tab.page().clone(), filler.run.clone());
     loop {
-        let typed = code.take();
         let next = async {
             run.works().await?;
-            match typed {
+            match code.take() {
                 Some(code) => Ok(Press::Code(code)),
                 None => to_the_button(filler, sends, stops, &mut tries)
                     .await
@@ -563,7 +563,13 @@ async fn through(
             filler.run.progress(0.3, step);
             found = Ok(Press::Hands);
         }
-        let press = found?;
+        let mut press = found?;
+        let is_paused =
+            matches!(press, Press::Click(_) | Press::Code(_)) && filler.pauses().await?;
+        let mut held = match is_paused.then(|| mem::replace(&mut press, Press::Hands)) {
+            Some(Press::Code(code)) => Some(code),
+            _ => code.take(),
+        };
         let is_clicked = matches!(press, Press::Click(_));
         let is_by_hand = matches!(press, Press::Hands);
         if is_by_hand {
@@ -581,6 +587,8 @@ async fn through(
             is_theirs: tries.is_theirs,
             wants: if is_puzzle {
                 RunWants::Captcha
+            } else if is_paused {
+                RunWants::Look
             } else {
                 RunWants::Submit
             },
@@ -593,7 +601,9 @@ async fn through(
             tries.before = Shown::before(&filler.sheet).await?;
             let id = filler.run_id.clone();
             let run = filler.run.core.store.read(move |db| apply::get(db, &id));
-            tries.is_theirs = run.await?.is_some_and(|run| run.submitted_at.is_some());
+            let is_theirs = run.await?.is_some_and(|run| run.submitted_at.is_some());
+            held = held.filter(|_| is_theirs == tries.is_theirs);
+            tries.is_theirs = is_theirs;
             if is_by_hand {
                 tries.has_solved |= is_left;
                 filler.adopt().await?;
@@ -607,7 +617,9 @@ async fn through(
                     filler.did(StepKind::Refused).await?;
                 }
                 filler.put_right(fields, tries.clicks == MOST_CLICKS);
+                code = held;
             }
+            Clicked::Code(None) if held.is_some() => code = held,
             Clicked::Code(refused) => {
                 filler.did(StepKind::CodeAsked).await?;
                 select! {

@@ -409,3 +409,52 @@ async fn r13_18_an_answer_to_a_form_that_was_only_filled_fills_it_again_and_send
     assert_eq!(app.next_run().await?, (false, "user".to_owned()));
     Ok(())
 }
+
+#[tokio::test]
+async fn r11_7_a_half_typed_answer_stays_and_goes_in_no_form() -> Outcome {
+    let app = Opened::queued().await?;
+    let keys = app.asked(&app.id, vec![(non_compete()?, None)]).await?;
+    let draft = async |key: &str, draft: &str| {
+        let input = json!({ "key": key, "draft": draft });
+        let kept = app.dispatcher.dispatch("applicant.draft", input).await;
+        kept.map(drop).map_err(|error| error.code())
+    };
+    for words in ["Ye", ""] {
+        assert_eq!(draft(&keys[0], words).await, Ok(()));
+        let asked = &app.call("apply.get", &app.id).await?["questions"][0];
+        let held = [&asked["draft"], &asked["is_open"], &asked["answer"]];
+        assert_eq!(held, [&json!(words), &json!(true), &Value::Null]);
+    }
+    draft(&keys[0], "Ye")
+        .await
+        .map_err(|code| code.to_string())?;
+    let beta = app.another(BETA).await?;
+    app.asked(&beta, vec![(non_compete()?, None)]).await?;
+    assert_eq!(app.on_the_way().await?, Vec::<String>::new());
+    let of = json!({ "id": app.id });
+    let read = call(
+        ACTIONS,
+        casey(&app, Level::Autopilot),
+        "apply.get",
+        of.clone(),
+    )
+    .await?;
+    assert_eq!(read["questions"][0]["draft"], Value::Null, "Casey reads it");
+
+    let unknown = draft("no question", "Ye").await;
+    let long = draft(&keys[0], &"y".repeat(2_001)).await;
+    assert_eq!(
+        [unknown, long],
+        [
+            Err(ErrorCode::UnknownQuestion),
+            Err(ErrorCode::InvalidInput)
+        ]
+    );
+    app.answer(&keys[0], "Yes").await?;
+    let asked = &app.call("apply.get", &app.id).await?["questions"][0];
+    assert_eq!(
+        [&asked["answer"], &asked["draft"]],
+        [&json!("Yes"), &Value::Null]
+    );
+    Ok(())
+}

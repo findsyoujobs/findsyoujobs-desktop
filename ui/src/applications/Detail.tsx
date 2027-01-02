@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Application, ApplicationCard, ApplicationEvent, ApplicationStage, MailSignal, RequestedBy } from "../api/types";
 import { Dialog } from "../Dialog";
 import { Failure } from "../Failure";
@@ -5,6 +6,7 @@ import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
+import { joined } from "../usage/holds";
 import { Avatar } from "../Avatar";
 import { CloseButton } from "./CloseButton";
 import type { Go } from "./CodeCard";
@@ -91,19 +93,18 @@ function Header({ shell: { t, settings }, store, opened, application }: Omit<Fou
   );
 }
 
-function Notes({ shell: { t, settings }, store, draft, application }: Omit<FoundProps, "opened">) {
-  const { card, notes, history } = application;
+type Noted = Omit<FoundProps, "opened">;
+
+/** The notes of an application, with the time of their last change. `look` is the place they stand in. */
+export function NotesField({ shell: { t, settings }, store, draft, application: { card, notes, history }, labelledBy, look, children }: Noted & { labelledBy: string; look: string; children?: ReactNode }) {
   const written = history.find(({ kind }) => kind === "notes");
   const text = draft?.text ?? notes;
-  const saved = draft === undefined && written && new Intl.DateTimeFormat(settings.language, { timeStyle: "short" }).format(written.at);
   return (
     <>
       <div className="flex items-center gap-2">
-        <h3 id="notes" className="text-11.5 font-bold tracking-label text-ink3 uppercase">
-          {t("applications.detail.notes")}
-        </h3>
+        {children}
         <p role="status" className="text-11.5 font-semibold text-goodInk">
-          {saved && t("applications.detail.saved", { time: saved })}
+          {draft === undefined && written && t("applications.detail.saved", { time: new Intl.DateTimeFormat(settings.language, { timeStyle: "short" }).format(written.at) })}
         </p>
       </div>
       {draft?.error !== undefined && (
@@ -117,18 +118,28 @@ function Notes({ shell: { t, settings }, store, draft, application }: Omit<Found
       )}
       <textarea
         dir={text === "" ? undefined : "auto"}
-        aria-labelledby="notes"
+        aria-labelledby={labelledBy}
         placeholder={t("applications.form.notes_hint")}
         value={text}
         onChange={({ target }) => store.write(card.id, target.value)}
-        className="min-h-[180px] flex-1 resize-none rounded-xl bg-bg px-[13px] py-[11px] text-13 leading-1.55 text-ink2 placeholder:text-ink3"
+        className={`${look} resize-none rounded-xl px-[13px] py-[11px] text-13 leading-1.55 text-ink2 placeholder:text-ink3`}
       />
     </>
   );
 }
 
+function Notes(props: Noted) {
+  return (
+    <NotesField {...props} labelledBy="notes" look="min-h-[180px] flex-1 bg-bg">
+      <h3 id="notes" className="text-11.5 font-bold tracking-label text-ink3 uppercase">
+        {props.shell.t("applications.detail.notes")}
+      </h3>
+    </NotesField>
+  );
+}
+
 function MailRow({ shell: { t, settings }, mail, open }: { shell: Ready; mail: MailSignal; open: (link: string) => void }) {
-  const { kind, sender, sender_name, subject, received_at, code, link, due_on, moved_to, beside, sorted_by } = mail;
+  const { kind, sender, sender_name, subject, received_at, code, link, due_on, moved_to, beside, sorted_by, gave_up_by } = mail;
   const facts = [
     t(`applications.mail.kind.${kind}`),
     new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(received_at),
@@ -143,6 +154,7 @@ function MailRow({ shell: { t, settings }, mail, open }: { shell: Ready; mail: M
       <p className="wrap-anywhere">{facts.filter(Boolean).join(" · ")}</p>
       {moved_to !== null && <p className="font-semibold text-ink2">{t("applications.history.stage_change", { stage: t(`applications.stage.${moved_to}`) })}</p>}
       {sorted_by === "model" && <p>{t("applications.mail.by_model")}</p>}
+      {gave_up_by !== null && <p className="text-warnInk">{joined(t(`error.${gave_up_by}`), t("applications.mail.gave_up"))}</p>}
       {beside.length > 1 && <p className="text-warnInk">{t("applications.mail.many")}</p>}
       {code !== null && (
         <p className="flex items-baseline gap-2 text-ink2">

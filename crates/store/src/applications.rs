@@ -36,6 +36,7 @@ macro_rules! cards {
                 ifnull((SELECT max(r.read_at) FROM referral_asks AS ask
                     JOIN replies AS r ON r.contact_id = ask.contact_id
                     WHERE ask.application_id = a.id), 0)) AS changed_at,
+            ifnull((SELECT max(started_at) FROM operations WHERE application_id = a.id), 0) AS went_on_at,
             EXISTS (SELECT 1 FROM operations WHERE application_id = a.id
                 AND state IN ('queued', 'running', 'waiting')) AS has_work,
             a.applied_at IS NOT NULL OR a.stage IN ('applied', 'interviewing', 'offer')
@@ -292,6 +293,8 @@ pub struct Application {
     pub was_needed: bool,
     /// When something last changed about it, the candidate's own notes left out.
     pub changed_at: i64,
+    /// When the work on it last began, or went on after it waited for the candidate.
+    pub went_on_at: i64,
     /// Whether an operation for it is on its way.
     pub has_work: bool,
     /// Whether the employer has it, or may have it.
@@ -321,12 +324,18 @@ pub struct Application {
 }
 
 impl Application {
-    /// Whether nothing is expected of it at `now`. Since the candidate marked it nothing changed and no need
-    /// began, or nothing changed for 7 days, in which it did not need them and no test was open.
-    pub fn is_settled(&self, now: i64, needs_user: bool) -> bool {
-        let is_marked = self.settled_at.is_some_and(|at| at >= self.changed_at);
-        (is_marked && (self.was_needed || !needs_user))
-            || (!needs_user && self.settles_at(now).is_some_and(|due| due.at_ms() <= now))
+    /// Since when nothing is expected of it, or `None` while something is at `now`. Since the candidate marked
+    /// it nothing changed, no need began and no work that waited for them went on. Or nothing changed for 7 days,
+    /// in which it did not need them and no test was open.
+    pub fn settled_since(&self, now: i64, needs_user: bool) -> Option<i64> {
+        let went_on_at = if self.was_needed { self.went_on_at } else { 0 };
+        let marked = self
+            .settled_at
+            .filter(|at| *at >= self.changed_at.max(went_on_at));
+        let by_itself = self.settles_at(now).map(DueAt::at_ms);
+        marked
+            .filter(|_| self.was_needed || !needs_user)
+            .or(by_itself.filter(|at| !needs_user && *at <= now))
     }
 
     /// When it settles by itself if nothing changes and no need begins, or `None` while the app works on it.
@@ -676,6 +685,7 @@ fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
         settled_at: row.get("settled_at")?,
         was_needed: row.get("was_needed")?,
         changed_at: row.get("changed_at")?,
+        went_on_at: row.get("went_on_at")?,
         has_work: row.get("has_work")?,
         is_sent: row.get("is_sent")?,
         has_resume: row.get("has_resume")?,

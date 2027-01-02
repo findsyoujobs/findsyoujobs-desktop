@@ -264,7 +264,14 @@ pub(super) async fn got(
     };
     let told = || {
         filler.run.progress(0.9, "code");
-        if filler.run.core.waits.of(&filler.application_id).is_some() {
+        if filler
+            .run
+            .core
+            .waits
+            .of(&filler.application_id)
+            .wants
+            .is_some()
+        {
             filler.run.steps_aside();
         }
     };

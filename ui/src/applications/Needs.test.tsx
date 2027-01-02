@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { type Application, type ApplicationCard, type ApplicationForm, type Event, eventChannel, type FormRun, type FormState } from "../api/types";
+import { type Application, type ApplicationCard, type ApplicationForm, type Event, eventChannel, type FormRun, type FormState, type RunWants } from "../api/types";
 import { violations } from "../tests/axe";
 import { formOf } from "../tests/fake-applying";
 import { fakeCore, fakeDisplay, openPage } from "../tests/fakes";
@@ -80,6 +80,18 @@ test("5 stopped forms show 5 different badges on the board with what moves each 
   expect(within(ready).getByText("Resume ready")).toBeTruthy();
   expect(column.getAllByRole("button").at(-1)).toBe(ready);
   expect(await violations()).toEqual([]);
+});
+
+test.each<[RunWants, string]>([
+  ["captcha", "Stopped at a CAPTCHA"],
+  ["email_code", "It wants an email code"],
+  ["look", "Ready for Submit"],
+])("the card of a run that waits at the open page says why once: %s", async (run_wants, says) => {
+  const { user, sidebar } = await launch([queued("Kelpie Pay", "filling", { run_wants, needs_user: true })]);
+  const column = await board(user, sidebar);
+  const shown = column.getByRole("button", { name: /Kelpie Pay/ });
+  expect(within(shown).getAllByText(says)).toHaveLength(1);
+  expect(shown.lastElementChild?.textContent).toBe(says);
 });
 
 test.each<[string, Partial<ApplicationCard>, string, string]>([
@@ -177,7 +189,7 @@ test("a form whose questions are all answered goes out with 1 press", async () =
 test("an answer reaches the board and the sidebar at once", async () => {
   const { core, user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], {
     runs: [run({ status: "waiting_for_user", code: "needs_answer" })],
-    questions: [{ key: "team", label: "Which team?", kind: "choice", options: ["Data", "Core"], answer: null, refused: null, is_open: true, sends: [] }],
+    questions: [{ key: "team", label: "Which team?", kind: "choice", options: ["Data", "Core"], answer: null, refused: null, is_open: true, draft: null, sends: [] }],
   });
   const { form } = await opened(user, sidebar, "Kelpie Pay");
   core.answers.set("applications.list", { applications: [queued("Kelpie Pay", "filling").card] });
@@ -230,7 +242,7 @@ test("Try again in the history shows what goes out first", async () => {
 });
 
 test("where the user's word is needed, the first row of the history leads to the first control that takes it", async () => {
-  const asked = { key: "team", label: "Which team?", kind: "choice" as const, options: ["Data"], answer: "Data", refused: null, is_open: false, sends: [] };
+  const asked = { key: "team", label: "Which team?", kind: "choice" as const, options: ["Data"], answer: "Data", refused: null, is_open: false, draft: null, sends: [] };
   const questions = [asked, { ...asked, key: "licence", label: "Licence?", kind: "text" as const, options: [], answer: null, is_open: true }];
   const { user, sidebar } = await launch([queued("Kelpie Pay", "questions", { open_questions: 1 })], { runs: [run({ status: "waiting_for_user", code: "needs_answer" })], questions });
   const { form, dialog } = await opened(user, sidebar, "Kelpie Pay");

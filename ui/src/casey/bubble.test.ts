@@ -32,14 +32,18 @@ function full() {
   return core;
 }
 
-/** The px between Casey's button and the last row of a page that is scrolled to its end, or the browser of a row. */
-function rooms(page: Document, title: string): number[] {
+/** The width of a row's steps, and each button of the row that something lies over. */
+function rowOf(page: Document): { steps: number; covered: (string | null)[] } {
+  const covered = [...page.querySelectorAll("main button, main select")].filter((one) => {
+    const { left, top, width, height } = one.getBoundingClientRect();
+    return !one.contains(page.elementFromPoint(left + width / 2, top + height / 2));
+  });
+  return { steps: (page.querySelector("main [aria-label='History']") as Element).getBoundingClientRect().width, covered: covered.map((one) => one.getAttribute("aria-label") ?? one.textContent) };
+}
+
+/** The px between Casey's button and the last row of a page that is scrolled to its end. */
+function rooms(page: Document): number[] {
   const button = (page.querySelector("[aria-label='Open Casey']") as Element).getBoundingClientRect();
-  const browser = page.querySelector("[aria-label='The page the app is working on'] > div:last-child");
-  const { left, right, top, bottom } = button;
-  const under = [...page.querySelectorAll("main button, main select")].map((one) => one.getBoundingClientRect()).filter((one) => one.left < right && one.right > left && one.top < bottom && one.bottom > top);
-  if (title === "A row" && under.length > 0) return [-under.length];
-  if (title === "A row" && browser) return [button.top - browser.getBoundingClientRect().bottom];
   const panes = [...page.querySelectorAll("main .scroll-pane")].filter((pane) => pane.scrollHeight > pane.clientHeight);
   return panes.map((pane) => {
     pane.scrollTop = pane.scrollHeight;
@@ -52,7 +56,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("in the smallest window the last row of each page scrolls clear of Casey's button, and the browser of a row ends above it", async () => {
+test("in the smallest window the last row of each page scrolls clear of Casey's button, and nothing lies over a button of a row", async () => {
   mockIPC(full().answer, { shouldMockEvents: true });
   fakeDisplay({ width: smallest.width });
   fakeScreen(smallest);
@@ -74,8 +78,9 @@ test("in the smallest window the last row of each page scrolls clear of Casey's 
     pages.set(title, { ...smallest, html: pageNow() });
   }
   const row = pages.get("A row");
-  const steps = await laidOut(new Map(row && [["A row", row]]), (page) => (page.querySelector("main [aria-label='History']") as Element).getBoundingClientRect().width);
-  expect(steps.get("A row")).toBe(320);
+  pages.delete("A row");
+  const laid = await laidOut(new Map(row && [["A row", row]]), rowOf);
+  expect(laid.get("A row")).toEqual({ steps: 320, covered: [] });
   const measured = await laidOut(pages, rooms);
   expect([...measured.keys()]).toEqual([...pages.keys()]);
   expect([...measured].filter(([, px]) => px.length === 0 || px.some((room) => room < 11))).toEqual([]);

@@ -12,7 +12,7 @@ export function fakeLive() {
 
   function driven(input: unknown, is_taken: boolean): object {
     const { page } = input as Input<"browser.take_control">;
-    pages = pages.map((one) => (one.id === page ? { ...one, is_taken } : one));
+    pages = pages.map((one) => (one.id === page ? { ...one, is_taken, pause: is_taken ? one.pause : "no" } : one));
     return {};
   }
 
@@ -38,7 +38,7 @@ export function fakeLive() {
         case "browser.pages":
           return { pages };
         case "apply.steps":
-          return { ended_at: null, may_be_out: false, steps: [] };
+          return { ended_at: null, may_be_out: false, pause: null, steps: [] };
         case "apply.picture":
           return { picture: null };
         case "browser.show":
@@ -51,6 +51,11 @@ export function fakeLive() {
           return driven(input, true);
         case "browser.hand_back":
           return driven(input, false);
+        case "apply.pause": {
+          const { id, is_on } = input as Input<"apply.pause">;
+          pages = pages.map((one) => (one.application_id === id ? { ...one, pause: is_on ? "asked" : "no" } : one));
+          return {};
+        }
         case "browser.input":
           return {};
         default:

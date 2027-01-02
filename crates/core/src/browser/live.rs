@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex as Lock, MutexGuard, PoisonError};
 
 use findsyoujobs_cdp::page::{Cast, Driver, Hand, Page, PageError};
+use findsyoujobs_store::apply as store;
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -45,6 +46,20 @@ pub struct LivePage {
     pub answers: Option<Answers>,
     /// Whether the candidate drives it now, and not the app.
     pub is_taken: bool,
+    pub pause: Pause,
+}
+
+/// Whether the app stops before it presses Submit on a page, because the candidate asked for that.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Pause {
+    #[default]
+    No,
+    /// The app goes on up to Submit and stops there.
+    Asked,
+    /// The form is full, and the candidate has the page. The app presses Submit once they give it back.
+    Reached,
 }
 
 /// How many answers a form has got and still wants.
@@ -100,6 +115,8 @@ struct Open {
     frames_a_second: u32,
     answers: Option<Answers>,
     ahead: Option<Ahead>,
+    /// The app stopped before Submit as the candidate asked, and they have not given the page back.
+    is_at_pause: bool,
 }
 
 fn is_same_site(one: &str, other: &str) -> bool {
@@ -155,7 +172,7 @@ impl Watched {
         let url = open.iter().find(|open| open.id == self.id);
         let url = url.map(|open| open.page.url()).unwrap_or_default();
         let goes_first = |open: &Open| {
-            let waits_for_nobody = |id: &String| waits.of(id).is_none();
+            let waits_for_nobody = |id: &String| waits.of(id).wants.is_none();
             let is_first = match open.page.driver() {
                 Driver::Candidate => true,
                 Driver::App | Driver::HandedBack => {
@@ -173,6 +190,22 @@ impl Watched {
         while self.is_behind(waits) {
             drop(events.recv().await);
         }
+    }
+
+    /// Gives the page to the candidate, who asked for a pause before the press on Submit.
+    pub(crate) async fn pauses(&self) -> Result<(), PageError> {
+        let page = {
+            let mut open = self.live.open();
+            open.iter_mut().find(|open| open.id == self.id).map(|own| {
+                own.is_at_pause = true;
+                own.page.clone()
+            })
+        };
+        if let Some(page) = page {
+            page.take_control().await?;
+        }
+        self.live.changed();
+        Ok(())
     }
 
     /// The run goes on in another tab.
@@ -235,6 +268,7 @@ impl Live {
             frames_a_second: 0,
             answers: None,
             ahead: None,
+            is_at_pause: false,
         });
         self.changed();
         Watched {
@@ -284,6 +318,13 @@ impl Live {
         let found = found.map(|open| (open.page.clone(), open.ended.child_token()));
         let detail = format!("no run works on page {id} any more");
         found.ok_or_else(|| CoreError::new(ErrorCode::PageClosed, detail))
+    }
+
+    /// The application whose form the app stopped before Submit on this page, as the candidate asked.
+    fn at_pause(&self, id: u32) -> Option<String> {
+        let open = self.open();
+        let own = open.iter().find(|open| open.id == id && open.is_at_pause)?;
+        own.application_id.clone()
     }
 
     async fn acted<T>(
@@ -389,9 +430,25 @@ pub async fn pages(ctx: Ctx, _input: NoInput) -> Result<LivePages, CoreError> {
         frames_a_second: open.frames_a_second,
         answers: open.answers,
         is_taken: open.page.driver() == Driver::Candidate,
+        pause: match open.is_at_pause {
+            true => Pause::Reached,
+            false => Pause::No,
+        },
     });
+    let mut pages: Vec<_> = pages.collect();
+    drop(open);
+    let read = move |db: &_| {
+        for page in pages.iter_mut().filter(|page| page.pause == Pause::No) {
+            if let Some(id) = &page.application_id
+                && store::pause_of(db, id)?.is_some()
+            {
+                page.pause = Pause::Asked;
+            }
+        }
+        Ok(pages)
+    };
     Ok(LivePages {
-        pages: pages.collect(),
+        pages: ctx.store.read(read).await?,
     })
 }
 
@@ -422,11 +479,19 @@ pub async fn take_control(ctx: Ctx, input: DrivePage) -> Result<NoOutput, CoreEr
     Ok(NoOutput {})
 }
 
-/// Gives a page back to the app, which reads it anew and goes on.
+/// Gives a page back to the app, which reads it anew and goes on. At a pause this lets the app press Submit.
 pub async fn hand_back(ctx: Ctx, input: DrivePage) -> Result<NoOutput, CoreError> {
     let (page, _) = ctx.live.found(input.page)?;
+    if let Some(id) = ctx.live.at_pause(input.page) {
+        ctx.store
+            .write(move |db| store::pause(db, &id, false))
+            .await?;
+    }
     ctx.live.acted(page.hand_back()).await?;
-    ctx.live.changed();
+    ctx.live.keep(input.page, |open| {
+        open.is_at_pause = false;
+        true
+    });
     Ok(NoOutput {})
 }
 

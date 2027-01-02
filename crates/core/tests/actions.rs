@@ -73,6 +73,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "applicant.draft",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("applicant.get", Cost::Free, Reversibility::Read, true),
             (
                 "applicant.save",
@@ -131,6 +137,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 false
             ),
             ("apply.get", Cost::Free, Reversibility::Read, true),
+            (
+                "apply.pause",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("apply.picture", Cost::Free, Reversibility::Read, true),
             (
                 "apply.settle",
@@ -718,6 +730,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "applied_at": 0,
             }),
             "applicant.answer" => json!({ "key": "your tax id", "answer": "none" }),
+            "applicant.draft" => json!({ "key": "your tax id", "draft": "no" }),
             "applicant.save" => json!({
                 "first_name": "Asha",
                 "last_name": "Verma",
@@ -739,6 +752,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "apply.get" | "apply.picture" | "apply.start" | "apply.steps" | "apply.take_over" => {
                 json!({ "id": "application-1" })
             }
+            "apply.pause" => json!({ "id": "application-1", "is_on": true }),
             "apply.code" => json!({ "id": "application-1", "code": "hQ7rTz2M" }),
             "apply.settle" => json!({ "run_id": "run-1", "sent": false }),
             "apply.show_pictures" => json!({ "run_id": "run-1" }),

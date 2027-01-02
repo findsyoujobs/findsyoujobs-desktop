@@ -195,7 +195,9 @@ async fn r13_2_casey_is_told_why_only_the_user_may_call_an_excluded_action() -> 
         excluded,
         [
             "app.ready",
+            "applicant.draft",
             "applicant.save",
+            "apply.pause",
             "apply.picture",
             "apply.settle",
             "browser.hand_back",

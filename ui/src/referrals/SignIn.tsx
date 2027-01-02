@@ -20,17 +20,12 @@ function SitePage({ shell: { t }, live, account: { site } }: { shell: Ready; liv
   const { pages, drawn, failed } = useSyncExternalStore(live.subscribe, live.read);
   const page = pages.find(({ application_id }) => application_id === null);
   const isShown = page !== undefined && drawn === page.id;
+  const cover = failed ? <div className="absolute inset-0 bg-panel p-[18px]"><Failure t={t} title={t("live.failed")} error={failed.error} again={t("failed.retry")} retry={failed.retry} /></div> : !isShown && <Skeleton />;
   return (
     <>
       {page && <Address url={page.url} />}
-      <section aria-label={t("referrals.sheet.page", { site })} aria-busy={!isShown && failed === undefined} className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel shadow-flat">
-        {page && <Picture key={page.id} t={t} store={live} page={page} />}
-        {!isShown && <Skeleton />}
-        {failed && (
-          <div className="absolute inset-0 bg-panel p-[18px]">
-            <Failure t={t} title={t("live.failed")} error={failed.error} again={t("failed.retry")} retry={failed.retry} />
-          </div>
-        )}
+      <section aria-label={t("referrals.sheet.page", { site })} aria-busy={!isShown && failed === undefined} className="flex min-h-0 flex-1 flex-col">
+        {page ? <Picture key={page.id} t={t} store={live} page={page} isAtWork={false} cover={cover} /> : <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel shadow-flat">{cover}</div>}
       </section>
     </>
   );
