@@ -729,8 +729,11 @@ test("a form that the candidate may have sent leaves the press on Submit to them
   await runGoes("sending");
   await runWants(core, null);
   await pagesChange(core, page);
-  await waitFor(() => expect(shown().some((row) => row.startsWith("Press Submit yourself"))).toBe(false));
+  await waitFor(() => expect(shown().at(-1)).toBe("Page 1 | Now | The app checks if the form went out."));
+  expect(current()).toEqual(["Page 1"]);
   expect(await within(theFrame()).findByText("Live")).toBeTruthy();
+  await runGoes("filling");
+  await waitFor(() => expect(shown().at(-1)).toBe("Page 1 | Now | The app fills the form."));
 });
 
 test("a form that the candidate sent by hand says that it went out", async () => {

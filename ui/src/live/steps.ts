@@ -75,15 +75,17 @@ function didOf(shell: Ready, { form, run, step, isTaken }: Known): Step[] {
   const filled = run.steps.flatMap(({ fields }) => fields).filter(({ state }) => state === "filled");
   const lastPage = run.steps.filter(({ kind }) => kind === "page").at(-1);
   const asks = run.steps.filter(({ kind, state }) => state === "waiting" && isNamed(kind)).at(-1);
+  const isBack = run.steps.some(({ kind, state }) => kind === "handed_back" && state !== "done");
   const hold = form?.going?.waits_for;
   return run.steps.flatMap((one): Step[] => {
-    const { kind, state, at, page, fields } = one;
+    const { kind, at, page, fields } = one;
+    const state = isLive && isBack && one === lastPage ? "now" : one.state;
     const isPast = step === "yours" || (asks !== undefined && asks !== one);
     const is = !isLive || state === "done" ? ends[state] : isPast ? "done" : state === "waiting" && kind !== "page" ? "ask" : "now";
     if (kind === "page") {
       if (!isLive) return one === lastPage ? leftOn(shell, one, is, filled) : [];
       const busy = fields.find(({ state }) => state === "writing" || state === "typing");
-      const does = busy ? t(busy.state === "writing" ? "row.writing" : "row.typing", { question: busy.label }) : state === "now" ? t("sending.step.filling") : undefined;
+      const does = busy ? t(busy.state === "writing" ? "row.writing" : "row.typing", { question: busy.label }) : state === "now" ? t(step === "sending" ? "sending.step.sending" : "sending.step.filling") : undefined;
       return [{ says: t("row.page", { number: page }), is, at, fields: is === "done" ? fields : [], line: is === "done" ? undefined : hold ? joined(because(shell, hold), goesOn(shell, hold)) : does }];
     }
     if (!isNamed(kind)) return [];
