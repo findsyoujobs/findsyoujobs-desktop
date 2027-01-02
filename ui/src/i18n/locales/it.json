@@ -1526,6 +1526,7 @@
       "checkpoint": "{{site}} vuole verificare che sei tu",
       "to_continue": "{{site}} funziona di nuovo",
       "paused": "{{site}} in pausa fino a: {{when}}",
+      "over": "{{site}} in pausa finché l'app non riesce a leggerlo",
       "for_good": "{{site}} limita il tuo account per sempre",
       "read": "risposte lette: {{when}}",
       "never_read": "risposte non ancora lette",
@@ -1539,7 +1540,9 @@
     },
     "signal": {
       "throttled": "ha chiesto di rallentare",
-      "limit": "1 tipo di richiesta non parte più",
+      "limit_invites": "gli inviti non partono più",
+      "limit_messages": "i messaggi non partono più",
+      "limit_searches": "le ricerche di persone non partono più",
       "restricted": "inviti limitati"
     },
     "meter": {
@@ -1555,6 +1558,7 @@
     "remaining": "ne restano {{number}}",
     "none_remain": "finite",
     "next_free": "prossima: {{when}}",
+    "next_search": "Prossima ricerca: {{when}}",
     "limits": "Da dove vengono questi limiti",
     "no_notes": "Nessuna nota di invito fino a: {{when}}.",
     "no_notes_line": "Il tuo account ne ha {{number}} al mese. Fino ad allora ogni invito parte senza nota e la richiesta segue l'accettazione.",
@@ -1664,6 +1668,7 @@
       "to_continue": "In pausa finché non premi «Continua a inviare».",
       "off": "In pausa finché non colleghi di nuovo {{site}}.",
       "until": "In pausa fino a: {{when}}.",
+      "over": "In pausa finché l'app non riesce a leggere {{site}}.",
       "for_good": "In pausa. {{site}} limita il tuo account per sempre.",
       "asks_off": "In pausa. La richiesta di segnalazioni è disattivata in Impostazioni."
     },
@@ -1797,11 +1802,13 @@
       "continue": "Continua a inviare",
       "not_now": "Non ora, lascia le richieste in pausa",
       "throttled": "{{site}} ha chiesto all'app di rallentare: {{when}}.",
-      "limit": "{{site}} non accetta più 1 tipo di richiesta, visto: {{when}}.",
+      "limit": "{{site}} ha mostrato un limite, visto: {{when}}.",
       "restricted": "{{site}} ha limitato il tuo account, visto: {{when}}.",
       "until": "Tutto ciò che l'app fa su {{site}} è in pausa fino a: {{when}}.",
+      "over": "Quella pausa è finita. L'app riprende appena riesce a leggere {{site}}.",
       "until_invites": "Gli inviti sono in pausa fino a: {{when}}.",
       "until_messages": "I messaggi sono in pausa fino a: {{when}}.",
+      "until_searches": "L'app non cerca nuove persone fino a: {{when}}.",
       "for_good": "{{site}} non indica una fine, quindi l'app non fa altro lì. Le candidature continuano a partire.",
       "then": "Dopo, l'app invia al massimo {{number}} inviti al giorno.",
       "details": "Mostra dettagli"
