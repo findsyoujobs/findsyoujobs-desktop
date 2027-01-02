@@ -498,7 +498,7 @@ test("after the press on Submit nothing stops or takes the form any more", async
   await screen.findByRole("button", { name: "Take control" });
   says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("pressed", "now")]);
   await runGoes("sending");
-  await waitFor(() => expect(shown().at(-1)).toBe("Pressed Submit | Now | The app pressed submit and reads what the page says."));
+  await waitFor(() => expect(shown().at(-1)).toBe("Pressed Submit | Now | The app checks if the form went out."));
   expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Take control" })).toBeNull();
 });
@@ -671,8 +671,28 @@ test("a CAPTCHA after the press on Submit never says that nothing was sent", asy
   const { core } = await launch(page);
   says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("pressed"), step("puzzle", "waiting")]);
   await runGoes("captcha");
-  await waitFor(() => expect(shown().at(-1)).toBe("Stopped at a CAPTCHA | 9:38 AM | The app pressed submit and can't tell if the application went out."));
+  await waitFor(() => expect(shown().at(-1)).toBe("Stopped at a CAPTCHA | 9:38 AM | The app can't tell if the application went out."));
   expect(screen.queryByText(/Nothing has been sent/)).toBeNull();
+});
+
+test("a form that the candidate may have sent leaves the press on Submit to them, also while they have the page", async () => {
+  const { core, user } = await launchAt("yours", page);
+  core.live.send(7, "the form with an error");
+  says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("taken"), step("handed_back", "waiting")]);
+  await runGoes("yours");
+  const asks = "The press on Submit is yours | Correct what the page marks, then press Submit. The app does not press it, because you may have sent the form.";
+  await waitFor(() => expect(shown()).toEqual([expect.stringMatching(/^Opened the form/), expect.stringMatching(/^Page 1/), asks]));
+  const steps = within(screen.getByRole("list"));
+  await user.click(await steps.findByRole("button", { name: "Take control" }));
+  const back = await within(theFrame()).findByRole("button", { name: "Hand back" });
+  expect(steps.queryByRole("button", { name: "Take control" })).toBeNull();
+  expect(shown().at(-1)).toBe(asks);
+  expect(await violations()).toEqual([]);
+  await user.click(back);
+  await waitFor(() => expect(sent(core, "browser.hand_back")).toEqual([{ page: 7 }]));
+  says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("taken"), step("handed_back", "now")]);
+  await runGoes("sending");
+  await waitFor(() => expect(shown().some((row) => row.startsWith("The press on Submit is yours"))).toBe(false));
 });
 
 test("a page that waits for the AI provider says so, and a page that runs does not offer its answers yet", async () => {

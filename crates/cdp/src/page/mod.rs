@@ -42,7 +42,7 @@ pub use hands::{Driver, Hand};
 pub use keys::{Key, Keystroke, Leave, TypingPlan};
 pub use read::{AxEntry, Paper, PdfOptions};
 pub use state::{Dialog, DialogAnswer};
-pub use traffic::Sent;
+pub use traffic::{Answered, Sent};
 pub use verbs::{MousePath, PathStep, Pressed, WheelTurn};
 
 const WORLD: &str = "findsyoujobs";
@@ -270,9 +270,9 @@ impl Page {
         self.0.state.borrow().traffic.requests()
     }
 
-    /// Whether the server refused each request that [`Page::requests`] counts, and there is 1.
-    pub fn was_refused(&self) -> bool {
-        self.0.state.borrow().traffic.was_refused()
+    /// What the page got for the requests that [`Page::requests`] counts.
+    pub fn answers(&self) -> Answered {
+        self.0.state.borrow().traffic.answers()
     }
 
     /// Whether a request still runs that holds a file, or that goes to the page's own site.

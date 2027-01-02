@@ -132,7 +132,7 @@ test("while the candidate has the page, its row says so and has no ring", async 
   expect(ringed(sidebar, "Brightloop")).toBe(false);
 });
 
-test.each([["email_code", "It wants an email code"], ["captcha", "Stopped at a CAPTCHA"]] as const)("a row whose run waits for the candidate at the open page moves to Needs you with its reason, and goes back: %s", async (run_wants, reason) => {
+test.each([["email_code", "It wants an email code"], ["captcha", "Stopped at a CAPTCHA"], ["submit", "The press on Submit is yours"]] as const)("a row whose run waits for the candidate at the open page moves to Needs you with its reason, and goes back: %s", async (run_wants, reason) => {
   const mail = { has_new_mail: true, mail_to_answer: "interview" } as const;
   const { core, user, sidebar } = await launch({ applications: [waits, fills], pages: [page("Brightloop")] });
   await waitFor(() => expect(ringed(sidebar, "Brightloop")).toBe(true));

@@ -325,6 +325,60 @@ fn past_the_press_nothing_is_planned_until_the_form_wants_more() {
     );
 }
 
+/// The store says that a form may be out from the moment the candidate takes its page.
+#[test]
+fn a_page_that_the_candidate_has_plans_the_press_unless_they_pressed_before() {
+    let taken = [OPENED, PAGE_1, (DidKind::Taken, 0)];
+    for (then, planned) in [
+        (Then::Submit, &[StepKind::Submit][..]),
+        (Then::Nothing, &[]),
+    ] {
+        let pressed = Run {
+            submitted_at: Some(9),
+            ..run(Status::Submitting)
+        };
+        let steps = list(&pressed, &did(&taken), &[], Some(page(1, then)), false);
+        let waits = [StepKind::Page, StepKind::Taken].map(|kind| (kind, RunStepState::Waiting));
+        let planned = planned.iter().map(|&kind| (kind, RunStepState::Planned));
+        let wanted: Vec<_> = waits.into_iter().chain(planned).collect();
+        assert_eq!(rows(&steps)[1..], wanted);
+    }
+}
+
+/// The list points at the press, also if it was the candidate's or if "Continue" may have sent the form.
+#[test]
+fn a_form_that_may_be_out_is_at_the_press_and_plans_no_other() {
+    let back = [(DidKind::Taken, 0), (DidKind::HandedBack, 0)];
+    let refused = [(DidKind::Pressed, 0), (DidKind::Refused, 0)];
+    let by_hand = [&[OPENED, PAGE_1][..], &back].concat();
+    let after_a_refusal = [&[OPENED, PAGE_1][..], &refused, &back].concat();
+    let at_continue = [&by_hand[..], &[(DidKind::Page, 2)]].concat();
+    let by_app = [&[OPENED, PAGE_1, (DidKind::Pressed, 0)][..], &back].concat();
+    for (kinds, press) in [
+        (by_hand, StepKind::HandedBack),
+        (after_a_refusal, StepKind::HandedBack),
+        (at_continue, StepKind::Page),
+        (by_app, StepKind::Pressed),
+    ] {
+        for (status, state) in [
+            (Status::Submitting, RunStepState::Now),
+            (Status::Filling, RunStepState::Waiting),
+            (Status::Unconfirmed, RunStepState::Waiting),
+        ] {
+            let pressed = Run {
+                submitted_at: Some(9),
+                ..run(status)
+            };
+            let ahead = Some(page(2, Then::Submit));
+            let steps = list(&pressed, &did(&kinds), &[], ahead, false);
+            assert_eq!(steps.len(), kinds.len(), "{kinds:?} plans nothing");
+            let open = steps.iter().filter(|step| step.state != RunStepState::Done);
+            let open: Vec<_> = open.map(|step| (step.kind, step.state)).collect();
+            assert_eq!(open, [(press, state)], "{kinds:?}");
+        }
+    }
+}
+
 #[test]
 fn a_run_that_ended_says_how_it_left_the_step_that_it_was_at() {
     let pressed = [OPENED, PAGE_1, (DidKind::Page, 2), (DidKind::Pressed, 0)];

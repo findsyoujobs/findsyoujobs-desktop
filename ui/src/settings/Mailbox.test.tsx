@@ -151,6 +151,13 @@ test("Check now shows that the app reads, and the mails it kept show when it is 
   expect(await violations()).toEqual([]);
 });
 
+test("R10.13: a kept mail that no try could sort says why, and what the user can do", async () => {
+  await launch(connected({}, [mail({ kind: "unknown", gave_up_by: "mail_unparseable" })]));
+  const why = "The AI model's answer about this mail was not in the form the app can read.";
+  const kept = within(await screen.findByRole("list", { name: "Mail the app kept" }));
+  expect(kept.getByText(`${why} The app stopped trying. If you know what this mail says, move the application yourself.`)).toBeTruthy();
+});
+
 test("R10.15: a mailbox that refuses the password says so and offers Reconnect, and no check runs until then", async () => {
   const { core, user } = await launch(connected({ error_code: "mail_refused" }));
   expect((await screen.findByRole("alert")).textContent).toContain("mail_refused");
@@ -392,5 +399,5 @@ test.each(payers("$0.02"))("beside the switch that lets AI sort mail, with %s, t
   await pays(core, input);
   await launch(core);
   await screen.findByRole("switch", { name: /^Let AI sort unclear mail/ });
-  await waitFor(() => expect(screen.getByText(/Each such mail is 1 call to your AI model\./).textContent).toContain(`Each such mail is 1 call to your AI model. ${words}`));
+  await waitFor(() => expect(screen.getByText(/Each such mail is 1 call to your AI model\./).textContent).toContain(`Each such mail is 1 call to your AI model. The app can repeat a failed call. ${words}`));
 });

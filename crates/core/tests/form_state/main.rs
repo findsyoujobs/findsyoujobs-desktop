@@ -39,6 +39,9 @@ fn ran(
     at: i64,
 ) -> Result<(), StoreError> {
     let run = started(db, id, at)?;
+    if matches!(status, Status::Submitted | Status::Unconfirmed) {
+        apply::submitting(db, &run, at, true)?;
+    }
     ended(db, &run, status, code, at + 1)
 }
 
