@@ -847,6 +847,16 @@ async fn answering_as(
     Ok((app, employer, id))
 }
 
+const SCHOOL_DATES: &str = include_str!("../../../fixtures/apply/greenhouse-school-dates.html");
+/// What the candidate answers on Together AI's form.
+const SAID_TO_TOGETHER: [(&str, &str); 2] = [
+    ("Country", "+91"),
+    (
+        "Location (City)",
+        "San Francisco, California, United States",
+    ),
+];
+
 /// The same on `app`, whose settings a test may have changed.
 async fn answered_on(
     app: &App,
@@ -856,6 +866,18 @@ async fn answered_on(
     other: &str,
 ) -> Outcome<(FakeLlm, Value)> {
     let resume = RESUME.replace(" | Pune, India", "");
+    answered_with(app, &resume, own, form, said, other).await
+}
+
+/// The same for a candidate with the resume `resume`.
+async fn answered_with(
+    app: &App,
+    resume: &str,
+    own: Value,
+    form: &'static str,
+    said: &[(&str, &str)],
+    other: &str,
+) -> Outcome<(FakeLlm, Value)> {
     let resume = json!({ "markdown": resume, "source_format": "typed", "source_filename": null });
     app.call("resume.save", resume).await?;
     let (employer, id) = application_on(app, form, "").await?;
@@ -2283,18 +2305,30 @@ fn answered(form: &Value, label: &str) -> [Value; 3] {
 
 #[tokio::test]
 async fn r11_4_the_years_of_a_school_come_from_the_resume_and_not_from_the_notice() -> Outcome {
-    let form = include_str!("../../../fixtures/apply/greenhouse-school-dates.html");
-    let shown = [
-        ("Country", "+91"),
-        (
-            "Location (City)",
-            "San Francisco, California, United States",
-        ),
-    ];
-    let (app, _employer, id) = answering(form, &shown, "").await?;
+    let (app, _employer, id) = answering(SCHOOL_DATES, &SAID_TO_TOGETHER, "").await?;
     let form = app.ended(&id).await?;
     let years = ["Start date year", "End date year"].map(|label| answered(&form, label));
     let from_the_resume = ["2013", "2017"].map(|year| ["resume", year, "filled"]);
+    assert_eq!(years, from_the_resume, "{:#}", form["answers"]);
+    app.closed().await
+}
+
+/// The resume has no bullet and no heading between the 2 degrees.
+#[tokio::test]
+async fn r11_29_the_years_of_a_school_come_from_1_of_2_degrees() -> Outcome {
+    let (top, _) = RESUME
+        .split_once("**B.Tech")
+        .ok_or("the resume has no degree")?;
+    let resume = top.replace(" | Pune, India", "")
+        + "**MS Statistics** · **Sep 2014 – May 2016**\n\nUniversity of Harbourtown, US\n\n\
+           **BE Civil Engineering** · **Jul 2008 – Apr 2012**\n\nUniversity of Riverbend, IN\n";
+    let app = App::ready().await?;
+    let own = ready_to_leave();
+    let said = &SAID_TO_TOGETHER;
+    let (_employer, id) = answered_with(&app, &resume, own, SCHOOL_DATES, said, "").await?;
+    let form = app.ended(&id).await?;
+    let years = ["Start date year", "End date year"].map(|label| answered(&form, label));
+    let from_the_resume = ["2014", "2016"].map(|year| ["resume", year, "filled"]);
     assert_eq!(years, from_the_resume, "{:#}", form["answers"]);
     app.closed().await
 }

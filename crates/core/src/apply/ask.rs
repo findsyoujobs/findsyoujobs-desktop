@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use findsyoujobs_docs::Degree;
 use findsyoujobs_sources::words::{fold, words};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -238,6 +239,7 @@ fn checked(answer: &Answer, asked: &Asked, material: &Material) -> Result<Option
         } else if asked.topics.is_empty() && !asks_threshold(asked) {
             proven(&answer.evidence, &field.label, &own)?;
             in_year(&texts[0], &answer.evidence)?;
+            of_degree(&texts[0], &answer.evidence, asked.head.as_deref())?;
         }
         return Ok((!texts.is_empty()).then_some(Fill::Pick(texts)));
     }
@@ -343,6 +345,21 @@ fn in_year(picked: &str, evidence: &str) -> Result<(), String> {
     match is_year(picked) && !Said::new(evidence).has(picked.trim()) {
         true => Err(format!("`evidence` does not state the year {picked}")),
         false => Ok(()),
+    }
+}
+
+/// Whether an option that names a degree says no other one than the passage behind it, and that passage is about
+/// the degree that the question is for.
+fn of_degree(picked: &str, evidence: &str, head: Option<&str>) -> Result<(), String> {
+    let (own, shown) = (head.and_then(Degree::of), Degree::of(evidence));
+    if own.is_some() && shown.is_some() && own != shown {
+        return Err("`evidence` is about another degree than this entry of the resume".to_owned());
+    }
+    match Degree::of(picked).zip(own.or(shown)) {
+        Some((picked_degree, own)) if !own.is_also(&picked_degree) => {
+            Err(format!("the resume names another degree than \"{picked}\""))
+        }
+        _ => Ok(()),
     }
 }
 
@@ -475,6 +492,30 @@ mod tests {
         ] {
             let shown = in_year(picked, evidence).is_ok();
             assert_eq!(shown, is_shown, "{picked} for {evidence}");
+        }
+    }
+
+    /// Greenhouse's menu of degrees, for a resume with an MS and a BE.
+    #[test]
+    fn r11_4_an_option_that_is_a_degree_needs_a_passage_with_that_degree() {
+        let master = "MS Statistics · Sep 2014 – May 2016, University of Harbourtown";
+        let bachelor = "BE Civil Engineering · Jul 2008 – Apr 2012";
+        let mba = "Master of Business Administration (M.B.A.)";
+        for (picked, evidence, head, is_shown) in [
+            (mba, "MS Statistics", Some(master), false),
+            (mba, "University of Harbourtown", Some(master), false),
+            (mba, "MS Statistics", None, false),
+            (mba, "MBA, Riverbend School of Management, 2010", None, true),
+            ("Master's Degree", "MS Statistics", Some(master), true),
+            ("Master's Degree", bachelor, None, false),
+            ("Bachelor's Degree", bachelor, Some(master), false),
+            ("Bachelor's Degree", bachelor, Some(bachelor), true),
+            ("Other", bachelor, Some(master), false),
+            ("Other", "University of Harbourtown", Some(master), true),
+            ("Yes", bachelor, None, true),
+        ] {
+            let shown = of_degree(picked, evidence, head).is_ok();
+            assert_eq!(shown, is_shown, "{picked} for {evidence} in {head:?}");
         }
     }
 }

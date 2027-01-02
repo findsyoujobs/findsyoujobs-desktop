@@ -1,8 +1,9 @@
 use super::super::form::{Control, Field, FieldKey};
-use super::tests::{answered, field, key_of, me, says, told};
+use super::tests::{answered, field, key_of, me, says, says_at, told};
 use super::{Me, Part};
 use crate::applicant::{Facts, Notice, RightToWork};
 use crate::prefs::PayFloor;
+use findsyoujobs_docs::about;
 
 /// A candidate who gave every fact, for a job in Pune.
 pub fn known_well() -> Me {
@@ -733,4 +734,74 @@ fn r11_4_the_candidates_own_contacts_are_those_of_the_details_and_of_the_resume(
     }
     me.facts.street = String::new();
     assert!(!me.own_contacts().are_in("7 Palm Road"));
+}
+
+/// Greenhouse's own menu, which it shows on each form with an education block.
+const DEGREES: [&str; 10] = [
+    "Associate's Degree",
+    "Bachelor's Degree",
+    "Doctor of Medicine (M.D.)",
+    "Doctor of Philosophy (Ph.D.)",
+    "Engineer's Degree",
+    "High School",
+    "Juris Doctor (J.D.)",
+    "Master of Business Administration (M.B.A.)",
+    "Master's Degree",
+    "Other",
+];
+const BE: &str =
+    "**BE Civil Engineering** · **Jul 2008 – Apr 2012**\n\nUniversity of Riverbend, IN\n";
+const MS: &str = "**MS Statistics** · **Sep 2014 – May 2016**\n\nUniversity of Harbourtown, Harbourtown, US\n\n\
+    [Probability, Sampling, Survey Design]\n";
+const PHD: &str = "**PhD Statistics** · **Oct 2016 – Mar 2021**\n\nUniversity of Harbourtown, US\n";
+
+/// What the app says to Degree, Start date year and End date year in education block `nth` of a Greenhouse
+/// form, for a resume whose education part holds `degrees`, 1 paragraph for each line.
+fn educated(degrees: &[&str], nth: usize) -> [String; 3] {
+    let resume = degrees.join("\n");
+    let mut me = known_well();
+    me.about.degrees = about(&format!("# Asha Verma\n\n## EDUCATION\n\n{resume}")).degrees;
+    let asked = |label: &str, control, kind: &str, options: &[&str]| {
+        let asked = Field {
+            section: "Education".to_owned(),
+            kind: kind.to_owned(),
+            ..field(label, control, true)
+        };
+        let key = FieldKey {
+            nth,
+            ..key_of(&asked)
+        };
+        says_at(&me, &key, &asked, options)
+    };
+    [
+        asked("Degree", Control::Combobox, "text", &DEGREES),
+        asked("Start date year", Control::Text, "number", &[]),
+        asked("End date year", Control::Text, "number", &[]),
+    ]
+}
+
+#[test]
+fn r11_29_each_field_of_an_education_block_comes_from_1_degree() {
+    let master = ["picks Master's Degree", "writes 2014", "writes 2016"];
+    let doctor = [
+        "picks Doctor of Philosophy (Ph.D.)",
+        "writes 2016",
+        "writes 2021",
+    ];
+    let engineer = ["picks Bachelor's Degree", "writes 2008", "writes 2012"];
+    let cases = [
+        (&[MS][..], 0, master),
+        (&[MS, BE], 0, master),
+        (&[MS, BE], 1, engineer),
+        (&[BE, MS], 0, engineer),
+        (&[BE, MS], 1, master),
+        (&[PHD, MS, BE], 0, doctor),
+        (&[PHD, MS, BE], 1, master),
+        (&[PHD, MS, BE], 2, engineer),
+    ];
+    let wrong = cases.iter().filter_map(|(degrees, nth, answers)| {
+        let said = educated(degrees, *nth);
+        (said != *answers).then(|| format!("block {nth} of {}: {said:?}", degrees.len()))
+    });
+    assert_eq!(wrong.collect::<Vec<_>>(), [""; 0]);
 }

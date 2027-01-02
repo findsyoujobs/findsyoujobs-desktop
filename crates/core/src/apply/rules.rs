@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use findsyoujobs_docs::About;
+use findsyoujobs_docs::{About, Degree, Level};
 use findsyoujobs_sources::posting::JobType;
 use findsyoujobs_store::applicant::{Asking, Question};
 use findsyoujobs_store::apply::{Kind, Source};
@@ -13,7 +13,7 @@ use self::once::Pay;
 use self::whole::{Permit, Terms, named};
 use super::contact::{Contact, OwnContacts};
 use super::form::{Choice, Control, Field, FieldKey};
-use super::words::{Level, Said, Span, Want, When, is_year, month_name};
+use super::words::{Said, Span, Want, When, is_year, month_name};
 use crate::applicant::{Facts, Notice, RightToWork, day};
 use crate::countries::{COUNTRIES, Country};
 use crate::places::{Index, Located};
@@ -1127,9 +1127,9 @@ impl Me {
             })
         };
         if label.is_any(&["degree", "degree type", "level of education"]) {
-            let level = Level::of(head)?;
-            return found(Some(Answer::Say(String::new(), Want::Level(level))))
-                .filter(|_| !options.is_empty());
+            let degree = Answer::Say(String::new(), Want::Degree(Degree::of(head)?));
+            let fill = fitted(field, options, degree)?;
+            return Some(Decision::Fill(fill, Source::Resume));
         }
         if !label.is_only(&DATE) {
             return None;
@@ -1156,7 +1156,8 @@ impl Me {
         let is_10th = label.has("10th");
         let mut heads = self.about.degrees.iter();
         let head = heads.find(|head| {
-            Level::of(head) == Some(Level::School) && Said::new(head).has("10th") == is_10th
+            Degree::of(head).is_some_and(|degree| degree.level == Level::School)
+                && Said::new(head).has("10th") == is_10th
         });
         let Some(head) = head else {
             return missing(field);

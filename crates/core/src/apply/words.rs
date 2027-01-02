@@ -3,6 +3,7 @@
 
 use std::ops::RangeInclusive;
 
+use findsyoujobs_docs::Degree;
 use findsyoujobs_sources::words::{fold, words};
 
 use crate::countries::Country;
@@ -107,6 +108,28 @@ const MONTHS: [&str; 12] = [
     "december",
 ];
 
+/// Words between the first and the last date of a span.
+const UNTIL: [&str; 4] = ["to", "until", "till", "through"];
+/// Words that say that a job or a degree still goes on.
+const OPEN: [&str; 16] = [
+    "present",
+    "current",
+    "currently",
+    "now",
+    "today",
+    "ongoing",
+    "since",
+    "heute",
+    "seit",
+    "actualidad",
+    "actuellement",
+    "pr\u{e9}sent",
+    "presente",
+    "oggi",
+    "heden",
+    "obecnie",
+];
+
 /// A text as words alone, with a space at each end, so a search for " city " finds the word.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Said(String);
@@ -203,80 +226,6 @@ impl Said {
     }
 }
 
-/// The level of a degree, so "B.Tech" finds "Bachelor's Degree".
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Level {
-    School,
-    Associate,
-    Bachelor,
-    Master,
-    Doctor,
-}
-
-impl Level {
-    pub fn of(text: &str) -> Option<Self> {
-        let said = Said::new(text);
-        let found = [
-            (
-                Self::Doctor,
-                &["phd", "ph d", "doctorate", "doctor", "doctoral"][..],
-            ),
-            (
-                Self::Master,
-                &[
-                    "master",
-                    "masters",
-                    "m tech",
-                    "mtech",
-                    "m sc",
-                    "msc",
-                    "m s",
-                    "ms",
-                    "mba",
-                    "m b a",
-                    "m a",
-                    "ma",
-                    "m eng",
-                    "meng",
-                    "mca",
-                    "m com",
-                    "postgraduate",
-                ],
-            ),
-            (
-                Self::Bachelor,
-                &[
-                    "bachelor",
-                    "bachelors",
-                    "b tech",
-                    "btech",
-                    "b sc",
-                    "bsc",
-                    "b s",
-                    "bs",
-                    "b a",
-                    "ba",
-                    "b e",
-                    "b eng",
-                    "beng",
-                    "bca",
-                    "b com",
-                    "bcom",
-                    "bba",
-                    "undergraduate",
-                ],
-            ),
-            (Self::Associate, &["associate", "associates", "diploma"]),
-            (
-                Self::School,
-                &["high school", "secondary", "12th", "10th", "hsc", "ged"],
-            ),
-        ];
-        let found = found.iter().find(|(_, names)| said.has_any(names));
-        found.map(|(level, _)| *level)
-    }
-}
-
 /// What an answer says, before a form names its options.
 #[derive(Clone, Debug)]
 pub(super) enum Want {
@@ -290,7 +239,7 @@ pub(super) enum Want {
     Country(&'static Country),
     /// The country code of a phone number, such as `+91`.
     PhoneCode(String, Option<&'static Country>),
-    Level(Level),
+    Degree(Degree),
     /// The option with exactly these words, or the shortest one that starts with them.
     Named(String),
     /// The first of these that an option has.
@@ -332,7 +281,7 @@ impl Want {
                     _ => None,
                 })
             }
-            Self::Level(level) => first(&said, |option| Level::of(&option.0) == Some(*level)),
+            Self::Degree(degree) => degree.among(options),
             Self::Named(name) => named(&said, name),
             Self::FirstOf(names) => names
                 .iter()
@@ -446,39 +395,60 @@ pub(super) fn month_name(month: u32) -> String {
 }
 
 impl Span {
+    /// The first date of a head, and the one after it where nothing but a month stands between them. Any later
+    /// date is about something else, such as a prize. 2 dates that run backwards say nothing.
     pub fn of(head: &str) -> Self {
         let words = words(head, &[]);
-        let dates: Vec<When> = words
-            .iter()
-            .enumerate()
-            .filter_map(|(at, word)| {
-                let year = word.parse().ok().filter(|year| YEARS.contains(year))?;
-                let before = at.checked_sub(1).and_then(|at| words.get(at));
-                let month = before.and_then(|word| {
-                    let number = word.parse().ok().filter(|month| (1..=12).contains(month));
-                    month_named(word).or(number)
-                });
-                Some(When { year, month })
-            })
+        let joined: String = head
+            .chars()
+            .filter(|c| !" *'\u{2019}".contains(*c))
             .collect();
-        let is_open = Said::new(head).has_any(&["present", "current", "now", "today", "ongoing"]);
-        match dates[..] {
-            [] => Self::default(),
-            [one] if is_open => Self {
-                start: Some(one),
-                end: None,
-                is_open,
-            },
-            [one] => Self {
-                start: None,
-                end: Some(one),
-                is_open,
-            },
-            [start, .., end] => Self {
-                start: Some(start),
-                end: (!is_open).then_some(end),
-                is_open,
-            },
+        let joined = joined.replace(['\u{2013}', '\u{2014}'], "-");
+        let when = |at: usize| {
+            let year = words.get(at)?.parse().ok();
+            let year = year.filter(|year| YEARS.contains(year))?;
+            let before = at.checked_sub(1).and_then(|at| words.get(at));
+            let month = before.and_then(|word| {
+                let is_month = |mark| joined.contains(&format!("{word}{mark}{year}"));
+                let number = word.parse().ok().filter(|month| (1..=12).contains(month));
+                let number = number.filter(|_| ['/', '.', '-'].into_iter().any(is_month));
+                month_named(word).or(number)
+            });
+            Some(When { year, month })
+        };
+        let Some((at, first)) = (0..words.len()).find_map(|at| Some((at, when(at)?))) else {
+            return Self::default();
+        };
+        let (before, after) = (&words[..at], &words[at + 1..]);
+        let is_between = |word: &String| {
+            let is_day = word.parse::<u32>().is_ok_and(|number| number <= 31);
+            is_day || UNTIL.contains(&word.as_str()) || month_named(word).is_some()
+        };
+        let between = after.iter().take_while(|word| is_between(word)).count();
+        let is_open = match after.get(between).map(String::as_str) {
+            Some("date") => between > 0,
+            Some(next) if OPEN.contains(&next) => true,
+            _ => before.iter().any(|word| OPEN.contains(&word.as_str())),
+        };
+        let short = after.first().and_then(|word| {
+            let is_joined = word.len() == 2 && joined.contains(&format!("{}-{word}", first.year));
+            word.parse::<u32>().ok().filter(|_| is_joined)
+        });
+        let of_year = |year| When { year, month: None };
+        let (start, end) = match (when(at + 1 + between), short) {
+            (Some(next), _) if next.year < first.year => (None, None),
+            (Some(next), _) => (Some(first), Some(next)),
+            (None, _) if is_open => (Some(first), None),
+            (None, Some(short)) if short > 12 && short > first.year % 100 => {
+                (Some(first), Some(of_year(first.year / 100 * 100 + short)))
+            }
+            (None, Some(_)) => (None, None),
+            (None, None) => (None, Some(first)),
+        };
+        Self {
+            start,
+            end,
+            is_open: is_open && end.is_none(),
         }
     }
 }
@@ -554,11 +524,6 @@ mod tests {
                 Some("30-60 days"),
             ),
             (Want::Number(90.0), &["1-30", "31-60", "60+"], Some("60+")),
-            (
-                Want::Level(Level::Bachelor),
-                &["Master of Arts", "Bachelor's Degree"],
-                Some("Bachelor's Degree"),
-            ),
         ] {
             assert_eq!(picked(&want, options).as_deref(), wanted, "{options:?}");
         }
@@ -582,6 +547,34 @@ mod tests {
                 false,
             ),
             ("B.Tech, COEP, 2018", None, when(2018, None), false),
+            (
+                "B.Tech, COEP, 2014-18, CGPA 8.4/10",
+                when(2014, None),
+                when(2018, None),
+                false,
+            ),
+            ("B.Tech, COEP, 2011-12", None, None, false),
+            ("B.Tech, CGPA 8, 2018", None, when(2018, None), false),
+            (
+                "MS, Sep 2014 to May 2016, Dean's List, 2015, BE, 2008 - 2012",
+                when(2014, Some(9)),
+                when(2016, Some(5)),
+                false,
+            ),
+            (
+                "Engineer, 2019 - 2022, now part of Harbour Bank",
+                when(2019, None),
+                when(2022, None),
+                false,
+            ),
+            (
+                "Engineer, Mar 2021 - till date, SQL Server 2019",
+                when(2021, Some(3)),
+                None,
+                true,
+            ),
+            ("Engineer, since 2021", when(2021, None), None, true),
+            ("MS, May 2016 - Sep 2014", None, None, false),
             ("Freelance", None, None, false),
         ] {
             let span = Span {
