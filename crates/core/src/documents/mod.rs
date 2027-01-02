@@ -7,9 +7,9 @@ use findsyoujobs_docs::{Changes, Finding, MAX_TEXT_BYTES, Master, changes, html}
 use findsyoujobs_store::applications::{self, Application as Tracked};
 use findsyoujobs_store::documents::{self, Document as Row, Run};
 use findsyoujobs_store::jobs::{self, Job};
-use findsyoujobs_store::ops::{State, Subject};
+use findsyoujobs_store::ops::{RequestedBy, State, Subject};
 use findsyoujobs_store::resume::{self, Resume};
-use findsyoujobs_store::{Connection, StoreError, holds};
+use findsyoujobs_store::{Connection, StoreError, autopilot, holds};
 #[cfg(feature = "schema")]
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
@@ -213,6 +213,9 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
         the_stopped_writing_ended(&ctx, &input.id).await?;
         let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
         let start = move |db: &_| {
+            if by == RequestedBy::Schedule && !autopilot::is_wanted(db, &id)? {
+                return Ok(Vec::new());
+            }
             let Some(application) = applications::start(db, &id, by, now)? else {
                 return Ok(Vec::new());
             };

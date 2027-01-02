@@ -58,6 +58,8 @@ pub struct Signals {
     pub(crate) shown: Notify,
     /// The user picked how often the app scans.
     pub(crate) changed: Notify,
+    /// The user turned "Submit on autopilot" on.
+    pub(crate) autopilot_on: Notify,
 }
 
 /// What says when the next scan is due.

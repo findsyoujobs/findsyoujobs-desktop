@@ -682,6 +682,7 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 | What the form waits for, such as "The AI provider got too many requests at once." | No action. The header counts it only when the wait needs the candidate, such as after a refused key | A model call of the form waits |
 | "Not sent" | "Try again" opens "Review and send" | The form refused, or the run failed or was cut off |
 | "No resume" | "Write it" | The writing of the resume failed |
+| "Resume out of date" | "Write it" | The candidate changed My resume, and the writing of a new one for this job failed. No form went out |
 | "Stopped", in grey, not counted | "Try again" | The candidate stopped it |
 | "Test run ended", in grey, not counted | "Review and send" | A test run ended before Submit ([R11.46][R11.46]) |
 

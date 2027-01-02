@@ -397,7 +397,12 @@
       "from": "Prima: {{stage}}",
       "notes": "Hai scritto una nota qui",
       "free": "Gratis",
-      "started": "Hai iniziato questa candidatura",
+      "started": {
+        "user": "Hai iniziato questa candidatura",
+        "agent": "Casey ha iniziato questa candidatura",
+        "schedule": "Il pilota automatico ha iniziato questa candidatura"
+      },
+      "picked": "L'offerta ha ottenuto {{score}}. Il tuo minimo era {{min}}.",
       "resume_written": "L'app ha scritto un Curriculum su misura",
       "resume_edited": "Hai modificato il curriculum",
       "replied": {
@@ -660,6 +665,7 @@
     "dark": "Scuro",
     "submits": "Invio con pilota automatico",
     "submits_line": "Le candidature partono a tuo nome senza un clic.",
+    "min_score": "Punteggio minimo",
     "country": "Il tuo paese",
     "pick_country": "Scegli un paese"
   },

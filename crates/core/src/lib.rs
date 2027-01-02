@@ -3,6 +3,7 @@ pub mod app;
 pub mod applicant;
 pub mod applications;
 pub mod apply;
+pub mod autopilot;
 mod boards;
 pub mod browser;
 pub mod clock;

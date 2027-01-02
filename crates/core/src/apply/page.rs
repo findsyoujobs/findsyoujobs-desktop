@@ -168,7 +168,7 @@ pub struct Element {
 fn turn_of(ctx: &Ctx) -> Result<&Turn, CoreError> {
     match &ctx.caller {
         Caller::Agent(turn) => Ok(turn),
-        Caller::User => Err(no_page("only a turn of Casey's has a page")),
+        Caller::User | Caller::Schedule => Err(no_page("only a turn of Casey's has a page")),
     }
 }
 

@@ -1,6 +1,7 @@
 import type { Application, ApplicationCard, ApplicationEvent, ApplicationStage, MailSignal, RequestedBy } from "../api/types";
 import { Dialog } from "../Dialog";
 import { Failure } from "../Failure";
+import { count } from "../discover/words";
 import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import type { ModelsStore } from "../settings/models";
@@ -203,15 +204,16 @@ function NowRow({ now: { is, says, act }, go }: { now: Standing; go: () => void 
 }
 
 function HistoryRow({ shell: { t, settings }, company, event }: { shell: Ready; company: string; event: ApplicationEvent }) {
-  const { kind, from_stage, to_stage, made_by, at, mail, form, reply, answer } = event;
+  const { kind, from_stage, to_stage, made_by, at, mail, form, reply, answer, picked } = event;
   const { name, look } = mail ? byMail : makers[made_by];
   const reason = form?.code;
   let title: string;
   if (form !== null) title = outcome(t, form);
   else if (kind === "stage_change") title = t("applications.history.stage_change", { stage: t(`applications.stage.${to_stage ?? "queued"}`) });
+  else if (kind === "started" && made_by !== "app") title = t(`applications.history.started.${made_by}`);
   else if (reply !== null) title = t(`applications.history.replied.${reply.answer}`, { name: reply.name });
   else if (answer !== null) title = t("applications.history.answered", { ...answer });
-  else if (kind !== "form_tried" && kind !== "person_replied" && kind !== "referral_answered") title = t(`applications.history.${kind}`);
+  else if (kind !== "started" && kind !== "form_tried" && kind !== "person_replied" && kind !== "referral_answered") title = t(`applications.history.${kind}`);
   else throw new Error(`the core sent a ${kind} that does not say what happened`);
   const isFree = name === "user" && kind !== "started" && kind !== "resume_written";
   return (
@@ -220,6 +222,7 @@ function HistoryRow({ shell: { t, settings }, company, event }: { shell: Ready; 
       <div className="min-w-0 flex-1">
         <p className="text-13 leading-1.4 font-semibold">{title}</p>
         {from_stage && <p className="mt-0.5 text-12 leading-1.45 text-ink3">{t("applications.history.from", { stage: t(`applications.stage.${from_stage}`) })}</p>}
+        {picked && <p className="mt-0.5 text-12 leading-1.45 text-ink3">{t("applications.history.picked", { score: count(settings.language, picked.score), min: count(settings.language, picked.min_score) })}</p>}
         {reason && reason !== "cancelled" && reason !== "submit_unconfirmed" && <p className="mt-0.5 text-12 leading-1.45 text-ink3">{t(`error.${reason}`)}</p>}
         {form && form.evidence !== "" && (
           <p dir="auto" className="mt-0.5 text-12 leading-1.45 wrap-anywhere text-ink3">

@@ -88,6 +88,7 @@ test.each<[string, Partial<ApplicationCard>, string, string]>([
   ["not sent", { form: "not_sent", needs_user: true }, "Not sent", "Try again"],
   ["answered", { form: "answered", needs_user: true }, "All answered, not sent yet", "Send it now"],
   ["no resume", { form: null, resume: "not_written", needs_user: true }, "No resume", "Write it"],
+  ["no new resume", { form: null, resume: "out_of_date", needs_user: true }, "Resume out of date", "Write it"],
   ["no resume for the form", { form: "not_sent", resume: "not_written", needs_user: true }, "No resume", "Write it"],
 ])("%s: the board, the sidebar and the history say the same words", async (_, card, says, act) => {
   const { user, sidebar } = await launch([queued("Kelpie Pay", null, card)]);
@@ -196,7 +197,7 @@ test("the user's word on a form that may have gone out reaches the board and the
 
 test("the history holds each try with the reason and the page's words, and its first row holds what moves it on", async () => {
   const made = queued("Kelpie Pay", "email_code");
-  const tried = { kind: "form_tried", from_stage: null, to_stage: null, made_by: "app", mail: null, reply: null, answer: null } as const;
+  const tried = { kind: "form_tried", from_stage: null, to_stage: null, made_by: "app", mail: null, reply: null, answer: null, picked: null } as const;
   const history = [
     { ...tried, at: 9, form: { status: "blocked", code: "email_code_needed", evidence: "Enter the code we sent" } },
     { ...tried, at: 8, form: { status: "blocked", code: "captcha_shown", evidence: "" } },

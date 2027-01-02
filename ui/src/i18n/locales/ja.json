@@ -393,7 +393,12 @@
       "from": "移動前: {{stage}}",
       "notes": "ここにメモを書きました",
       "free": "無料",
-      "started": "この応募を始めました",
+      "started": {
+        "user": "この応募を始めました",
+        "agent": "Casey がこの応募を始めました",
+        "schedule": "自動操縦がこの応募を始めました"
+      },
+      "picked": "求人のスコアは{{score}}点、最低スコアは{{min}}点でした。",
       "resume_written": "アプリがこの求人向けの履歴書を書きました",
       "resume_edited": "履歴書を編集しました",
       "replied": {
@@ -654,6 +659,7 @@
     "dark": "ダーク",
     "submits": "自動送信",
     "submits_line": "クリックなしで、応募があなたの名前で送られます。",
+    "min_score": "最低スコア",
     "country": "あなたの国",
     "pick_country": "国を選んでください"
   },

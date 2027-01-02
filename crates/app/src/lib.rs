@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use findsyoujobs_core::apply;
+use findsyoujobs_core::autopilot;
 use findsyoujobs_core::browser::{Frame, Screen};
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
@@ -235,6 +236,7 @@ pub fn start<R: Runtime>(
     tauri::async_runtime::spawn(mail::watch(ctx.clone()));
     tauri::async_runtime::spawn(schedule::watch(ctx.clone()));
     tauri::async_runtime::spawn(people::watch(ctx.clone()));
+    tauri::async_runtime::spawn(autopilot::watch(ctx.clone()));
     tauri::async_runtime::spawn(dispatch_loop(ctx));
     #[cfg(unix)]
     tauri::async_runtime::spawn(signals::quit_on(signals, app.handle().clone()));

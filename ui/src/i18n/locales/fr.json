@@ -397,7 +397,12 @@
       "from": "Avant : {{stage}}",
       "notes": "Vous avez écrit une note ici",
       "free": "Gratuit",
-      "started": "Vous avez commencé cette candidature",
+      "started": {
+        "user": "Vous avez commencé cette candidature",
+        "agent": "Casey a commencé cette candidature",
+        "schedule": "Le pilote automatique a commencé cette candidature"
+      },
+      "picked": "Le score de l'offre était de {{score}}. Votre minimum était de {{min}}.",
       "resume_written": "L'app a écrit un CV adapté",
       "resume_edited": "Vous avez modifié le CV",
       "replied": {
@@ -660,6 +665,7 @@
     "dark": "Sombre",
     "submits": "Envoi en pilote automatique",
     "submits_line": "Les candidatures partent à ton nom, sans clic.",
+    "min_score": "Score minimum",
     "country": "Votre pays",
     "pick_country": "Choisissez un pays"
   },

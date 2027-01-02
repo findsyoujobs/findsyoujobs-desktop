@@ -393,7 +393,12 @@
       "from": "Eerst: {{stage}}",
       "notes": "Je schreef hier een notitie",
       "free": "Gratis",
-      "started": "Je bent deze sollicitatie begonnen",
+      "started": {
+        "user": "Je bent deze sollicitatie begonnen",
+        "agent": "Casey is deze sollicitatie begonnen",
+        "schedule": "De automatische piloot is deze sollicitatie begonnen"
+      },
+      "picked": "De score van de vacature was {{score}}. Je minimum was {{min}}.",
       "resume_written": "De app schreef een cv op maat",
       "resume_edited": "Je hebt het cv bewerkt",
       "replied": {
@@ -654,6 +659,7 @@
     "dark": "Donker",
     "submits": "Versturen op de automatische piloot",
     "submits_line": "Sollicitaties gaan zonder klik op jouw naam de deur uit.",
+    "min_score": "Minimale score",
     "country": "Je land",
     "pick_country": "Kies een land"
   },

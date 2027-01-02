@@ -25,6 +25,7 @@ function answered(card: Partial<ApplicationCard>, ...mails: MailSignal[]): Appli
     form: null,
     reply: null,
     answer: null,
+    picked: null,
   }));
   return { ...made, card: { ...made.card, ...card }, mails, history: [...caused, ...made.history] };
 }

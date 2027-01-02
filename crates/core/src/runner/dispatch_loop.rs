@@ -14,6 +14,7 @@ use super::kinds::{OpCtx, Parking};
 use super::lanes::{Lane, SCORING};
 use super::{OperationId, Runner, cancelled};
 use crate::apply;
+use crate::autopilot;
 use crate::clock::{Deadline, TimedOut};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
@@ -296,6 +297,7 @@ impl Runner {
                     };
                     let stopped = cancelled(db, &waits, now_ms, running_ms)?;
                     let ended = ops::end(db, &id, from, &end, now_ms, running_ms)?;
+                    autopilot::ended(db, &ended, now_ms)?;
                     let next = apply::next(db, &ended, now_ms)?;
                     if let Some(next) = &next {
                         ops::enqueue(db, next)?;

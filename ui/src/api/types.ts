@@ -421,7 +421,7 @@ export type ApplicationEventKind =
   | "notes"
   | "resume_edited"
   /**
-   * The candidate started it from a job the app found.
+   * The candidate, Casey or autopilot started it from a job the app found.
    */
   | "started"
   /**
@@ -2153,6 +2153,10 @@ export interface ApplicationEvent {
    */
   mail: CausingMail | null;
   /**
+   * Why autopilot started the application, of a `started` of its own.
+   */
+  picked: Picked | null;
+  /**
    * Who wrote back and what, of a `person_replied`.
    */
   reply: HeardReply | null;
@@ -2184,6 +2188,19 @@ export interface CausingMail {
   sender: string;
   sender_name: string;
   subject: string;
+}
+/**
+ * Why autopilot started an application.
+ */
+export interface Picked {
+  /**
+   * The lowest score that autopilot took then.
+   */
+  min_score: number;
+  /**
+   * The score of the job at that moment.
+   */
+  score: number;
 }
 /**
  * What a person whom the app asked for a referral wrote back.
@@ -4538,6 +4555,10 @@ export interface Settings {
    */
   autopilot_apply: boolean;
   /**
+   * The lowest score of a job that the app applies to on its own, in steps of 5.
+   */
+  autopilot_min_score: 50 | 55 | 60 | 65 | 70 | 75 | 80 | 85 | 90 | 95;
+  /**
    * ISO 3166-1 alpha-2, or null until the user picks 1.
    */
   country: string | null;
@@ -4573,6 +4594,7 @@ export interface Settings {
  */
 export interface SettingsPatch {
   autopilot_apply?: boolean;
+  autopilot_min_score?: 50 | 55 | 60 | 65 | 70 | 75 | 80 | 85 | 90 | 95;
   country?: string;
   extra_usage_allowed?: boolean;
   language?: Language;
@@ -5054,7 +5076,7 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
 }
 
 export function readApplicationEvent(value: unknown, at: string, fail: Fail): ApplicationEvent {
-  const fields = readFields(value, at, fail, ["answer", "at", "form", "from_stage", "kind", "made_by", "mail", "reply", "to_stage"]);
+  const fields = readFields(value, at, fail, ["answer", "at", "form", "from_stage", "kind", "made_by", "mail", "picked", "reply", "to_stage"]);
   return {
     "answer": (fields["answer"] === null ? null : readReferralAnswer(fields["answer"], child(at, "answer"), fail)),
     "at": readInteger(fields["at"], child(at, "at"), fail, -9007199254740991, 9007199254740991),
@@ -5063,6 +5085,7 @@ export function readApplicationEvent(value: unknown, at: string, fail: Fail): Ap
     "kind": readApplicationEventKind(fields["kind"], child(at, "kind"), fail),
     "made_by": readRequestedBy(fields["made_by"], child(at, "made_by"), fail),
     "mail": (fields["mail"] === null ? null : readCausingMail(fields["mail"], child(at, "mail"), fail)),
+    "picked": (fields["picked"] === null ? null : readPicked(fields["picked"], child(at, "picked"), fail)),
     "reply": (fields["reply"] === null ? null : readHeardReply(fields["reply"], child(at, "reply"), fail)),
     "to_stage": (fields["to_stage"] === null ? null : readApplicationStage(fields["to_stage"], child(at, "to_stage"), fail)),
   };
@@ -6652,6 +6675,14 @@ export function readPersonStanding(value: unknown, at: string, fail: Fail): Pers
   return readOneOf(value, at, fail, ["queued", "invite_sent", "message_sent", "accepted", "referred", "declined", "found", "paused", "checking", "no_reply", "replied", "not_confirmed"]);
 }
 
+export function readPicked(value: unknown, at: string, fail: Fail): Picked {
+  const fields = readFields(value, at, fail, ["min_score", "score"]);
+  return {
+    "min_score": readInteger(fields["min_score"], child(at, "min_score"), fail, 0, 255),
+    "score": readInteger(fields["score"], child(at, "score"), fail, 0, 255),
+  };
+}
+
 export function readPickedScope(value: unknown, at: string, fail: Fail): PickedScope {
   const fields = readFields(value, at, fail, ["folder"]);
   return {
@@ -7040,9 +7071,10 @@ export function readSetRoute(value: unknown, at: string, fail: Fail): SetRoute {
 }
 
 export function readSettings(value: unknown, at: string, fail: Fail): Settings {
-  const fields = readFields(value, at, fail, ["autopilot_apply", "country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "stops_before_submit", "theme"]);
+  const fields = readFields(value, at, fail, ["autopilot_apply", "autopilot_min_score", "country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "stops_before_submit", "theme"]);
   return {
     "autopilot_apply": readBoolean(fields["autopilot_apply"], child(at, "autopilot_apply"), fail),
+    "autopilot_min_score": readOneOf(fields["autopilot_min_score"], child(at, "autopilot_min_score"), fail, [50, 55, 60, 65, 70, 75, 80, 85, 90, 95]),
     "country": (fields["country"] === null ? null : readString(fields["country"], child(at, "country"), fail)),
     "extra_usage_allowed": readBoolean(fields["extra_usage_allowed"], child(at, "extra_usage_allowed"), fail),
     "language": readLanguage(fields["language"], child(at, "language"), fail),
@@ -7057,9 +7089,10 @@ export function readSettings(value: unknown, at: string, fail: Fail): Settings {
 }
 
 export function readSettingsPatch(value: unknown, at: string, fail: Fail): SettingsPatch {
-  const fields = readFields(value, at, fail, ["autopilot_apply", "country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "stops_before_submit", "theme"]);
+  const fields = readFields(value, at, fail, ["autopilot_apply", "autopilot_min_score", "country", "extra_usage_allowed", "language", "log_retention_days", "operations_retention_days", "scoring_cap", "spend_limit_day_usd", "spend_limit_month_usd", "stops_before_submit", "theme"]);
   return {
     ...(fields["autopilot_apply"] === undefined ? {} : { "autopilot_apply": readBoolean(fields["autopilot_apply"], child(at, "autopilot_apply"), fail) }),
+    ...(fields["autopilot_min_score"] === undefined ? {} : { "autopilot_min_score": readOneOf(fields["autopilot_min_score"], child(at, "autopilot_min_score"), fail, [50, 55, 60, 65, 70, 75, 80, 85, 90, 95]) }),
     ...(fields["country"] === undefined ? {} : { "country": readString(fields["country"], child(at, "country"), fail) }),
     ...(fields["extra_usage_allowed"] === undefined ? {} : { "extra_usage_allowed": readBoolean(fields["extra_usage_allowed"], child(at, "extra_usage_allowed"), fail) }),
     ...(fields["language"] === undefined ? {} : { "language": readLanguage(fields["language"], child(at, "language"), fail) }),

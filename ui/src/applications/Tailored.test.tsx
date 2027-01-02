@@ -19,7 +19,7 @@ function tracked(resume: ResumeState | null): Application {
   return {
     ...made,
     card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, score: 86, resume },
-    history: [{ kind: "started", from_stage: null, to_stage: "queued", made_by: "user", at: made.card.stage_since, mail: null, form: null, reply: null, answer: null }],
+    history: [{ kind: "started", from_stage: null, to_stage: "queued", made_by: "user", at: made.card.stage_since, mail: null, form: null, reply: null, answer: null, picked: null }],
   };
 }
 

@@ -401,7 +401,12 @@
       "from": "Poprzednio: {{stage}}",
       "notes": "Dodano tu notatkę",
       "free": "Za darmo",
-      "started": "Rozpoczęto to zgłoszenie",
+      "started": {
+        "user": "Rozpoczęto to zgłoszenie",
+        "agent": "Casey rozpoczął to zgłoszenie",
+        "schedule": "Autopilot rozpoczął to zgłoszenie"
+      },
+      "picked": "Wynik oferty wyniósł {{score}}. Twój minimalny wynik wynosił {{min}}.",
       "resume_written": "Aplikacja napisała dopasowane CV",
       "resume_edited": "Zmieniono CV ręcznie",
       "replied": {
@@ -666,6 +671,7 @@
     "dark": "Ciemny",
     "submits": "Wysyłanie na autopilocie",
     "submits_line": "Aplikacje wychodzą w twoim imieniu bez kliknięcia.",
+    "min_score": "Minimalny wynik",
     "country": "Twój kraj",
     "pick_country": "Wybierz kraj"
   },

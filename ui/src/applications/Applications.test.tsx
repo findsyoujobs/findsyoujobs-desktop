@@ -5,7 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";
-import { type Event, eventChannel } from "../api/types";
+import { type Event, type Picked, type RequestedBy, eventChannel } from "../api/types";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { application } from "../tests/tracker";
 
@@ -359,7 +359,7 @@ test("a posting the browser does not open says so in the application", async () 
 
 test("R12.23: each reply to a referral ask is 1 row of the history, with who wrote it and their first line", async () => {
   const made = application();
-  const event = { kind: "person_replied", from_stage: null, to_stage: null, made_by: "app", mail: null, form: null, answer: null } as const;
+  const event = { kind: "person_replied", from_stage: null, to_stage: null, made_by: "app", mail: null, form: null, answer: null, picked: null } as const;
   const core = fakeCore({ applications: [{ ...made, history: [{ ...event, at: 9, reply: { name: "Mira K.", quote: "Happy to refer you.", answer: "yes" } }, ...made.history] }] });
   mockIPC(core.answer, { shouldMockEvents: true });
   fakeDisplay();
@@ -380,9 +380,22 @@ test("R12.23: each reply to a referral ask is 1 row of the history, with who wro
   expect(detail.getByText("Ada W. said no to a referral")).toBeTruthy();
 });
 
+test.each<[RequestedBy, Picked | null, string]>([
+  ["user", null, "You started this application"],
+  ["agent", null, "Casey started this application"],
+  ["schedule", { score: 86, min_score: 75 }, "Autopilot started this application"],
+])("R11.48: the history says that %s started the application", async (made_by, picked, says) => {
+  const made = application();
+  const started = { kind: "started", from_stage: null, to_stage: "queued", made_by, at: 9, mail: null, form: null, reply: null, answer: null, picked } as const;
+  const { user } = await launch(fakeCore({ applications: [{ ...made, history: [started] }] }));
+  const detail = await openCard(user, "Backend Engineer");
+  await detail.findByText(says);
+  expect(detail.queryAllByText("The job scored 86. Your minimum was 75.")).toHaveLength(picked === null ? 0 : 1);
+});
+
 test("R11.38: the history says what the form that went out said of a referral, and that another job gets No", async () => {
   const made = application();
-  const event = { kind: "referral_answered", from_stage: null, to_stage: null, made_by: "app", mail: null, form: null, reply: null, at: 9 } as const;
+  const event = { kind: "referral_answered", from_stage: null, to_stage: null, made_by: "app", mail: null, form: null, reply: null, picked: null, at: 9 } as const;
   const core = fakeCore({ applications: [{ ...made, history: [{ ...event, answer: { question: "Were you referred by an employee?", answer: "Yes, Mira K." } }, ...made.history] }] });
   mockIPC(core.answer, { shouldMockEvents: true });
   fakeDisplay();

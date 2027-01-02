@@ -433,7 +433,7 @@ pub async fn answer(ctx: Ctx, input: AnswerQuestion) -> Result<Answered, CoreErr
         return Err(CoreError::new(ErrorCode::UnknownQuestion, input.key));
     }
     let may_send = match &ctx.caller {
-        Caller::User => true,
+        Caller::User | Caller::Schedule => true,
         Caller::Agent(turn) => {
             turn.level == Level::Autopilot && ctx.store.read(switches::get).await?.autopilot_apply
         }

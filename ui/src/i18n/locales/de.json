@@ -393,7 +393,12 @@
       "from": "Vorher: {{stage}}",
       "notes": "Du hast hier eine Notiz geschrieben",
       "free": "Kostenlos",
-      "started": "Du hast diese Bewerbung begonnen",
+      "started": {
+        "user": "Du hast diese Bewerbung begonnen",
+        "agent": "Casey hat diese Bewerbung begonnen",
+        "schedule": "Der Autopilot hat diese Bewerbung begonnen"
+      },
+      "picked": "Die Stelle erreichte {{score}} Punkte. Deine Mindestbewertung war {{min}}.",
       "resume_written": "Die App hat einen angepassten Lebenslauf geschrieben",
       "resume_edited": "Du hast den Lebenslauf bearbeitet",
       "replied": {
@@ -654,6 +659,7 @@
     "dark": "Dunkel",
     "submits": "Absenden per Autopilot",
     "submits_line": "Bewerbungen gehen ohne Klick in deinem Namen raus.",
+    "min_score": "Mindestbewertung",
     "country": "Dein Land",
     "pick_country": "Land wählen"
   },

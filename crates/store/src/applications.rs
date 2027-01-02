@@ -37,7 +37,8 @@ macro_rules! cards {
                     JOIN replies AS r ON r.contact_id = ask.contact_id
                     WHERE ask.application_id = a.id), 0)) AS changed_at,
             EXISTS (SELECT 1 FROM operations WHERE application_id = a.id
-                AND state IN ('queued', 'running', 'waiting')) AS has_work,
+                AND state IN ('queued', 'running', 'waiting'))
+                OR EXISTS (SELECT 1 FROM due_forms WHERE id = a.id) AS has_work,
             a.applied_at IS NOT NULL OR a.stage IN ('applied', 'interviewing', 'offer')
                 OR EXISTS (SELECT 1 FROM apply_runs
                     WHERE application_id = a.id AND submitted_at IS NOT NULL) AS is_sent,
@@ -48,7 +49,8 @@ macro_rules! cards {
                 ORDER BY rowid DESC LIMIT 1) AS tailoring,
             job.closed_at IS NOT NULL AS is_closed,
             EXISTS (SELECT 1 FROM operations WHERE application_id = a.id AND kind = 'apply'
-                AND state IN ('queued', 'running', 'waiting')) AS is_applying,
+                AND state IN ('queued', 'running', 'waiting'))
+                OR EXISTS (SELECT 1 FROM due_forms WHERE id = a.id) AS is_applying,
             (SELECT id FROM operations WHERE application_id = a.id AND kind IN ('apply', 'tailor')
                 AND state = 'waiting' ORDER BY kind LIMIT 1) AS waiting,
             run.status AS run_status, run.code AS run_code,
@@ -85,10 +87,10 @@ const INSERT: &str = "INSERT INTO applications (id, job_id, stage, origin, notes
     VALUES (:id, :job_id, :stage, :origin, :notes, :applied_at) ON CONFLICT (job_id) DO UPDATE
     SET stage = :stage, origin = :origin, notes = :notes, applied_at = :applied_at, removed_at = NULL
     WHERE removed_at IS NOT NULL RETURNING id";
-const START: &str = "INSERT INTO applications (id, job_id, stage, origin)
-    SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM job_twins AS t
+const START: &str = "INSERT INTO applications (id, job_id, stage, origin, form_due_at)
+    SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM job_twins AS t
         JOIN applications AS a ON a.job_id = t.twin_id WHERE t.job_id = ?2 AND a.removed_at IS NULL)
-    ON CONFLICT (job_id) DO UPDATE SET stage = ?3, origin = ?4, removed_at = NULL
+    ON CONFLICT (job_id) DO UPDATE SET stage = ?3, origin = ?4, form_due_at = ?5, removed_at = NULL
     WHERE removed_at IS NOT NULL RETURNING id";
 const REMOVE: &str = "UPDATE applications SET removed_at = ?2, archived_at = NULL WHERE id = ?1";
 const ARCHIVE: &str = "UPDATE applications SET archived_at = ?2
@@ -121,9 +123,12 @@ const OF_JOB: &str = "SELECT id FROM applications WHERE job_id = ?1 AND removed_
 const LIST: &str = concat!(cards!(), " ORDER BY last.rowid DESC");
 const GET: &str = concat!(cards!(), " AND a.id = ?1");
 const HISTORY: &str = "SELECT e.kind, e.from_stage, e.to_stage, e.made_by, e.created_at,
-      m.sender, m.sender_name, m.subject, m.received_at
+      m.sender, m.sender_name, m.subject, m.received_at, e.score, e.min_score
     FROM application_events AS e LEFT JOIN mails AS m ON m.id = e.mail_id
     WHERE e.application_id = ?1 ORDER BY e.rowid DESC";
+const PICKED: &str = "UPDATE application_events
+    SET (score, min_score) = (SELECT job.score, autopilot_min_score FROM jobs AS job JOIN settings WHERE job.id = ?1)
+    WHERE rowid = last_insert_rowid()";
 const LAST_WORD: &str = "SELECT max(ifnull(m.received_at, e.created_at))
     FROM application_events AS e LEFT JOIN mails AS m ON m.id = e.mail_id
     WHERE e.application_id = ?1 AND e.kind = 'stage_change'
@@ -204,7 +209,7 @@ pub enum Origin {
 #[serde(rename_all = "snake_case")]
 pub enum EventKind {
     Logged,
-    /// The candidate started it from a job the app found.
+    /// The candidate, Casey or autopilot started it from a job the app found.
     Started,
     StageChange,
     Notes,
@@ -292,7 +297,7 @@ pub struct Application {
     pub was_needed: bool,
     /// When something last changed about it, the candidate's own notes left out.
     pub changed_at: i64,
-    /// Whether an operation for it is on its way.
+    /// Whether an operation for it is on its way, or autopilot is to start one.
     pub has_work: bool,
     /// Whether the employer has it, or may have it.
     pub is_sent: bool,
@@ -302,7 +307,7 @@ pub struct Application {
     pub is_resume_old: bool,
     /// The state of the newest operation that was to write one.
     pub tailoring: Option<State>,
-    /// Whether an operation that fills its form is on the way.
+    /// Whether an operation that fills its form is on the way, or autopilot is to start one.
     pub is_applying: bool,
     /// The operation that waits, of those that fill its form or write its resume.
     pub waiting: Option<String>,
@@ -375,6 +380,17 @@ pub struct Event {
     pub made_by: RequestedBy,
     pub created_at: i64,
     pub mail: Option<Cause>,
+    pub picked: Option<Picked>,
+}
+
+/// Why autopilot started an application.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Picked {
+    /// The score of the job at that moment.
+    pub score: u8,
+    /// The lowest score that autopilot took then.
+    pub min_score: u8,
 }
 
 /// Every application, the one that changed its stage last first.
@@ -398,6 +414,7 @@ pub fn get(db: &Connection, id: &str) -> Result<Option<(Application, Vec<Event>)
             made_by: row.get(3)?,
             created_at: row.get(4)?,
             mail: cause(row)?,
+            picked: picked(row)?,
         })
     })?;
     Ok(Some((found, history.collect::<Result<_, _>>()?)))
@@ -435,7 +452,7 @@ pub fn of_job(db: &Connection, job_id: &str) -> Result<Option<String>, StoreErro
 
 /// Starts an application for a job the app found, and returns its id. If the job has an application,
 /// or another posting of the same role has one, it changes nothing and returns `None`. A removed
-/// application of the job starts again.
+/// application of the job starts again. The form of one that autopilot started is due at once.
 pub fn start(
     db: &Connection,
     job_id: &str,
@@ -444,7 +461,8 @@ pub fn start(
 ) -> Result<Option<String>, StoreError> {
     let stage = Stage::Queued;
     let origin = Origin::Discovered.to_string();
-    let of = (new_id(), job_id, stage.to_string(), origin);
+    let form_due_at = (made_by == RequestedBy::Schedule).then_some(now);
+    let of = (new_id(), job_id, stage.to_string(), origin, form_due_at);
     let started = db.query_row(START, of, |row| row.get::<_, String>(0));
     let Some(id) = started.optional()? else {
         return Ok(None);
@@ -457,6 +475,9 @@ pub fn start(
         made_by,
         now,
     )?;
+    if made_by == RequestedBy::Schedule {
+        db.execute(PICKED, [job_id])?;
+    }
     Ok(Some(id))
 }
 
@@ -621,6 +642,14 @@ fn write_event(
         ),
     )?;
     Ok(())
+}
+
+fn picked(row: &Row<'_>) -> rusqlite::Result<Option<Picked>> {
+    let scores: (Option<u8>, Option<u8>) = (row.get("score")?, row.get("min_score")?);
+    Ok(scores
+        .0
+        .zip(scores.1)
+        .map(|(score, min_score)| Picked { score, min_score }))
 }
 
 fn cause(row: &Row<'_>) -> rusqlite::Result<Option<Cause>> {

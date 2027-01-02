@@ -340,7 +340,7 @@ pub async fn run(ctx: Ctx, input: ScoreJobs) -> Result<Scoring, CoreError> {
         Ok(asked(ids, &input.price))
     };
     let asker = match &ctx.caller {
-        Caller::User => Asker::from(RequestedBy::App),
+        Caller::User | Caller::Schedule => Asker::from(RequestedBy::App),
         casey @ Caller::Agent(_) => casey.into(),
     };
     ctx.runner.submit_batch(KIND, asker, find).await?;

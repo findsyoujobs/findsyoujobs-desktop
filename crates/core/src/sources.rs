@@ -220,7 +220,7 @@ pub async fn follow(ctx: Ctx, input: Follow) -> Result<FollowedBoard, CoreError>
         let was_followed = sources::followed(db)?.iter().any(|other| other.url == *url);
         let act = || sources::follow(db, url, source, now);
         match &caller {
-            Caller::User => {
+            Caller::User | Caller::Schedule => {
                 act()?;
                 chats::keep_switch(db, source, true)?;
             }
@@ -289,7 +289,7 @@ pub async fn unfollow(ctx: Ctx, input: Unfollow) -> Result<NoOutput, CoreError> 
     let unfollow = move |db: &_| {
         let act = || sources::unfollow(db, &url);
         match &caller {
-            Caller::User => act(),
+            Caller::User | Caller::Schedule => act(),
             Caller::Agent(turn) => {
                 change::of_board(db, turn, &input.url, (Some(&url), source.name), act)
             }
@@ -310,7 +310,7 @@ pub async fn set_enabled(ctx: Ctx, input: Enabled) -> Result<NoOutput, CoreError
     let switch = move |db: &_| {
         let act = || sources::set_enabled(db, &source, is_enabled);
         match &caller {
-            Caller::User => {
+            Caller::User | Caller::Schedule => {
                 act()?;
                 chats::keep_switch(db, &source, is_enabled)
             }

@@ -331,6 +331,17 @@ impl Live {
         });
     }
 
+    /// The applications whose page the candidate drives now.
+    pub(crate) fn taken(&self) -> Vec<String> {
+        let open = self.open();
+        let taken = open
+            .iter()
+            .filter(|open| open.page.driver() == Driver::Candidate);
+        taken
+            .filter_map(|open| open.application_id.clone())
+            .collect()
+    }
+
     /// Tells the window each time the page goes to another address.
     async fn follow(&self, page: &Page) -> PageError {
         let mut url = page.url();

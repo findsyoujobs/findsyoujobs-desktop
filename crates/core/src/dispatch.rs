@@ -119,6 +119,8 @@ pub enum Caller {
     #[default]
     User,
     Agent(Turn),
+    /// The app itself, on autopilot.
+    Schedule,
 }
 
 /// The turn of a chat in which Casey calls.
@@ -134,13 +136,14 @@ impl Caller {
         match self {
             Self::User => RequestedBy::User,
             Self::Agent(_) => RequestedBy::Agent,
+            Self::Schedule => RequestedBy::Schedule,
         }
     }
 
     /// `words` of an employer's page, for the user alone. What Casey reads goes to a model provider.
     pub fn page_words(&self, words: String) -> String {
         match self {
-            Self::User => words,
+            Self::User | Self::Schedule => words,
             Self::Agent(_) => String::new(),
         }
     }
@@ -1954,12 +1957,17 @@ pub(crate) async fn allowed(
         .iter()
         .find(|action| action.name == name)
         .ok_or_else(|| CoreError::new(ErrorCode::UnknownAction, name))?;
-    if let Caller::Agent(turn) = &ctx.caller {
+    let level = match &ctx.caller {
+        Caller::User => None,
+        Caller::Agent(turn) => Some(turn.level),
+        Caller::Schedule => Some(Level::Autopilot),
+    };
+    if let Some(level) = level {
         let applies = ctx.store.read(switches::get).await?.autopilot_apply;
         let is_on = |rule| match rule {
             AutonomyRule::ApplyOnItsOwn => applies,
         };
-        if let Some((code, reason)) = refusal(action, turn.level, is_on) {
+        if let Some((code, reason)) = refusal(action, level, is_on) {
             return Err(CoreError::new(code, reason));
         }
     }

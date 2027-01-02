@@ -23,7 +23,7 @@ use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::documents;
 use findsyoujobs_store::jobs;
 use findsyoujobs_store::ops::{self, Moved, New, RequestedBy, Subject};
-use findsyoujobs_store::{Connection, StoreError, holds, new_id};
+use findsyoujobs_store::{Connection, StoreError, autopilot, holds, new_id};
 #[cfg(feature = "schema")]
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -306,7 +306,9 @@ pub(crate) fn due(db: &Connection, id: &str) -> Result<Option<(Subject, Value)>,
     filling(db, id, true)
 }
 
+/// What fills the form of an application. Autopilot owes it none from then on.
 fn filling(db: &Connection, id: &str, sends: bool) -> Result<Option<(Subject, Value)>, StoreError> {
+    autopilot::set_due(db, id, None)?;
     let application = applications::get(db, id)?;
     Ok(application.map(|(application, _)| one(id, &application.job_id, sends)))
 }
@@ -321,11 +323,14 @@ pub async fn start(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm,
     }
     let id = input.id.clone();
     let sends = match &ctx.caller {
-        Caller::User => true,
+        Caller::User | Caller::Schedule => true,
         Caller::Agent(turn) => turn.level == Level::Autopilot,
     };
     let (by, now) = (ctx.caller.requested_by(), ctx.clock.now());
     let find = move |db: &_| {
+        if by == RequestedBy::Schedule && !autopilot::is_due(db, &id, now)? {
+            return Ok(Vec::new());
+        }
         let stage = applications::get(db, &id)?.map(|(application, _)| application.stage);
         if sends && stage == Some(Stage::SeekingReferral) {
             applications::change_stage(db, &id, Stage::Queued, by, now)?;
@@ -519,14 +524,20 @@ pub async fn show_pictures(ctx: Ctx, input: ShowPictures) -> Result<NoOutput, Co
         .map_err(|reason| CoreError::new(ErrorCode::FolderNotOpened, reason))
 }
 
-/// Ends the runs that an earlier app left open, and starts those again that stopped before the click.
+/// Ends the runs that an earlier app left open, and starts those again that stopped before the click. A form of
+/// autopilot is due again instead, because the candidate may have turned the switch off.
 /// The app calls it once, after the runner's own recovery and before its queue starts.
 pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
     let now = ctx.clock.now();
     ctx.store.write(move |db| apply::recover(db, now)).await?;
-    let find = |db: &_| {
-        let left = ready(db, apply::to_resume(db)?)?.into_iter();
-        Ok(left.map(again).collect())
+    let find = move |db: &_| {
+        let mut left = Vec::new();
+        for form in ready(db, apply::to_resume(db)?)? {
+            if !autopilot::take_back(db, &form.application_id, now)? {
+                left.push(again(form));
+            }
+        }
+        Ok(left)
     };
     ctx.runner.submit_batch(KIND, RequestedBy::App, find).await
 }

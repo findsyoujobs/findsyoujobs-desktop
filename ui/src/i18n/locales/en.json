@@ -393,7 +393,12 @@
       "from": "From {{stage}}",
       "notes": "You wrote a note on this card",
       "free": "Free",
-      "started": "You started this application",
+      "started": {
+        "user": "You started this application",
+        "agent": "Casey started this application",
+        "schedule": "Autopilot started this application"
+      },
+      "picked": "The job scored {{score}}. Your minimum was {{min}}.",
       "resume_written": "The app wrote a tailored resume",
       "resume_edited": "You edited the resume",
       "replied": {
@@ -654,6 +659,7 @@
     "dark": "Dark",
     "submits": "Submit on autopilot",
     "submits_line": "Applications go out under your name with no click.",
+    "min_score": "Minimum score",
     "country": "Your country",
     "pick_country": "Pick a country"
   },

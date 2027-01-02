@@ -37,6 +37,7 @@ export function standing(shell: Ready, { form, waits_for, resume, stage, open_qu
   if (isWaiting && !is_sent && (stage === "queued" || stage === "seeking_referral")) {
     if (resume === "writing") return { is, of: "resume", says: held ?? t("tailored.badge.writing") };
     if (resume === "not_written") return { is, of: "resume", says: t("tailored.badge.not_written"), act: t("tailored.write") };
+    if (resume === "out_of_date" && form === null && needs_user) return { is, of: "resume", says: t("tailored.badge.out_of_date"), act: t("tailored.write") };
   }
   if (form === null) return held === undefined ? undefined : { is, of: "resume", says: held };
   const says = t(`applications.needs.is.${form}`);

@@ -5,7 +5,7 @@ use findsyoujobs_sources::canonical::canonical_url;
 use findsyoujobs_sources::identity::{content_hash, fingerprint, role_key};
 use findsyoujobs_sources::words::words;
 use findsyoujobs_store::applications::{
-    self, Application as Row, Event, EventKind, Logged, Origin, Stage,
+    self, Application as Row, Event, EventKind, Logged, Origin, Picked, Stage,
 };
 use findsyoujobs_store::apply::{self, Run, Source, Status};
 use findsyoujobs_store::jobs::ManualJob;
@@ -268,6 +268,8 @@ pub struct ApplicationEvent {
     pub reply: Option<HeardReply>,
     /// What the form asked and got, of a `referral_answered`.
     pub answer: Option<ReferralAnswer>,
+    /// Why autopilot started the application, of a `started` of its own.
+    pub picked: Option<Picked>,
 }
 
 /// What a form that went out said of who referred the candidate.
@@ -395,6 +397,9 @@ fn needs_user(
     let needs_work = match (resume, form) {
         (Some(ResumeState::Writing), _) if waits_for_resume => false,
         (Some(ResumeState::NotWritten), _) if waits_for_resume => true,
+        (Some(ResumeState::OutOfDate), None) => {
+            matches!(row.tailoring, Some(State::Failed | State::Cancelled))
+        }
         (_, None) => false,
         (_, Some(form)) => !matches!(
             form,
@@ -500,6 +505,7 @@ impl From<Event> for ApplicationEvent {
             form: None,
             reply: None,
             answer: None,
+            picked: event.picked,
         }
     }
 }
@@ -520,6 +526,7 @@ impl From<Heard> for ApplicationEvent {
                 answer: heard.answer,
             }),
             answer: None,
+            picked: None,
         }
     }
 }
@@ -543,6 +550,7 @@ fn tried(run: Run) -> Result<Option<ApplicationEvent>, CoreError> {
         }),
         reply: None,
         answer: None,
+        picked: None,
     }))
 }
 
@@ -563,6 +571,7 @@ fn answered(sent: Option<(i64, Vec<apply::Answer>)>) -> Vec<ApplicationEvent> {
             question: one.label,
             answer: one.answer,
         }),
+        picked: None,
     });
     events.collect()
 }

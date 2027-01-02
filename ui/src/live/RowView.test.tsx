@@ -508,9 +508,9 @@ test("a sent application keeps its steps and the last picture of its form", asyn
   const made = application(id, "Tideline");
   const receipt = mail({ id: "m-1", kind: "confirmation", sender: "no-reply@tideline.example", sender_name: "", subject: "We got it", received_at: at(9, 44), moved_to: null, beside: [] });
   core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_settled: true }, mails: [receipt, { ...receipt, id: "m-2", kind: "unknown" }, { ...receipt, id: "m-3", kind: "interview", subject: "Can we talk?", received_at: at(9, 46) }, { ...receipt, id: "m-4", kind: "assessment", subject: "Your test", due_on: "2027-01-09", received_at: at(9, 47) }], history: [
-    { kind: "stage_change", from_stage: "queued", to_stage: "applied", made_by: "app", at: at(9, 42), mail: null, form: null, reply: null, answer: null },
-    { kind: "stage_change", from_stage: "applied", to_stage: "interviewing", made_by: "user", at: at(9, 50), mail: { sender: receipt.sender, sender_name: "", subject: "Can we talk?", received_at: at(9, 46) }, form: null, reply: null, answer: null },
-    { kind: "resume_written", from_stage: null, to_stage: null, made_by: "app", at: at(9, 30), mail: null, form: null, reply: null, answer: null },
+    { kind: "stage_change", from_stage: "queued", to_stage: "applied", made_by: "app", at: at(9, 42), mail: null, form: null, reply: null, answer: null, picked: null },
+    { kind: "stage_change", from_stage: "applied", to_stage: "interviewing", made_by: "user", at: at(9, 50), mail: { sender: receipt.sender, sender_name: "", subject: "Can we talk?", received_at: at(9, 46) }, form: null, reply: null, answer: null, picked: null },
+    { kind: "resume_written", from_stage: null, to_stage: null, made_by: "app", at: at(9, 30), mail: null, form: null, reply: null, answer: null, picked: null },
   ] });
   core.answers.set("apply.picture", { picture: { png: btoa("the form as the app left it"), at: at(9, 42) } });
   await runEnds(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("page", "done", { page: 2, fields: [field("Notice period", "filled", "60 days"), field("Fax", "empty")] }), step("pressed", "done", { at: at(9, 41) })], run);

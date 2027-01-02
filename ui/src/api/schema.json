@@ -462,6 +462,17 @@
           ],
           "description": "The mail that made the app write it, or null."
         },
+        "picked": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Picked"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why autopilot started the application, of a `started` of its own."
+        },
         "reply": {
           "anyOf": [
             {
@@ -493,7 +504,8 @@
         "mail",
         "form",
         "reply",
-        "answer"
+        "answer",
+        "picked"
       ],
       "title": "ApplicationEvent",
       "type": "object"
@@ -512,7 +524,7 @@
         },
         {
           "const": "started",
-          "description": "The candidate started it from a job the app found.",
+          "description": "The candidate, Casey or autopilot started it from a job the app found.",
           "type": "string"
         },
         {
@@ -6548,6 +6560,31 @@
       ],
       "title": "PersonStanding"
     },
+    "Picked": {
+      "description": "Why autopilot started an application.",
+      "properties": {
+        "min_score": {
+          "description": "The lowest score that autopilot took then.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "score": {
+          "description": "The score of the job at that moment.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "score",
+        "min_score"
+      ],
+      "title": "Picked",
+      "type": "object"
+    },
     "PickedScope": {
       "additionalProperties": false,
       "description": "The mail that the candidate lets the app read: 1 folder or label, or all mail when it names none.",
@@ -8007,6 +8044,21 @@
           "description": "\"Submit on autopilot\": whether the app and Casey may send an application on their own. The user's\nown press on \"Apply now\" always may.",
           "type": "boolean"
         },
+        "autopilot_min_score": {
+          "description": "The lowest score of a job that the app applies to on its own, in steps of 5.",
+          "enum": [
+            50,
+            55,
+            60,
+            65,
+            70,
+            75,
+            80,
+            85,
+            90,
+            95
+          ]
+        },
         "country": {
           "description": "ISO 3166-1 alpha-2, or null until the user picks 1.",
           "type": [
@@ -8081,6 +8133,7 @@
         "spend_limit_day_usd",
         "extra_usage_allowed",
         "autopilot_apply",
+        "autopilot_min_score",
         "stops_before_submit"
       ],
       "title": "Settings",
@@ -8092,6 +8145,20 @@
       "properties": {
         "autopilot_apply": {
           "type": "boolean"
+        },
+        "autopilot_min_score": {
+          "enum": [
+            50,
+            55,
+            60,
+            65,
+            70,
+            75,
+            80,
+            85,
+            90,
+            95
+          ]
         },
         "country": {
           "type": "string"

@@ -26,6 +26,7 @@ use std::time::Duration;
 
 use chrome_clock::chrome_clock;
 use findsyoujobs_core::apply::{self, page::OpenPage};
+use findsyoujobs_core::autopilot;
 use findsyoujobs_core::browser::{Host, installed_at};
 use findsyoujobs_core::clock::{Clock, Deadline, Seam};
 use findsyoujobs_core::dispatch::{ACTIONS, Caller, Ctx, Dispatcher, Turn, call};
@@ -36,7 +37,7 @@ use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Received, Reply};
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
-use findsyoujobs_store::{Connection, Store};
+use findsyoujobs_store::{Connection, Store, onboarding};
 use model::{connect_to, streamed};
 use processes::chrome_is_gone;
 use program::write_program;
@@ -267,8 +268,8 @@ impl App {
         asked.find(|one| one["question"] == question)
     }
 
-    /// An application for the job at `posting` in `place`, with its resume written.
-    async fn application(&self, posting: String, place: &str) -> Outcome<Value> {
+    /// The id of a job at `posting` in `place`, kept as a scan keeps it.
+    async fn job(&self, posting: String, place: &str) -> Outcome<String> {
         let job = ScannedJob {
             canonical_url: Some(posting),
             fingerprint: None,
@@ -288,7 +289,61 @@ impl App {
             role_key: None,
         };
         let insert = move |db: &_| jobs::insert(db, &job, NOW);
-        let job = self.ctx.store.write(insert).await?;
+        Ok(self.ctx.store.write(insert).await?)
+    }
+
+    /// A job at the site of `employer` with a score, for a candidate who finished onboarding.
+    async fn scored(&self, employer: &FakeLlm, score: u8) -> Outcome<String> {
+        let id = self.job(format!("{}{POSTING}", employer.url()), "").await?;
+        let job = id.clone();
+        let keep = move |db: &Connection| {
+            db.execute("UPDATE jobs SET score = ?2 WHERE id = ?1", (job, score))?;
+            onboarding::set_step(db, "done")
+        };
+        self.ctx.store.write(keep).await?;
+        Ok(id)
+    }
+
+    /// Autopilot goes on, and the model knows how to tailor a resume and no answer.
+    fn goes_by_itself(&self) -> JoinHandle<()> {
+        self.llm.otherwise(|request| {
+            streamed(match questions(request) {
+                Some(_) => r#"{"answers":[]}"#,
+                None => TAILORED,
+            })
+        });
+        tokio::spawn(autopilot::watch(self.ctx.clone()))
+    }
+
+    async fn lets_autopilot_look_again(&self) -> Outcome {
+        self.seam.run(Duration::from_mins(30));
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+            self.ctx.store.write(|_| Ok(())).await?;
+        }
+        Ok(())
+    }
+
+    /// The card of the application for a job, once it is as `is_it` says.
+    async fn card(&self, job: &str, is_it: fn(&Value) -> bool) -> Outcome<Value> {
+        let is_there = async {
+            loop {
+                let mut events = self.ctx.events.subscribe();
+                let list = self.call("applications.list", json!({})).await?;
+                let mut cards = list["applications"].as_array().into_iter().flatten();
+                let card = cards.find(|card| card["job_id"] == job);
+                if let Some(card) = card.filter(|card| is_it(card)) {
+                    return Ok(card.clone());
+                }
+                events.recv().await?;
+            }
+        };
+        self.soon(true, is_there).await
+    }
+
+    /// An application for the job at `posting` in `place`, with its resume written.
+    async fn application(&self, posting: String, place: &str) -> Outcome<Value> {
+        let job = self.job(posting, place).await?;
         self.llm.script(streamed(TAILORED));
         let application = self.call("jobs.apply", json!({ "id": job })).await?;
         Ok(application["card"]["id"].clone())
@@ -2413,6 +2468,14 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 /// `/application/lost` gets no answer before its connection ends, the answer to `/application/cut` ends in its
 /// middle, and `/application/never` waits.
 async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(FakeLlm, Value)> {
+    let employer = employer_with(app, form).await?;
+    let posting = format!("{}{POSTING}", employer.url());
+    let id = app.application(posting, place).await?;
+    Ok((employer, id))
+}
+
+/// A server that plays the site whose form is `form`.
+async fn employer_with(app: &App, form: &'static str) -> Outcome<FakeLlm> {
     let employer = FakeLlm::site().await?;
     let (clock, waits, last) = (app.ctx.clock.clone(), app.seam.waits(), Mutex::new(None));
     employer.otherwise(move |request| {
@@ -2472,9 +2535,7 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
         }));
         reply.head(status, &PAGE)
     });
-    let posting = format!("{}{POSTING}", employer.url());
-    let id = app.application(posting, place).await?;
-    Ok((employer, id))
+    Ok(employer)
 }
 
 /// The answer that the record of a form holds for "Location (City)".
@@ -2788,6 +2849,84 @@ async fn sends(app: &App, upload: &str) -> Outcome<Vec<String>> {
     let run = &form["runs"][0];
     assert_eq!(run["status"], "submitted", "{run:#}");
     Ok(sent(&employer))
+}
+
+/// The site of an employer whose form takes the resume and thanks for the application.
+async fn takes_the_form(app: &App) -> Outcome<FakeLlm> {
+    let press = format!("fetch('/pressed'); {THANKS}");
+    employer_with(app, rillet(r#"await post("/storage", file());"#, &press)).await
+}
+
+const SENT_ONCE: [&str; 2] = ["/storage", "/pressed"];
+
+#[tokio::test]
+async fn r11_22_autopilot_takes_a_job_through_its_form_and_sends_it_once() -> Outcome {
+    let app = App::ready().await?;
+    let employer = takes_the_form(&app).await?;
+    let job = app.scored(&employer, 80).await?;
+    let autopilot = app.goes_by_itself();
+    let id = app.card(&job, |card| card["stage"] == "applied").await?["id"].clone();
+    assert_eq!(sent(&employer), SENT_ONCE);
+    let form = app.ended(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "submitted");
+    autopilot.abort();
+
+    let app = app.restarted().await?;
+    let autopilot = app.goes_by_itself();
+    app.lets_autopilot_look_again().await?;
+    let form = app.ended(&id).await?;
+    assert_eq!(form["runs"].as_array().map(Vec::len), Some(1));
+    assert_eq!(sent(&employer), SENT_ONCE);
+    autopilot.abort();
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_22_a_form_with_an_open_question_does_not_stop_the_form_of_the_next_job() -> Outcome {
+    let app = App::ready().await?;
+    let (asks, takes) = (
+        employer_with(&app, NICE).await?,
+        takes_the_form(&app).await?,
+    );
+    let (first, second) = (app.scored(&asks, 90).await?, app.scored(&takes, 80).await?);
+    let autopilot = app.goes_by_itself();
+    app.card(&second, |card| card["stage"] == "applied").await?;
+    assert_eq!(sent(&takes), SENT_ONCE);
+    let waits = app.card(&first, Value::is_object).await?;
+    let stands = [&waits["form"], &waits["needs_user"]];
+    assert_eq!(stands, [&json!("questions"), &json!(true)], "{waits:#}");
+    assert_eq!(presses(&asks), 0);
+    autopilot.abort();
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_49_the_switch_off_leaves_the_page_that_the_candidate_drives() -> Outcome {
+    let app = App::ready().await?;
+    let (employer, next) = (takes_the_form(&app).await?, takes_the_form(&app).await?);
+    let (job, later) = (
+        app.scored(&employer, 90).await?,
+        app.scored(&next, 80).await?,
+    );
+    let autopilot = app.goes_by_itself();
+    let id = app.card(&job, Value::is_object).await?["id"].clone();
+    let page = app.given_away(&id, Value::is_object).await?;
+    let off = json!({ "autopilot_apply": false });
+    app.call("settings.update", off).await?;
+    app.lets_autopilot_look_again().await?;
+    let form = app.call("apply.get", json!({ "id": id })).await?;
+    assert_eq!(form["runs"][0]["status"], "submitting", "{form:#}");
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    let form = app.ended(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
+    assert_eq!(sent(&employer), SENT_ONCE);
+    app.lets_autopilot_look_again().await?;
+    let waits = app.card(&later, Value::is_object).await?;
+    let form = app.call("apply.get", json!({ "id": waits["id"] })).await?;
+    assert_eq!(form["runs"], json!([]), "a form began with the switch off");
+    autopilot.abort();
+    app.closed().await
 }
 
 #[tokio::test]

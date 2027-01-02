@@ -51,7 +51,7 @@ impl From<RequestedBy> for Asker {
 impl From<&Caller> for Asker {
     fn from(caller: &Caller) -> Self {
         let turn = match caller {
-            Caller::User => None,
+            Caller::User | Caller::Schedule => None,
             Caller::Agent(turn) => Some(turn.operation_id.clone()),
         };
         Self {

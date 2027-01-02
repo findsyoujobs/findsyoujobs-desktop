@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::app::NoInput;
 use crate::apply;
+use crate::autopilot;
 use crate::countries;
 use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
@@ -29,6 +30,7 @@ const LOG_RETENTION: [Days; 4] = [Some(7), Some(30), Some(90), None];
 
 const SCORING_CAPS: [Cap; 6] = [Some(1), Some(2), Some(4), Some(8), Some(20), None];
 const HIGHEST_LIMIT: f64 = 100_000.0;
+const MINIMUM_SCORES: [u8; 10] = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95];
 
 /// A language of the UI, by its ISO 639-1 code.
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -100,6 +102,9 @@ pub struct Settings {
     /// "Submit on autopilot": whether the app and Casey may send an application on their own. The user's
     /// own press on "Apply now" always may.
     pub autopilot_apply: bool,
+    /// The lowest score of a job that the app applies to on its own, in steps of 5.
+    #[cfg_attr(feature = "schema", schemars(schema_with = "minimum_scores"))]
+    pub autopilot_min_score: u8,
     /// Whether the app fills each form and sends none, for a test run on an employer's live form.
     pub stops_before_submit: bool,
 }
@@ -184,6 +189,13 @@ pub struct SettingsPatch {
         deserialize_with = "named",
         skip_serializing_if = "Option::is_none"
     )]
+    #[cfg_attr(feature = "schema", schemars(schema_with = "minimum_scores"))]
+    pub autopilot_min_score: Option<u8>,
+    #[serde(
+        default,
+        deserialize_with = "named",
+        skip_serializing_if = "Option::is_none"
+    )]
     #[cfg_attr(feature = "schema", schemars(with = "bool"))]
     pub stops_before_submit: Option<bool>,
 }
@@ -203,6 +215,7 @@ impl TryFrom<Row> for Settings {
             spend_limit_day_usd: row.spend_limit_day_usd,
             extra_usage_allowed: row.extra_usage_allowed,
             autopilot_apply: row.autopilot_apply,
+            autopilot_min_score: row.autopilot_min_score,
             stops_before_submit: row.stops_before_submit,
         })
     }
@@ -252,6 +265,8 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
     )?;
     offered("log_retention_days", logs, LOG_RETENTION)?;
     offered("scoring_cap", patch.scoring_cap, SCORING_CAPS)?;
+    let min_score = patch.autopilot_min_score;
+    offered("autopilot_min_score", min_score, MINIMUM_SCORES)?;
     for limit in [patch.spend_limit_month_usd, patch.spend_limit_day_usd] {
         if let Some(Some(limit)) = limit
             && !(0.0..=HIGHEST_LIMIT).contains(&limit)
@@ -291,6 +306,7 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
             spend_limit_day_usd: patch.spend_limit_day_usd.unwrap_or(old.spend_limit_day_usd),
             extra_usage_allowed: patch.extra_usage_allowed.unwrap_or(old.extra_usage_allowed),
             autopilot_apply: patch.autopilot_apply.unwrap_or(old.autopilot_apply),
+            autopilot_min_score: min_score.unwrap_or(old.autopilot_min_score),
             stops_before_submit: patch.stops_before_submit.unwrap_or(old.stops_before_submit),
         };
         settings::set(db, &new)?;
@@ -315,6 +331,11 @@ pub async fn update(ctx: Ctx, patch: SettingsPatch) -> Result<Settings, CoreErro
         Ok((checked.map(|()| new), freed))
     });
     let row = row.await??;
+    match patch.autopilot_apply {
+        Some(true) => ctx.schedule.autopilot_on.notify_one(),
+        Some(false) => autopilot::stop(&ctx).await?,
+        None => {}
+    }
     if let Err(error) = ctx.events.send(Event::SettingsChanged) {
         eprintln!("no window heard that a setting changed: {error}");
     }
@@ -358,6 +379,11 @@ fn log_retention(_: &mut SchemaGenerator) -> Schema {
 #[cfg(feature = "schema")]
 fn scoring_caps(_: &mut SchemaGenerator) -> Schema {
     json_schema!({ "enum": SCORING_CAPS })
+}
+
+#[cfg(feature = "schema")]
+fn minimum_scores(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({ "enum": MINIMUM_SCORES })
 }
 
 #[cfg(feature = "schema")]

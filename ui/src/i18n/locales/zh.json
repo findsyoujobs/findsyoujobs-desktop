@@ -393,7 +393,12 @@
       "from": "之前:{{stage}}",
       "notes": "你在这里写了备注",
       "free": "免费",
-      "started": "你开始了这份申请",
+      "started": {
+        "user": "你开始了这份申请",
+        "agent": "Casey 开始了这份申请",
+        "schedule": "自动驾驶开始了这份申请"
+      },
+      "picked": "该职位得了 {{score}} 分。当时你的最低分数是 {{min}}。",
       "resume_written": "应用写了一份针对职位的简历",
       "resume_edited": "你修改了简历",
       "replied": {
@@ -654,6 +659,7 @@
     "dark": "深色",
     "submits": "自动提交",
     "submits_line": "无需点击，申请就会以你的名义发出。",
+    "min_score": "最低分数",
     "country": "你的国家",
     "pick_country": "选择国家"
   },

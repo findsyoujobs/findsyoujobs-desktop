@@ -112,7 +112,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.39][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
-| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.88][t-j11], [J11.93 to J11.104][t-j11], [J11.107 to J11.119][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
+| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.88][t-j11], [J11.93 to J11.104][t-j11], [J11.107 to J11.125][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
 | Autopilot and notifications | v0.1.0 | 11 | Work that waits on a click nobody makes, or a flood of alerts | [P11][vp11] | [J11.18 to J11.21][t-j11] | Inside the Applier gate |
 | The LinkedIn module | v0.1.0 | 12 | A restricted account, or a message sent twice | [P10][vp10], [P25][vp25] | [J12.1 to J12.14][t-j12], [J12.16 to J12.21][t-j12] | [J12.15][t-j12], [section 5.4][t5.4] |
 | Casey: tools, threads, levels, tours | v0.1.0 | 13 | An action outside the candidate's switches, or a planted instruction obeyed | [P11][vp11] | [J13.1 to J13.16][t-j13], [J13.21 to J13.23][t-j13], [J13.27 to J13.29][t-j13] | None |
@@ -813,7 +813,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.16 | A visible captcha, with a solver key, then without one | With the key the fake solver is called. Without it 1 notification asks the candidate | [R11.20][sp11-20], [R4.19][sp4-19] |
 | J11.17 | A posting that takes only email | A draft with the address, subject, letter and 2 PDFs opens in the mail app stand-in | [R11.21][sp11-21] |
 | J11.18 | Autopilot on, minimum score 75, 24 hours on the fake clock | Every job at 75 or more is saved, tailored and submitted. The candidate made 0 inputs after setup | [R11.22][sp11-22], [`VALUES.md` item 2][values-items] |
-| J11.19 | Casey, a schedule and the candidate each try a submit with Submit autopilot off | All 3 are refused, and no screen offers a Submit | [R11.23][sp11-23] |
+| J11.19 | Casey, the schedule and the candidate each ask for a form with "Submit on autopilot" off | Casey and the schedule are refused. The candidate's own press fills and sends the form | [R11.23][sp11-23] |
 | J11.20 | A day with parked runs, a wall, an unconfirmed submit and a dead mail login | 1 place lists each, with fewer than 5 notifications | [R11.24][sp11-24] |
 | J11.21 | Open the run history after J11.18 | It shows what went out, what needs the candidate and what failed, with reasons | [R11.25][sp11-25] |
 | J11.22 | Live: 10 runs at once on the shared profile, 2 on 1 tenant | Each form received only its own run's values. The 2 on 1 tenant ran 1 after the other | [R11.27][sp11-27] |
@@ -908,6 +908,12 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.117 | The form may be out after the app's click, after the candidate's press, or because the app ended before the answer. Then a saved answer, a start by the candidate, by Casey or by a retry, and a restart | The server has 1 form and the card says "Was it sent?". The next run sends the form only after the candidate says that it was not sent | [R11.16][sp11-16], [R11.20][sp11-20] |
 | J11.118 | The same form with "Continue" as its last button, in 11 cases, and 1 in which the candidate takes the page after the press | The app presses "Continue" once if the page sent data and shows no other page and no proof. The run ends `unconfirmed` | [R11.16][sp11-16] |
 | J11.119 | The form marks the phone with the same words after 2 presses, and takes them away in between | The second mark is a new error, so the run asks the candidate for the phone | [R11.16][sp11-16] |
+| J11.120 | Autopilot with 1 job for each reason of R11.48 to leave it out, and 1 job that fits | 1 application, for the job that fits | [R11.48][sp11-48] |
+| J11.121 | Autopilot finds 3 jobs while the Claude plan is used up. The plan resets 2 hours later | No form opens and no row comes to Needs you for 2 hours. Then the 3 forms go out, 1 after the other | [R11.49][sp11-49] |
+| J11.122 | Quit the app while autopilot writes a resume, then open it. Quit it after the resume and before the form, then open it. Turn the Wi-Fi off for 1 hour. Kill it in the form, then open it. Let the Mac sleep for 2 hours, then wake it | Each application has 1 form that goes out, and no employer gets 2 | [R11.49][sp11-49], [R11.28][sp11-28] |
+| J11.123 | Turn "Submit on autopilot" off while autopilot has a form open and 2 more are due, then on again | The open form stops before Submit and nothing goes out. After the switch is on, the 3 forms go out | [R11.49][sp11-49] |
+| J11.124 | Autopilot takes 2 jobs. The form of the first one asks what only the candidate knows | The first one stands in Needs you. The second one goes out with no press | [R11.49][sp11-49] |
+| J11.125 | Take control of a form that autopilot has open, turn "Submit on autopilot" off, and hand the page back | The page stays open, and the app finishes that form. It starts no other one | [R11.49][sp11-49] |
 
 ### 11.12 Step 12: LinkedIn
 
@@ -1628,3 +1634,5 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [kani]: https://model-checking.github.io/kani/
 [stateright]: https://docs.rs/stateright
 [verus]: https://github.com/verus-lang/verus
+[sp11-48]: ../specs/11-applier.md#r11-48
+[sp11-49]: ../specs/11-applier.md#r11-49

@@ -59,6 +59,7 @@ const labels = {
   language: "general.language",
   theme: "general.theme",
   extra_usage_allowed: "models.extra",
+  autopilot_min_score: "general.min_score",
   scoring_cap: "models.at_once",
   spend_limit_day_usd: "usage.limit.day",
   spend_limit_month_usd: "usage.limit.month",
