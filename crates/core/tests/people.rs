@@ -1004,22 +1004,25 @@ async fn r12_17_asking_turned_off_with_the_mouse_on_the_button_stops_the_click()
 
 #[tokio::test]
 async fn r12_10_an_ask_whose_click_never_came_is_tried_again_after_a_day() -> Outcome {
-    let app = App::connected().await?;
-    app.site.on("people", one_person(2));
-    let outcome = Ended::NotSent { why: Why::NotThere };
-    let rest_ms = 60_000;
-    app.site
-        .on("invite", Says::Now(Ok(Found::Settled { outcome, rest_ms })));
-    app.start().await?;
-    app.stand(&[("Omar S.", "queued")]).await?;
-    app.seam.run(FIRST);
-    let next = app.ctx.clock.now() + 86_400_000;
-    app.until("referrals.list", |list| {
-        let ask = app.ask_of(&list["jobs"][0], "Omar S.");
-        ask.is_ok_and(|ask| ask["goes_at"] == next && ask["state"] == "queued")
-    })
-    .await?;
-    assert_eq!(app.site.times("invite"), 1);
+    let not_there = Ok(Found::Settled {
+        outcome: Ended::NotSent { why: Why::NotThere },
+        rest_ms: 60_000,
+    });
+    for end in [Says::Now(not_there), Says::PanicsAfter(Vec::new())] {
+        let app = App::connected().await?;
+        app.site.on("people", one_person(2));
+        app.site.on("invite", end);
+        app.start().await?;
+        app.stand(&[("Omar S.", "queued")]).await?;
+        app.seam.run(FIRST);
+        let next = app.ctx.clock.now() + 86_400_000;
+        app.until("referrals.list", |list| {
+            let ask = app.ask_of(&list["jobs"][0], "Omar S.");
+            ask.is_ok_and(|ask| ask["goes_at"] == next && ask["state"] == "queued")
+        })
+        .await?;
+        assert_eq!(app.site.times("invite"), 1);
+    }
     Ok(())
 }
 
@@ -1281,7 +1284,8 @@ async fn r12_11_after_a_send_that_broke_past_its_click_the_next_waits_for_the_lo
 
 #[cfg(unix)]
 #[tokio::test]
-async fn r12_11_a_run_that_dies_right_after_its_click_still_holds_the_next_send_back() -> Outcome {
+async fn r12_11_a_run_that_dies_right_after_its_click_holds_the_next_send_back_for_15_minutes()
+-> Outcome {
     let app = App::in_chrome().await?;
     app.site.on("people", two_people());
     app.site
@@ -1293,10 +1297,10 @@ async fn r12_11_a_run_that_dies_right_after_its_click_still_holds_the_next_send_
     app.seam.run(FIRST);
     assert_eq!(app.failed("people_send").await?, "run_panicked");
     let job = app.stand(&[("Omar S.", "checking")]).await?;
-    let next = app.ctx.clock.now() + 60_000;
+    let next = app.ctx.clock.now() + 15 * 60_000;
     assert_eq!(app.ask_of(&job, "Rhea Nair")?["goes_at"], next);
     assert_eq!(app.site.times("invite"), 1);
-    app.seam.run(MINUTE);
+    app.seam.run(MINUTE * 15);
     app.stand(&[("Omar S.", "checking"), ("Rhea Nair", "invite_sent")])
         .await?;
     app.end().await

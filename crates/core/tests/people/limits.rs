@@ -96,6 +96,74 @@ async fn r12_5_a_limit_that_comes_while_a_search_is_on_its_way_stops_it() -> Out
 
 #[cfg(unix)]
 #[tokio::test]
+async fn r12_6_a_limit_on_a_later_page_takes_no_count_back() -> Outcome {
+    let app = App::in_chrome().await?;
+    app.site.on("people", one_person(2));
+    let limit = Err(Fault::LimitReached { for_ms: None });
+    app.site.on("invite", after_a_send(NOTED, limit));
+    app.start().await?;
+    app.stand(&[("Omar S.", "queued")]).await?;
+    app.seam.run(FIRST);
+    let account = app
+        .until("people.get", |account| account["pauses"] != json!([]))
+        .await?;
+    assert_eq!(account["pauses"][0]["meter"], "invites");
+    app.stand(&[("Omar S.", "checking")]).await?;
+    assert_eq!(app.used().await?, [1, 1]);
+    app.site.on("is_invited", Says::Now(it_is_out()));
+    app.seam.run(MINUTE * 10);
+    app.stand(&[("Omar S.", "invite_sent")]).await?;
+    assert_eq!(app.used().await?, [1, 1]);
+    app.end().await
+}
+
+#[tokio::test]
+async fn r12_7_a_look_with_no_answer_comes_again_after_10_minutes_and_3_times_at_most() -> Outcome {
+    let changed = || {
+        let wanted = "listed()".to_owned();
+        Says::Now(Err(Fault::PageChanged { wanted }))
+    };
+    type End = (&'static str, fn() -> Says, Value);
+    let ends: [End; 4] = [
+        ("a limit", || limit(None), json!("invites")),
+        ("a changed page", changed, Value::Null),
+        ("a cancel", || Says::Now(Err(Fault::Cancelled)), Value::Null),
+        (
+            "a module that dies",
+            || Says::PanicsAfter(Vec::new()),
+            Value::Null,
+        ),
+    ];
+    for (name, end, stopped) in ends {
+        let app = App::connected().await?;
+        app.site.on("people", one_person(2));
+        app.start().await?;
+        app.stand(&[("Omar S.", "queued")]).await?;
+        app.until_no_run_goes_on().await?;
+        let now = app.ctx.clock.now();
+        let out = move |db: &Connection| {
+            let ask = asks(db)?.remove(0);
+            sending(db, &ask.id, &[Meter::Invites.name()], now)
+        };
+        assert!(app.ctx.store.write(out).await?);
+        for look in 1..=3 {
+            app.site.on("is_invited", end());
+            app.seam.run(MINUTE * 10);
+            app.until("people.get", |_| app.site.times("is_invited") >= look)
+                .await?;
+            another_search_ends(&app, &format!("Engineer {look}")).await?;
+            assert_eq!(app.site.times("is_invited"), look, "{name}");
+        }
+        app.stand(&[("Omar S.", "not_confirmed")]).await?;
+        assert_eq!(app.used().await?, [1, 0], "{name}");
+        let account = app.call("people.get", json!({})).await?;
+        assert_eq!(account["pauses"][0]["meter"], stopped, "{name}");
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+#[tokio::test]
 async fn r12_7_after_a_limit_an_invite_waits_until_the_site_was_read_with_no_limit() -> Outcome {
     let detail = "503".to_owned();
     for (read, wait) in [

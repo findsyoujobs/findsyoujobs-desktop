@@ -355,17 +355,32 @@ fn work(want: &Want) -> Option<Work> {
 }
 
 async fn asked(run: &OpCtx, want: Want, ask: Option<&Ask>) -> Result<Found, CoreError> {
-    if let Some(work) = work(&want) {
+    let work = work(&want);
+    if let Some(work) = work {
         allowed(&run.core, work).await?;
     }
-    let fault = match site::ask(run, want, ask.map(|ask| ask.id.clone())).await? {
-        Ok(found) => return Ok(found),
-        Err(fault) => fault,
+    let (fault, error) = match site::ask(run, want, ask.map(|ask| ask.id.clone())).await {
+        Ok(Ok(found)) => return Ok(found),
+        Ok(Err(fault)) => (Some(fault.clone()), coded(&fault)),
+        Err(error) if error.code() == ErrorCode::PeopleOff => return Err(error),
+        Err(error) => (None, error),
     };
     let now = run.core.clock.now();
-    let error = coded(&fault);
+    let of_kind = match (ask, work) {
+        (Some(ask), _) => Some(meter(ask.kind)),
+        (None, Some(Work::Spend(meter))) => Some(meter),
+        (None, _) => None,
+    };
     let ask = ask.cloned();
-    let keep = move |db: &Connection| keep_fault(db, &fault, ask.as_ref(), now);
+    let keep = move |db: &Connection| {
+        if let Some(fault) = &fault {
+            keep_signal(db, fault, of_kind, now)?;
+        }
+        if let Some(ask) = &ask {
+            keep_ask(db, fault.as_ref(), ask, now)?;
+        }
+        Ok(())
+    };
     run.core.store.write(keep).await?;
     changed(&run.core);
     Err(error)
@@ -392,76 +407,71 @@ fn coded(fault: &Fault) -> CoreError {
     CoreError::new(code, detail)
 }
 
-fn keep_fault(
+fn keep_signal(
     db: &Connection,
     fault: &Fault,
-    ask: Option<&Ask>,
+    of_kind: Option<Meter>,
     now: i64,
 ) -> Result<(), StoreError> {
-    let is_out = |ask: &Ask| {
-        let state = store::get_ask(db, &ask.id)?.map(|ask| ask.state);
-        Ok::<_, StoreError>(state == Some(AskState::Sending))
-    };
     match fault {
-        Fault::SignedOut => become_state(db, AccountState::SignedOut, now)?,
-        Fault::Checkpoint => become_state(db, AccountState::Checkpoint, now)?,
-        Fault::Throttled => shown(db, Signal::Throttled, None, None, false, now)?,
+        Fault::SignedOut => become_state(db, AccountState::SignedOut, now),
+        Fault::Checkpoint => become_state(db, AccountState::Checkpoint, now),
+        Fault::Throttled => shown(db, Signal::Throttled, None, None, false, now),
         Fault::Restricted { for_ms, is_final } => {
-            shown(db, Signal::Restricted, None, *for_ms, *is_final, now)?;
+            shown(db, Signal::Restricted, None, *for_ms, *is_final, now)
         }
         Fault::LimitReached { for_ms } => {
-            let met = ask.map_or(Meter::Searches, |ask| meter(ask.kind));
-            shown(db, Signal::Limit, Some(met), *for_ms, false, now)?;
-            if let Some(ask) = ask.filter(|ask| ask.state == AskState::Queued) {
-                store::put_back(db, &ask.id, now)?;
+            let mut met: Vec<_> = of_kind.into_iter().collect();
+            if met.is_empty() {
+                let pauses = store::pauses(db)?;
+                let over = limits::limits(&pauses).filter(|(_, pause)| limits::is_over(pause, now));
+                met.extend(over.map(|(on, _)| on.meter()));
             }
-        }
-        Fault::PersonGone => {
-            if let Some(ask) = ask
-                && !is_out(ask)?
-            {
-                store::not_sent(db, &ask.id, NotAsked::PersonGone, now)?;
+            if met.is_empty() {
+                met.push(Meter::Searches);
             }
+            met.into_iter()
+                .try_for_each(|meter| shown(db, Signal::Limit, Some(meter), *for_ms, false, now))
         }
-        Fault::WrongChat { .. } => {
-            if let Some(ask) = ask
-                && !is_out(ask)?
-            {
-                let why = NotAsked::WrongChat;
-                if ask.why == Some(why) {
-                    store::not_sent(db, &ask.id, why, now)?;
-                } else {
-                    store::put_off(db, &ask.id, now + DAY_MS, Some(why))?;
-                }
-            }
-        }
-        Fault::PageChanged { .. }
+        Fault::PersonGone
+        | Fault::WrongChat { .. }
+        | Fault::PageChanged { .. }
         | Fault::TimedOut { .. }
         | Fault::Transient { .. }
-        | Fault::Refused { .. } => {
-            if let Some(ask) = ask {
-                if ask.state == AskState::Sending {
-                    look_again(db, ask, now)?;
-                } else if !is_out(ask)? {
-                    store::put_off(db, &ask.id, now + DAY_MS, None)?;
-                }
-            }
-        }
-        Fault::Cancelled => {
-            if let Some(ask) = ask
-                && !is_out(ask)?
-            {
-                store::put_off(db, &ask.id, now + DAY_MS, None)?;
-            }
-        }
+        | Fault::Refused { .. }
+        | Fault::Cancelled => Ok(()),
     }
-    if let Some(ask) = ask
-        && ask.state == AskState::Queued
-        && is_out(ask)?
-    {
-        site::rest(db, LONGEST_REST_MS, now)?;
+}
+
+fn keep_ask(db: &Connection, fault: Option<&Fault>, ask: &Ask, now: i64) -> Result<(), StoreError> {
+    let stops_all = matches!(
+        fault,
+        Some(Fault::SignedOut | Fault::Checkpoint | Fault::Throttled | Fault::Restricted { .. })
+    );
+    if ask.state == AskState::Sending {
+        return if stops_all {
+            Ok(())
+        } else {
+            look_again(db, ask, now)
+        };
     }
-    Ok(())
+    let state = store::get_ask(db, &ask.id)?.map(|ask| ask.state);
+    if state == Some(AskState::Sending) {
+        return site::rest(db, LONGEST_REST_MS, now);
+    }
+    let tomorrow = now + DAY_MS;
+    match fault {
+        _ if stops_all => Ok(()),
+        Some(Fault::LimitReached { .. }) => Ok(()),
+        Some(Fault::PersonGone) => store::not_sent(db, &ask.id, NotAsked::PersonGone, now),
+        Some(Fault::WrongChat { .. }) if ask.why == Some(NotAsked::WrongChat) => {
+            store::not_sent(db, &ask.id, NotAsked::WrongChat, now)
+        }
+        Some(Fault::WrongChat { .. }) => {
+            store::put_off(db, &ask.id, tomorrow, Some(NotAsked::WrongChat))
+        }
+        _ => store::put_off(db, &ask.id, tomorrow, None),
+    }
 }
 
 fn become_state(db: &Connection, state: AccountState, now: i64) -> Result<(), StoreError> {
