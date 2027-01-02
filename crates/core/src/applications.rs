@@ -18,8 +18,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::app::{NoInput, NoOutput};
-use crate::dispatch::{Caller, Ctx};
+use crate::apply::RunWants;
+use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::event::Event as CoreEvent;
 use crate::llm::holds::Hold;
 use crate::mail::{self, MailSignal};
 use crate::settings::known as known_name;
@@ -29,6 +31,13 @@ use crate::settings::known as known_name;
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
 pub struct Applications {
     pub applications: Vec<ApplicationCard>,
+}
+
+/// Tells the window that a run began to wait for the candidate, or goes on.
+pub(crate) fn changed(ctx: &Ctx) {
+    if let Err(error) = ctx.events.send(CoreEvent::ApplicationsChanged) {
+        eprintln!("no window heard that the applications changed: {error}");
+    }
 }
 
 /// 1 application on the board. The title and the company are its job's. A time is in milliseconds
@@ -65,6 +74,9 @@ pub struct ApplicationCard {
     pub resume: Option<ResumeState>,
     /// Where its form stands and what that needs, or null when the form needs nothing.
     pub form: Option<FormState>,
+    /// What its run waits for the candidate to do on the open page of its form, or null when it waits for
+    /// nothing from them.
+    pub run_wants: Option<RunWants>,
     /// What stops the model calls for its form now, or null when nothing does.
     pub waits_for: Option<Hold>,
     /// How many questions its form waits for.
@@ -317,11 +329,14 @@ fn hold_of(db: &Connection, row: &Row) -> Result<Option<holds::Hold>, StoreError
     applying.map_or(Ok(None), |operation| holds::of(db, operation))
 }
 
-impl TryFrom<(Row, Option<holds::Hold>)> for ApplicationCard {
-    type Error = CoreError;
-
-    fn try_from((row, hold): (Row, Option<holds::Hold>)) -> Result<Self, CoreError> {
+impl ApplicationCard {
+    fn at(
+        row: Row,
+        hold: Option<holds::Hold>,
+        run_wants: Option<RunWants>,
+    ) -> Result<Self, CoreError> {
         Ok(Self {
+            run_wants,
             resume: ResumeState::of(&row),
             form: FormState::of(&row)?,
             waits_for: hold.map(Hold::of).transpose()?,
@@ -481,23 +496,23 @@ fn woven(events: Vec<ApplicationEvent>, others: Vec<ApplicationEvent>) -> Vec<Ap
     woven
 }
 
-impl TryFrom<Found> for Application {
-    type Error = CoreError;
-
-    fn try_from(found: Found) -> Result<Self, CoreError> {
-        let mut row = found.row;
-        let events = found.events.into_iter().map(ApplicationEvent::from);
-        let tries = found.runs.into_iter().map(tried);
+impl Found {
+    /// The application, and what its run waits for now.
+    pub(crate) fn told(self, ctx: &Ctx) -> Result<Application, CoreError> {
+        let mut row = self.row;
+        let wants = ctx.waits.of(&row.id);
+        let events = self.events.into_iter().map(ApplicationEvent::from);
+        let tries = self.runs.into_iter().map(tried);
         let tries: Vec<_> = tries.collect::<Result<_, _>>()?;
-        let replies = found.replies.into_iter().map(ApplicationEvent::from);
+        let replies = self.replies.into_iter().map(ApplicationEvent::from);
         let history = woven(events.collect(), tries.into_iter().flatten().collect());
-        Ok(Self {
-            mails: found.mails,
+        Ok(Application {
+            mails: self.mails,
             url: row.url.take(),
             location: std::mem::take(&mut row.location),
             notes: std::mem::take(&mut row.notes),
-            card: (row, found.hold).try_into()?,
-            history: woven(woven(history, answered(found.sent)), replies.collect()),
+            card: ApplicationCard::at(row, self.hold, wants)?,
+            history: woven(woven(history, answered(self.sent)), replies.collect()),
         })
     }
 }
@@ -511,7 +526,10 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Applications, CoreError> 
     Ok(Applications {
         applications: rows
             .into_iter()
-            .map(|(hold, row)| ApplicationCard::try_from((row, hold)))
+            .map(|(hold, row)| {
+                let wants = ctx.waits.of(&row.id);
+                ApplicationCard::at(row, hold, wants)
+            })
             .collect::<Result<_, _>>()?,
     })
 }
@@ -519,7 +537,7 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Applications, CoreError> 
 pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
     let id = input.id.clone();
     let found = ctx.store.read(move |db| find(db, &id)).await?;
-    known(&ctx.caller, found, input.id)
+    known(&ctx, found, input.id)
 }
 
 pub async fn add_manual(ctx: Ctx, input: LogApplication) -> Result<Application, CoreError> {
@@ -532,7 +550,7 @@ pub async fn add_manual(ctx: Ctx, input: LogApplication) -> Result<Application, 
     added
         .await?
         .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, title))?
-        .try_into()
+        .told(&ctx)
 }
 
 pub async fn change_stage(ctx: Ctx, input: MoveApplication) -> Result<Application, CoreError> {
@@ -541,7 +559,7 @@ pub async fn change_stage(ctx: Ctx, input: MoveApplication) -> Result<Applicatio
         applications::change_stage(db, &id, input.stage, by, now)?;
         find(db, &id)
     });
-    known(&ctx.caller, moved.await?, input.id)
+    known(&ctx, moved.await?, input.id)
 }
 
 pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, CoreError> {
@@ -550,7 +568,7 @@ pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, Co
         applications::write_notes(db, &id, &input.notes, by, now)?;
         find(db, &id)
     });
-    known(&ctx.caller, written.await?, input.id)
+    known(&ctx, written.await?, input.id)
 }
 
 /// Stops the work on an application and takes it off the board. Its job is back in Discover.
@@ -591,19 +609,15 @@ pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
         applications::archive(db, &id, now)?;
         find(db, &id)
     });
-    known(&ctx.caller, archived.await?, input.id)
+    known(&ctx, archived.await?, input.id)
 }
 
-pub(crate) fn known(
-    caller: &Caller,
-    found: Option<Found>,
-    id: String,
-) -> Result<Application, CoreError> {
+pub(crate) fn known(ctx: &Ctx, found: Option<Found>, id: String) -> Result<Application, CoreError> {
     let found = found.ok_or_else(|| CoreError::new(ErrorCode::UnknownApplication, id))?;
-    let mut application: Application = found.try_into()?;
+    let mut application = found.told(ctx)?;
     let tries = application.history.iter_mut();
     for tried in tries.filter_map(|event| event.form.as_mut()) {
-        tried.evidence = caller.page_words(mem::take(&mut tried.evidence));
+        tried.evidence = ctx.caller.page_words(mem::take(&mut tried.evidence));
     }
     Ok(application)
 }

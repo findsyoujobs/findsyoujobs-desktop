@@ -26,9 +26,10 @@ export function isForAPerson(form: FormState | null): boolean {
 }
 
 /** What the app does with an application now or what it needs, or undefined when it is neither. */
-export function standing(shell: Ready, { form, waits_for, resume, stage, open_questions, is_archived, is_sent }: ApplicationCard): Standing | undefined {
+export function standing(shell: Ready, { form, waits_for, resume, stage, open_questions, is_archived, is_sent, run_wants }: ApplicationCard): Standing | undefined {
   const { t, settings } = shell;
   if (is_archived) return undefined;
+  if (run_wants !== null) return { is: "needs_user", of: "form", says: t(`applications.needs.is.${run_wants}`) };
   const isWaiting = form === null || form === "not_sent" || form === "stopped" || form === "tested";
   if (isWaiting && !is_sent && (stage === "queued" || stage === "seeking_referral")) {
     if (resume === "writing") return { is: "going", of: "resume", says: t("tailored.badge.writing") };

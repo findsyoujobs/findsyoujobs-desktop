@@ -35,6 +35,11 @@ impl Waiting {
         let form = app.call("apply.get", json!({ "id": self.id })).await?;
         Ok(form["code"].clone())
     }
+
+    async fn wants(&self, app: &App) -> Outcome<Value> {
+        let application = app.call("applications.get", json!({ "id": self.id }));
+        Ok(application.await?["card"]["run_wants"].clone())
+    }
 }
 
 const DONE: &str = "SELECT count(*) FROM operations WHERE state = 'succeeded'";
@@ -49,6 +54,7 @@ async fn a_form_gets_its_code_from_the_mailbox_with_no_word_to_the_candidate() -
         (&code["mailbox"], &code["mail_error"], &code["gives_up_at"]),
         (&json!("reading"), &Value::Null, &json!(NOW + 3 * 60_000))
     );
+    assert_eq!(form.wants(&app).await?, Value::Null);
     app.until(DONE, 1).await?;
     app.receives(14, &fixture("greenhouse-code")?)?;
     app.seam.run(Duration::from_secs(10));
@@ -74,6 +80,7 @@ async fn a_form_whose_code_comes_by_no_mail_asks_the_candidate_and_says_why() ->
         (&code["mailbox"], &code["mail_error"]),
         (&json!("passed"), &json!("mail_timeout"))
     );
+    assert_eq!(form.wants(&app).await?, "email_code");
     app.call("apply.code", json!({ "id": form.id, "code": "aB3dE5gH" }))
         .await?;
     assert_eq!(form.code.await??, "aB3dE5gH");
