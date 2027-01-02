@@ -8556,6 +8556,11 @@
           "type": "string"
         },
         {
+          "const": "sent",
+          "description": "A press of the candidate, the last \"Continue\" or a mailed code sent the form.",
+          "type": "string"
+        },
+        {
           "const": "next_page",
           "description": "A page whose fields the app does not know yet.",
           "type": "string"

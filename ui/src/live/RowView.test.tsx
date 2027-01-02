@@ -733,6 +733,12 @@ test("a form that the candidate may have sent leaves the press on Submit to them
   expect(await within(theFrame()).findByText("Live")).toBeTruthy();
 });
 
+test("a form that the candidate sent by hand says that it went out", async () => {
+  const { core } = await launch(page);
+  await runEnds(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("taken"), step("handed_back"), step("sent", "done", { at: at(9, 41) })], run);
+  await waitFor(() => expect(shown()).toContain("The form went out | 9:41 AM"));
+});
+
 test("the candidate who says that the form was not sent gives its press back to the app", async () => {
   const { core, user } = await launchAt("yours", page);
   core.answers.set("apply.get", formOf(id, { going, runs: [{ ...run, status: "filling" }] }));

@@ -73,6 +73,8 @@ pub enum StepKind {
     /// The page wants the code that its site mailed.
     CodeAsked,
     CodeTyped,
+    /// A press of the candidate, the last "Continue" or a mailed code sent the form.
+    Sent,
     /// A page whose fields the app does not know yet.
     NextPage,
     /// The app has not read yet whether another page comes before Submit.
@@ -309,6 +311,13 @@ fn list(
             at: did.last().map(|step| step.at),
             page: Some(1),
             ..RunStep::of(StepKind::Page, left)
+        });
+    }
+    let has_it = matches!(run.status, Status::Submitted | Status::AlreadyApplied);
+    if has_it && pressed.is_none() && run.submitted_at.is_some() {
+        steps.push(RunStep {
+            at: run.submitted_at,
+            ..RunStep::of(StepKind::Sent, RunStepState::Done)
         });
     }
     let has_let_go = live.is_none() && page.is_some();

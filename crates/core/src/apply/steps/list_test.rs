@@ -407,6 +407,48 @@ fn a_form_that_may_be_out_is_at_the_press_and_plans_no_other() {
 }
 
 #[test]
+fn a_form_that_no_press_of_the_app_sent_still_says_that_it_went_out() {
+    let pressed = [OPENED, PAGE_1, (DidKind::Pressed, 0)];
+    let after = |kinds: &[DidKind]| {
+        let kinds: Vec<_> = kinds.iter().map(|&kind| (kind, 0)).collect();
+        [&pressed[..], &kinds].concat()
+    };
+    let back = [
+        OPENED,
+        PAGE_1,
+        (DidKind::Taken, 0),
+        (DidKind::HandedBack, 0),
+    ];
+    let again = [DidKind::Refused, DidKind::Taken, DidKind::HandedBack];
+    let solved = [DidKind::Puzzle, DidKind::Taken, DidKind::HandedBack];
+    for (kinds, is_by_app) in [
+        (back.to_vec(), false),
+        (pressed[..2].to_vec(), false),
+        (after(&again), false),
+        (after(&[DidKind::CodeAsked, DidKind::CodeTyped]), false),
+        (after(&[]), true),
+        (after(&solved), true),
+    ] {
+        for (status, has_it) in [
+            (Status::Submitted, true),
+            (Status::AlreadyApplied, true),
+            (Status::Unconfirmed, false),
+        ] {
+            let run = Run {
+                submitted_at: Some(9),
+                ..run(status)
+            };
+            let steps = list(&run, &did(&kinds), &[], None, false);
+            let sent = steps[kinds.len()..].iter();
+            let sent: Vec<_> = sent.map(|one| (one.kind, one.state, one.at)).collect();
+            let wanted = (StepKind::Sent, RunStepState::Done, Some(9));
+            let wanted = (has_it && !is_by_app).then_some(wanted);
+            assert_eq!(sent, Vec::from_iter(wanted), "{status}: {kinds:?}");
+        }
+    }
+}
+
+#[test]
 fn a_run_that_ended_says_how_it_left_the_step_that_it_was_at() {
     let pressed = [OPENED, PAGE_1, (DidKind::Page, 2), (DidKind::Pressed, 0)];
     let asked = [&pressed[..], &[(DidKind::CodeAsked, 0)]].concat();

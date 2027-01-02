@@ -584,6 +584,10 @@ export type StepKind =
    */
   | "code_asked"
   /**
+   * A press of the candidate, the last "Continue" or a mailed code sent the form.
+   */
+  | "sent"
+  /**
    * A page whose fields the app does not know yet.
    */
   | "next_page"
@@ -7165,7 +7169,7 @@ export function readStepField(value: unknown, at: string, fail: Fail): StepField
 }
 
 export function readStepKind(value: unknown, at: string, fail: Fail): StepKind {
-  return readOneOf(value, at, fail, ["handed_back", "code_typed", "opening", "opened", "page", "taken", "puzzle", "pressed", "refused", "code_asked", "next_page", "next_page_or_submit", "next_page_or_stop", "submit", "stop_before_submit"]);
+  return readOneOf(value, at, fail, ["handed_back", "code_typed", "opening", "opened", "page", "taken", "puzzle", "pressed", "refused", "code_asked", "sent", "next_page", "next_page_or_submit", "next_page_or_stop", "submit", "stop_before_submit"]);
 }
 
 export function readStepState(value: unknown, at: string, fail: Fail): StepState {

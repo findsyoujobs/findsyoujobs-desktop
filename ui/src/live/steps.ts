@@ -25,7 +25,7 @@ export type Step = {
 export type Known = { application: Application; form: ApplicationForm | undefined; run: RunSteps | undefined; step: string | undefined; isTaken: boolean };
 
 const titles = {
-  opening: "row.open", opened: "row.opened", puzzle: "applications.needs.is.captcha", pressed: "row.pressed", refused: "error.submit_refused",
+  opening: "row.open", opened: "row.opened", puzzle: "applications.needs.is.captcha", pressed: "row.pressed", sent: "row.sent", refused: "error.submit_refused",
   code_asked: "applications.needs.is.email_code",
 } as const satisfies { [kind in RunStep["kind"]]?: string };
 const ends = { done: "done", now: "now", planned: "next", waiting: "waits", stopped: "stopped", failed: "failed" } as const satisfies { [state in RunStep["state"]]: Step["is"] };
