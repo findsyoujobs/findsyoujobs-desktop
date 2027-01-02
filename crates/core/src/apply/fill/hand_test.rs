@@ -33,6 +33,7 @@ fn planned(fill: Option<Fill>, state: AnswerState) -> Planned {
         source: Source::Applicant,
         fill,
         state,
+        filled_at: None,
         is_not_offered: false,
     }
 }

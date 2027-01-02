@@ -14,6 +14,7 @@ use crate::commands::input::{
     DispatchDragEvent, DispatchKeyEvent, DispatchMouseEvent, DragAction, DragData, InsertText,
     MouseAction,
 };
+use crate::commands::network;
 use crate::commands::page::WindowOpen;
 use crate::error::CdpError;
 use crate::pace::pace;
@@ -349,7 +350,10 @@ impl Page {
         };
         let send = async {
             let _input = self.input().await?;
-            self.send_to(node, &set).await
+            self.send_to(node, &network::Enable {}).await?;
+            let set = self.send_to(node, &set).await;
+            self.0.state.send_modify(|state| state.traffic.stir());
+            set
         };
         let (receipt, sent) = self.receipt_of(node, send).await;
         sent?;
@@ -425,7 +429,17 @@ impl Page {
     ) -> Result<Point, PageError> {
         let aimed: Checked = self.on(node, verb, arguments).await?;
         let mut at = aimed.passed(PRESSABLE)?;
-        let mut document = node.document.clone();
+        for frame in self.frames_around(node).await? {
+            let point = vec![json!(at.x), json!(at.y)];
+            let through: Checked = self.on(&frame, "through", point).await?;
+            at = through.passed(PRESSABLE)?;
+        }
+        Ok(Point { x: at.x, y: at.y })
+    }
+
+    /// Each iframe around `node`, the nearest first.
+    pub async fn frames_around(&self, node: &Node) -> Result<Vec<Node>, PageError> {
+        let (mut frames, mut document) = (Vec::new(), node.document.clone());
         while let Some(parent) = &document.parent {
             let mut open = self.documents()?.into_iter();
             let above = open.find(|above| above.frame == *parent);
@@ -434,18 +448,15 @@ impl Page {
                 frame_id: document.frame.clone(),
             };
             let owner = self.0.client.call(Some(&above.session), &owner).await;
-            let owner = Node {
+            frames.push(Node {
                 id: owner
                     .map_err(|error| self.gone(&above, error))?
                     .backend_node_id,
                 document: above.clone(),
-            };
-            let point = vec![json!(at.x), json!(at.y)];
-            let through: Checked = self.on(&owner, "through", point).await?;
-            at = through.passed(PRESSABLE)?;
+            });
             document = above;
         }
-        Ok(Point { x: at.x, y: at.y })
+        Ok(frames)
     }
 
     /// Runs `act` once the page waits for the event it sends. The wait ends at the event, or right
@@ -491,7 +502,11 @@ impl Page {
         self.send_to(node, &focus).await
     }
 
-    async fn send_to<C: Command>(&self, node: &Node, command: &C) -> Result<(), PageError> {
+    pub(super) async fn send_to<C: Command>(
+        &self,
+        node: &Node,
+        command: &C,
+    ) -> Result<(), PageError> {
         let session = Some(&node.document.session);
         let sent = self.0.client.call(session, command).await;
         sent.map_err(|error| self.gone(&node.document, error))?;

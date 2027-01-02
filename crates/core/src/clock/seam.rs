@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use tokio::sync::{Notify, watch};
+use tokio::time::Instant;
 
 use super::{Clock, Reading, Source, ms};
 
@@ -18,6 +19,7 @@ impl Clock {
             hands: Mutex::new(Hands {
                 wall_at_start_ms: now_ms,
                 awake: Duration::ZERO,
+                runs: Vec::new(),
                 last_wake_ms: None,
             }),
             ran: Notify::new(),
@@ -45,6 +47,7 @@ impl Seam {
     pub fn run(&self, span: Duration) {
         let mut hands = self.time.hands();
         hands.awake = hands.awake.saturating_add(span);
+        hands.runs.push((Instant::now(), span));
         drop(hands);
         self.time.ran.notify_waiters();
     }
@@ -91,6 +94,8 @@ impl Drop for Wait<'_> {
 struct Hands {
     wall_at_start_ms: i64,
     awake: Duration,
+    /// Each span that a test passed, and when it did.
+    runs: Vec<(Instant, Duration)>,
     last_wake_ms: Option<i64>,
 }
 
@@ -122,6 +127,12 @@ impl Time {
             }
             ran.await;
         }
+    }
+
+    pub fn since(&self, moment: Instant) -> Duration {
+        let hands = self.hands();
+        let later = hands.runs.iter().filter(|(ran, _)| *ran > moment);
+        later.map(|(_, span)| *span).sum()
     }
 
     fn begin(&self, limit: Duration) -> Wait<'_> {
