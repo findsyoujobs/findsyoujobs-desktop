@@ -158,7 +158,7 @@
   };
 
   const leadsTo = (handle, id) => (link) => {
-    if (!/^(https?:)?\//.test(link.getAttribute("href"))) return false;
+    if (!/^(https?:)?[/]/.test(link.getAttribute("href"))) return false;
     const [, kind, to] = (link.pathname ?? "").split("/").map(decodeURIComponent);
     return /^in$/i.test(kind) && Boolean(to) && (to.toLowerCase() === handle.toLowerCase() || to === id);
   };
