@@ -53,6 +53,26 @@ fn page(has_submit: bool, sights: Vec<Sight>) -> Shown {
 }
 
 #[test]
+fn r11_16_another_page_of_the_form_leaves_out_a_question_of_the_page_before() {
+    let asks = |labels: &[&str]| Shown {
+        fields: labels.iter().map(|&label| key(label)).collect(),
+        ..page(true, Vec::new())
+    };
+    for (before, now, is_next) in [
+        (&["Email", "Phone"][..], &["Email", "Phone"][..], false),
+        (&["Email", "Phone"], &["Email", "Phone", "Score"], false),
+        (&["Email", "Phone"], &["Email", "Score"], true),
+        (&["Email", "Phone"], &["Score"], true),
+        (&["Email", "Phone"], &[], true),
+        (&[], &["Email"], true),
+        (&[], &[], false),
+    ] {
+        let is = asks(now).is_page_after(&asks(before));
+        assert_eq!(is, is_next, "{before:?}, {now:?}");
+    }
+}
+
+#[test]
 fn r9_5_a_press_may_have_sent_the_form_unless_the_app_can_tell_that_it_did_not() {
     let yes = || button("Yes", false);
     let own = |presses: &[Option<Button>]| page(true, vec![frame(1, 9, presses)]);
@@ -137,13 +157,17 @@ fn r9_5_a_press_may_have_sent_the_form_unless_the_app_can_tell_that_it_did_not()
     }
 }
 
-fn resume() -> FieldKey {
+fn key(label: &str) -> FieldKey {
     FieldKey {
         section: String::new(),
         within: String::new(),
-        label: "Resume/CV".to_owned(),
+        label: label.to_owned(),
         nth: 0,
     }
+}
+
+fn resume() -> FieldKey {
+    key("Resume/CV")
 }
 
 #[test]
@@ -293,13 +317,7 @@ fn r11_16_a_form_that_needs_corrections_did_not_go_out() {
         ..now.clone()
     };
     assert_eq!(judge(&before, &still_sending), None);
-    let resume = FieldKey {
-        section: String::new(),
-        within: String::new(),
-        label: "Resume".to_owned(),
-        nth: 0,
-    };
-    let errors = vec![(resume, AT_UIPATH.to_owned())];
+    let errors = vec![(key("Resume"), AT_UIPATH.to_owned())];
     let named = Shown {
         errors: errors.clone(),
         ..now

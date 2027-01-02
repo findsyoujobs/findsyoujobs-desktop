@@ -310,12 +310,14 @@ impl Shown {
         !own.is_apps || self.forms() != own.forms() || self.sights.iter().any(heard)
     }
 
-    /// Whether it is another page of the form that `before` shows.
+    /// Whether it is another page of the form that `before` shows. A page that only asks more is the same one.
     fn is_page_after(&self, before: &Self) -> bool {
-        let mut both = self.fields.iter().zip(&before.fields);
-        let asks_the_same = self.fields.len() == before.fields.len()
-            && both.all(|(now, then)| now.is_same_question(then));
-        (self.has_submit || self.has_next) && !asks_the_same
+        let is_gone = |then: &FieldKey| !self.fields.iter().any(|now| now.is_same_question(then));
+        let is_other = match before.fields.is_empty() {
+            true => !self.fields.is_empty(),
+            false => before.fields.iter().any(is_gone),
+        };
+        (self.has_submit || self.has_next) && is_other
     }
 
     fn marks(&self) -> Vec<String> {

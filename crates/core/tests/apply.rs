@@ -3651,6 +3651,8 @@ async fn r11_16_only_a_proof_that_the_form_did_not_go_out_gives_the_app_a_second
 /// and takes the phone away when it shows the next page.
 const CONTINUES: &str = r#"document.querySelector(".ashby-application-form-submit-button span").textContent = "Continue";"#;
 const NEW_HEADING: &str = r#"document.getElementById("form").insertAdjacentHTML("afterbegin", "<h2>We have your details</h2>");"#;
+const MORE: &str = r#"document.querySelector("input[type=tel]").parentElement.insertAdjacentHTML("afterend",
+  '<div><label for="more">How was this form?</label><input id="more"></div>');"#;
 const NEXT_PAGE: &str = r#"document.querySelector("input[type=tel]").parentElement.remove();
   document.querySelector(".ashby-application-form-submit-button span").textContent = "Submit Application";"#;
 
@@ -3676,6 +3678,8 @@ async fn r11_16_a_last_continue_that_may_have_sent_the_form_is_pressed_once() ->
             1,
             "200 and a new heading over the same fields",
         ),
+        (BY_FETCH, MORE, "unconfirmed", 1, "200 and 1 more field"),
+        (FAILED, MORE, "unconfirmed", 1, "500 and 1 more field"),
         (FAILED, marks, "unconfirmed", 1, "500 and a new error"),
         (LOST, "", "unconfirmed", 1, "the connection broke off"),
         (BY_FETCH, next, "submitted", 2, "200 and the next page"),
