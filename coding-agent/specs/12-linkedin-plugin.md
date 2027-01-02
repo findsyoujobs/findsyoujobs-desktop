@@ -258,7 +258,7 @@ LinkedIn fills a search that finds nothing with other jobs of the place. The sea
 - Hypothesis: the signed-out search at this pace costs the candidate's account nothing. The app reads it from the same home address as the account. The signed-out tier answered 429 right after a signed-in run ([X7][x7]), and LinkedIn limits that tier by address ([L9][l9]). So the 2 can share 1 limit. The rest of 1 hour is the answer to that case.
 - Hypothesis: 1 job's text in 10 s is slow enough. [X19][x19] read 616 jobs at 2 to 5 s a call with no refusal. [X27][x27] asked for 1 job in 32 s over 9 hours, and 8 of its 1,048 answers were 429.
 
-A job that LinkedIn and the employer's own board both list shows as 2 rows today, with the notice of [R5.9][R5.9]. 1 row for both is a change of its own.
+A job that LinkedIn and the employer's own board both list is 1 row, and the row is the employer's posting ([R5.9][R5.9]).
 
 ## 6. Tests
 

@@ -76,17 +76,20 @@ const CLOSE_UNLISTED: &str = "UPDATE jobs SET closed_at = ?2
             WHERE value = title OR value = substr(canonical_url, -length(value)))";
 
 const SAME_ROLE: &str = "SELECT other.id, other.company, other.title, other.source,
-        other.ingested_at, other.fingerprint,
+        other.location_text, other.ingested_at, other.fingerprint, 0 AS is_joined,
         other.id IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS is_tracked
     FROM jobs AS new JOIN jobs AS other ON other.role_key = new.role_key AND other.id <> new.id
     WHERE new.id = ?1
         AND (other.board_url IS NOT new.board_url OR other.location_text = new.location_text)
         AND other.closed_at IS NULL AND other.trashed_at IS NULL";
-const PAIR: &str = "INSERT INTO job_duplicates (id, job_id, other_job_id, detected_at)
-    SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM job_duplicates
+const PAIR: &str =
+    "INSERT INTO job_duplicates (id, job_id, other_job_id, hidden_job_id, detected_at)
+    SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM job_duplicates
         WHERE (job_id, other_job_id) IN (VALUES (?2, ?3), (?3, ?2)))";
 const DISMISS: &str = "UPDATE job_duplicates SET dismissed_at = ?3
     WHERE (job_id, other_job_id) IN (VALUES (?1, ?2), (?2, ?1))";
+const SHOW: &str = "UPDATE job_duplicates SET hidden_job_id = NULL WHERE hidden_job_id IN (?1, ?2)";
+const IS_HIDDEN: &str = "SELECT EXISTS (SELECT 1 FROM hidden_jobs WHERE id = ?1)";
 const TRASH: &str = "UPDATE jobs SET feed_state = 'removed', trashed_at = ?2
     WHERE id = ?1 AND trashed_at IS NULL";
 const RESTORE: &str = "UPDATE jobs SET feed_state = 'active', trashed_at = NULL, feed_since = ?2,
@@ -139,7 +142,8 @@ macro_rules! in_tab {
 macro_rules! in_list {
     () => {
         "trashed_at IS NULL AND closed_at IS NULL AND misses IS NULL
-            AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)"
+            AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)
+            AND id NOT IN (SELECT id FROM hidden_jobs)"
     };
 }
 
@@ -188,6 +192,7 @@ macro_rules! searched {
                         OR shown_at IS NOT NULL) AS may_pass
             FROM jobs INDEXED BY ix_jobs_list LEFT JOIN shown ON shown_id = id
             WHERE id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)
+                AND id NOT IN (SELECT id FROM hidden_jobs)
                 AND json_array_length(:words) = (
                     SELECT count(*) FROM typed
                     WHERE instr(search_text, name) > 0 OR (word, jobs.rowid) IN in_text))
@@ -292,14 +297,16 @@ const PAGE: &str = concat!(
         EXISTS (SELECT 1 FROM operations WHERE job_id = jobs.id
             AND kind = 'score' AND state IN ('queued', 'running', 'waiting')) AS is_scoring,
         EXISTS (SELECT 1 FROM job_twins JOIN jobs AS twin ON twin.id = twin_id
-            WHERE job_id = jobs.id AND twin.trashed_at IS NULL AND twin.misses IS NULL) AS is_duplicate
+            WHERE job_id = jobs.id AND twin.trashed_at IS NULL AND twin.misses IS NULL
+                AND twin_id NOT IN (SELECT id FROM hidden_jobs)) AS is_duplicate
     FROM page AS tab JOIN jobs ON jobs.rowid = tab.at",
     in_order!()
 );
 const STILL_TO_SCORE: &str = concat!(
     "SELECT id FROM (SELECT key AS place, value AS name FROM json_each(?1)) JOIN jobs ON id = name WHERE ",
     needs_score!(),
-    " AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AND ",
+    " AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)
+        AND id NOT IN (SELECT id FROM hidden_jobs) AND ",
     is_idle!(),
     " GROUP BY id ORDER BY min(place)"
 );
@@ -340,7 +347,9 @@ const OF_BATCH: &str = concat!(
     FROM operations JOIN jobs ON jobs.id = job_id WHERE batch_id = ?1"
 );
 const DUPLICATES: &str = "SELECT twin.id, twin.title, twin.company, twin.source,
-        twin.ingested_at, twin.fingerprint,
+        twin.location_text, twin.ingested_at, twin.fingerprint,
+        EXISTS (SELECT 1 FROM hidden_jobs AS hidden
+            WHERE (hidden.id, shown_id) IN (VALUES (twin.id, ?1), (?1, twin.id))) AS is_joined,
         twin.id IN (SELECT job_id FROM applications WHERE removed_at IS NULL) AS is_tracked
     FROM job_twins JOIN jobs AS twin ON twin.id = twin_id
     WHERE job_id = ?1 AND twin.trashed_at IS NULL AND twin.misses IS NULL ORDER BY twin.ingested_at, twin.id";
@@ -362,6 +371,8 @@ pub(crate) const STATEMENTS: &[&str] = &[
     SAME_ROLE,
     PAIR,
     DISMISS,
+    SHOW,
+    IS_HIDDEN,
     TRASH,
     RESTORE,
     COUNTS,
@@ -596,9 +607,12 @@ pub struct Twin {
     pub company: String,
     pub title: String,
     pub source: String,
+    pub location_text: String,
     pub ingested_at: i64,
     /// Whether the user has an application for it.
     pub is_tracked: bool,
+    /// Whether the list shows both as 1 row.
+    pub is_joined: bool,
     pub fingerprint: Option<i64>,
 }
 
@@ -682,17 +696,31 @@ pub fn same_role(db: &Connection, id: &str) -> Result<Vec<Twin>, StoreError> {
     Ok(twins.collect::<Result<_, _>>()?)
 }
 
-/// Keeps that 2 jobs may be the same role, unless the user said they are different.
-pub fn pair(db: &Connection, id: &str, other: &str, now: i64) -> Result<(), StoreError> {
+/// Keeps that 2 jobs may be the same role, unless the app has the pair. The list shows no row for the `hidden` one.
+pub fn pair(
+    db: &Connection,
+    id: &str,
+    other: &str,
+    hidden: Option<&str>,
+    now: i64,
+) -> Result<(), StoreError> {
     db.prepare_cached(PAIR)?
-        .execute((new_id(), id, other, now))?;
+        .execute((new_id(), id, other, hidden, now))?;
     Ok(())
 }
 
-/// Keeps that 2 jobs are different, whichever came first.
+/// Keeps that 2 jobs are different, whichever came first. Each has a row of its own from now on.
 pub fn dismiss_pair(db: &Connection, id: &str, other: &str, now: i64) -> Result<(), StoreError> {
     db.execute(DISMISS, (id, other, now))?;
+    db.execute(SHOW, (id, other))?;
     Ok(())
+}
+
+/// Whether the row of another job stands for this one too.
+pub fn is_hidden(db: &Connection, id: &str) -> Result<bool, StoreError> {
+    Ok(db
+        .prepare_cached(IS_HIDDEN)?
+        .query_row([id], |row| row.get(0))?)
 }
 
 /// What the app keeps of a job that a board lists again.
@@ -1113,8 +1141,10 @@ fn twin(row: &Row<'_>) -> rusqlite::Result<Twin> {
         company: row.get("company")?,
         title: row.get("title")?,
         source: row.get("source")?,
+        location_text: row.get("location_text")?,
         ingested_at: row.get("ingested_at")?,
         is_tracked: row.get("is_tracked")?,
+        is_joined: row.get("is_joined")?,
         fingerprint: row.get("fingerprint")?,
     })
 }

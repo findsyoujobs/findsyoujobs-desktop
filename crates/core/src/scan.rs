@@ -8,11 +8,11 @@ use std::time::Duration;
 use findsyoujobs_sources::board::{Listing, lists_newest};
 use findsyoujobs_sources::filters::{WantedTitle, named};
 use findsyoujobs_sources::http::SourceError;
-use findsyoujobs_sources::identity::{JobKey, fingerprint, is_duplicate, role_key};
+use findsyoujobs_sources::identity::{fingerprint, role_key};
 use findsyoujobs_sources::posting::{Posting, Workplace};
 use findsyoujobs_sources::trust::trust_flags;
 use findsyoujobs_sources::words::words;
-use findsyoujobs_store::jobs::{self, Kept, Pay, ScannedJob, Twin};
+use findsyoujobs_store::jobs::{self, Kept, Pay, ScannedJob};
 use findsyoujobs_store::ops::{self, RequestedBy, State, Subject};
 use findsyoujobs_store::sources::{self, Source};
 use findsyoujobs_store::{Connection, StoreError};
@@ -29,6 +29,7 @@ use crate::runner::kinds::OpCtx;
 use crate::runner::{self, ListInput, Operation, OperationInput};
 use crate::search::{self, Fits, Search, SearchPart};
 use crate::titles;
+use crate::twins::Twins;
 
 /// The kind of operation a scan is.
 pub const KIND: &str = "scan";
@@ -527,7 +528,7 @@ async fn to_read(
     report: &mut BoardReport,
     search: &Search,
 ) -> Result<Vec<(Why, Posting)>, CoreError> {
-    let now = search.now;
+    let (twins, now) = (Twins::new(ctx, search.index), search.now);
     let total = postings.len();
     let mut links = HashSet::new();
     let mut to_read = Vec::new();
@@ -559,7 +560,7 @@ async fn to_read(
                 let is_left_unread = misses.is_some() && !kept.has_words;
                 if is_described(&posting) || is_left_unread && kept.page_read_at.is_none() {
                     let is_unread = stays_on_board(misses, posting.source) && !kept.has_words;
-                    refresh(db, &scanned(posting, is_unread, now), now)?;
+                    refresh(db, &scanned(posting, is_unread, now), twins, now)?;
                 } else if let Some(why) = why_read(&kept, &posting.title, now)
                     && !is_left_unread
                 {
@@ -731,7 +732,7 @@ async fn keep(
     report: &mut BoardReport,
     search: &Search,
 ) -> Result<(), CoreError> {
-    let now = search.now;
+    let (twins, now) = (Twins::new(ctx, search.index), search.now);
     let batch = fitted(batch, search);
     let kept = write_each(
         ctx,
@@ -746,7 +747,7 @@ async fn keep(
                 if !says_less {
                     let misses = still_misses(fits, &kept);
                     let is_unread = stays_on_board(misses, posting.source) && !kept.has_words;
-                    refresh(db, &scanned(posting, is_unread, now), now)?;
+                    refresh(db, &scanned(posting, is_unread, now), twins, now)?;
                 }
                 *seen_again += 1;
             } else if let Some(misses) = fits.misses {
@@ -754,8 +755,11 @@ async fn keep(
             } else {
                 let job = scanned(posting, false, now);
                 let id = add(db, &job, fits.is_place_unclear, now)?;
-                pair_twins(db, &id, &job, now)?;
-                *inserted += 1;
+                twins.pair(db, &id, &job, now)?;
+                match jobs::is_hidden(db, &id)? {
+                    true => *seen_again += 1,
+                    false => *inserted += 1,
+                }
             }
             if let TextFrom::Page { error } = text {
                 let error = error.map(|code| code.to_string());
@@ -808,35 +812,16 @@ async fn write_each<T: Send + 'static, S: Default + Send + 'static>(
 }
 
 /// Writes what the board changed of a job the app has.
-pub(crate) fn refresh(db: &Connection, job: &ScannedJob, now: i64) -> Result<(), StoreError> {
+pub(crate) fn refresh(
+    db: &Connection,
+    job: &ScannedJob,
+    twins: Twins,
+    now: i64,
+) -> Result<(), StoreError> {
     match jobs::refresh(db, job)? {
-        Some(id) => pair_twins(db, &id, job, now),
+        Some(id) => twins.pair(db, &id, job, now),
         None => Ok(()),
     }
-}
-
-fn pair_twins(db: &Connection, id: &str, job: &ScannedJob, now: i64) -> Result<(), StoreError> {
-    for twin in jobs::same_role(db, id)? {
-        if is_twin(job, &twin) {
-            jobs::pair(db, id, &twin.id, now)?;
-        }
-    }
-    Ok(())
-}
-
-fn is_twin(job: &ScannedJob, twin: &Twin) -> bool {
-    is_duplicate(
-        &JobKey {
-            company: &job.company,
-            title: &job.title,
-            fingerprint: job.fingerprint,
-        },
-        &JobKey {
-            company: &twin.company,
-            title: &twin.title,
-            fingerprint: twin.fingerprint,
-        },
-    )
 }
 
 /// The posting as the app keeps it. An `unread` one leaves its text on the board.

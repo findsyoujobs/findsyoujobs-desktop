@@ -215,6 +215,7 @@
       "title": "Duplicate.",
       "line": "The app found the same role at {{company}} on {{board}} {{when}}. {{percent}} of the text is the same.",
       "tracked": "You track an application for the same role at {{company}}. {{percent}} of the text is the same.",
+      "joined": "Also on {{board}}.",
       "other": "Show the other one",
       "different": "They're different"
     },

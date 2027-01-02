@@ -219,6 +219,7 @@
       "title": "Doppione.",
       "line": "L'app ha trovato lo stesso ruolo di {{company}} su {{board}} {{when}}. Il {{percent}} del testo è uguale.",
       "tracked": "Segui già una candidatura per lo stesso ruolo di {{company}}. Il {{percent}} del testo è uguale.",
+      "joined": "Anche su {{board}}.",
       "other": "Mostra l'altra",
       "different": "Sono diverse"
     },

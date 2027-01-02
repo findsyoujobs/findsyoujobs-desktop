@@ -45,6 +45,8 @@ mod score;
 mod server;
 #[path = "common/site.rs"]
 mod site;
+#[path = "scan/twins.rs"]
+mod twins;
 #[path = "scan/unclear.rs"]
 mod unclear;
 #[path = "scan/unread.rs"]
@@ -596,7 +598,7 @@ async fn a_second_scan_adds_only_new_jobs_and_closes_the_ones_the_board_dropped(
 }
 
 #[tokio::test]
-async fn the_same_job_on_2_boards_is_flagged_on_both_until_the_user_says_they_differ() -> Outcome {
+async fn r5_9_the_same_job_on_2_boards_is_1_row_until_the_user_says_they_differ() -> Outcome {
     let boards = Boards::default();
     boards.list(
         GREENHOUSE_API,
@@ -622,20 +624,41 @@ async fn the_same_job_on_2_boards_is_flagged_on_both_until_the_user_says_they_di
         &[lever_job("a", "Senior Engineer", "Pune", NOW - DAY)],
     );
     app.follow(&[LEVER]).await?;
+    let report = app.reports_of(&app.scan().await?).await?[1].clone();
+    assert_eq!(
+        (
+            &report["source"],
+            &report["inserted"],
+            &report["seen_again"]
+        ),
+        (&json!("lever"), &json!(0), &json!(1)),
+        "{report}"
+    );
     app.scan().await?;
+    let list = app.call("jobs.list", json!({})).await?;
+    assert_eq!(list["counts"]["all"], 3);
+    assert_eq!(list["unfiltered"], 3);
+    let jobs = app.jobs(json!({})).await?;
+    assert_eq!(flagged(&jobs), [false; 3], "1 row needs no mark");
+
+    let pune = app.call("jobs.get", json!({ "id": jobs[0]["id"] })).await?;
+    let twins = pune["duplicates"].as_array().ok_or("no duplicates")?;
+    assert_eq!(twins.len(), 1);
+    assert_eq!(twins[0]["source"], "lever");
+    assert_eq!(twins[0]["same_percent"], 100);
+    assert_eq!(twins[0]["is_joined"], true);
+    let lever = json!({ "id": twins[0]["id"] });
+    let pair = json!({ "id": jobs[0]["id"], "other_id": twins[0]["id"] });
+    app.call("jobs.dismiss_duplicate", pair).await?;
     app.scan().await?;
     let jobs = app.jobs(json!({})).await?;
-    assert_eq!(flagged(&jobs), [true, true, true, false]);
+    assert_eq!(flagged(&jobs), [true, false, true, false]);
 
-    let lever = app.call("jobs.get", json!({ "id": jobs[0]["id"] })).await?;
-    let twins = lever["duplicates"].as_array().ok_or("no duplicates")?;
-    assert_eq!(twins.len(), 2);
-    assert_eq!(twins[0]["source"], "greenhouse");
-    assert_eq!(twins[0]["same_percent"], 100);
-    for twin in twins {
-        let pair = json!({ "id": jobs[0]["id"], "other_id": twin["id"] });
-        app.call("jobs.dismiss_duplicate", pair).await?;
-    }
+    let twins = app.call("jobs.get", lever.clone()).await?["duplicates"].clone();
+    assert_eq!(twins.as_array().map(Vec::len), Some(1));
+    assert_eq!(twins[0]["is_joined"], false, "1 is in Berlin");
+    let pair = json!({ "id": lever["id"], "other_id": twins[0]["id"] });
+    app.call("jobs.dismiss_duplicate", pair).await?;
     app.scan().await?;
     assert_eq!(flagged(&app.jobs(json!({})).await?), [false; 4]);
     Ok(())

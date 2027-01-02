@@ -215,6 +215,7 @@
       "title": "Dubbel.",
       "line": "De app vond dezelfde functie bij {{company}} op {{board}} {{when}}. {{percent}} van de tekst is gelijk.",
       "tracked": "Je volgt al een sollicitatie voor dezelfde functie bij {{company}}. {{percent}} van de tekst is gelijk.",
+      "joined": "Ook op {{board}}.",
       "other": "De andere tonen",
       "different": "Ze zijn verschillend"
     },

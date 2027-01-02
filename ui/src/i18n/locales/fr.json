@@ -219,6 +219,7 @@
       "title": "En double.",
       "line": "L'app a trouvé le même poste chez {{company}} sur {{board}} {{when}}. {{percent}} du texte est identique.",
       "tracked": "Vous suivez déjà une candidature pour le même poste chez {{company}}. {{percent}} du texte est identique.",
+      "joined": "Aussi sur {{board}}.",
       "other": "Afficher l'autre",
       "different": "Elles sont différentes"
     },

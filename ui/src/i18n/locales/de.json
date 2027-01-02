@@ -215,6 +215,7 @@
       "title": "Doppelt.",
       "line": "Die App fand dieselbe Stelle bei {{company}} auf {{board}} {{when}}. {{percent}} des Textes sind gleich.",
       "tracked": "Du verfolgst schon eine Bewerbung für dieselbe Stelle bei {{company}}. {{percent}} des Textes sind gleich.",
+      "joined": "Auch auf {{board}}.",
       "other": "Den anderen zeigen",
       "different": "Das sind verschiedene Jobs"
     },

@@ -215,6 +215,7 @@
       "title": "重复。",
       "line": "应用{{when}}在 {{board}} 上找到了 {{company}} 的同一职位。{{percent}} 的文字相同。",
       "tracked": "你已在跟踪 {{company}} 同一职位的申请。{{percent}} 的文字相同。",
+      "joined": "{{board}} 上也有。",
       "other": "显示另一个",
       "different": "它们不同"
     },

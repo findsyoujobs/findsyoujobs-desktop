@@ -189,9 +189,8 @@ async fn a_role_the_user_said_is_different_stays_so_when_its_posting_changes() -
     let app = App::open(boards).await?;
     app.follow(&[GREENHOUSE, LEVER]).await?;
     app.scan().await?;
-    let jobs = app.jobs(json!({})).await?;
-    assert_eq!(jobs[0]["is_duplicate"], true);
-    let pair = json!({ "id": jobs[0]["id"], "other_id": jobs[1]["id"] });
+    let job = app.first_in("all").await?;
+    let pair = json!({ "id": job["id"], "other_id": job["duplicates"][0]["id"] });
     app.call("jobs.dismiss_duplicate", pair).await?;
     app.boards.list(
         GREENHOUSE_API,
@@ -199,8 +198,8 @@ async fn a_role_the_user_said_is_different_stays_so_when_its_posting_changes() -
     );
     app.scan().await?;
     let jobs = app.jobs(json!({})).await?;
-    assert_eq!(jobs[0]["is_duplicate"], false);
-    assert_eq!(jobs[1]["is_duplicate"], false);
+    let marks: Vec<_> = jobs.iter().map(|job| &job["is_duplicate"]).collect();
+    assert_eq!(marks, [false; 2]);
     Ok(())
 }
 

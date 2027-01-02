@@ -219,6 +219,7 @@
       "title": "Duplicado.",
       "line": "La app encontró el mismo puesto de {{company}} en {{board}} {{when}}. El {{percent}} del texto es igual.",
       "tracked": "Ya sigues una candidatura para el mismo puesto de {{company}}. El {{percent}} del texto es igual.",
+      "joined": "También en {{board}}.",
       "other": "Mostrar el otro",
       "different": "Son distintos"
     },

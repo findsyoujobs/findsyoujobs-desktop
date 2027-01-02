@@ -79,7 +79,7 @@ impl App {
     }
 
     /// What the scan that ended with these events did with each of its boards.
-    async fn reports_of(&self, events: &[Value]) -> Result<Value, Box<dyn Error>> {
+    pub async fn reports_of(&self, events: &[Value]) -> Result<Value, Box<dyn Error>> {
         Ok(self.result_of(events).await?["boards"].take())
     }
 

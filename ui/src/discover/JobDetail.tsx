@@ -40,11 +40,15 @@ function Twin({ shell: { t, settings }, store, job, twin }: Props & { twin: Dupl
   const { language } = settings;
   const percent = new Intl.NumberFormat(language, { style: "percent" }).format(twin.same_percent / 100);
   const { company } = twin;
-  const line = twin.is_tracked
-    ? t("discover.duplicate.tracked", { company, percent })
-    : t("discover.duplicate.line", { company, board: boardName(twin.source), when: ago(language, twin.found_at, "long"), percent });
+  const said = () => {
+    if (twin.is_tracked) return [t("discover.duplicate.title"), t("discover.duplicate.tracked", { company, percent })] as const;
+    const board = boardName(twin.source);
+    if (twin.is_joined) return [t("discover.duplicate.joined", { board }), ""] as const;
+    return [t("discover.duplicate.title"), t("discover.duplicate.line", { company, board, when: ago(language, twin.found_at, "long"), percent })] as const;
+  };
+  const [title, line] = said();
   return (
-    <State icon="link" title={t("discover.duplicate.title")} line={line}>
+    <State icon="link" title={title} line={line}>
       {!twin.is_tracked && (
         <button type="button" onClick={() => store.select(twin.id)} className={small}>
           {t("discover.duplicate.other")}

@@ -263,6 +263,8 @@ pub struct Duplicate {
     pub found_at: i64,
     /// Whether the user has an application for it, so the list leaves it out.
     pub is_tracked: bool,
+    /// Whether the list shows both as 1 row.
+    pub is_joined: bool,
     /// How much of the 2 texts is the same.
     pub same_percent: u8,
 }
@@ -427,6 +429,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         source: twin.source,
         found_at: twin.ingested_at,
         is_tracked: twin.is_tracked,
+        is_joined: twin.is_joined,
     });
     let by_hand_on = boards::by_hand(&ctx, job.canonical_url.as_deref());
     let (is_current, has_changed) = (job.is_score_current, job.has_posting_changed);
