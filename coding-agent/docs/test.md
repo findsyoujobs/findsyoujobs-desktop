@@ -105,7 +105,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | Discovery: boards, search engines, career pages | v0.1.0 | 5 | Missed jobs, or a board that blocks the candidate | [P1][vp1], [P3][vp3] | [J5.1 to J5.5][t-j5], [J5.13 to J5.17][t-j5], [J5.21 to J5.23][t-j5], [J5.25][t-j5], [J5.32][t-j5], [J5.33][t-j5] | [J5.20][t-j5], [section 5.4][t5.4] |
 | Duplicates, filters, ageing, the list query and sort | v0.1.0 | 5 | The same job applied to twice, or a good job hidden | [P2][vp2], [P4][vp4], [P5][vp5], [P6][vp6] | [J5.6 to J5.12][t-j5], [J5.18][t-j5], [J5.19][t-j5], [J5.24][t-j5], [J5.27 to J5.30][t-j5] | None |
 | Company facts and the commute | v0.1.0 | 5 | An invented rating or salary, or a wrong commute | None | [J5.26][t-j5], [J5.31][t-j5], [J9.32][t-j9] | Google Maps reads ([section 7.2][t7.2]) |
-| Scoring: keyword, Jev and LLM, and the trust flags | v0.1.0 | 6 | Good jobs ranked low, or a scam ranked high | None | [J6.1 to J6.20][t-j6] | The bench, [J6.13][t-j6] |
+| Scoring: keyword, Jev and LLM, and the trust flags | v0.1.0 | 6 | Good jobs ranked low, or a scam ranked high | None | [J6.1 to J6.23][t-j6] | The bench, [J6.13][t-j6] |
 | Tailoring and the fact gate | v0.1.0 | 7 | A false fact on a resume sent under the candidate's name | [P15][vp15] | [J7.1 to J7.6][t-j7], [J7.10 to J7.22][t-j7] | [J7.13][t-j7] |
 | PDF export | v0.1.0 | 7 | A document an ATS can't read, or one that names a tool | [P16][vp16] | [J7.7 to J7.9][t-j7], [J7.17][t-j7] | Inside every Applier gate submit |
 | The tracker, history and contacts | v0.1.0 | 8 | A lost application or a referral asked twice | None | [J8.1 to J8.18][t-j8] | None |
