@@ -9,6 +9,7 @@ mod form;
 pub mod page;
 mod rules;
 mod run;
+mod steps;
 mod submit;
 mod unsent;
 mod words;
@@ -36,6 +37,8 @@ use crate::settings::known;
 pub use code::{CodeStep, CodeWanted, Codes, TypedCode, answer, wait_for_code};
 pub(crate) use form::mouse;
 pub(crate) use run::run;
+pub(crate) use steps::Ahead;
+pub use steps::{FieldState, RunStep, RunStepState, RunSteps, StepField, StepKind, steps};
 pub(crate) use unsent::may_send;
 
 /// The kind of operation that fills and sends 1 form.
