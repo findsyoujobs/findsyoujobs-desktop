@@ -17,7 +17,7 @@ use crate::apply;
 use crate::clock::{Deadline, TimedOut};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
-use crate::llm::settings::scores_at_once;
+use crate::llm::settings::{gives_way, scores_at_once};
 
 /// Why a run left its lane.
 enum Left {
@@ -201,7 +201,8 @@ impl Runner {
                         if lane.name == SCORING && running >= scores_at_once(db)? {
                             return Ok(None);
                         }
-                        let Some(id) = ops::next(db, lane.name, &priorities, false)? else {
+                        let gives_way = lane.name == SCORING && gives_way(db, running)?;
+                        let Some(id) = ops::next(db, lane.name, &priorities, gives_way)? else {
                             return Ok(None);
                         };
                         ops::claim(db, picked.get_or_init(|| id), clock.now()).map(Some)

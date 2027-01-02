@@ -298,7 +298,10 @@
       "at_least": "Wynik co najmniej",
       "stay": "Oferty bez wyniku zostają.",
       "chip": "Wynik od {{score}}",
-      "waits": "Ocenianie czeka, {{done}} z {{total}} ofert"
+      "waits": "Ocenianie czeka, {{done}} z {{total}} ofert",
+      "new": "Trwa ocena nowych ofert, zostało {{left}}",
+      "new_waits": "Ocenianie nowych ofert czeka, zostało {{left}}",
+      "until_scan": "Aplikacja kontynuuje po następnym wyszukiwaniu."
     },
     "fit": {
       "title": "Dopasowanie",

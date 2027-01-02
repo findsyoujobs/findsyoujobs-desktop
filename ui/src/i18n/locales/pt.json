@@ -294,7 +294,10 @@
       "at_least": "Nota mínima",
       "stay": "Vagas ainda sem nota continuam.",
       "chip": "Nota {{score}} ou mais",
-      "waits": "A avaliação espera, {{done}} de {{total}} vagas"
+      "waits": "A avaliação espera, {{done}} de {{total}} vagas",
+      "new": "Avaliando vagas novas, faltam {{left}}",
+      "new_waits": "A avaliação de vagas novas espera, faltam {{left}}",
+      "until_scan": "O app continua depois da próxima busca."
     },
     "fit": {
       "title": "Compatibilidade",

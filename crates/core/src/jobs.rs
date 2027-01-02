@@ -21,7 +21,7 @@ use crate::scoring::{Fit, price};
 use crate::search::SearchPart;
 use crate::settings::known;
 
-const DAY_MS: i64 = 86_400_000;
+pub(crate) const DAY_MS: i64 = 86_400_000;
 const NEW_DAYS: i64 = 1;
 const OLDER_DAYS: i64 = 14;
 const PAGE: u16 = 100;
@@ -301,6 +301,11 @@ impl Pay {
     }
 }
 
+/// A job posted before this is in the fold of the older jobs.
+pub(crate) fn older_before(now: i64) -> i64 {
+    now - OLDER_DAYS * DAY_MS
+}
+
 pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError> {
     let without = input.without_workplaces.unwrap_or_default();
     let mut sought = Vec::new();
@@ -325,7 +330,7 @@ pub(crate) async fn query(input: JobQuery, now: i64) -> Result<Query, CoreError>
         reversed: input.reversed.unwrap_or_default(),
         shows_older: input.shows_older.unwrap_or_default(),
         new_since: now - NEW_DAYS * DAY_MS,
-        older_before: now - OLDER_DAYS * DAY_MS,
+        older_before: older_before(now),
         shown: input.shown.unwrap_or_default(),
         offset: input.offset.unwrap_or_default(),
         limit: input.limit.unwrap_or(PAGE),

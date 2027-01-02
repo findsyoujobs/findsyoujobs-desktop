@@ -42,13 +42,15 @@ function Head({ words, isGoing = false, name, hint = "", press }: { words: strin
 
 type Props = { shell: Ready; store: DiscoverStore; models: ModelsStore; usage: UsageStore; state: DiscoverState; shown: Shown; open: (setting: Setting) => void };
 
-/** The jobs in sight that need a score and their price, the run that goes on, and why the last one ended early. It keeps its height from a press to the end of the run, so the rows below it stay. A run that ends early adds its line. While no run can start, it is as tall as its words. */
+/** The jobs in sight that need a score and their price, the run that goes on, and why the last one ended early. A run that the app started by itself has no press and no price. It keeps its height from a press to the end of the run, so the rows below it stay. A run that ends early adds its line. While no run can start, it is as tall as its words. */
 export function ScoringBar({ shell, store, models, usage, state: { failed, isHeld }, shown: { list, scoring }, open }: Props) {
   const { t, settings } = shell;
   const known = useSyncExternalStore(models.subscribe, models.read);
   const { usage: spend } = useSyncExternalStore(usage.subscribe, usage.read);
   const { missing, run, ended } = scoring;
-  const { to_score, gave_up_by, price } = list;
+  const { gave_up_by, price } = list;
+  const left = run?.left ?? null;
+  const to_score = left === null ? list.to_score : [];
   const number = (value: number): string => count(settings.language, value);
   const needs = run === null ? missing : null;
   const act = (["score", "stop"] as const).find((name) => name === failed?.act);
@@ -58,7 +60,8 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
 
   const rest = run === null ? 0 : run.total - run.scored;
   const [priced, calls, before] = to_score.length > 0 ? [to_score.length, to_score.length, rest] : [run?.total ?? 0, rest, 0];
-  const most = to_score.length === 0 ? (run?.most_usd ?? null) : price && price.each_usd !== null ? price.each_usd * priced : null;
+  const runMost = left === null ? (run?.most_usd ?? null) : null;
+  const most = to_score.length === 0 ? runMost : price && price.each_usd !== null ? price.each_usd * priced : null;
   const canStart = to_score.length > 0 || hold === null;
   const limit = canStart && spend.phase === "shown" && most !== null ? limitWords(shell, spend.summary, most / priced, calls, before) : "";
   const isStopped = ended?.error === "cancelled";
@@ -81,9 +84,19 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
           ) : (
             <>
               {run !== null && (
-                <Head isGoing words={withMost(shell, t(hold ? "discover.score.waits" : "discover.score.going", { done: number(run.scored), total: number(run.total) }), run.most_usd)} name={t("discover.score.stop")} press={store.stopScoring} />
+                <Head
+                  isGoing
+                  words={
+                    left === null
+                      ? withMost(shell, t(hold ? "discover.score.waits" : "discover.score.going", { done: number(run.scored), total: number(run.total) }), run.most_usd)
+                      : t(hold ? "discover.score.new_waits" : "discover.score.new", { left: number(left) })
+                  }
+                  name={t("discover.score.stop")}
+                  hint={left === null ? "" : t("discover.score.until_scan")}
+                  press={store.stopScoring}
+                />
               )}
-              {run?.is_resumed && <p className={`${small} text-ink2`}>{t("discover.score.resumed")}</p>}
+              {run?.is_resumed && left === null && <p className={`${small} text-ink2`}>{t("discover.score.resumed")}</p>}
               {(to_score.length > 0 || run === null) && (
                 <Head
                   words={withPrice(shell, known, t("discover.score.to_score", { number: number(to_score.length) }), price, to_score.length)}
@@ -105,7 +118,7 @@ export function ScoringBar({ shell, store, models, usage, state: { failed, isHel
                     {t(ways[place])}
                   </button>
                 ))}
-                {run === null && isHeld && (
+                {(run === null || left !== null) && isHeld && (
                   <button type="button" onClick={store.sortAgain} className={link}>
                     {t("discover.score.sort_again")}
                   </button>

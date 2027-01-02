@@ -38,9 +38,9 @@ export function joined(...parts: readonly string[]): string {
   return parts.filter((part) => part !== "").join(" ");
 }
 
-/** Tells if the user can let the calls go on now, by another model for a used-up plan. */
+/** Tells if the user can let the calls go on now, by another model for a used-up plan or by a higher limit. */
 export function canGoOnSooner({ needs_user, reason }: Hold): boolean {
-  return needs_user || reason === "quota_exceeded";
+  return needs_user || isLimit(reason) || reason === "quota_exceeded" || reason === "extra_usage_off";
 }
 
 type Place = "usage" | "models";

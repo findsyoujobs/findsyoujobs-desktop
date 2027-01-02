@@ -18,6 +18,7 @@ use findsyoujobs_core::people;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::scan;
 use findsyoujobs_core::schedule;
+use findsyoujobs_core::scoring;
 use findsyoujobs_store::{Store, ops};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -235,6 +236,7 @@ pub fn start<R: Runtime>(
     tauri::async_runtime::spawn(mail::watch(ctx.clone()));
     tauri::async_runtime::spawn(schedule::watch(ctx.clone()));
     tauri::async_runtime::spawn(people::watch(ctx.clone()));
+    tauri::async_runtime::spawn(scoring::watch(ctx.clone()));
     tauri::async_runtime::spawn(dispatch_loop(ctx));
     #[cfg(unix)]
     tauri::async_runtime::spawn(signals::quit_on(signals, app.handle().clone()));

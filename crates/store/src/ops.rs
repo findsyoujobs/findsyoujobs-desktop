@@ -42,6 +42,7 @@ const NEXT: &str =
     "SELECT o.id FROM operations AS o JOIN kind_lanes AS l USING (kind, requested_by)
     LEFT JOIN json_each(?2) AS p ON p.key = o.kind
     WHERE o.state = 'queued' AND l.lane = ?1
+        AND NOT (?3 AND o.requested_by = 'schedule')
         AND ifnull(o.batch_id <> (SELECT batch_id FROM operations AS first WHERE state = 'running'
             AND input ->> '$.price.each_usd' > 0 AND NOT EXISTS (SELECT 1 FROM operations AS b
                 JOIN llm_calls AS c ON c.operation_id = b.id
@@ -325,15 +326,16 @@ pub fn enqueue(db: &Connection, new: &New) -> Result<(), StoreError> {
 /// then by `priorities`, a JSON object of each kind's number with the lowest first, then the oldest.
 /// The order of the rows says which is oldest, because a clock set back gives a newer row an older
 /// `created_at`. A run with a price starts 1 operation, and the others only once a call said what the provider takes.
+/// A lane that `gives_way` hands out nothing that the schedule asked for.
 pub fn next(
     db: &Connection,
     lane: &str,
     priorities: &str,
-    _gives_way: bool,
+    gives_way: bool,
 ) -> Result<Option<String>, StoreError> {
     let mut next = db.prepare_cached(NEXT)?;
     Ok(next
-        .query_row((lane, priorities), |row| row.get(0))
+        .query_row((lane, priorities, gives_way), |row| row.get(0))
         .optional()?)
 }
 

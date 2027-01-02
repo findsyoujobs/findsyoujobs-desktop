@@ -290,7 +290,10 @@
       "at_least": "Mindestpunktzahl",
       "stay": "Jobs ohne Bewertung bleiben dabei.",
       "chip": "Ab {{score}} Punkten",
-      "waits": "Bewertung wartet, {{done}} von {{total}} Jobs"
+      "waits": "Bewertung wartet, {{done}} von {{total}} Jobs",
+      "new": "Neue Jobs werden bewertet, noch {{left}}",
+      "new_waits": "Bewertung neuer Jobs wartet, noch {{left}}",
+      "until_scan": "Die App macht nach der nächsten Suche weiter."
     },
     "fit": {
       "title": "Passung",

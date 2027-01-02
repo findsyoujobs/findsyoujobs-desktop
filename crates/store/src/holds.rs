@@ -20,7 +20,9 @@ macro_rules! open {
                 WHERE llm_calls.id = probe_id AND state = 'sent') AS is_probed,
             probe_id,
             (SELECT count(*) FROM operations
-                WHERE hold_id = llm_holds.id AND state = 'waiting') AS waiting
+                WHERE hold_id = llm_holds.id AND state = 'waiting') AS waiting,
+            ifnull((SELECT min(kind = 'score' AND requested_by = 'schedule') FROM operations
+                WHERE hold_id = llm_holds.id AND state = 'waiting'), 0) AS holds_only_unasked
         FROM llm_holds WHERE cleared_at IS NULL"
     };
 }
@@ -327,6 +329,6 @@ fn hold(row: &Row<'_>) -> rusqlite::Result<Hold> {
         is_probed: row.get("is_probed")?,
         probe_id: row.get("probe_id")?,
         waiting: row.get("waiting")?,
-        holds_only_unasked: false,
+        holds_only_unasked: row.get("holds_only_unasked")?,
     })
 }
