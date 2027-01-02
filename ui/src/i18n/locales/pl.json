@@ -1523,6 +1523,7 @@
       "checkpoint": "{{site}} chce sprawdzić, czy to Ty",
       "to_continue": "{{site}} znów działa",
       "paused": "{{site}} wstrzymany do: {{when}}",
+      "over": "{{site}} wstrzymany, aż aplikacja go odczyta",
       "for_good": "{{site}} ogranicza Twoje konto na stałe",
       "read": "odpowiedzi przeczytane: {{when}}",
       "never_read": "odpowiedzi jeszcze nieprzeczytane",
@@ -1536,7 +1537,9 @@
     },
     "signal": {
       "throttled": "poprosił o wolniejsze tempo",
-      "limit": "1 rodzaj próśb już nie wychodzi",
+      "limit_invites": "zaproszenia już nie wychodzą",
+      "limit_messages": "wiadomości już nie wychodzą",
+      "limit_searches": "wyszukiwanie osób już nie działa",
       "restricted": "zaproszenia ograniczone"
     },
     "meter": {
@@ -1552,6 +1555,7 @@
     "remaining": "zostało {{number}}",
     "none_remain": "nic nie zostało",
     "next_free": "następna: {{when}}",
+    "next_search": "Następne wyszukiwanie: {{when}}",
     "limits": "Skąd biorą się te limity",
     "no_notes": "Brak notatek w zaproszeniach do: {{when}}.",
     "no_notes_line": "Twoje konto ma ich {{number}} miesięcznie. Do tego czasu każde zaproszenie idzie bez notatki, a prośba po przyjęciu.",
@@ -1662,6 +1666,7 @@
       "to_continue": "Wstrzymane, aż naciśniesz „Wysyłaj dalej”.",
       "off": "Wstrzymane, aż ponownie połączysz {{site}}.",
       "until": "Wstrzymane do: {{when}}.",
+      "over": "Wstrzymane, aż aplikacja odczyta {{site}}.",
       "for_good": "Wstrzymane. {{site}} ogranicza Twoje konto na stałe.",
       "asks_off": "Wstrzymane. Proszenie o polecenia jest wyłączone w Ustawieniach."
     },
@@ -1800,11 +1805,13 @@
       "continue": "Wysyłaj dalej",
       "not_now": "Nie teraz, zostaw prośby wstrzymane",
       "throttled": "{{site}} poprosił aplikację o wolniejsze tempo: {{when}}.",
-      "limit": "{{site}} nie przyjmuje już 1 rodzaju próśb, zauważono: {{when}}.",
+      "limit": "{{site}} pokazał limit, zauważono: {{when}}.",
       "restricted": "{{site}} ograniczył Twoje konto, zauważono: {{when}}.",
       "until": "Wszystko, co aplikacja robi na {{site}}, jest wstrzymane do: {{when}}.",
+      "over": "Ta przerwa się skończyła. Aplikacja wznowi pracę, gdy odczyta {{site}}.",
       "until_invites": "Zaproszenia są wstrzymane do: {{when}}.",
       "until_messages": "Wiadomości są wstrzymane do: {{when}}.",
+      "until_searches": "Aplikacja nie szuka nowych osób do: {{when}}.",
       "for_good": "{{site}} nie podaje końca, więc aplikacja nic więcej tam nie robi. Zgłoszenia nadal wychodzą.",
       "then": "Potem aplikacja wysyła dziennie najwyżej tyle zaproszeń: {{number}}.",
       "details": "Pokaż szczegóły"

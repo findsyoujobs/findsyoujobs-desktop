@@ -1510,6 +1510,7 @@
       "checkpoint": "{{site}} quiere comprobar que eres tú",
       "to_continue": "{{site}} vuelve a funcionar",
       "paused": "{{site}} en pausa hasta: {{when}}",
+      "over": "{{site}} en pausa hasta que la app pueda leerlo",
       "for_good": "{{site}} limita tu cuenta para siempre",
       "read": "respuestas leídas: {{when}}",
       "never_read": "respuestas aún sin leer",
@@ -1523,7 +1524,9 @@
     },
     "signal": {
       "throttled": "pidió ir más despacio",
-      "limit": "1 tipo de petición ya no sale",
+      "limit_invites": "las invitaciones ya no salen",
+      "limit_messages": "los mensajes ya no salen",
+      "limit_searches": "las búsquedas de personas ya no salen",
       "restricted": "invitaciones limitadas"
     },
     "meter": {
@@ -1539,6 +1542,7 @@
     "remaining": "quedan {{number}}",
     "none_remain": "no queda ninguna",
     "next_free": "próxima: {{when}}",
+    "next_search": "Próxima búsqueda: {{when}}",
     "limits": "De dónde salen estos límites",
     "no_notes": "Sin notas de invitación hasta: {{when}}.",
     "no_notes_line": "Tu cuenta tiene {{number}} al mes. Hasta entonces, cada invitación va sin nota y la petición llega tras la aceptación.",
@@ -1648,6 +1652,7 @@
       "to_continue": "En pausa hasta que pulses «Seguir enviando».",
       "off": "En pausa hasta que vuelvas a conectar {{site}}.",
       "until": "En pausa hasta: {{when}}.",
+      "over": "En pausa hasta que la app pueda leer {{site}}.",
       "for_good": "En pausa. {{site}} limita tu cuenta para siempre.",
       "asks_off": "En pausa. Pedir recomendaciones está desactivado en Ajustes."
     },
@@ -1781,11 +1786,13 @@
       "continue": "Seguir enviando",
       "not_now": "Ahora no, dejar las peticiones en pausa",
       "throttled": "{{site}} pidió a la app ir más despacio: {{when}}.",
-      "limit": "{{site}} ya no acepta 1 tipo de petición, visto: {{when}}.",
+      "limit": "{{site}} mostró un límite, visto: {{when}}.",
       "restricted": "{{site}} limitó tu cuenta, visto: {{when}}.",
       "until": "Todo lo que la app hace en {{site}} está en pausa hasta: {{when}}.",
+      "over": "Esa pausa terminó. La app sigue en cuanto pueda leer {{site}}.",
       "until_invites": "Las invitaciones están en pausa hasta: {{when}}.",
       "until_messages": "Los mensajes están en pausa hasta: {{when}}.",
+      "until_searches": "La app no busca personas nuevas hasta: {{when}}.",
       "for_good": "{{site}} no dice cuándo termina, así que la app no hace nada más allí. Las candidaturas siguen saliendo.",
       "then": "Después, la app envía como mucho {{number}} invitaciones al día.",
       "details": "Ver detalles"

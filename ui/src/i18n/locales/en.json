@@ -1497,6 +1497,7 @@
       "checkpoint": "{{site}} wants to check that it is you",
       "to_continue": "{{site}} works again",
       "paused": "{{site}} paused until {{when}}",
+      "over": "{{site}} paused until the app can read it",
       "for_good": "{{site}} limits your account for good",
       "read": "replies read {{when}}",
       "never_read": "replies not read yet",
@@ -1510,7 +1511,9 @@
     },
     "signal": {
       "throttled": "asked to slow down",
-      "limit": "no more of 1 kind of ask",
+      "limit_invites": "no more invites",
+      "limit_messages": "no more messages",
+      "limit_searches": "no more people searches",
       "restricted": "invitations limited"
     },
     "meter": {
@@ -1526,6 +1529,7 @@
     "remaining": "{{number}} left",
     "none_remain": "none left",
     "next_free": "next {{when}}",
+    "next_search": "Next search: {{when}}",
     "limits": "Where these limits come from",
     "no_notes": "No invite notes left until {{when}}.",
     "no_notes_line": "Your account gets {{number}} a month. Until then every invite goes bare and the ask follows the accept.",
@@ -1634,6 +1638,7 @@
       "to_continue": "Paused until you press Continue sending.",
       "off": "Paused until you connect {{site}} again.",
       "until": "Paused until {{when}}.",
+      "over": "Paused until the app can read {{site}}.",
       "for_good": "Paused. {{site}} limits your account for good.",
       "asks_off": "Paused. Asking for referrals is off in Settings."
     },
@@ -1762,11 +1767,13 @@
       "continue": "Continue sending",
       "not_now": "Not now, keep the asks paused",
       "throttled": "{{site}} asked the app to slow down, {{when}}.",
-      "limit": "{{site}} takes no more asks of 1 kind, seen {{when}}.",
+      "limit": "{{site}} showed a limit, seen {{when}}.",
       "restricted": "{{site}} limited your account, seen {{when}}.",
       "until": "Everything the app does on {{site}} is paused until {{when}}.",
+      "over": "That pause is over. The app goes on once it can read {{site}}.",
       "until_invites": "Invites are paused until {{when}}.",
       "until_messages": "Messages are paused until {{when}}.",
+      "until_searches": "The app looks for no new people until {{when}}.",
       "for_good": "{{site}} names no end, so the app does nothing more there. Applications keep going out.",
       "then": "After it the app sends at most {{number}} invites a day.",
       "details": "Show details"

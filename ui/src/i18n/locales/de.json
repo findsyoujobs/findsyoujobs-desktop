@@ -1497,6 +1497,7 @@
       "checkpoint": "{{site}} will prüfen, ob du es bist",
       "to_continue": "{{site}} geht wieder",
       "paused": "{{site}} angehalten bis {{when}}",
+      "over": "{{site}} angehalten, bis die App es lesen kann",
       "for_good": "{{site}} schränkt dein Konto dauerhaft ein",
       "read": "Antworten gelesen: {{when}}",
       "never_read": "Antworten noch nicht gelesen",
@@ -1510,7 +1511,9 @@
     },
     "signal": {
       "throttled": "bat um langsameres Tempo",
-      "limit": "1 Art von Anfrage geht nicht mehr",
+      "limit_invites": "Einladungen gehen nicht mehr",
+      "limit_messages": "Nachrichten gehen nicht mehr",
+      "limit_searches": "Personensuche geht nicht mehr",
       "restricted": "Einladungen eingeschränkt"
     },
     "meter": {
@@ -1526,6 +1529,7 @@
     "remaining": "{{number}} übrig",
     "none_remain": "keine übrig",
     "next_free": "nächste: {{when}}",
+    "next_search": "Nächste Suche: {{when}}",
     "limits": "Woher diese Grenzen kommen",
     "no_notes": "Keine Einladungsnotiz übrig bis {{when}}.",
     "no_notes_line": "Dein Konto hat {{number}} im Monat. Bis dahin geht jede Einladung ohne Notiz raus, und die Anfrage folgt nach der Annahme.",
@@ -1634,6 +1638,7 @@
       "to_continue": "Angehalten, bis du „Weiter senden“ drückst.",
       "off": "Angehalten, bis du {{site}} wieder verbindest.",
       "until": "Angehalten bis {{when}}.",
+      "over": "Angehalten, bis die App {{site}} lesen kann.",
       "for_good": "Angehalten. {{site}} schränkt dein Konto dauerhaft ein.",
       "asks_off": "Angehalten. Das Fragen nach Empfehlungen ist in den Einstellungen aus."
     },
@@ -1762,11 +1767,13 @@
       "continue": "Weiter senden",
       "not_now": "Nicht jetzt, die Anfragen bleiben angehalten",
       "throttled": "{{site}} bat die App um langsameres Tempo: {{when}}.",
-      "limit": "{{site}} nimmt 1 Art von Anfrage nicht mehr an, bemerkt: {{when}}.",
+      "limit": "{{site}} hat eine Grenze gezeigt, bemerkt: {{when}}.",
       "restricted": "{{site}} hat dein Konto eingeschränkt, bemerkt: {{when}}.",
       "until": "Alles, was die App auf {{site}} macht, ist angehalten bis {{when}}.",
+      "over": "Diese Pause ist vorbei. Die App macht weiter, sobald sie {{site}} lesen kann.",
       "until_invites": "Einladungen sind angehalten bis {{when}}.",
       "until_messages": "Nachrichten sind angehalten bis {{when}}.",
+      "until_searches": "Die App sucht keine neuen Personen bis {{when}}.",
       "for_good": "{{site}} nennt kein Ende, darum macht die App dort nichts mehr. Bewerbungen gehen weiter raus.",
       "then": "Danach sendet die App höchstens {{number}} Einladungen am Tag.",
       "details": "Einzelheiten zeigen"
