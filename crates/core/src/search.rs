@@ -130,15 +130,9 @@ impl Search {
         }
         let mut places: Vec<String> = Vec::new();
         for place in located {
-            let code = place.country.code;
-            let name = match (place.city, place.region) {
-                (Some(city), Some(state)) if board.with_state.iter().any(|with| with == code) => {
-                    format!("{city}, {state}")
-                }
-                (city, region) => city.or(region).unwrap_or_default(),
-            };
-            let name = board.place(&name);
-            if board.serves(code) && !places.contains(&name) {
+            let serves = board.serves(place.country.code);
+            let name = name_on(board, place);
+            if serves && !places.contains(&name) {
                 places.push(name);
             }
         }
@@ -162,6 +156,18 @@ impl Search {
     fn place_match(&self, posting: &Posting) -> PlaceMatch {
         self.index.place_match(&self.places, posting)
     }
+}
+
+/// What a job board calls a place, and an empty text for a whole country.
+pub(crate) fn name_on(board: &JobBoard, place: Located) -> String {
+    let code = place.country.code;
+    let name = match (place.city, place.region) {
+        (Some(city), Some(state)) if board.with_state.iter().any(|with| with == code) => {
+            format!("{city}, {state}")
+        }
+        (city, region) => city.or(region).unwrap_or_default(),
+    };
+    board.place(&name)
 }
 
 /// Keeps what the user looks for, and marks the jobs that miss it.

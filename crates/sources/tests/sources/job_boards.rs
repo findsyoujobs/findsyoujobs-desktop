@@ -334,6 +334,28 @@ fn a_search_goes_to_the_address_of_its_page_by_the_boards_own_place_names() -> C
 }
 
 #[test]
+fn a_search_for_1_job_goes_back_to_the_day_before_it_went_up() -> Checked {
+    let glassdoor = row("glassdoor")?;
+    for (age, days) in [
+        (None, 7),
+        (Some(0), 7),
+        (Some(6), 7),
+        (Some(7), 8),
+        (Some(13), 14),
+    ] {
+        let job = Posting {
+            title: "Pilot".to_owned(),
+            posted_at: age.map(|days| NOW - days * 24 * HOUR),
+            ..Posting::default()
+        };
+        let search = format!("{}/Pilot-jobs-SRCH_IC2856202_KO0,5_IP1.htm", glassdoor.url);
+        let asked = glassdoor.search_for(&job, "_IC2856202", NOW);
+        assert_eq!(asked, format!("{search}?fromAge={days}"), "{age:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_board_with_a_site_for_each_country_searches_the_one_of_the_wanted_country() -> Checked {
     let rows = shipped()?.rows;
     for (country, site) in sites_of_indeed()? {

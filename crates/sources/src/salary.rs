@@ -150,8 +150,7 @@ impl Salary {
         let currency = currency(text);
         let amounts = amounts(text);
         let heading = period(amounts.first()?.before).unwrap_or(Period::Year);
-        let is_rounded = currency.is_some_and(|code| code != "INR")
-            && amounts.iter().any(|amount| amount.scale == Some(LAKH));
+        let is_rounded = is_rounded(currency, &amounts);
         let mut ranges = Vec::new();
         let mut rest = amounts.as_slice();
         while let [one, after @ ..] = rest {
@@ -187,6 +186,23 @@ impl Salary {
         Salary::widest(ranges)
     }
 
+    /// The pay in the text of a job whose pay field holds a foreign pay in lakhs, from the lowest to the highest amount
+    /// that a site would write as `field` does. `None` when the text states none, or not each end of it.
+    pub fn in_text(text: &str, field: &str) -> Option<Salary> {
+        let (code, ends) = (currency(field)?, amounts(field));
+        if !is_rounded(Some(code), &ends) {
+            return None;
+        }
+        let (low, high) = span(ends.iter().map(Amount::worth))?;
+        let amounts = amounts(text);
+        let ranges = amounts.chunk_by(|amount, _| JOIN.is_match(amount.after));
+        let stated = ranges.filter(|range| range.iter().any(|amount| amount.is_in(code)));
+        let pay = stated.flatten().map(Amount::worth);
+        let (min, max) = span(pay.filter(|pay| (low..=high).contains(&rounded(*pay))))?;
+        ((rounded(min), rounded(max)) == (low, high))
+            .then(|| Salary::yearly(Some(min), Some(max), Some(code), Period::Year))?
+    }
+
     pub(crate) fn widest(ranges: Vec<Salary>) -> Option<Salary> {
         let max = ranges
             .iter()
@@ -220,6 +236,19 @@ struct Amount<'a> {
 }
 
 impl Amount<'_> {
+    fn worth(&self) -> f64 {
+        self.number * self.scale.unwrap_or(1.0)
+    }
+
+    /// Whether the currency stands right before or behind the amount.
+    fn is_in(&self, code: &str) -> bool {
+        let before = self.before.split_whitespace().next_back();
+        let mut beside = before
+            .into_iter()
+            .chain(self.after.split_whitespace().next());
+        beside.any(|word| currency(word) == Some(code))
+    }
+
     fn a_year(&self, other: Option<&Amount>, heading: Period) -> f64 {
         let shared = other
             .filter(|_| self.number < UNSCALED)
@@ -263,6 +292,26 @@ fn times(scale: &str) -> f64 {
         "cr" | "crore" | "crores" => 1e7,
         _ => LAKH,
     }
+}
+
+/// Whether a site rounded this pay to lakhs, as Glassdoor does for a reader in India.
+fn is_rounded(currency: Option<&str>, amounts: &[Amount]) -> bool {
+    currency.is_some_and(|code| code != "INR")
+        && amounts.iter().any(|amount| amount.scale == Some(LAKH))
+}
+
+/// What such a site writes for this pay.
+fn rounded(pay: f64) -> f64 {
+    let thousands = (pay / 1e3).round() * 1e3;
+    match thousands < LAKH {
+        true => thousands,
+        false => (pay / LAKH).round() * LAKH,
+    }
+}
+
+fn span(amounts: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
+    let ends = amounts.map(|amount| (amount, amount));
+    ends.reduce(|(low, high), (amount, _)| (low.min(amount), high.max(amount)))
 }
 
 /// The least pay that a site writes as this one. It writes a pay under 1 lakh in thousands.

@@ -27,8 +27,12 @@ pub async fn read(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         let board = job.board_url.clone().unwrap_or_default();
         let posting = search::posting(job)?;
         let now = ctx.clock.now();
+        let index = places::index().await?;
         let read = match InChrome::at(&ctx, &board) {
-            Some(mut board) => board.detail(posting, &ctx).await,
+            Some(mut board) => {
+                board.look_up(&posting, index, now);
+                board.detail(posting, &ctx).await
+            }
             None => Board::find(&board)?.read_again(posting, &ctx.http).await,
         };
         let read = match read {
@@ -46,7 +50,6 @@ pub async fn read(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         }
         let mut posting = read?;
         posting.company = company;
-        let index = places::index().await?;
         let keep = move |db: &_| {
             refresh(db, &scanned(posting, false, now), now)?;
             rows::page_read(db, url.as_deref(), now, None)?;

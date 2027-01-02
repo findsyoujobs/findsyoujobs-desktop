@@ -81,6 +81,71 @@ fn r5_11_a_foreign_pay_in_whole_lakhs_is_the_widest_pay_its_words_can_mean() {
     }
 }
 
+/// What Glassdoor showed of 12 jobs on 2027-01-01: the pay on the card, and what the text says of pay.
+#[test]
+fn r5_11_the_text_of_a_job_states_the_pay_that_a_site_rounded_to_lakhs() {
+    for (field, text, expected) in [
+        (
+            "$87K - $2L (Employer provided)",
+            "A reasonable estimate of the current range is $86,700 to $170,900.",
+            pay(86_700, 170_900, "USD"),
+        ),
+        (
+            "$50K - $1L (Employer provided)",
+            "The compensation for this role is USD $50,100.00 - USD $99,800.00 / Year*",
+            pay(50_100, 99_800, "USD"),
+        ),
+        (
+            "$1L - $2L (Employer provided)",
+            "USD $102,100 - $202,200 per year. In those locations, USD $133,800 - $219,200 per year.",
+            pay(102_100, 219_200, "USD"),
+        ),
+        (
+            "$2L - $4L (Employer provided)",
+            "165,000 USD – 312,000 USD for Level 4; and 202,500 USD – 383,500 USD for Level 5.",
+            pay(165_000, 383_500, "USD"),
+        ),
+        (
+            "$2L (Employer provided)",
+            "USA, NY, New York - 158,100.00 - 213,800.00 USD annually",
+            pay(158_100, 213_800, "USD"),
+        ),
+        (
+            "$3L - $5L (Employer provided)",
+            "Salary range: $250,000 to $500,000 annually.",
+            pay(250_000, 500_000, "USD"),
+        ),
+        (
+            "$1L (Employer provided)",
+            "$125,000 annual base salary and $150,000 OTE (on-target earnings)",
+            pay(125_000, 125_000, "USD"),
+        ),
+        (
+            "$1L - $2L (Employer provided)",
+            "Job ID: 111452 The expected base pay range for this position is $138,000 to $160,000 per year.",
+            pay(138_000, 160_000, "USD"),
+        ),
+        (
+            "$1L - $2L (Glassdoor Est.)",
+            "$169,300.00 to $237,200.00. New York City Metro Area: $194,600.00 - $328,600.00",
+            None,
+        ),
+        (
+            "$76K - $1L (Employer provided)",
+            "We empower our 99,000+ associates to bring their skills.",
+            None,
+        ),
+        (
+            "$63K - $95K (Employer provided)",
+            "Pay Details: $63, 440 - $94,640 USD",
+            None,
+        ),
+        ("₹12L – ₹18L", "₹12,50,000 to ₹18,20,000 a year", None),
+    ] {
+        assert_eq!(Salary::in_text(text, field), expected, "{field}");
+    }
+}
+
 #[test]
 fn an_hour_a_day_a_week_and_a_month_become_a_year() {
     for (text, expected) in [

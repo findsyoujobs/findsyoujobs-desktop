@@ -18,6 +18,8 @@ use crate::text::moment;
 
 const MINUTE: i64 = 60 * 1_000;
 const DAY: i64 = 24 * 60 * MINUTE;
+/// How many days back a scan searches a board that takes any number of them.
+const DAYS: i64 = 7;
 
 /// 1 row of `data/boards.toml`. Each selector is a CSS selector, and those of a card look inside the card. A row with
 /// `{site}` in its addresses has a site for each country, and `shipped` makes 1 board of each site.
@@ -36,7 +38,8 @@ pub struct JobBoard {
     /// Where its apply button leads.
     pub apply: ApplyAt,
     /// The address of 1 page of results, those of the newest jobs, with `{title}`, `{place}` and `{page}` in it, and
-    /// `{length}` for how many letters the title has. The results of an address with no `{page}` are 1 page.
+    /// `{length}` for how many letters the title has. `{days}` is how many days back the search goes. The results of an
+    /// address with no `{page}` are 1 page.
     search: String,
     /// The heading that says how many jobs the search found, on a board with such a heading.
     pub total: Option<String>,
@@ -196,6 +199,16 @@ impl JobBoard {
     /// The address of a page of results, from 1 on. An empty place is every place that the board serves. A `+` is a space
     /// only behind the `?`.
     pub fn results(&self, title: &str, place: &str, page: usize) -> String {
+        self.results_since(DAYS, title, place, page)
+    }
+
+    /// The address of the results that list this job. The search goes back to the day before the job went up.
+    pub fn search_for(&self, job: &Posting, place: &str, now: i64) -> String {
+        let age = job.posted_at.map_or(0, |posted_at| (now - posted_at) / DAY);
+        self.results_since(DAYS.max(age + 1), &job.title, place, 1)
+    }
+
+    fn results_since(&self, days: i64, title: &str, place: &str, page: usize) -> String {
         let mut countries = self.countries.iter();
         let whole = countries.find_map(|country| self.whole.get(country));
         let place = match (place, whole) {
@@ -211,6 +224,7 @@ impl JobBoard {
                 .replace("{title}", &encoded(title))
                 .replace("{place}", &encoded(place))
                 .replace("{page}", &page.to_string())
+                .replace("{days}", &days.to_string())
         };
         let (path, query) = self.search.split_once('?').unwrap_or((&self.search, ""));
         format!("{}?{}", filled(path, "%20"), filled(query, "+"))

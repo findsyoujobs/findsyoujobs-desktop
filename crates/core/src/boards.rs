@@ -11,6 +11,7 @@ use findsyoujobs_sources::filters::WantedTitle;
 use findsyoujobs_sources::http::SourceError;
 use findsyoujobs_sources::job_boards::{Card, JobBoard, Opens, serves};
 use findsyoujobs_sources::posting::Posting;
+use findsyoujobs_sources::salary::Salary;
 use findsyoujobs_sources::text::plain;
 use findsyoujobs_store::sources::pause_over;
 use serde_json::json;
@@ -20,7 +21,8 @@ use crate::browser::{BrowserError, Identity, Jar, Node, Page, PageError, Tab};
 use crate::clock::{Clock, Deadline};
 use crate::countries;
 use crate::dispatch::Ctx;
-use crate::search::Search;
+use crate::places::Index;
+use crate::search::{Search, name_on};
 
 /// The pages of results a scan reads for 1 title in 1 place. On a board of 25 jobs a page they hold 100 jobs, as many
 /// as 1 scan reads the texts of.
@@ -217,6 +219,14 @@ impl InChrome {
         };
     }
 
+    /// Goes to the results that list a job which no scan just listed: those of its title in its own place.
+    pub fn look_up(&mut self, job: &Posting, index: &Index, now: i64) {
+        let place = index.locate(&job.location_text);
+        let place = place.map(|place| name_on(self.board, place));
+        let results = self.board.search_for(job, &place.unwrap_or_default(), now);
+        self.shown = Some(results);
+    }
+
     async fn next(
         &mut self,
         results: &Results,
@@ -250,8 +260,7 @@ impl InChrome {
         Ok(())
     }
 
-    /// The job with the text that a click on its result opens. The app finds a job that no scan just listed by its
-    /// title.
+    /// The job with the text that a click on its result opens.
     pub async fn detail(&mut self, posting: Posting, ctx: &Ctx) -> Result<Posting, SourceError> {
         if let Some(seconds) = self.board.seconds_a_job {
             let mut next = ctx.next_paced_job.lock().await;
@@ -261,8 +270,7 @@ impl InChrome {
             *next = Some(pause_over(ctx.clock.now(), Duration::from_secs(seconds)));
         }
         let link = posting.url.clone().unwrap_or_default();
-        let by_title = || self.board.results(&posting.title, "", 1);
-        let url = self.shown.get_or_insert_with(by_title).clone();
+        let url = self.shown.clone().unwrap_or_default();
         if self.tab.is_none() {
             self.show(ctx).await?;
         }
@@ -282,8 +290,11 @@ impl InChrome {
                 url,
                 reason: "the results do not list the job".to_owned(),
             })?;
+        let description = plain(&html);
+        let pay = Salary::in_text(&description, &posting.salary_text);
         Ok(Posting {
-            description: plain(&html),
+            salary: pay.or(posting.salary),
+            description,
             ..posting
         })
     }

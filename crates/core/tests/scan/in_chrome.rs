@@ -937,7 +937,8 @@ async fn r5_40_an_update_keeps_the_jobs_of_a_board_and_the_next_one_keeps_it_off
 }
 
 #[tokio::test]
-async fn the_app_finds_a_left_out_job_by_its_title_and_reads_its_text() -> Outcome {
+async fn the_app_finds_a_left_out_job_by_its_title_in_its_own_place_and_reads_its_text() -> Outcome
+{
     let app = App::in_chrome(&["reed"], |request| recorded(request, REED)).await?;
     let leeds = place(2_644_688, "Leeds", "city");
     app.look_for("Software Engineer", leeds).await?;
@@ -952,7 +953,7 @@ async fn the_app_finds_a_left_out_job_by_its_title_and_reads_its_text() -> Outco
     assert!(says(&read, "RESTful APIs and microservices"), "{read}");
     let asked = app.pages_asked().split_off(before);
     let search = "/jobs?keywords=AI+Software+Engineer+-+Investment+Management+C%23%2F.Net+-+Angular&location=\
-                  &dateCreatedOffSet=lastweek&pageno=1";
+                  London&dateCreatedOffSet=lastweek&pageno=1";
     assert_eq!(asked[0], search);
     app.close().await
 }
@@ -1098,9 +1099,10 @@ async fn a_scan_reads_glassdoor_in_the_united_states() -> Outcome {
     assert_eq!(job["title"], "Software Engineer II - Full Stack");
     assert_eq!(job["company"], "Deloitte");
     assert_eq!(job["location"], "New York, NY, United States");
-    assert_eq!(job["pay"]["text"], "$87K - $2L (Employer provided)");
-    assert_eq!(job["pay"]["max"], 250_000);
-    assert_eq!(job["pay"]["currency"], "USD");
+    let pay = json!({
+        "text": "$87K - $2L (Employer provided)", "min": 86_700, "max": 170_900, "currency": "USD"
+    });
+    assert_eq!(job["pay"], pay, "from $86,700 to $170,900 in the text");
     assert_eq!(job["posted_at"], RECORDED - 5 * DAY);
     assert!(says(job, "Engineering as a Service team"), "{job}");
     let port = app.server.address.port();
@@ -1109,6 +1111,30 @@ async fn a_scan_reads_glassdoor_in_the_united_states() -> Outcome {
         job["url"],
         format!("http://www.glassdoor.localhost:{port}/{link}")
     );
+    app.close().await
+}
+
+/// The job went up 5 days before the scan, and the candidate opens it 3 days after the scan.
+#[tokio::test]
+async fn a_left_out_job_of_glassdoor_opens_from_the_results_of_its_own_city() -> Outcome {
+    let app = App::in_chrome(&["glassdoor US"], |request| {
+        recorded(request, &[("/Job/", "glassdoor-us.html")])
+    })
+    .await?;
+    let chicago = place(4_887_398, "Chicago", "city");
+    app.look_for("Software Engineer", chicago).await?;
+    app.scan().await?;
+    let left_out = app.first_in("left_out").await?;
+    assert_eq!(left_out["location"], "New York, NY, United States");
+    assert_eq!(left_out["description"], "");
+    app.seam.run(Duration::from_millis((3 * DAY).try_into()?));
+    let before = app.pages_asked().len();
+    let read = app.call("jobs.read", json!({ "id": left_out["id"] }));
+    assert!(says(&read.await?, "Engineering as a Service team"));
+    let search =
+        "Software%20Engineer%20II%20-%20Full%20Stack-jobs-SRCH_IC1132348_KO0,33_IP1.htm?fromAge=9";
+    let asked = app.pages_asked().split_off(before);
+    assert_eq!(asked, [format!("/Job/{search}")]);
     app.close().await
 }
 

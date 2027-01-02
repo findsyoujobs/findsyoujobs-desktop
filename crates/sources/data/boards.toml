@@ -135,7 +135,7 @@ with_state = ["US"]
 countries = ["IN", "US"]
 needs_sign_in = false
 apply = "employer"
-search = "https://www.glassdoor.{site}/Job/{title}-jobs-SRCH{place}_KO0,{length}_IP{page}.htm?fromAge=7"
+search = "https://www.glassdoor.{site}/Job/{title}-jobs-SRCH{place}_KO0,{length}_IP{page}.htm?fromAge={days}"
 total = "h1[data-test='search-title']"
 card = "li[data-test='jobListing']"
 link = "[data-test='job-card-wrapper']"
