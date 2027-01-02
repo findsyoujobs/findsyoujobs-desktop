@@ -7993,6 +7993,10 @@
           "description": "Whether the app may pay for calls once a plan is used up. While it is false, those calls wait for the\nplan to reset.",
           "type": "boolean"
         },
+        "human_in_the_loop": {
+          "description": "Whether a run waits for the user at a CAPTCHA. While it is false, the run ends there and the next\none goes on.",
+          "type": "boolean"
+        },
         "language": {
           "$ref": "#/$defs/Language"
         },
@@ -8056,7 +8060,8 @@
         "spend_limit_day_usd",
         "extra_usage_allowed",
         "autopilot_apply",
-        "stops_before_submit"
+        "stops_before_submit",
+        "human_in_the_loop"
       ],
       "title": "Settings",
       "type": "object"
@@ -8072,6 +8077,9 @@
           "type": "string"
         },
         "extra_usage_allowed": {
+          "type": "boolean"
+        },
+        "human_in_the_loop": {
           "type": "boolean"
         },
         "language": {

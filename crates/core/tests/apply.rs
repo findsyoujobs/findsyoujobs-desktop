@@ -3027,6 +3027,25 @@ async fn r11_32_a_file_that_goes_when_its_field_loses_the_focus_goes_before_the_
     app.closed().await
 }
 
+/// The page draws the name of the file only once it sent it, and it sends it once its field loses the focus.
+#[tokio::test]
+async fn r11_32_a_page_that_waits_for_the_app_to_leave_the_field_costs_no_minute() -> Outcome {
+    let on_blur = r#"drawn.textContent = "";
+  resume.style.opacity = 0;
+  resume.onblur = async () => {
+    resume.onblur = null;
+    await post("/slow", file());
+    drawn.textContent = resume.files[0].name;
+  };"#;
+    let form = rillet(on_blur, &format!("fetch('/pressed'); {THANKS}"));
+    let (app, employer, id) = posted(form).await?;
+    app.applied(&id).await?;
+    assert_eq!(sent(&employer), ["/slow", "/pressed"]);
+    let took = took(&app, &id).await?;
+    assert!(took < 60_000, "the run took {took} ms");
+    app.closed().await
+}
+
 /// Rillet's form, which marks the phone as wrong at the first press and then does what `sends` says. It
 /// takes the second press.
 fn marking_the_phone(sends: &str) -> &'static str {
