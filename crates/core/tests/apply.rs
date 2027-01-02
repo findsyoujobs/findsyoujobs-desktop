@@ -57,6 +57,8 @@ const RESTS: Duration = Duration::from_secs(3);
 const RETRIES: Duration = Duration::from_secs(5);
 /// How long the server of a recording takes for a slow answer. An idle app has 1 pause to press too early.
 const A_WHILE: Deadline = Deadline::lasting(Duration::from_secs(7));
+/// Longer than the app waits for a page to show the name of a file.
+const PAST_A_MINUTE: Deadline = Deadline::lasting(Duration::from_secs(65));
 /// The longest time between the starts of 2 requests in the 10 uploads that the old app recorded on Ashby.
 const LONGEST_GAP: Deadline = Deadline::lasting(Duration::from_millis(2_040));
 /// How long the app waits for the candidate to type a mailed code.
@@ -2127,12 +2129,8 @@ async fn r11_46_a_test_run_names_each_field_that_needs_a_request_it_holds_back()
     let resume = ["Apply for this job: Resume/CV", "/uploads"];
     let country = ["Apply for this job: Phone: Country", "/countries"];
     assert_eq!(held_back, [resume, country]);
-    let at = |key: &str| run[key].as_i64().ok_or("no time");
-    let took = at("ended_at")? - at("started_at")?;
-    assert!(
-        took < 60_000,
-        "it waited {took} ms for a file that it held back"
-    );
+    let took = took(run)?;
+    assert!(took < 60_000, "the run took {took} ms");
     assert_eq!(
         [
             asked_for(&employer, "/uploads"),
@@ -2454,7 +2452,8 @@ async fn r11_32_a_box_with_no_name_and_no_group_does_not_stop_the_read_of_the_pa
 }
 
 /// An application on the recording of a real form, for a posting in `place`, and the server that plays it.
-/// It answers at `/slow` and `/failed` once the app gave the page a while, at `/pause` once the app looks if
+/// It answers at `/slow` and `/failed` once the app gave the page a while, at `/after-a-minute` only once the app no
+/// longer waits for the name of a file, at `/pause` once the app looks if
 /// the page sends more, and at `/long-pause` once it does so after a failed request. At `/longest-gap` it
 /// answers the longest gap later than at `/pause`, and at `/overlap` each request when the next one comes. It
 /// refuses a request at `/refused` as Greenhouse does before its code page, and `/thanks` is a page of its own. The
@@ -2486,6 +2485,7 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
         }
         if ![
             "/slow",
+            "/after-a-minute",
             "/failed",
             "/pause",
             "/long-pause",
@@ -2510,6 +2510,9 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
                 async |limit| drop(waits.wait_for(|all| all.contains(&limit)).await);
             match path.as_str() {
                 "/slow" | "/failed" => drop(clock.within(A_WHILE, waits_for(ENDLESS)).await),
+                "/after-a-minute" => {
+                    drop(clock.within(PAST_A_MINUTE, waits_for(ENDLESS)).await);
+                }
                 "/pause" => waits_for(RESTS).await,
                 "/long-pause" => waits_for(RETRIES).await,
                 "/longest-gap" => {
@@ -2794,6 +2797,12 @@ document.querySelector(".ashby-application-form-submit-button").addEventListener
     format!("{form}{script}").leak()
 }
 
+/// How many milliseconds a run took.
+fn took(run: &Value) -> Outcome<i64> {
+    let at = |key: &str| run[key].as_i64().ok_or("no time");
+    Ok(at("ended_at")? - at("started_at")?)
+}
+
 /// The paths that the page sent data to, in their order, and the press. A browser names the origin of each
 /// request with data, and not of one that reads its own site.
 fn sent(employer: &FakeLlm) -> Vec<String> {
@@ -2949,6 +2958,41 @@ async fn r11_32_a_file_that_the_server_refused_stops_the_press() -> Outcome {
         assert_eq!(asked_for(&employer, "/pressed"), 0, "{upload}");
         assert_eq!(sent(&employer).len(), asked, "{upload}");
     }
+    app.closed().await
+}
+
+/// The page has the file and shows its name, and it says that it reads the resume until somebody types.
+#[tokio::test]
+async fn r11_32_a_note_that_stays_does_not_hold_the_run_for_a_minute() -> Outcome {
+    let stays = r#"const note = document.querySelector(".ashby-application-form-autofill-input-pending-layer");
+  note.hidden = false;
+  document.addEventListener("input", () => { note.hidden = true; }, { once: true });
+  await post("/storage", file());"#;
+    let form = rillet(stays, &format!("fetch('/pressed'); {THANKS}"));
+    let (app, _employer, id) = posted(form).await?;
+    let form = app.applied(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(run["status"], "submitted", "{run:#}");
+    let took = took(run)?;
+    assert!(took < 60_000, "the run took {took} ms");
+    app.closed().await
+}
+
+/// The page takes the field away and draws the name of the file only once the server has it. That takes longer than
+/// the app waits for the name.
+#[tokio::test]
+async fn r11_32_a_file_that_took_long_to_arrive_is_kept_as_filled() -> Outcome {
+    let late = r#"const { name } = resume.files[0];
+  drawn.textContent = "";
+  resume.remove();
+  await post("/after-a-minute", file());
+  drawn.textContent = name;"#;
+    let form = rillet(late, &format!("fetch('/pressed'); {THANKS}"));
+    let (app, employer, id) = posted(form).await?;
+    let form = app.applied(&id).await?;
+    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
+    assert_eq!(sent(&employer), ["/after-a-minute", "/pressed"]);
+    assert_eq!(answered(&form, "Resume")[2], "filled");
     app.closed().await
 }
 

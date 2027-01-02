@@ -921,6 +921,12 @@ impl Filler {
                 };
                 return Err(self.not_filled(&lost, code).await?);
             }
+            let files = self.plan.iter();
+            let files = files.filter(|(_, planned)| matches!(planned.fill, Some(Fill::File(_))));
+            let files: Vec<_> = files.map(|(key, _)| key.clone()).collect();
+            for key in files {
+                self.set(&key, AnswerState::Filled, None);
+            }
             let spots = self.fields().await?;
             for spot in spots {
                 if is_missing(&spot.field) {

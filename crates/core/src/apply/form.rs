@@ -1,7 +1,6 @@
 //! What the app sees of a form, and its only way to touch it.
 
 use std::path::Path;
-use std::pin::pin;
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -811,19 +810,27 @@ impl Sheet {
         Ok(is_over && (is_test || !self.tab.page().has_lost_file()))
     }
 
-    /// Whether the page shows the file. Once the file failed and the page rests, no name is on its way.
+    /// Whether the page shows the file. Once the file failed and the page rests, no name is on its way. A page
+    /// that rests has the file, even while it still says that it loads.
     pub async fn holds_file(&self, name: &str) -> Result<bool, BrowserError> {
-        let (clock, script) = (&self.ctx.clock, call(&format!("filed({})", json!(name))));
+        let (clock, still) = (&self.ctx.clock, call("still()"));
+        let filed = call(&format!("filed({})", json!(name)));
         let shown = async |page: Page| {
-            let mut shown = pin!(page.wait_until::<bool>(&script));
             select! {
                 biased;
-                shown = &mut shown => return shown,
-                rested = rest(clock, &page) => rested?,
+                shown = page.wait_until::<bool>(&filed) => drop(shown?),
+                rested = rest(clock, &page) => {
+                    rested?;
+                    if page.has_lost_file() {
+                        return Ok(false);
+                    }
+                    page.wait_until::<bool>(&filed).await?;
+                }
             }
-            match page.has_lost_file() {
-                true => Ok(false),
-                false => shown.await,
+            select! {
+                biased;
+                still = page.wait_until::<bool>(&still) => still,
+                rested = rest(clock, &page) => rested.map(|()| true),
             }
         };
         let wait = async |page: Page| match clock.within(Deadline::UPLOAD, shown(page)).await {

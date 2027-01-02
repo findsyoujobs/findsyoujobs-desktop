@@ -508,7 +508,7 @@
     listed: () => (globalThis.asked ? listOf(globalThis.asked).map((option) => [option, clean(option.innerText)]) : []),
     still: () => (busy() ? null : true),
     openers: () => find("#resumator-choose-upload").filter(seen).map((node) => [node, null]),
-    filed: (name) => (busy() || !holdsFile(name) ? null : true),
+    filed: (name) => holdsFile(name) || null,
     shown: (name) => [[document.body ?? document.documentElement, holdsFile(name)]],
     today: () => {
       const now = new Date();
