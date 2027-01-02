@@ -425,17 +425,24 @@ impl App {
         self.soon(true, is_read).await
     }
 
-    /// The page of an application's form once the count of its answers is as `is_time` says.
-    async fn page_with(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
+    /// The page of the form once the count of its answers is as `is_time` says.
+    async fn page_with(&self, is_time: fn(&Value) -> bool) -> Outcome<Value> {
+        self.page_where(|page| is_time(&page["answers"])).await
+    }
+
+    /// The page of 1 of the open forms once the count of its answers is as `is_time` says.
+    async fn page_of(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
+        let is_it = |page: &Value| page["application_id"] == *id && is_time(&page["answers"]);
+        self.page_where(is_it).await
+    }
+
+    async fn page_where(&self, is_it: impl Fn(&Value) -> bool) -> Outcome<Value> {
         let is_read = async {
             loop {
                 let mut events = self.ctx.events.subscribe();
                 let live = self.call("browser.pages", json!({})).await?;
-                let pages = live["pages"].as_array().into_iter().flatten();
-                let mut own = pages.filter(|page| page["application_id"] == *id);
-                if let Some(page) = own.next_back()
-                    && is_time(&page["answers"])
-                {
+                let mut pages = live["pages"].as_array().into_iter().flatten();
+                if let Some(page) = pages.rfind(|page| is_it(page)) {
                     return Ok(page["id"].clone());
                 }
                 while !matches!(events.recv().await?, Event::PagesChanged) {}
@@ -491,7 +498,7 @@ impl App {
     /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
     /// the run has let it go.
     async fn given_away(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
-        let page = self.page_with(id, is_time).await?;
+        let page = self.page_of(id, is_time).await?;
         let drive = json!({ "page": page });
         self.call("browser.take_control", drive).await?;
         let is_theirs = async {
@@ -1195,7 +1202,7 @@ async fn r11_25_the_steps_of_a_run_grow_in_place_up_to_the_press_on_submit() -> 
 #[tokio::test]
 async fn r11_25_a_stop_in_the_middle_keeps_a_mark_on_what_the_page_held() -> Outcome {
     let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
-    app.page_with(&id, |answers| answers["left"] == 1).await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
     let before = app.call("apply.steps", json!({ "id": id })).await?;
     let form = app.call("apply.get", json!({ "id": id })).await?;
     let run = json!({ "id": form["going"]["operation_id"] });
@@ -1717,7 +1724,7 @@ async fn r9_5_a_store_that_keeps_no_step_ends_no_form_that_may_be_out() -> Outco
         .write(move |db| Ok(db.execute_batch(refuse)?))
         .await?;
     let types = |steps: &Value| last_page(steps).any(|field| field["state"] == "typing");
-    let page = app.page_with(&id, |answers| answers["left"] == 1).await?;
+    let page = app.page_with(|answers| answers["left"] == 1).await?;
     listed(&app, &id, types).await?;
     app.call("browser.take_control", json!({ "page": page }))
         .await?;
@@ -1867,7 +1874,7 @@ async fn r11_46_each_run_stops_until_the_setting_is_off_and_then_the_form_goes_o
     let save = json!({ "during": NOTICE_PERIOD, "method": "POST", "host": "127.0.0.1", "path": "/saves", "kind": "XHR" });
     assert_eq!(held_back, [save]);
     app.start(&id).await?;
-    app.page_with(&id, Value::is_object).await?;
+    app.page_with(Value::is_object).await?;
     let steps = app.call("apply.steps", json!({ "id": id })).await?;
     let last = said_of(&steps).pop();
     assert_eq!(last, Some(("stop_before_submit", "planned")));
@@ -1935,7 +1942,7 @@ async fn r11_46_the_setting_changes_only_while_no_form_is_on_its_way() -> Outcom
     let turn = |stops: bool| json!({ "stops_before_submit": stops });
     let long = TAKES_LONG_TO_TYPE.repeat(30);
     let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, &long).await?;
-    app.page_with(&id, |answers| answers["left"] == 1).await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
     assert!(is_refused(app.call("settings.update", turn(false)).await));
     app.call("settings.update", turn(true)).await?;
     stopped_before_submit(&app, &employer, &id).await?;
@@ -1956,7 +1963,7 @@ async fn r11_46_the_setting_changes_only_while_no_form_is_on_its_way() -> Outcom
 async fn r11_46_a_run_that_a_restart_starts_again_is_a_test_from_its_start() -> Outcome {
     let long = TAKES_LONG_TO_TYPE.repeat(30);
     let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, &long).await?;
-    app.page_with(&id, |answers| answers["left"] == 1).await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
     let app = app.restarted().await?;
     let form = stopped_before_submit(&app, &employer, &id).await?;
     assert_eq!(form["runs"].as_array().map(Vec::len), Some(3));
@@ -2034,7 +2041,7 @@ async fn r11_46_a_form_that_a_link_sends_stops_before_that_link() -> Outcome {
 async fn r11_46_the_candidate_gets_no_page_while_the_stop_is_on() -> Outcome {
     let long = TAKES_LONG_TO_TYPE.repeat(30);
     let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, &long).await?;
-    let page = app.page_with(&id, |answers| answers["left"] == 1).await?;
+    let page = app.page_with(|answers| answers["left"] == 1).await?;
     let told = app
         .call("browser.take_control", json!({ "page": page }))
         .await;
@@ -3265,7 +3272,7 @@ async fn r11_27_the_next_form_goes_out_while_a_run_waits_for_the_candidate() -> 
             let code = json!({ "id": id, "code": "hQ7rTz2M" });
             app.call("apply.code", code).await?;
         } else {
-            let page = app.page_with(&id, Value::is_object).await?;
+            let page = app.page_of(&id, Value::is_object).await?;
             let drive = json!({ "page": page });
             app.call("browser.take_control", drive.clone()).await?;
             app.types_beside(&page, ENTER).await?;
@@ -3292,7 +3299,7 @@ async fn r11_27_a_form_on_the_site_of_the_candidates_page_waits_and_one_elsewher
         app.start(&first).await?;
         wants(&app, &first, json!("captcha")).await?;
         app.start(&second).await?;
-        let page = app.page_with(&first, Value::is_object).await?;
+        let page = app.page_of(&first, Value::is_object).await?;
         let drive = json!({ "page": page });
         app.goes_to("aside", "browser.take_control", drive.clone())
             .await?;
@@ -3370,7 +3377,7 @@ async fn r11_27_the_app_never_types_in_2_forms_at_the_same_moment() -> Outcome {
     app.start(&first).await?;
     wants(&app, &first, json!("email_code")).await?;
     app.start(&second).await?;
-    app.page_with(&second, |answers| answers["filled"].as_u64() > Some(0))
+    app.page_of(&second, |answers| answers["filled"].as_u64() > Some(0))
         .await?;
     let code = json!({ "id": first, "code": "hQ7rTz2M" });
     app.call("apply.code", code).await?;
