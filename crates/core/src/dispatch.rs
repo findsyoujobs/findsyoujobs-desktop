@@ -406,6 +406,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, apply::start),
     },
     ActionSpec {
+        name: "apply.steps",
+        description: "The steps of the newest try to fill and send the form of 1 application, in order: what it did and when, what it does now, and what it will do next up to Submit",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::AtEveryLevel,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::RunSteps>,
+        call: |ctx, input| json_call(ctx, input, apply::steps),
+    },
+    ActionSpec {
         name: "apply.take_over",
         description: "Leaves the form of 1 application to the user, who finishes it by hand. No answer sends it any more, until apply.start does",
         cost: Cost::Free,

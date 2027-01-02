@@ -56,6 +56,7 @@ async fn r11_32_a_resume_that_waits_goes_in_once_and_one_that_is_in_stays() -> O
         source: Source::Resume,
         fill: Some(Fill::File(resume)),
         state: AnswerState::Planned,
+        filled_at: None,
         is_not_offered: false,
     };
     filler.plan.insert(key.clone(), waits);
