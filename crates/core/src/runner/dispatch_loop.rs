@@ -233,8 +233,14 @@ impl Runner {
     }
 
     /// Keeps how a run ended. If the store refuses that end, the operation fails with the store's
-    /// error. If it refuses that too, the row stays `running` until the next start.
+    /// error, and one that the user stopped is cancelled again, because work that it queued would
+    /// outlive a failure. If the store refuses that too, the row stays `running` until the next start,
+    /// and a Stop stays in memory for the work that the store starts meanwhile.
     async fn finish(&self, id: &str, left: Left) {
+        let stopped = match left {
+            Left::Ended(Outcome::Cancelled(forced)) => Some(forced),
+            Left::Ended(Outcome::Returned(_)) | Left::Held(..) => None,
+        };
         let kept = match left {
             Left::Held(hold_id, cancel) => self.park(id, hold_id, &cancel).await,
             Left::Ended(outcome) => self.end(id, State::Running, outcome).await,
@@ -243,9 +249,12 @@ impl Runner {
             return;
         };
         eprintln!("the store did not keep how operation {id} ended: {refused}");
-        let failed = Outcome::Returned(Err(refused.into()));
-        if let Err(error) = self.end(id, State::Running, failed).await {
-            eprintln!("the store did not keep that operation {id} failed: {error}");
+        let again = stopped.map_or_else(
+            || Outcome::Returned(Err(refused.into())),
+            Outcome::Cancelled,
+        );
+        if let Err(error) = self.end(id, State::Running, again).await {
+            eprintln!("the store did not keep the end of operation {id} again: {error}");
         }
     }
 
@@ -263,7 +272,10 @@ impl Runner {
             move |moved| news.ended(moved, None),
         );
         moved.await?;
-        if cancel.is_cancelled() {
+        if cancel.is_cancelled()
+            && let Err(refused) = self.end_what_waits(id).await
+        {
+            eprintln!("the store did not keep that the user stopped operation {id}: {refused}");
             self.end_what_waits(id).await?;
         }
         Ok(())
