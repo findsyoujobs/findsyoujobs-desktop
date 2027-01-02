@@ -1421,6 +1421,20 @@
     "ask_about": "Vraag Casey naar deze sollicitatie",
     "to_casey": "Naar Casey sturen"
   },
+  "scan": {
+    "title": "Vacatures zoeken",
+    "of": "{{done}} van {{total}} bronnen",
+    "so_far": "Nieuwe vacatures tot nu toe: {{number}}",
+    "new_jobs": "Nieuwe vacatures: {{number}}",
+    "companies": "Vacaturesites van bedrijven",
+    "new": "Nieuw: {{number}}",
+    "results": "Leest de resultaten voor: {{title}}",
+    "job": "Leest de vacature: {{title}}",
+    "not_read": "Niet volledig gelezen",
+    "ended": "Het zoeken stopte te vroeg",
+    "no_browser": "Vacaturesites van bedrijven hebben geen browser nodig.",
+    "ask": "Vertel Casey wat hij moet zoeken"
+  },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",
     "unopened": "De instellingen van je mailbox gingen niet open",
