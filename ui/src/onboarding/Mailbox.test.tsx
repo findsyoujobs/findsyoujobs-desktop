@@ -91,6 +91,20 @@ test("a sign-in with Google turns the reading of all mail on, shows the mailbox,
   await heading("LinkedIn");
 });
 
+test("a sign-in with Microsoft shows the mailbox with the name of its provider, and the resume's other address", async () => {
+  const core = atMailbox();
+  const user = await launch(core);
+  await press(user, "Sign in with Microsoft");
+  const address = "asha.jobs@outlook.com";
+  expect((await screen.findByText(address)).closest("div")?.textContent).toBe(`${address}Microsoft`);
+  expect(screen.getByRole("status").textContent).toBe("Working");
+  expect(asked(core, "mail.sign_in")).toEqual([{ provider: "microsoft", reads, goodbye }]);
+  expect(screen.getByText(/^Your resume says/)).toBeTruthy();
+  await press(user, "Continue");
+  await heading("LinkedIn");
+  expect(screen.getByText(`${address} · Microsoft`)).toBeTruthy();
+});
+
 test("a skip while Google waits ends the sign-in too", async () => {
   const core = atMailbox();
   hold(core, "mail.sign_in");

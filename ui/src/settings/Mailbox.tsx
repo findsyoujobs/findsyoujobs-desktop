@@ -9,7 +9,7 @@ import type { Ready } from "../shell";
 import { Switch } from "../Switch";
 import { joined } from "../usage/holds";
 import { Card, Group, Row } from "./Card";
-import { ConnectMailbox, goodbye } from "./ConnectMailbox";
+import { ConnectMailbox, goodbye, names } from "./ConnectMailbox";
 import { foot, quiet, rowLine, rowName, rowNote, strong } from "./controls";
 import { eachCost } from "./cost";
 import type { Folders, Kept, MailboxStore } from "./mail";
@@ -58,7 +58,7 @@ export function healthOf({ error_code, reads }: MailboxStatus, isChecking: boole
 
 /** Why the last check of `mailbox` failed. */
 export function whyUnread(t: Translate, { provider, error_code }: MailboxStatus): string {
-  if (provider === "google" && error_code === "mail_refused") return t("mailbox.signed_out");
+  if (provider !== "imap" && error_code === "mail_refused") return t("mailbox.signed_out", { provider: names[provider] });
   return t(`error.${error_code ?? "unexpected"}`);
 }
 
@@ -81,9 +81,9 @@ function Account({ shell, store, kept: { status }, mailbox }: KeptProps & { mail
             {t("mailbox.reconnect")}
           </button>
         )}
-        {provider === "google" && isRefused && (
+        {provider !== "imap" && isRefused && (
           <button type="button" onClick={() => store.signIn({ provider, address, goodbye: goodbye(t) })} className={strong}>
-            {t("mailbox.sign_in", { provider: "Google" })}
+            {t("mailbox.sign_in", { provider: names[provider] })}
           </button>
         )}
       </Row>

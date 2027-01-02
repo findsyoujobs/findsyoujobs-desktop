@@ -22,7 +22,7 @@ type Props = {
 /** Signs in at `provider`, whose page offers the account `hint` first. */
 type SignIn = (provider: SignInAt, hint?: string) => void;
 
-const names: Readonly<Record<SignInAt, string>> = { google: "Google", microsoft: "Microsoft" };
+export const names: Readonly<Record<SignInAt, string>> = { google: "Google", microsoft: "Microsoft" };
 const way = "inline-flex min-h-10 items-center gap-2 rounded-[10px] px-4 text-14";
 const first = `${way} bg-acc font-bold text-white`;
 const second = `${way} bg-panel font-semibold ring-1 ring-line`;
@@ -96,7 +96,7 @@ export function Differs({ t, address, resumeAddress }: { t: Translate; address: 
   );
 }
 
-function Waiting({ shell: { t }, store }: Props) {
+function Waiting({ shell: { t }, store, provider }: Props & { provider: string }) {
   return (
     <div className="flex items-center gap-3 rounded-[14px] bg-listBg p-3.5 ring-1 ring-line">
       <span className="text-mute">
@@ -104,9 +104,9 @@ function Waiting({ shell: { t }, store }: Props) {
       </span>
       <div className="min-w-0 flex-1">
         <h3 ref={(title) => title?.focus()} tabIndex={-1} className="text-14 font-bold outline-none">
-          {t("mailbox.waiting")}
+          {t("mailbox.waiting", { provider })}
         </h3>
-        <p className="mt-0.5 text-13 leading-normal text-ink2">{t("mailbox.waiting_line")}</p>
+        <p className="mt-0.5 text-13 leading-normal text-ink2">{t("mailbox.waiting_line", { provider })}</p>
       </div>
       <button type="button" onClick={store.cancelSignIn} className={quiet}>
         {t("resume.cancel")}
@@ -221,7 +221,7 @@ export function ConnectMailbox(props: Props) {
     setIsOther(false);
   }
 
-  if (form?.phase === "waiting") return <Waiting {...props} />;
+  if (form?.phase === "waiting") return <Waiting {...props} provider={names[form.at]} />;
   return (
     <>
       {form?.error !== undefined && (
