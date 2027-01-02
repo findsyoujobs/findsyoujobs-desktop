@@ -84,7 +84,7 @@ fn uploads(traffic: &mut Traffic, id: &str, to: &str) -> Heard {
 
 #[test]
 fn r11_32_a_file_that_goes_up_again_is_no_poll() -> Heard {
-    let mut traffic = Traffic::default();
+    let mut traffic = listening();
     for id in ["first", "second"] {
         uploads(&mut traffic, id, FORM)?;
         assert!(traffic.uploads(&[]) && traffic.sent(&[]).is_none(), "{id}");
@@ -97,7 +97,7 @@ fn r11_32_a_file_that_goes_up_again_is_no_poll() -> Heard {
 /// A server that answers with a 307 makes Chrome send the file again under the same id.
 #[test]
 fn r11_32_a_file_that_the_server_sends_on_is_1_request() -> Heard {
-    let mut traffic = Traffic::default();
+    let mut traffic = listening();
     for to in [FORM, "https://files.example.com/resumes"] {
         uploads(&mut traffic, "file", to)?;
         assert!(traffic.sent(&[]).is_none(), "{to}");

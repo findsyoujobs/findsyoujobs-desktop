@@ -1,11 +1,13 @@
 //! What the app sees of a form, and its only way to touch it.
 
 use std::path::Path;
+use std::pin::pin;
 use std::time::Duration;
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
+use tokio::select;
 
 use super::rules::{dates_the_line_before, shown};
 use super::unsent::may_send;
@@ -13,7 +15,7 @@ use super::words::{Said, Want};
 use crate::browser::{
     BrowserError, Key, MousePath, Node, Page, PageError, Pressed, Tab, TypingPlan,
 };
-use crate::clock::Deadline;
+use crate::clock::{Clock, Deadline};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 
@@ -793,21 +795,7 @@ impl Sheet {
     /// more for a short while.
     pub async fn rests(&self, limit: Deadline) -> Result<bool, BrowserError> {
         let clock = &self.ctx.clock;
-        let rest = async |page: &Page| loop {
-            let sent = page.answered().await?;
-            let pause = match sent.has_failed {
-                true => Deadline::PAGE_RETRIES,
-                false => Deadline::PAGE_RESTS,
-            };
-            let since = |last| clock.since(tokio::time::Instant::from_std(last));
-            let past = sent.last.map_or(Duration::MAX, since);
-            let more = clock.within(pause.minus(past), page.sends_after(sent));
-            match more.await {
-                Ok(more) => more?,
-                Err(_) => return Ok(()),
-            }
-        };
-        let wait = async |page: Page| match clock.within(limit, rest(&page)).await {
+        let wait = async |page: Page| match clock.within(limit, rest(clock, &page)).await {
             Ok(rested) => rested.map(|()| true),
             Err(_) => Ok(false),
         };
@@ -819,13 +807,31 @@ impl Sheet {
     /// file or to its own site runs. A file that the server refused is not sent.
     pub async fn has_sent_files(&self) -> Result<bool, BrowserError> {
         let is_over = self.rests(Deadline::UPLOAD).await? || !self.tab.page().uploads();
-        Ok(is_over && !self.tab.page().has_lost_file())
+        let is_test = !self.tab.held_back().is_empty();
+        Ok(is_over && (is_test || !self.tab.page().has_lost_file()))
     }
 
+    /// Whether the page shows the file. Once the file failed and the page rests, no name is on its way.
     pub async fn holds_file(&self, name: &str) -> Result<bool, BrowserError> {
-        let shown = call(&format!("filed({})", json!(name)));
-        let shown: Option<bool> = self.patiently(Deadline::UPLOAD, shown).await?;
-        Ok(shown.is_some())
+        let (clock, script) = (&self.ctx.clock, call(&format!("filed({})", json!(name))));
+        let shown = async |page: Page| {
+            let mut shown = pin!(page.wait_until::<bool>(&script));
+            select! {
+                biased;
+                shown = &mut shown => return shown,
+                rested = rest(clock, &page) => rested?,
+            }
+            match page.has_lost_file() {
+                true => Ok(false),
+                false => shown.await,
+            }
+        };
+        let wait = async |page: Page| match clock.within(Deadline::UPLOAD, shown(page)).await {
+            Ok(shown) => shown,
+            Err(_) => Ok(false),
+        };
+        let limit = Deadline::UPLOAD.plus(LONGEST_TYPING);
+        self.tab.run(limit, wait).await
     }
 
     /// Whether the page shows a file of this name now.
@@ -845,6 +851,24 @@ impl Sheet {
 
     pub async fn picture(&self) -> Result<Vec<u8>, BrowserError> {
         self.act(async |page| page.whole_screenshot().await).await
+    }
+}
+
+/// Ends once the page has the answer to all that it sent, and sends nothing more for a short while.
+async fn rest(clock: &Clock, page: &Page) -> Result<(), PageError> {
+    loop {
+        let sent = page.answered().await?;
+        let pause = match sent.has_failed {
+            true => Deadline::PAGE_RETRIES,
+            false => Deadline::PAGE_RESTS,
+        };
+        let since = |last| clock.since(tokio::time::Instant::from_std(last));
+        let past = sent.last.map_or(Duration::MAX, since);
+        let more = clock.within(pause.minus(past), page.sends_after(sent));
+        match more.await {
+            Ok(more) => more?,
+            Err(_) => return Ok(()),
+        }
     }
 }
 

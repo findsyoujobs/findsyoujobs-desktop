@@ -2127,6 +2127,12 @@ async fn r11_46_a_test_run_names_each_field_that_needs_a_request_it_holds_back()
     let resume = ["Apply for this job: Resume/CV", "/uploads"];
     let country = ["Apply for this job: Phone: Country", "/countries"];
     assert_eq!(held_back, [resume, country]);
+    let at = |key: &str| run[key].as_i64().ok_or("no time");
+    let took = at("ended_at")? - at("started_at")?;
+    assert!(
+        took < 60_000,
+        "it waited {took} ms for a file that it held back"
+    );
     assert_eq!(
         [
             asked_for(&employer, "/uploads"),
@@ -2943,6 +2949,24 @@ async fn r11_32_a_file_that_the_server_refused_stops_the_press() -> Outcome {
         assert_eq!(asked_for(&employer, "/pressed"), 0, "{upload}");
         assert_eq!(sent(&employer).len(), asked, "{upload}");
     }
+    app.closed().await
+}
+
+/// A test run holds the file back itself. The page shows it, so the run comes up to Submit.
+#[tokio::test]
+async fn r11_46_a_test_run_comes_up_to_submit_with_a_file_that_it_held_back() -> Outcome {
+    let (app, employer, id) = posted(rillet(r#"await post("/uploads", file());"#, "")).await?;
+    app.stops_before_submit(true).await?;
+    let form = app.applied(&id).await?;
+    let run = &form["runs"][0];
+    assert_eq!(run["code"], "stopped_before_submit", "{run:#}");
+    assert_eq!(answered(&form, "Resume")[2], "filled");
+    let paths: Vec<_> = held_back(run)?
+        .iter()
+        .map(|one| one["path"].clone())
+        .collect();
+    assert_eq!(paths, ["/uploads"]);
+    assert_eq!(asked_for(&employer, "/uploads"), 0);
     app.closed().await
 }
 
