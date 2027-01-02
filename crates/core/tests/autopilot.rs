@@ -8,6 +8,8 @@
 mod model;
 #[path = "../../cdp/tests/program/mod.rs"]
 mod program;
+#[path = "common/score.rs"]
+mod score;
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -30,8 +32,10 @@ use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use findsyoujobs_store::{Connection, Store, onboarding};
 use model::{connect_to, streamed};
 use program::write_program;
+use score::keep_score;
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
@@ -78,6 +82,12 @@ fn engineer(title: &str) -> ScannedJob {
         search_text: title.to_lowercase(),
         role_key: None,
     }
+}
+
+/// Waits until the model heard of a call.
+async fn heard(reached: oneshot::Receiver<()>) -> Outcome {
+    let heard = Clock::start(0).within(TOO_LONG, reached).await;
+    Ok(heard.map_err(|late| format!("{late}: the model heard of no call"))??)
 }
 
 /// 1 run of the app on a data folder, with its queue going.
@@ -200,7 +210,9 @@ impl App {
     async fn keeps(&self, job: ScannedJob, score: Option<u8>) -> Outcome<String> {
         let keep = move |db: &Connection| {
             let id = jobs::insert(db, &job, NOW)?;
-            db.execute("UPDATE jobs SET score = ?2 WHERE id = ?1", (&id, score))?;
+            if let Some(score) = score {
+                keep_score(db, &id, score, NOW)?;
+            }
             Ok(id)
         };
         Ok(self.ctx.store.write(keep).await?)
@@ -418,7 +430,7 @@ async fn r11_48_the_best_score_goes_first() -> Outcome {
     let (reply, reached, go) = Reply::stream().hold();
     app.fake.script(model::streamed_after(reply, TAILORED));
     let app = app.watched();
-    reached.await?;
+    heard(reached).await?;
     assert_eq!(
         app.started().await?,
         by_schedule(&["Best", "Better", "Good", "Fair"])
@@ -629,7 +641,7 @@ async fn r11_49_a_crash_between_the_resume_and_the_form_starts_1_form() -> Outco
     app.fake.script(model::streamed_after(reply, TAILORED));
     app.job("Engineer", 90).await?;
     let mut app = app.watched();
-    reached.await?;
+    heard(reached).await?;
     if let Some(autopilot) = app.tasks.pop() {
         autopilot.abort();
     }
@@ -1032,7 +1044,7 @@ async fn r11_49_a_resume_that_a_crash_cut_off_is_written_again() -> Outcome {
     app.fake.script(reply);
     app.job("Engineer", 90).await?;
     let app = app.watched();
-    reached.await?;
+    heard(reached).await?;
     let app = app.restarted(NOW + 60_000).await?;
     app.quiet().await?;
     assert_eq!(app.writings().await?, ["interrupted"]);

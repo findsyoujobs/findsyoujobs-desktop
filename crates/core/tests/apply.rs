@@ -12,6 +12,8 @@ mod model;
 mod processes;
 #[path = "../../cdp/tests/program/mod.rs"]
 mod program;
+#[path = "common/score.rs"]
+mod score;
 #[allow(dead_code, reason = "each test program uses its own part of it")]
 #[path = "../../cdp/tests/waits/mod.rs"]
 mod waits;
@@ -41,6 +43,7 @@ use findsyoujobs_store::{Connection, Store, onboarding};
 use model::{connect_to, streamed};
 use processes::chrome_is_gone;
 use program::write_program;
+use score::keep_score;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::select;
@@ -298,7 +301,7 @@ impl App {
         let id = self.job(format!("{}{POSTING}", employer.url()), "").await?;
         let job = id.clone();
         let keep = move |db: &Connection| {
-            db.execute("UPDATE jobs SET score = ?2 WHERE id = ?1", (job, score))?;
+            keep_score(db, &job, score, NOW)?;
             db.execute("UPDATE settings SET autopilot_apply = 1", [])?;
             onboarding::set_step(db, "done")
         };
@@ -3799,6 +3802,8 @@ async fn r11_16_a_last_continue_after_the_press_of_the_candidate_is_theirs() -> 
 #[tokio::test]
 async fn r11_16_no_way_sends_a_form_again_that_may_be_out() -> Outcome {
     let app = App::ready().await?;
+    app.call("settings.update", json!({ "autopilot_apply": true }))
+        .await?;
     let failed = format!("{FAILED} {MARKS_THE_NAME}");
     let (by_the_app, first) = application_on(&app, rillet_by_hand(NAME, &failed, ""), "").await?;
     app.applied(&first).await?;
