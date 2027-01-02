@@ -503,6 +503,22 @@ impl App {
             .await
     }
 
+    /// The candidate clicks once in a page that they have. Gives the steps once they say that the form may be out.
+    async fn presses_once(&self, page: &Value, id: &Value) -> Outcome<Value> {
+        let mut events = self.ctx.events.subscribe();
+        self.clicks_at(page, 0.002, 0.5).await?;
+        let is_told = async {
+            loop {
+                while !matches!(events.recv().await?, Event::PagesChanged) {}
+                let steps = self.call("apply.steps", json!({ "id": id })).await?;
+                if steps["may_be_out"] == true {
+                    return Ok(steps);
+                }
+            }
+        };
+        self.soon(false, is_told).await
+    }
+
     /// Gives the page to the candidate once the count of its answers is as `is_time` says, and waits until
     /// the run has let it go.
     async fn given_away(&self, id: &Value, is_time: fn(&Value) -> bool) -> Outcome<Value> {
@@ -1096,18 +1112,7 @@ async fn r9_5_a_form_may_be_out_from_the_first_press_of_the_candidate_on() -> Ou
     let (app, _employer, id) = posted(FORM).await?;
     app.start(&id).await?;
     let page = app.given_away(&id, Value::is_object).await?;
-    let mut events = app.ctx.events.subscribe();
-    app.clicks_at(&page, 0.002, 0.5).await?;
-    let is_told = async {
-        loop {
-            while !matches!(events.recv().await?, Event::PagesChanged) {}
-            let steps = app.call("apply.steps", json!({ "id": id })).await?;
-            if steps["may_be_out"] == true {
-                return Ok(steps);
-            }
-        }
-    };
-    let steps = app.soon(false, is_told).await?;
+    let steps = app.presses_once(&page, &id).await?;
     assert_eq!(said_of(&steps).last(), Some(&("taken", "waiting")));
     apply::recover(&app.ctx).await?;
     let form = app.call("apply.get", json!({ "id": id })).await?;
@@ -1274,13 +1279,14 @@ async fn r9_17_a_quit_at_the_pause_leaves_a_form_that_the_candidate_may_have_sen
     let asked = json!({ "page": page, "is_on": true });
     app.call("browser.pause", asked).await?;
     app.reaches_the_pause(&page).await?;
+    app.presses_once(&page, &id).await?;
     apply::recover(&app.ctx).await?;
     let form = app.call("apply.get", json!({ "id": id })).await?;
     let run = &form["runs"][0];
     assert_eq!(
         [&run["status"], &run["code"]],
         ["unconfirmed", "submit_unconfirmed"],
-        "the candidate had the page, and Submit is on it"
+        "the candidate pressed something in the page, and Submit is on it"
     );
     app.closed().await
 }
