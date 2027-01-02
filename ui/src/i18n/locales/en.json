@@ -1648,7 +1648,7 @@
       "profile_moved": "Their {{site}} profile moved to another address, so nothing went out.",
       "text_changed": "The text in the chat on {{site}} changed, so nothing went out.",
       "wrong_chat": "The app could not be sure that the chat on {{site}} was with them alone, so nothing went out.",
-      "unknown_text": "{{site}} shows something new. Take control and send it yourself.",
+      "unknown_text": "{{site}} shows something new. Open {{site}} and send it yourself.",
       "draft_in_the_way": "A message of yours to them waits unsent. The app left it alone and sent nothing.",
       "not_there": "It never showed on {{site}}, so nothing went out."
     },

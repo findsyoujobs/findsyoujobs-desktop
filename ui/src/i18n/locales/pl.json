@@ -1672,7 +1672,7 @@
       "profile_moved": "Profil tej osoby na {{site}} ma teraz inny adres, więc nic nie wyszło.",
       "text_changed": "Tekst na czacie {{site}} zmienił się, więc nic nie wyszło.",
       "wrong_chat": "Aplikacja nie miała pewności, że czat na {{site}} jest tylko z tą osobą, więc nic nie wyszło.",
-      "unknown_text": "{{site}} pokazuje coś nowego. Przejmij stronę i wyślij to samodzielnie.",
+      "unknown_text": "{{site}} pokazuje coś nowego. Otwórz {{site}} i wyślij to samodzielnie.",
       "draft_in_the_way": "Twoja wiadomość do tej osoby czeka niewysłana. Aplikacja jej nie ruszyła i nic nie wysłała.",
       "not_there": "Nigdy nie pojawiła się na {{site}}, więc nic nie wyszło."
     },

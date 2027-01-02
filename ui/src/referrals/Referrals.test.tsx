@@ -313,7 +313,7 @@ const reasons: Readonly<Record<NotAsked, string>> = {
   profile_moved: "Their LinkedIn profile moved to another address, so nothing went out.",
   text_changed: "The text in the chat on LinkedIn changed, so nothing went out.",
   wrong_chat: "The app could not be sure that the chat on LinkedIn was with them alone, so nothing went out.",
-  unknown_text: "LinkedIn shows something new. Take control and send it yourself.",
+  unknown_text: "LinkedIn shows something new. Open LinkedIn and send it yourself.",
   draft_in_the_way: "A message of yours to them waits unsent. The app left it alone and sent nothing.",
   not_there: "It never showed on LinkedIn, so nothing went out.",
 };
