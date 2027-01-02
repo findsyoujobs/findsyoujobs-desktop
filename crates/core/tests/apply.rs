@@ -21,6 +21,7 @@ use std::fs;
 use std::path::Path;
 use std::pin::pin;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
@@ -50,6 +51,8 @@ type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
 const NOW: i64 = 1_798_102_800_000;
 const POSTING: &str = "/inmobi/jobs/8410783";
+/// How many postings a test made. Each address has its number, because a new server can get the port of one that ended.
+static POSTINGS: AtomicUsize = AtomicUsize::new(1);
 /// Where the server of a recording gives no answer.
 const NEVER: &str = "/never";
 /// How long the app looks if a page sends more after an answer, and after a request that failed.
@@ -2530,7 +2533,8 @@ async fn application_on(app: &App, form: &'static str, place: &str) -> Outcome<(
         }));
         reply.head(status, &PAGE)
     });
-    let posting = format!("{}{POSTING}", employer.url());
+    let nth = POSTINGS.fetch_add(1, Ordering::Relaxed);
+    let posting = format!("{}{POSTING}#{nth}", employer.url());
     let id = app.application(posting, place).await?;
     Ok((employer, id))
 }
@@ -3197,7 +3201,7 @@ async fn r11_20_with_no_human_in_the_loop_a_captcha_ends_its_run_and_the_next_on
         let plain = rillet_by_hand(NAME, &format!("{BY_FETCH} {THANKS}"), "");
         let (next_employer, next) = application_on(&app, plain, "").await?;
         for id in [&id, &next] {
-            app.start(id).await?;
+            app.call("apply.start", json!({ "id": id })).await?;
         }
         let run = app.ended(&id).await?["runs"][0].clone();
         assert_eq!([&run["status"], &run["code"]], [status, code], "{run:#}");
