@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
-import { onTestFinished } from "vitest";
+import { onTestFailed, onTestFinished } from "vitest";
 import css from "../index.css?inline";
 
 const chromes: Partial<Record<string, string>> = {
@@ -29,6 +29,9 @@ export function pageNow(): string {
 /** How long a Chrome may take to ask for its page. In 4 of 247 CI runs on Windows one stood still instead. */
 const standsStill = 20_000;
 
+/** How long an ended Chrome may take to close its output and let go of its folder. Once on Windows the 10 s that vitest gives a clean-up were not enough. */
+const letsGo = 60_000;
+
 const fonts = process.platform === "win32" ? "/@fs/" : "/@fs";
 
 /** Lays each window out in the Chrome of this computer, with the app's own fonts. Answers what `measure` says of its page, or fails after 60 s and lists what that Chrome did. A Chrome that stands still at its start is ended, and 1 more starts. `measure` runs in that Chrome, so it uses nothing from outside itself. */
@@ -39,7 +42,8 @@ export async function laidOut<Measure>(windows: Map<string, Window>, measure: (p
     frame.style.cssText = `width: ${width}px; height: ${height}px; border: 0`;
     sheet.append(frame);
   }
-  const script = `addEventListener("load", async () => {
+  const script = `addEventListener("unhandledrejection", ({ reason }) => fetch("/failed", { method: "POST", body: String(reason) }));
+  addEventListener("load", async () => {
     const frames = [...document.querySelectorAll("iframe")];
     const pages = frames.map((frame) => frame.contentDocument);
     for (const page of pages) page.body.getBoundingClientRect();
@@ -65,6 +69,7 @@ export async function laidOut<Measure>(windows: Map<string, Window>, measure: (p
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
   onTestFinished(() => void server.close());
+  onTestFailed(() => console.error(`What Chrome did:\n${did.join("\n")}`));
   const start = async (): Promise<{ stop: () => Promise<void>; early: Promise<never> }> => {
     const profile = await mkdtemp(join(tmpdir(), "laid-out-"));
     const flags = ["--headless", "--enable-logging=stderr", "--disable-gpu", "--no-first-run", "--use-mock-keychain", "--disable-background-networking", `--user-data-dir=${profile}`];
@@ -73,11 +78,14 @@ export async function laidOut<Measure>(windows: Map<string, Window>, measure: (p
     chrome.once("exit", (code, signal) => note(`ended with ${code ?? signal}`));
     chrome.stderr.setEncoding("utf8").on("data", (words: string) => note(words.trim()));
     const stop = async (): Promise<void> => {
+      note("is told to end");
       chrome.kill("SIGKILL");
       await ended;
+      note("closed its output");
       await rm(profile, { recursive: true, force: true, maxRetries: 9 });
+      note("let go of its folder");
     };
-    onTestFinished(stop);
+    onTestFinished(stop, letsGo);
     return { stop, early: ended.then(() => Promise.reject(new Error("Chrome ended early"))) };
   };
   try {

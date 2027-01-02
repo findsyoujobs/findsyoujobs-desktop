@@ -8,8 +8,8 @@
   const RESULTS = "[class*=dropdown-results], [class*=autocomplete-results]";
   const UNREAD = `input, textarea, select, button, option, script, style, svg, noscript, [role=listbox], [role=option], [role=menu], [aria-live], [class*=dropdown-container], ${RESULTS}`;
   const ERROR = "[role=alert], [class*=error i], [class*=failure i], [data-automation-id=errorMessage]";
-  const stale = (globalThis.stale ??= new WeakMap());
   const GROUPS = new Set(["radio", "checkboxes", "buttons"]);
+  const PRESSED = "button, input[type=submit], input[type=button], a, [role=button], [role=tab]";
   const BUTTONS = new Set(["button", "image", "reset", "submit", "hidden"]);
   const MARK = /[*✱＊]/g;
   const OPTIONAL = /\(\s*optional\s*\)|\boptional\b/i;
@@ -184,7 +184,7 @@
 
   const wrongNodes = () => [...find(ERROR).filter(isError), ...find("[aria-invalid=true]").map(sayingWhy)];
 
-  const isNew = (node) => stale.get(node) !== clean(node.innerText);
+  const isNew = (node) => globalThis.stale?.get(node) !== clean(node.innerText);
 
   const complaints = () =>
     find(ERROR)
@@ -428,34 +428,37 @@
     return (isDrawn ? document.body.innerText : "").split(/\n+/).map(clean).filter(Boolean);
   };
 
+  const described = (node) => ({
+    text: clean(node.innerText || node.value || node.getAttribute("aria-label")),
+    submits: /^(submit|image)$/.test(node.type) && Boolean(node.form),
+    link: node.matches("a:not([href='#'])"),
+    outside: node.closest(OUTSIDE) !== null,
+    off: node.disabled === true || node.getAttribute("aria-disabled") === "true",
+    section: headingOf(node),
+    over: (() => {
+      for (let up = node; up; up = parentOf(up)) {
+        if (/^(fixed|sticky)$/.test(getComputedStyle(up).position) || up.matches("[role=dialog], dialog")) return clean(up.innerText).slice(0, 300);
+      }
+      return "";
+    })(),
+  });
+
+  const usesReturn = (node) =>
+    node.isContentEditable || node.matches?.("textarea, select, button, a") || (node.matches?.("input") && listOf(node).length > 0);
+
   const hear = (event) => {
-    const node = event.isTrusted && event.composedPath().find((one) => one.matches?.("button, input[type=submit], [role=button], a[href='#']"));
-    const text = node && clean(node.innerText || node.value);
-    if (text && (node.form || !/^apply/i.test(text))) globalThis.presses.push(text);
+    const path = event.composedPath();
+    const isReturn = event.key === "Enter" && !usesReturn(path[0]);
+    const button = event.type === "click" && path.find((one) => one.matches?.(`${PRESSED}, input[type=image]`));
+    if (event.isTrusted && (isReturn || button)) globalThis.presses.push(button ? described(button) : null);
   };
-  if (!globalThis.presses) addEventListener("click", hear, true);
+  if (!globalThis.presses) for (const kind of ["click", "keydown"]) addEventListener(kind, hear, true);
   globalThis.presses ??= [];
 
   const buttons = () =>
-    find("button, input[type=submit], input[type=button], a, [role=button], [role=tab]")
+    find(PRESSED)
       .filter((node) => seen(node) && !node.closest("[role=listbox], [role=option]"))
-      .map((node) => [
-        node,
-        {
-          text: clean(node.innerText || node.value || node.getAttribute("aria-label")),
-          submits: node.type === "submit" && Boolean(node.form),
-          link: node.matches("a:not([href='#'])"),
-          outside: node.closest(OUTSIDE) !== null,
-          off: node.disabled === true || node.getAttribute("aria-disabled") === "true",
-          section: headingOf(node),
-          over: (() => {
-            for (let up = node; up; up = parentOf(up)) {
-              if (/^(fixed|sticky)$/.test(getComputedStyle(up).position) || up.matches("[role=dialog], dialog")) return clean(up.innerText).slice(0, 300);
-            }
-            return "";
-          })(),
-        },
-      ]);
+      .map((node) => [node, described(node)]);
 
   const challenge = () =>
     [...document.querySelectorAll("iframe")].some((frame) => {
@@ -465,6 +468,8 @@
       return isOne && seen(frame) && box.width > 100 && box.height > 60 && !/size=invisible/.test(from) && getComputedStyle(frame).pointerEvents !== "none";
     });
 
+  const isPuzzle = () => window !== window.top && CHALLENGE.test(location.href);
+
   const page = () => ({
     mark: mark(),
     url: location.href,
@@ -473,7 +478,7 @@
     passwords: find("input[type=password]").filter(seen).length,
     challenge: challenge(),
     fields: fields().length,
-    presses: globalThis.presses,
+    presses: isPuzzle() ? [] : globalThis.presses,
     top: window === window.top,
     ready: isLoaded(),
   });
@@ -489,7 +494,7 @@
 
   return {
     remember: () => {
-      for (const node of wrongNodes()) stale.set(node, clean(node.innerText));
+      globalThis.stale = new WeakMap(wrongNodes().map((node) => [node, clean(node.innerText)]));
       return [];
     },
     fields,

@@ -375,7 +375,7 @@ test.each([1179, 1180])("at %d px the busy screen keeps the columns the sidebar 
   open();
   const sidebar = await screen.findByRole("navigation", { name: "Screens" });
   expect(sidebar.parentElement?.className).toBe(busy);
-  expect(busy).toContain(width < 1180 ? "68px" : "216px");
+  expect(busy).toContain(width < 1180 ? "64px" : "224px");
 });
 
 test("Try again pressed twice asks the core once more, and the busy screen takes the button away", async () => {

@@ -16,19 +16,46 @@ pub struct Sent {
     pub last: Option<Instant>,
 }
 
+/// What a page got for all its requests with data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answered {
+    /// It sent none.
+    NoRequest,
+    /// The server refused each of them, with a status of 400 to 499.
+    Refused,
+    /// Each of them got its whole answer, and no status was 500 or above.
+    Whole,
+    /// A server that answers with 500 may have taken what it got, and so may one whose answer broke off or did
+    /// not come yet.
+    Unclear,
+}
+
 struct Post {
     id: RequestId,
     /// The document that waits for the answer. A form that Chrome itself sends has none.
     loader: Option<LoaderId>,
     request: Request,
     is_own_site: bool,
+    /// Whether the server took it and sent the page on to another address.
+    is_sent_on: bool,
     /// The status of its answer, or 0 once it failed.
     status: Option<u16>,
+    /// Whether the page has the whole answer.
+    is_whole: bool,
 }
 
 impl Post {
     fn holds_file(&self) -> bool {
         self.request.has_post_data && self.request.post_data.is_none()
+    }
+
+    fn is_taken(&self) -> bool {
+        matches!(self.status, Some(1..400))
+    }
+
+    /// The status of a page that the server sent it on to says nothing of it.
+    fn is_refused(&self) -> bool {
+        !self.is_sent_on && matches!(self.status, Some(400..500))
     }
 }
 
@@ -49,15 +76,21 @@ impl Traffic {
     pub fn begin(&mut self, sent: RequestWillBeSent) {
         let (kind, method) = (sent.kind, sent.request.method.as_str());
         let has_data = !matches!(method, "GET" | "HEAD" | "OPTIONS");
+        let mut posts = self.posts.iter_mut();
+        if !has_data && let Some(post) = posts.find(|post| post.id == sent.request_id) {
+            post.is_sent_on = true;
+        }
         let post = Post {
             id: sent.request_id,
             loader: (kind != ResourceType::Document).then_some(sent.loader_id),
             is_own_site: origin(&sent.request.url) == origin(&sent.document_url),
             request: sent.request,
+            is_sent_on: false,
             status: None,
+            is_whole: false,
         };
         let is_known = |known: &Post| {
-            let is_poll = matches!(known.status, Some(1..400)) && known.request == post.request;
+            let is_poll = known.is_taken() && known.request == post.request;
             known.id == post.id || is_poll && !post.holds_file()
         };
         if kind != ResourceType::Other && has_data && !self.posts.iter().any(is_known) {
@@ -72,6 +105,12 @@ impl Traffic {
         if let Some(post) = waiting.find(|post| post.id == *id) {
             post.status = Some(status);
             self.stir();
+        }
+    }
+
+    pub fn finish(&mut self, id: &RequestId) {
+        if let Some(post) = self.posts.iter_mut().find(|post| post.id == *id) {
+            post.is_whole = true;
         }
     }
 
@@ -98,10 +137,17 @@ impl Traffic {
         self.posts.len()
     }
 
-    /// A server that answers with 500 may have the form, and so may one whose answer got lost.
-    pub fn was_refused(&self) -> bool {
-        let mut all = self.posts.iter();
-        !self.posts.is_empty() && all.all(|post| matches!(post.status, Some(400..500)))
+    pub fn answers(&self) -> Answered {
+        let all = |is: fn(&Post) -> bool| self.posts.iter().all(is);
+        if self.posts.is_empty() {
+            Answered::NoRequest
+        } else if all(Post::is_refused) {
+            Answered::Refused
+        } else if all(|post| post.is_whole && (post.is_refused() || post.is_taken())) {
+            Answered::Whole
+        } else {
+            Answered::Unclear
+        }
     }
 
     /// Whether a request still runs that holds a file, or that goes to the page's own site.
@@ -116,3 +162,6 @@ fn origin(url: &str) -> &str {
     let end = url[host..].find(['/', '?', '#']);
     end.map_or(url, |end| &url[..host + end])
 }
+
+#[cfg(test)]
+mod heard_test;

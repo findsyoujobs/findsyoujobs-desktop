@@ -203,6 +203,14 @@ async fn each_change_that_another_action_takes_back_has_its_undo() -> Outcome {
     undo(&app, &chat, &call).await?;
     assert_eq!(stage().await?["card"]["is_archived"], false);
 
+    let settled = json!({ "id": sent["id"], "is_settled": true });
+    let (chat, call) = changed(&app, "applications.set_settled", settled).await?;
+    let fields = json!([{ "name": "is_settled", "from": ["false"], "to": ["true"] }]);
+    assert_eq!(call["change"]["fields"], fields);
+    assert_eq!(stage().await?["card"]["is_settled"], true);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(stage().await?["card"]["is_settled"], false);
+
     let to = json!({ "id": sent["id"], "stage": "interviewing" });
     let (chat, call) = changed(&app, "applications.move", to).await?;
     let fields = json!([{ "name": "stage", "from": ["queued"], "to": ["interviewing"] }]);

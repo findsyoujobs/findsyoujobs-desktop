@@ -11,7 +11,7 @@ use std::{error, fmt, fs, process, thread};
 
 use findsyoujobs_core::browser::Host;
 use findsyoujobs_core::clock::{Clock, Seam};
-use findsyoujobs_core::dispatch::OpenLink;
+use findsyoujobs_core::dispatch::{OpenFolder, OpenLink};
 use findsyoujobs_core::mail::Postbox;
 use findsyoujobs_mail::oauth::App;
 use findsyoujobs_mail::trust::Trust;
@@ -97,6 +97,11 @@ pub fn postbox(file: &OsStr, google: Option<String>) -> Result<Postbox, Box<dyn 
 /// hears each link on a line of its own, in place of the user's browser.
 pub fn links(listener: String) -> OpenLink {
     Arc::new(move |link| writeln!(TcpStream::connect(&listener)?, "{}", link.as_str()))
+}
+
+/// The same listener hears each folder that the app would show, as its path on a line of its own.
+pub fn folders(listener: String) -> OpenFolder {
+    Arc::new(move |folder| writeln!(TcpStream::connect(&listener)?, "{}", folder.display()))
 }
 
 /// The Chrome path seam. `chrome` is the value of `FINDSYOUJOBS_CHROME`: the only place where the app
