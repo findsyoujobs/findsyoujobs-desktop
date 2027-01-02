@@ -17,21 +17,22 @@ async fn the_last_picture_is_the_last_one_of_the_newest_run_that_took_any() -> O
             let begun = turn * 100;
             let run = apply::start(db, &id, "an-operation", PAPER, FORM, true, begun)?;
             apply::pictured(db, &run, *count)?;
-            if turn != 2 {
-                ended(db, &run, Status::Failed, None, begun + 7)?;
-            }
+            ended(db, &run, Status::Failed, None, begun + 7)?;
             Ok(run)
         });
         runs.collect::<Result<Vec<_>, StoreError>>()
     };
     let runs = app.store.write(begin).await?;
-    for (run, count) in runs.iter().zip(took) {
+    let keep = |run: &str, count: u32| {
         let folder = app.ctx.data_dir.join("apply_runs").join(run);
         fs::create_dir_all(&folder)?;
-        for number in 1..=count {
+        (1..=count).try_for_each(|number| {
             let picture = format!("picture {number} of {run}");
-            fs::write(folder.join(format!("{number}.png")), picture)?;
-        }
+            fs::write(folder.join(format!("{number}.png")), picture)
+        })
+    };
+    for (run, count) in runs.iter().zip(took) {
+        keep(run, count)?;
     }
     let last = async || {
         let input = json!({ "id": app.id });
@@ -39,10 +40,16 @@ async fn the_last_picture_is_the_last_one_of_the_newest_run_that_took_any() -> O
         Ok::<_, Box<dyn Error>>(last["picture"].take())
     };
     let png = STANDARD.encode(format!("picture 2 of {}", runs[1]));
-    assert_eq!(last().await?, json!({ "png": png, "at": 200 }));
-    let second = runs[1].clone();
-    let end = move |db: &Connection| ended(db, &second, Status::Failed, None, 207);
-    app.store.write(end).await?;
     assert_eq!(last().await?, json!({ "png": png, "at": 207 }));
+    let id = app.id.clone();
+    let goes_on = move |db: &Connection| {
+        let run = apply::start(db, &id, "an-operation", PAPER, FORM, true, 400)?;
+        apply::pictured(db, &run, 1)?;
+        Ok(run)
+    };
+    let run = app.store.write(goes_on).await?;
+    keep(&run, 1)?;
+    let png = STANDARD.encode(format!("picture 1 of {run}"));
+    assert_eq!(last().await?, json!({ "png": png, "at": 400 }));
     Ok(())
 }

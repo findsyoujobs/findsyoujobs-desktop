@@ -17,6 +17,8 @@ use crate::error::CdpError;
 const MM_PER_INCH: f64 = 25.4;
 /// Chrome draws no taller picture on every graphics card.
 const MOST_HEIGHT: f64 = 16_000.0;
+/// From here on a picture of the whole page has another shape than one of its view, however small the picture.
+const MUCH_TALLER: f64 = 1.1;
 
 #[derive(Deserialize)]
 struct Size {
@@ -163,12 +165,9 @@ impl Page {
         let size = "({width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight, view: innerHeight})";
         let size: Size = parsed(self.read(size).await?)?;
         let height = size.height.min(MOST_HEIGHT);
-        if height > size.view {
-            *self
-                .0
-                .stretched
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner) = Some(height);
+        if height > size.view * MUCH_TALLER {
+            *self.0.whole.lock().unwrap_or_else(PoisonError::into_inner) =
+                Some(size.width / height);
         }
         let whole = CaptureScreenshot::beyond_view(size.width, height);
         decoded(self.call(&whole).await?)

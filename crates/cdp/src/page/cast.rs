@@ -35,7 +35,8 @@ impl Page {
 
 impl Cast {
     /// The next picture of what the window shows. A call that is dropped halfway loses none. For a picture of
-    /// the whole page Chrome stretches the view, and it casts that view too, so this leaves that one out.
+    /// the whole page Chrome stretches the view and casts that too, at times with the size of the true view beside
+    /// it. So this leaves out each picture that has the shape of the whole page.
     pub async fn next(&mut self) -> Result<Vec<u8>, PageError> {
         let page = self.page.clone();
         loop {
@@ -48,13 +49,13 @@ impl Cast {
                 ended = page.until(|_| None::<Infallible>) => match ended? {},
             };
             self.taken = Some(frame.session_id);
-            let stretched = *page
-                .0
-                .stretched
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            if stretched != Some(frame.metadata.device_height) {
-                return decoded(Base64File { data: frame.data });
+            let picture = decoded(Base64File { data: frame.data })?;
+            let whole = *page.0.whole.lock().unwrap_or_else(PoisonError::into_inner);
+            let is_whole = whole
+                .zip(size_of(&picture))
+                .is_some_and(|(shape, (width, height))| (width - shape * height).abs() <= 1.0);
+            if !is_whole {
+                return Ok(picture);
             }
         }
     }
@@ -77,5 +78,19 @@ impl Cast {
                 Err(RecvError::Closed) => return Err(CdpError::TargetDestroyed),
             }
         }
+    }
+}
+
+/// The width and the height that a JPEG has in the header of its frame.
+fn size_of(jpeg: &[u8]) -> Option<(f64, f64)> {
+    let mut at = 2;
+    loop {
+        let &[_, marker, long, length, _, high, tall, far, wide] =
+            jpeg.get(at..)?.first_chunk::<9>()?;
+        if matches!(marker, 0xc0..=0xc3) {
+            let [width, height] = [[far, wide], [high, tall]].map(u16::from_be_bytes);
+            return Some((width.into(), height.into()));
+        }
+        at += 2 + usize::from(u16::from_be_bytes([long, length]));
     }
 }
