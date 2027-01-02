@@ -1011,9 +1011,10 @@ These requirements describe how the app is built, so no end-to-end test can see 
 - Step 2: [R2.1][sp2-1], [R2.3][sp2-3], [R2.4][sp2-4], [R2.14][sp2-14], [R2.22][sp2-22], [R2.23][sp2-23], [R2.40][sp2-40].
 - Step 3: [R3.1][sp3-1].
 - Step 4: [R4.4][sp4-4].
-- Steps 5 to 7, 10, 11 and 13: none.
+- Step 5: [R5.41][sp5-41].
+- Steps 6, 7, 10, 11 and 13: none.
 - Step 8: [R8.23][sp8-23].
-- Step 9: [R9.17][sp9-17].
+- Step 9: [R9.17][sp9-17], [R9.18][sp9-18].
 - Step 12: [R12.2][sp12-2], [R12.9][sp12-9].
 - Step 14: [R14.13][sp14-13].
 
@@ -1534,9 +1535,11 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp5-40]: ../specs/05-discovery.md#r5-40
 [sp7-24]: ../specs/07-tailoring.md#r7-24
 [sp7-25]: ../specs/07-tailoring.md#r7-25
+[sp5-41]: ../specs/05-discovery.md#r5-41
 [sp8-22]: ../specs/08-tracker.md#r8-22
 [sp8-23]: ../specs/08-tracker.md#r8-23
 [sp9-17]: ../specs/09-browser.md#r9-17
+[sp9-18]: ../specs/09-browser.md#r9-18
 [t1]: #1-the-method
 [t6]: #6-the-black-box
 [t1.3]: #13-formal-verification-of-the-shipped-code
