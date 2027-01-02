@@ -1,0 +1,539 @@
+[
+ {
+  "name": "g1-the-folder-of-a-mail-is-not-looked-at",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/graph.rs",
+    "now.is_none_or(|now| now.parent_folder_id != place)",
+    "now.is_none_or(|now| now.parent_folder_id.is_empty())"
+   ]
+  ]
+ },
+ {
+  "name": "g2-a-search-folder-is-read",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-mail",
+   "--test",
+   "graph"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/graph.rs",
+    "kind.ends_with(\"mailSearchFolder\")",
+    "kind.is_empty() && !kind.is_empty()"
+   ]
+  ]
+ },
+ {
+  "name": "g3-the-trash-is-read",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-mail",
+   "--test",
+   "graph"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/graph.rs",
+    "own == id) => Holds::Own",
+    "own == id) => Holds::Mail"
+   ]
+  ]
+ },
+ {
+  "name": "g4-the-token-goes-to-another-server",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-mail",
+   "--test",
+   "graph"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/graph.rs",
+    "url.filter(|url| url.origin() == self.at.origin())",
+    "url.filter(|_| true)"
+   ]
+  ]
+ },
+ {
+  "name": "g5-a-place-that-microsoft-forgot-fails-the-check",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-mail",
+   "--test",
+   "graph"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/api.rs",
+    "word.is_some_and(|word| word.eq_ignore_ascii_case(\"syncStateNotFound\"))",
+    "word.is_some_and(str::is_empty)"
+   ]
+  ]
+ },
+ {
+  "name": "g6-the-place-of-another-folder-counts",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-mail",
+   "--test",
+   "graph"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/graph.rs",
+    "from.filter(|(id, _)| *id == place)",
+    "from"
+   ]
+  ]
+ },
+ {
+  "name": "g7-a-mail-of-another-folder-is-listed",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-mail",
+   "--test",
+   "graph"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/graph.rs",
+    "if folder != place {",
+    "if folder.is_empty() {"
+   ]
+  ]
+ },
+ {
+  "name": "g8-the-list-holds-a-part-of-the-text",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-mail",
+   "--test",
+   "graph"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/graph.rs",
+    "\"receivedDateTime,from,subject,internetMessageId,parentFolderId\"",
+    "\"receivedDateTime,from,subject,internetMessageId,parentFolderId,bodyPreview\""
+   ]
+  ]
+ },
+ {
+  "name": "g9-the-folders-below-a-folder-are-left-out",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-mail",
+   "--test",
+   "graph"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/graph.rs",
+    "folder.child_folder_count > 0",
+    "folder.child_folder_count > 1_000"
+   ]
+  ]
+ },
+ {
+  "name": "g10-only-the-first-100-folders-count",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-mail",
+   "--test",
+   "graph"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/graph.rs",
+    "            if let Some(next) = page.next {\n                lists",
+    "            if let Some(next) = page.next.filter(|_| false) {\n                lists"
+   ]
+  ]
+ },
+ {
+  "name": "g11-an-account-with-no-mailbox-counts-as-refused",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-mail",
+   "--test",
+   "graph"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/graph.rs",
+    "Ok(None) | Err(Failure::Refused) => Err(Failure::NoInbox)",
+    "Ok(None) => Err(Failure::NoInbox)"
+   ]
+  ]
+ },
+ {
+  "name": "s1-the-newer-token-is-not-kept",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/core/src/mail/mod.rs",
+    "if let Some(next) = tokens.refresh {",
+    "if let Some(next) = tokens.refresh.filter(|_| false) {"
+   ]
+  ]
+ },
+ {
+  "name": "s2-a-newer-token-replaces-any-other",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/core/src/secrets.rs",
+    "Ok(kept) if kept == old.expose() =>",
+    "Ok(kept) if kept.is_empty() || !old.expose().is_empty() =>"
+   ]
+  ]
+ },
+ {
+  "name": "s3-a-newer-token-comes-back-after-a-sign-out",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/core/src/secrets.rs",
+    "            Ok(_) | Err(Error::NoEntry) => Ok(()),\n            Err(error) => Err(error),\n        })\n        .await\n    }\n\n    /// Removes",
+    "            Ok(_) => Ok(()),\n            Err(Error::NoEntry) => entry.set_password(new.expose()),\n            Err(error) => Err(error),\n        })\n        .await\n    }\n\n    /// Removes"
+   ]
+  ]
+ },
+ {
+  "name": "s4-a-sign-out-keeps-the-token",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/core/src/mail/mod.rs",
+    "[Provider::Google, Provider::Imap, Provider::Microsoft]",
+    "[Provider::Google, Provider::Imap]"
+   ]
+  ]
+ },
+ {
+  "name": "s5-an-administrator-counts-as-a-no",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/oauth.rs",
+    "[\"AADSTS90094\", \"AADSTS90095\"]",
+    "[\"-\", \"--\"]"
+   ]
+  ]
+ },
+ {
+  "name": "s6-the-numbers-of-the-question-show",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/oauth.rs",
+    "words.split(\"Trace ID:\")",
+    "words.split(\"no such words\")"
+   ]
+  ]
+ },
+ {
+  "name": "s7-a-secret-goes-to-microsoft",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/oauth.rs",
+    "            secret: None,",
+    "            secret: Some(id.to_owned()),"
+   ]
+  ]
+ },
+ {
+  "name": "s8-the-link-names-the-number-of-this-computer",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/oauth.rs",
+    "computer: \"localhost\"",
+    "computer: \"127.0.0.1\""
+   ]
+  ]
+ },
+ {
+  "name": "s9-microsoft-does-not-ask-which-account",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/oauth.rs",
+    "/authorize?prompt=select_account",
+    "/authorize"
+   ]
+  ]
+ },
+ {
+  "name": "s10-the-app-does-not-look-for-an-inbox",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/core/src/mail/sign_in.rs",
+    "            answered(ctx, mailbox.has_inbox()).await?;\n",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "s11-the-right-has-only-1-form",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-core",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/mail/src/oauth.rs",
+    "right.to_lowercase().ends_with(&wanted)",
+    "right == wanted"
+   ]
+  ]
+ },
+ {
+  "name": "d1-the-update-loses-when-the-mailbox-came-first",
+  "command": [
+   "cargo",
+   "test",
+   "--no-fail-fast",
+   "-p",
+   "findsyoujobs-store",
+   "--test",
+   "mail"
+  ],
+  "edits": [
+   [
+    "crates/store/migrations/0050_microsoft_mail.sql",
+    "error_code, first_connected_at FROM",
+    "error_code, connected_at FROM"
+   ]
+  ]
+ },
+ {
+  "name": "u1-the-wait-always-names-google",
+  "command": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "--root",
+   "ui",
+   "src/settings/Mailbox.test.tsx",
+   "src/onboarding/Mailbox.test.tsx"
+  ],
+  "edits": [
+   [
+    "ui/src/settings/ConnectMailbox.tsx",
+    "provider={names[form.at]}",
+    "provider={names.google}"
+   ]
+  ]
+ },
+ {
+  "name": "u2-a-lost-sign-in-at-microsoft-reads-like-a-wrong-password",
+  "command": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "--root",
+   "ui",
+   "src/settings/Mailbox.test.tsx",
+   "src/onboarding/Mailbox.test.tsx"
+  ],
+  "edits": [
+   [
+    "ui/src/settings/Mailbox.tsx",
+    "if (provider !== \"imap\" && error_code === \"mail_refused\")",
+    "if (provider === \"google\" && error_code === \"mail_refused\")"
+   ]
+  ]
+ },
+ {
+  "name": "u3-a-lost-sign-in-at-microsoft-has-no-button",
+  "command": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "--root",
+   "ui",
+   "src/settings/Mailbox.test.tsx",
+   "src/onboarding/Mailbox.test.tsx"
+  ],
+  "edits": [
+   [
+    "ui/src/settings/Mailbox.tsx",
+    "{provider !== \"imap\" && isRefused && (",
+    "{provider === \"google\" && isRefused && ("
+   ]
+  ]
+ },
+ {
+  "name": "u4-the-setup-does-not-name-microsoft",
+  "command": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "--root",
+   "ui",
+   "src/settings/Mailbox.test.tsx",
+   "src/onboarding/Mailbox.test.tsx"
+  ],
+  "edits": [
+   [
+    "ui/src/onboarding/MailboxBody.tsx",
+    "microsoft: \"Microsoft\", imap: host",
+    "microsoft: host, imap: host"
+   ]
+  ]
+ },
+ {
+  "name": "u5-the-wait-names-the-provider-of-another-press",
+  "command": [
+   "pnpm",
+   "exec",
+   "vitest",
+   "run",
+   "--root",
+   "ui",
+   "src/settings/Mailbox.test.tsx",
+   "src/onboarding/Mailbox.test.tsx"
+  ],
+  "edits": [
+   [
+    "ui/src/settings/mail.ts",
+    "phase: \"waiting\", at: input.provider",
+    "phase: \"waiting\", at: \"google\""
+   ]
+  ]
+ }
+]
