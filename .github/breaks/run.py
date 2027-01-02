@@ -1,5 +1,5 @@
 """run.py <part> <parts>: breaks 1 rule at a time, and names the tests that fail for each. Ends with an error if a break fails no test."""
-import json, pathlib, subprocess, sys, time
+import json, pathlib, re, subprocess, sys, time
 part, parts = int(sys.argv[1]), int(sys.argv[2])
 breaks = json.loads(pathlib.Path(".github/breaks/breaks.json").read_text())
 unseen = 0
@@ -13,7 +13,7 @@ for one in breaks[part::parts]:
             pathlib.Path(path).write_text(source.replace(old, new))
         try:
             done = subprocess.run(one["command"], capture_output=True, text=True, errors="replace", timeout=900)
-            said = (done.stdout + done.stderr).splitlines()
+            said = re.sub(r"\x1b\[[0-9;]*m", "", done.stdout + done.stderr).splitlines()
         except subprocess.TimeoutExpired as late:
             said = [*(late.stdout or b"").decode(errors="replace").splitlines(), "test result: no end after 900 s FAILED"]
     finally:
