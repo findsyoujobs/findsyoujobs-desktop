@@ -241,6 +241,10 @@ static TEST_LANES: &[Lane] = &[
         name: "two",
         cap: 2,
     },
+    Lane {
+        name: "apply",
+        cap: 10,
+    },
 ];
 
 /// A store, a clock that stands still, the runner with the test kinds, and every event since.
@@ -720,6 +724,21 @@ async fn r2_14_10_operations_in_a_lane_of_cap_2_never_run_more_than_2_at_once() 
     }
     let runs = lab.probe.runs.borrow();
     assert_eq!((runs.most, runs.now), (2, 0));
+    Ok(())
+}
+
+/// The second run begins while a task that the first one left behind still has its context.
+#[tokio::test]
+async fn r11_27_1_run_of_the_lane_of_forms_has_the_turn_until_it_ends() -> Outcome {
+    let lab = Lab::open(&[("test.late", "apply"), ("test.gate", "apply")]).await?;
+    lab.submit("test.late", RequestedBy::User).await?;
+    let queued = lab.queue("test.gate", RequestedBy::User, 2).await?;
+    let _loop = lab.run_loop();
+    assert_eq!(lab.started(1).await?, queued[..1]);
+    assert_eq!(lab.total(&["queued"]).await?, 1);
+    lab.probe.gate.add_permits(3);
+    lab.until(&["succeeded"], 3).await?;
+    assert_eq!(lab.total(&["queued", "running"]).await?, 0);
     Ok(())
 }
 
