@@ -22,6 +22,11 @@ const SCOPE: &str = "openid email offline_access https://graph.microsoft.com/Mai
 const AT: &str = "/v1.0/me/";
 /// What Microsoft writes after the sentence of an error.
 const NUMBERS: &str = "Trace ID: 0000aaaa-11bb-cccc-dd22-eeeeee333333 Correlation ID: aaaa0000-bb11-2222-33cc-444444dddddd Timestamp: 2026-12-02 09:14:02Z";
+/// The right to read mail, in the 2 ways that Microsoft writes it.
+const GIVEN: [&str; 2] = [
+    "openid email Mail.Read",
+    "https://graph.microsoft.com/mail.read",
+];
 /// The folders of each mailbox: the name that Microsoft knows, and the name that the candidate sees.
 const FOLDERS: [(&str, &str); 6] = [
     ("inbox", "Inbox"),
@@ -88,7 +93,7 @@ struct State {
 }
 
 fn refused(status: u16, error: &str, sentence: &str) -> Answer {
-    let words = format!("{sentence} {NUMBERS}");
+    let words = format!("{sentence}\r\n{NUMBERS}");
     Answer::json(
         status,
         &json!({ "error": error, "error_description": words }),
@@ -142,7 +147,7 @@ impl State {
         let part = |part: &Value| BASE64_URL_SAFE_NO_PAD.encode(part.to_string());
         json!({
             "token_type": "Bearer",
-            "scope": "openid email Mail.Read",
+            "scope": GIVEN[self.issued % GIVEN.len()],
             "expires_in": 3599,
             "access_token": self.access,
             "refresh_token": self.refresh.last(),

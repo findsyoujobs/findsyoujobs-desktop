@@ -397,12 +397,12 @@ The buttons on every page are "Back" and "Next".
 **Built today** (2026-12-30). The boards draw the first state of this step and its IMAP form. These parts are Decisions taken by the agent, unless the line names another source:
 
 - An address at Gmail or Outlook, typed under "Other mailbox", gets the button of that provider and "Use an app password instead" in place of the server, the port and the password (Decision, maintainer, 2026-12-30).
-- While the page of Google is open in the browser, the step reads "Waiting for Google", with "Cancel" and the words of the sheet "Sign in to Gmail" above.
+- While the provider's page is open in the browser, the step reads "Waiting for Google" or "Waiting for Microsoft", with "Cancel". The line reads "Google's sign-in page opened in your browser. Pick your job-search mailbox there, and allow reading mail. The app never sends mail.", with the name of the provider.
 - Once the mailbox is connected, the step shows its address, "Working" or "Reading", "Sign out" and "Continue". It waits for "Continue", so the candidate sees that the sign-in worked.
-- A failed sign-in or a refused password shows "The mailbox did not connect" with the reason, over the same buttons. If Google refused the app itself, Google's own words follow.
+- A failed sign-in or a refused password shows "The mailbox did not connect" with the reason, over the same buttons. If the provider refused the app itself, its own words follow.
 - The page in the browser says "Your mailbox is connected", or "The mailbox did not connect" with the reason, and "You can close this tab and go back to Finds you jobs."
 - If the resume's address is not at Gmail, the last line says "that mailbox" and not "that Gmail".
-- "Sign in with Microsoft" answers that this version cannot sign in there yet ([step 10 section 5.7][s10-built]).
+- "Sign in with Microsoft" has 2 ends of its own ([step 10 section 5.4][s10-consent]). An account of an employer or a school can read "Your employer or school has to allow this app before it can read this mailbox. Sign in with a personal account, or pick another way to connect a mailbox." An account with no mailbox reads "This account has no mailbox that the app can read. Sign in with the account that gets your job mail."
 - Once the card is past step 6, its row names the mailbox. If the app could not read that mailbox, the row says why.
 
 **Step 7, "LinkedIn".** The cards "What the app does with it" and "What it never does" sit side by side.
@@ -1642,7 +1642,6 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R9.11]: 09-browser.md#r9-11
 [R10.17]: 10-mail.md#r10-17
 [R10.18]: 10-mail.md#r10-18
-[s10-built]: 10-mail.md#57-what-is-built
 [s10-consent]: 10-mail.md#54-consent
 [R11.1]: 11-applier.md#r11-1
 [R11.5]: 11-applier.md#r11-5

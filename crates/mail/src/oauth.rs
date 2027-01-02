@@ -129,10 +129,10 @@ impl App {
     /// Whether the candidate gave the right to read mail. Microsoft writes the name of a right with or
     /// without its server, and in letters of either size.
     fn may_read(&self, given: &str) -> bool {
-        let name = |right: &str| right.rsplit('/').next().unwrap_or_default().to_lowercase();
-        given
-            .split(' ')
-            .any(|right| name(right) == name(self.scope))
+        let wanted = self.scope.rsplit('/').next().unwrap_or_default();
+        let wanted = wanted.to_lowercase();
+        let mut given = given.split(' ');
+        given.any(|right| right.to_lowercase().ends_with(&wanted))
     }
 
     async fn ask(&self, trust: &Trust, grant: &[(&str, &str)]) -> Result<Tokens, Failure> {
