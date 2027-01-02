@@ -35,6 +35,7 @@ export function startSending(changed: () => void): SendingStore {
   let turn = Promise.resolve();
   /** What the user typed by question, until the core has it. */
   const typed = new Map<string, string>();
+  let unkept: SendingState["failed"];
 
   function show(next: SendingState): void {
     state = next;
@@ -82,16 +83,19 @@ export function startSending(changed: () => void): SendingStore {
     });
   }
 
-  function keep(key: string): void {
+  function keep(): void {
     inTurn(async () => {
       try {
-        for (let draft = typed.get(key); draft !== undefined; draft = typed.get(key)) {
+        for (let [first] = typed; first !== undefined; [first] = typed) {
+          const [key, draft] = first;
           await call("applicant.draft", { key, draft });
           if (typed.get(key) === draft) typed.delete(key);
         }
+        if (unkept !== undefined && state.failed === unkept) show({ ...state, failed: undefined });
       } catch (error: unknown) {
         reportError(error);
-        show({ ...state, failed: { act: "settle", error, retry: () => keep(key) } });
+        unkept = { act: "settle", error, retry: keep };
+        show({ ...state, failed: unkept });
       }
     });
   }
@@ -148,7 +152,7 @@ export function startSending(changed: () => void): SendingStore {
     draft(key, words) {
       typed.set(key, words);
       if (state.form.phase === "shown") show({ ...state, form: withTyped(state.form.form) });
-      keep(key);
+      keep();
     },
     answer: (key, words) => answerAll([[key, words]]),
     answerAll,
