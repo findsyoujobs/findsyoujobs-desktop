@@ -173,9 +173,9 @@ function valueOf(shell: Ready, name: Field | OwnLimit, words: readonly string[])
     case "work_rights":
       return words
         .map((said) => {
-          const [country = "", right] = said.split(" ");
+          const [country = "", may] = said.split(" ");
           const name = countryName(language, country);
-          return right === undefined ? name : `${name}: ${t(`applicant.right.${right as RightToWork}`)}`;
+          return may === undefined ? name : `${name}: ${t(`applicant.right.${may as RightToWork}`)}`;
         })
         .join(", ");
     case "current_pay":
