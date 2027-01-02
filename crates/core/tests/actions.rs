@@ -132,6 +132,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 false
             ),
             (
+                "apply.show_pictures",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
                 "apply.start",
                 Cost::Application,
                 Reversibility::Irreversible,
@@ -623,6 +629,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
 -> Result<(), Box<dyn Error>> {
     let (mut ctx, folder) = context()?;
     ctx.open_link = Arc::new(|_link| Ok(()));
+    ctx.open_folder = Arc::new(|_folder| Ok(()));
     ctx.tools = Arc::new(Tools::in_folders(OsString::new(), folder.path()));
     ctx.browser = Arc::new(Host::new(
         vec![folder.path().join("no-chrome")],
@@ -727,6 +734,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             }
             "apply.code" => json!({ "id": "application-1", "code": "hQ7rTz2M" }),
             "apply.settle" => json!({ "run_id": "run-1", "sent": false }),
+            "apply.show_pictures" => json!({ "run_id": "run-1" }),
             "applications.archive" | "applications.get" => json!({ "id": "application-1" }),
             "applications.remove" | "applications.restore" => json!({ "id": "application-2" }),
             "applications.move" => json!({ "id": "application-1", "stage": "offer" }),

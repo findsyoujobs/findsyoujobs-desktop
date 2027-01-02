@@ -1,7 +1,8 @@
 use findsyoujobs_store::ops::State;
 use serde::Serialize;
+use tokio::sync::broadcast::{Receiver, error::RecvError};
 
-use crate::error::ErrorCode;
+use crate::error::{CoreError, ErrorCode};
 use crate::runner::OperationId;
 
 /// The Tauri event that carries every core event to the window.
@@ -38,4 +39,21 @@ pub enum Event {
     /// The user or an agent changed a setting, and `settings.get` has a new answer.
     #[serde(rename = "settings.changed")]
     SettingsChanged,
+}
+
+/// Waits until an operation has ended or waits for a hold, or until an event was missed.
+pub(crate) async fn an_operation_ended(events: &mut Receiver<Event>) -> Result<(), CoreError> {
+    loop {
+        match events.recv().await {
+            Ok(Event::OperationChanged {
+                state: State::Queued | State::Running,
+                ..
+            }) => {}
+            Ok(Event::OperationChanged { .. }) | Err(RecvError::Lagged(_)) => return Ok(()),
+            Ok(_) => {}
+            Err(RecvError::Closed) => {
+                return Err(CoreError::new(ErrorCode::Cancelled, "the app closes"));
+            }
+        }
+    }
 }

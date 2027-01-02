@@ -105,9 +105,15 @@
     "no_network": "De app kon geen enkele vacaturesite bereiken. Controleer je netwerk.",
     "read_none": "De app kon geen van de {{number}} vacaturesites lezen.",
     "kept": "De vacatures hieronder komen uit de zoekactie van {{when}}.",
-    "unread": "Niet volledig gelezen bronnen: {{number}}. De volgende zoekopdracht leest ze opnieuw.",
-    "unread_title": "Niet volledig gelezen bronnen",
-    "missing": "Vacaturesites die de app nog niet kan lezen ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "Niet volledig gelezen",
+      "line": "Niet volledig gelezen: {{number}}",
+      "again": "De volgende zoekopdracht leest deze bronnen opnieuw",
+      "sources_one": "{{number}} bron",
+      "sources_other": "{{number}} bronnen",
+      "boards_one": "{{number}} vacaturesite",
+      "boards_other": "{{number}} vacaturesites"
+    },
     "missing_title": "Vacaturesites die de app nog niet kan lezen",
     "missing_country": "{{country}}:",
     "search_old": "Wat je zoekt is na deze zoekactie gewijzigd. De volgende vindt de vacatures die erbij passen.",
@@ -141,7 +147,6 @@
     "older": "Oudere vacatures tonen",
     "older_hide": "Oudere vacatures verbergen",
     "older_tip": "Oudere vacatures: meer dan 14 dagen geleden geplaatst",
-    "folded": "Meer dan 14 dagen geleden geplaatst: {{number}}",
     "empty": "Nog geen vacatures",
     "first_look": "Ik zoek je eerste vacatures.",
     "none": "Geen vacatures hier",
@@ -925,6 +930,7 @@
     "action_panicked": "Er is iets stukgegaan in de app.",
     "link_refused": "De app opent deze link niet.",
     "link_not_opened": "De app kon deze link niet openen.",
+    "folder_not_opened": "De app kon deze map niet openen.",
     "unknown_kind": "Deze versie van de app kent dit soort werk niet.",
     "no_lane": "De app kan dit soort werk niet uitvoeren.",
     "unknown_operation": "De app heeft geen gegevens over dit werk.",
@@ -1320,13 +1326,13 @@
       "left_empty": "Leeg gelaten",
       "referral": "Uit de aanbevelingen voor deze vacature"
     },
-    "pictures": "Afbeeldingen van het ingevulde formulier staan in",
-    "pictures_after": "Afbeeldingen van het ingevulde formulier en van de pagina na het drukken op verzenden staan in",
+    "pictures": "Afbeeldingen tonen",
     "failed": {
       "start": "De app is niet aan het formulier begonnen",
       "stop": "De app is niet gestopt",
       "settle": "Je antwoord is niet opgeslagen",
-      "code": "De code kwam niet aan bij het formulier"
+      "code": "De code kwam niet aan bij het formulier",
+      "pictures": "De afbeeldingen gingen niet open"
     },
     "review": {
       "title": "Deze sollicitatie versturen?",

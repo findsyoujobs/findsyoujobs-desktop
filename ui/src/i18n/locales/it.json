@@ -107,9 +107,17 @@
     "no_network": "L'app non è riuscita a raggiungere nessuna bacheca di lavoro. Controlla la tua rete.",
     "read_none": "L'app non è riuscita a leggere nessuna delle {{number}} bacheche di lavoro.",
     "kept": "Le offerte qui sotto vengono dalla ricerca del {{when}}.",
-    "unread": "Fonti non lette per intero: {{number}}. La prossima ricerca le legge di nuovo.",
-    "unread_title": "Fonti non lette per intero",
-    "missing": "Bacheche di lavoro che l'app non può ancora leggere ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "Non letto per intero",
+      "line": "Non letto per intero: {{number}}",
+      "again": "La prossima ricerca legge di nuovo queste fonti",
+      "sources_one": "{{number}} fonte",
+      "sources_many": "{{number}} fonti",
+      "sources_other": "{{number}} fonti",
+      "boards_one": "{{number}} bacheca di lavoro",
+      "boards_many": "{{number}} bacheche di lavoro",
+      "boards_other": "{{number}} bacheche di lavoro"
+    },
     "missing_title": "Bacheche di lavoro che l'app non può ancora leggere",
     "missing_country": "{{country}}:",
     "search_old": "Hai cambiato ciò che cerchi dopo questa ricerca. La prossima trova le offerte che corrispondono.",
@@ -143,7 +151,6 @@
     "older": "Mostra le offerte meno recenti",
     "older_hide": "Nascondi le offerte meno recenti",
     "older_tip": "Offerte meno recenti: pubblicate più di 14 giorni fa",
-    "folded": "Pubblicate più di 14 giorni fa: {{number}}",
     "empty": "Ancora nessuna offerta",
     "first_look": "Sto cercando le tue prime offerte.",
     "none": "Nessuna offerta qui",
@@ -931,6 +938,7 @@
     "action_panicked": "Qualcosa si è rotto nell'app.",
     "link_refused": "L'app non apre questo link.",
     "link_not_opened": "L'app non è riuscita ad aprire questo link.",
+    "folder_not_opened": "L'app non è riuscita ad aprire questa cartella.",
     "unknown_kind": "Questa versione dell'app non ha questo tipo di lavoro.",
     "no_lane": "L'app non può eseguire questo tipo di lavoro.",
     "unknown_operation": "L'app non ha traccia di questo lavoro.",
@@ -1326,13 +1334,13 @@
       "left_empty": "Lasciato vuoto",
       "referral": "Dalle segnalazioni per questa offerta"
     },
-    "pictures": "Le immagini del modulo compilato sono in",
-    "pictures_after": "Le immagini del modulo compilato e della pagina dopo aver premuto invia sono in",
+    "pictures": "Mostra le immagini",
     "failed": {
       "start": "L'app non ha iniziato il modulo",
       "stop": "L'app non si è fermata",
       "settle": "La tua risposta non è stata salvata",
-      "code": "Il codice non è arrivato al modulo"
+      "code": "Il codice non è arrivato al modulo",
+      "pictures": "Le immagini non si sono aperte"
     },
     "review": {
       "title": "Inviare questa candidatura?",
