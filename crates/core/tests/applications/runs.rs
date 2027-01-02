@@ -250,7 +250,7 @@ async fn runs_list_adds_up_what_the_model_calls_of_a_line_cost() -> Outcome {
         VALUES ('1', 'score 1', 'score', 'anthropic', 'm', 10, 0.25, 'provider', 'ok', 0),
             ('2', 'score 1', 'score', 'anthropic', 'm', 20, 0.5, 'price_list', 'ok', 0),
             ('3', 'score 245', 'score', 'anthropic', 'm', 30, NULL, 'unknown', 'ok', 0),
-            ('4', 'score 300', 'score', 'anthropic', 'm', 40, NULL, 'plan', 'cancelled', 0),
+            ('4', 'score 300', 'score', 'anthropic', 'm', 40, 0, 'plan', 'cancelled', 0),
             ('5', NULL, 'score', 'anthropic', 'm', 50, 8, 'provider', 'ok', 0);",
     )
     .await?;

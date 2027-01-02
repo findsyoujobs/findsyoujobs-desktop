@@ -634,7 +634,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         .write(|db| {
             db.execute(
                 "INSERT INTO operations (id, kind, state, requested_by, created_at)
-                VALUES ('operation-1', 'maintenance', 'queued', 'app', 0)",
+                VALUES ('operation-1', 'apply', 'cancelled', 'app', 0)",
                 [],
             )?;
             db.execute(
@@ -797,8 +797,8 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         assert_eq!(required, keys(Some(&input)), "{}", action.name);
         let answer = dispatcher.dispatch(action.name, input).await;
         if action.name == "operations.retry" {
-            let no_kind_ships_yet = answer.map_err(|error| error.code());
-            assert_eq!(no_kind_ships_yet, Err(ErrorCode::UnknownKind));
+            let starts_at_its_application = answer.map_err(|error| error.code());
+            assert_eq!(starts_at_its_application, Err(ErrorCode::RetryFromSurface));
             continue;
         }
         let on_a_page = [
