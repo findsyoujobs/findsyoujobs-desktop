@@ -757,7 +757,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "apply.get" | "apply.picture" | "apply.start" | "apply.steps" | "apply.take_over" => {
                 json!({ "id": "application-1" })
             }
-            "applicant.change" => json!({ "facts": { "city": "Pune" } }),
+            "applicant.change" => json!({ "city": "Pune" }),
             "apply.change" => {
                 json!({ "id": "application-1", "label": "Notice period", "answer": "60 days" })
             }

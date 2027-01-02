@@ -164,11 +164,10 @@ async fn r11_48_a_fact_that_the_user_keeps_for_later_forms_can_be_put_back() -> 
         let applicant = app.call("applicant.get", json!({})).await?;
         Ok::<_, Box<dyn std::error::Error>>(applicant["facts"].clone())
     };
-    let facts = json!({ "facts": { "city": "Pune", "notice": days(30)["notice"] } });
+    let facts = json!({ "city": "Pune", "notice": days(30)["notice"] });
     app.call("applicant.change", facts).await?;
     let before = kept().await?;
-    let to = json!({ "facts": days(60) });
-    let (chat, call) = changed(&app, "applicant.change", to).await?;
+    let (chat, call) = changed(&app, "applicant.change", days(60)).await?;
     let fields = json!([{ "name": "notice", "from": ["30 working"], "to": ["60 working"] }]);
     assert_eq!(call["change"]["fields"], fields);
     assert_eq!(kept().await?["notice"], days(60)["notice"]);

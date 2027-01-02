@@ -220,12 +220,14 @@ async fn r11_48_a_changed_fact_passes_the_same_checks_and_leaves_the_others() ->
         (json!({ "shoe_size": "42" }), ErrorCode::InvalidInput),
         (json!({ "phone": "12" }), ErrorCode::PhoneInvalid),
     ] {
-        let change = json!({ "facts": wrong });
-        let refused = dispatcher.dispatch("applicant.change", change).await.err();
+        let refused = dispatcher
+            .dispatch("applicant.change", wrong.clone())
+            .await
+            .err();
         assert_eq!(refused.map(|error| error.code()), Some(code), "{wrong}");
         assert_eq!(kept(&dispatcher).await?, before, "{wrong}");
     }
-    let change = json!({ "facts": { "notice": { "type": "working", "days": 60 } } });
+    let change = json!({ "notice": { "type": "working", "days": 60 } });
     dispatcher.dispatch("applicant.change", change).await?;
     let after = facts(&json!({
         "city": "Pune",

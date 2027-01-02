@@ -1,6 +1,8 @@
 //! Applicant details: what forms ask that the resume does not say
 //! (`coding-agent/specs/11-applier.md`, R11.1). The app never guesses a fact that is missing here.
 
+#[cfg(feature = "schema")]
+use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
 use findsyoujobs_docs::{About, about};
@@ -9,7 +11,7 @@ use findsyoujobs_store::apply::Kind;
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::{Connection, StoreError, resume, settings as switches};
 #[cfg(feature = "schema")]
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -153,15 +155,25 @@ pub struct AnswerQuestion {
     pub answer: String,
 }
 
-/// The input of `applicant.change`.
+/// The input of `applicant.change`: [`Facts`] with only those that change.
 #[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(JsonSchema))]
-#[serde(deny_unknown_fields)]
-pub struct ChangeFacts {
-    /// Only the facts that change, each in the shape that `applicant.get` gives it. `notice` is
-    /// `{"type": "available"}`, `{"type": "working", "days": 30}` or
-    /// `{"type": "serving", "last_day": "2027-01-31"}`.
-    pub facts: serde_json::Map<String, serde_json::Value>,
+pub struct ChangeFacts(serde_json::Map<String, serde_json::Value>);
+
+#[cfg(feature = "schema")]
+impl JsonSchema for ChangeFacts {
+    fn schema_name() -> Cow<'static, str> {
+        "ChangeFacts".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        let mut facts = Facts::json_schema(generator);
+        facts.remove("required");
+        facts.insert(
+            "description".to_owned(),
+            "A fact it leaves out stays as it is.".into(),
+        );
+        facts
+    }
 }
 
 impl Facts {
@@ -429,7 +441,7 @@ pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
 /// Replaces the facts that `input` names, with the checks of [`save`], and leaves every other as it is.
 pub async fn change(ctx: Ctx, input: ChangeFacts) -> Result<Applicant, CoreError> {
     let mut facts = serde_json::json!(saved(ctx.store.read(applicant::facts).await?)?);
-    for (name, fact) in input.facts {
+    for (name, fact) in input.0 {
         facts[name] = fact;
     }
     let bad = |error: serde_json::Error| CoreError::new(ErrorCode::InvalidInput, error.to_string());
