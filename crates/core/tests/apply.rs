@@ -1100,10 +1100,33 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
     Ok(form)
 }
 
+/// The first Chrome that visits sites answers the app, and then it opens no tab.
+const OPENS_NO_TAB_ONCE: &str = r#"case "$*" in *"/chrome "*)
+  mkdir "$0.opens-no-tab" 2>/dev/null && exec /bin/bash -s <<'NO_TAB'
+while IFS= read -r -d '' message <&3; do
+  case $message in *'"Target.createTarget"'*) continue ;; esac
+  id=${message#*\"id\":}; id=${id%%[,\}]*}
+  printf '{"id":%s,"result":{"product":"HeadlessChrome/160.0.0.0","userAgent":"HeadlessChrome"}}\0' "$id" >&4
+  case $message in *'"Browser.close"'*) exit 0 ;; esac
+done
+NO_TAB
+esac"#;
+
 /// A busy computer starts Chrome in more time than a test gives the app to begin its next wait.
 #[tokio::test]
 async fn a_chrome_that_starts_late_does_not_end_the_run() -> Outcome {
-    let app = App::that_runs_before_chrome("sleep 5").await?;
+    goes_on_after("sleep 5").await
+}
+
+/// It happened on a Mac of GitHub: <https://github.com/findsyoujobs/findsyoujobs-desktop/actions/runs/53102134364>.
+#[tokio::test]
+async fn a_chrome_that_opens_no_tab_does_not_end_the_run() -> Outcome {
+    goes_on_after(OPENS_NO_TAB_ONCE).await
+}
+
+/// A shell runs `command` before each start of Chrome, and the app still fills the form.
+async fn goes_on_after(command: &str) -> Outcome {
+    let app = App::that_runs_before_chrome(command).await?;
     let (_employer, id) = application_on(&app, NICE, "").await?;
     app.call("apply.start", json!({ "id": id })).await?;
     let run = &app.ended(&id).await?["runs"][0];
@@ -2200,7 +2223,7 @@ enum Breaks {
     Chrome,
 }
 
-/// Kills Chrome, or the processes that draw its pages.
+/// Kills Chrome, or the processes that draw its pages. One of them can end by itself before its turn.
 fn kill(folder: &Path, breaks: Breaks) -> Outcome {
     let listed = Command::new("ps")
         .args(["-axww", "-o", "pid=,command="])
@@ -2216,8 +2239,14 @@ fn kill(folder: &Path, breaks: Breaks) -> Outcome {
         .filter(is_it)
         .filter_map(|line| line.split_whitespace().next())
         .collect();
-    let killed = Command::new("kill").arg("-9").args(&ours).status()?;
-    assert!(killed.success(), "kill {ours:?}: {killed}");
+    assert!(!ours.is_empty(), "no process of {breaks:?} runs");
+    for process in ours {
+        let mut kill = Command::new("kill");
+        let killed = kill.env("LC_ALL", "C").args(["-9", process]).output()?;
+        let said = String::from_utf8(killed.stderr)?;
+        let is_gone = killed.status.success() || said.contains("No such process");
+        assert!(is_gone, "kill {process}: {said}");
+    }
     Ok(())
 }
 

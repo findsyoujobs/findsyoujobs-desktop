@@ -33,23 +33,19 @@ pub(crate) struct Answer {
 }
 
 /// Answers the user. Each step is on the disk before the next one starts, so a turn that waited for a
-/// provider goes on from there. When the user stops it, the work it queued stops too.
+/// provider goes on from there.
 pub(crate) async fn run(run: OpCtx, input: Answer) -> Result<NoOutput, CoreError> {
-    let (cancel, core, id) = (run.cancel.clone(), run.core.clone(), run.id.clone());
+    let cancel = run.cancel.clone();
     let answering = Answering {
         run,
         chat_id: input.chat_id,
         page: OpenPage::default(),
     };
-    let ended = tokio::select! {
+    tokio::select! {
         biased;
         () = cancel.cancelled() => Err(stopped()),
         ended = answering.whole() => ended,
-    };
-    if cancel.is_cancelled() {
-        core.runner.end_what_waits(&id).await?;
     }
-    ended
 }
 
 fn stopped() -> CoreError {

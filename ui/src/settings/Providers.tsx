@@ -139,20 +139,24 @@ function planLine({ shell: { t }, kept, known, holds }: HeldProps): string {
 function lineOf(props: HeldProps): string {
   const { shell, known } = props;
   const { provider, command, connection, billing, is_supported } = known;
-  if (!is_supported) return shell.t("models.plan.unsupported");
+  if (!is_supported) return "";
   if (command !== null) return planLine(props);
-  if (connection === null) return joined(shell.t(provider === "local" ? "models.no_address" : "models.no_key"), shell.t(payers[billing]));
+  if (connection === null) return shell.t(payers[billing]);
   if (connection.key_hint) return shell.t("models.key_hint", { hint: connection.key_hint });
   return shell.t(connection.has_key ? "models.key_kept" : payers[billing]);
 }
 
-function Pill({ health, size, children }: { health: Health; size: string; children: ReactNode }) {
+function Pill({ health, size, why = "", children }: { health: Health; size: string; why?: string; children: ReactNode }) {
   if (health === "none") return null;
   return (
-    <span className={`flex shrink-0 items-center gap-[5px] rounded-full px-[9px] py-[3px] font-bold ${size} ${looks[health]}`}>
-      {health === "ready" && <Icon name="check" size={13} />}
-      {children}
-    </span>
+    <Hint words={why}>
+      {(id) => (
+        <span aria-describedby={id} tabIndex={why === "" ? undefined : 0} className={`flex shrink-0 items-center gap-[5px] rounded-full px-[9px] py-[3px] font-bold ${size} ${looks[health]}`}>
+          {health === "ready" && <Icon name="check" size={13} />}
+          {children}
+        </span>
+      )}
+    </Hint>
   );
 }
 
@@ -268,11 +272,23 @@ function KeyForm(props: OptionProps & { form: Kept["form"] }) {
   );
 }
 
-/** What the last result said: why the provider does not work, or the model that answered the test. */
-function Verdict({ shell: { t, settings }, inOnboarding, kept, known }: OptionProps) {
+/** The model that answered the last test, how fast, and what that cost. */
+function answerWords({ shell: { t, settings }, kept, known }: OptionProps): string {
+  const answer = known.connection?.last_test?.answer;
+  if (!answer) return "";
+  const { model, latency_ms, cost_usd, cost_source } = answer;
+  const time = new Intl.NumberFormat(settings.language, { style: "unit", unit: "second", maximumSignificantDigits: 2 }).format(latency_ms / 1000);
+  const cost = cost_usd === null ? "" : dollars(settings.language, cost_usd);
+  const date = new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(kept.pricesChecked));
+  return joined(t("models.answered", { model, time }), paidWords(t, cost_source, cost_usd, (way) => t(`models.cost.${way}`, { cost, date })));
+}
+
+/** What the last result said: why the provider does not work, or that it does. In Settings the hint of "Test" says what a key answered. */
+function Verdict(props: OptionProps) {
+  const { shell: { t }, inOnboarding, known } = props;
   const { company, command, connection } = known;
   const fault = connection?.fault;
-  const answer = connection?.last_test?.answer;
+  const answer = answerWords(props);
   const bad = (title: string, code: ErrorCode): ReactNode => (
     <div role="alert" ref={inOnboarding ? intoView : null} className="flex gap-2.5 rounded-xl bg-badSoft px-3.5 py-3">
       <span className="pt-px text-bad">
@@ -291,11 +307,7 @@ function Verdict({ shell: { t, settings }, inOnboarding, kept, known }: OptionPr
   );
   if (fault === "auth_failed" && command === null) return bad(t("models.refused", { name: companyName(t, company) }), fault);
   if (fault) return bad(t(fault === "network" ? "models.unreachable" : `error.${fault}`), fault);
-  if (!answer) return null;
-  const { model, latency_ms, cost_usd, cost_source } = answer;
-  const time = new Intl.NumberFormat(settings.language, { style: "unit", unit: "second", maximumSignificantDigits: 2 }).format(latency_ms / 1000);
-  const cost = cost_usd === null ? "" : dollars(settings.language, cost_usd);
-  const date = new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(kept.pricesChecked));
+  if (answer === "") return null;
   return (
     <div ref={inOnboarding ? intoView : null} className="flex gap-2.5 rounded-xl bg-goodSoft px-3.5 py-3">
       <span className="pt-px text-goodInk">
@@ -303,7 +315,7 @@ function Verdict({ shell: { t, settings }, inOnboarding, kept, known }: OptionPr
       </span>
       <div className="min-w-0 flex-1">
         {connection?.has_key && <p className="text-14 font-bold">{t("models.works")}</p>}
-        <p className="text-13 leading-1.5 text-ink2">{`${t("models.answered", { model, time })} ${paidWords(t, cost_source, cost_usd, (way) => t(`models.cost.${way}`, { cost, date }))}`}</p>
+        {(inOnboarding || !connection?.has_key) && <p className="text-13 leading-1.5 text-ink2">{answer}</p>}
       </div>
     </div>
   );
@@ -338,7 +350,8 @@ function SignIn({ shell: { t }, store, inOnboarding, known: { provider, command 
   );
 }
 
-function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health }: HeldProps & { health: Health }) {
+function Buttons(props: HeldProps & { health: Health }) {
+  const { shell, store, usage, inOnboarding, kept, known, holds, health } = props;
   const { provider, command, connection, is_supported } = known;
   const { t } = shell;
   const name = t(`models.name.${provider}`);
@@ -388,7 +401,7 @@ function Buttons({ shell, store, usage, inOnboarding, kept, known, holds, health
     <>
       {canRetry && button(t("failed.retry"), () => usage.retry(provider), { says: holds.some(({ waiting }) => waiting > 0) ? joined(t("wanted.one_call"), anyCost(shell, known)) : "" })}
       {canGetWork && button(t("models.use_for_all"), () => void store.use(provider), { says: readsResume(shell, kept, known) })}
-      {canTest && button(t("models.test"), () => store.test(provider), { disabled: health === "testing", says: startsNone ? t("models.plan.no_call") : joined(t("models.check_note"), checkCost(shell, known)) })}
+      {canTest && button(t("models.test"), () => store.test(provider), { disabled: health === "testing", says: startsNone ? t("models.plan.no_call") : joined(t("models.check_note"), checkCost(shell, known), connection.has_key && health === "ready" ? answerWords(props) : "") })}
       {command === null && !needsKey(known) && button(t("models.change"), edit)}
       {remove}
     </>
@@ -440,7 +453,7 @@ function Option(props: OptionProps & { ring?: string }) {
             {words}
           </>
         )}
-        <Pill health={health} size={look.pill}>{health !== "none" && (paused?.until != null ? t("models.paused_until", { when: moment(settings.language, paused.until) }) : t(`models.state.${health}`))}</Pill>
+        <Pill health={health} size={look.pill} why={known.is_supported ? "" : t("models.plan.unsupported")}>{health !== "none" && (paused?.until != null ? t("models.paused_until", { when: moment(settings.language, paused.until) }) : t(`models.state.${health}`))}</Pill>
         {!form && <Buttons {...props} holds={holds} health={health} />}
       </div>
       {connection !== null && connection.base_url !== default_base_url && (

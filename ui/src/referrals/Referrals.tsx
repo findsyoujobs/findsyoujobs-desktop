@@ -139,7 +139,7 @@ export function Referrals({ shell, store, applications, discover, settings }: Pr
       <div className="flex min-h-[38px] items-baseline gap-2.5 pe-[18px]">
         <h1 className="text-26 font-extrabold tracking-title">{t("nav.referrals")}</h1>
         <p role="status" className="min-w-0 flex-1 text-13 font-medium text-mute">
-          {list && summary(shell, list)}
+          {list && !isOff && summary(shell, list)}
         </p>
         {list && !isOff && (
           <button type="button" disabled={list.account.is_reading || isHeld(list.account)} onClick={store.readReplies} className="flex min-h-[38px] shrink-0 items-center gap-[7px] rounded-[10px] bg-panel px-[13px] text-13.5 font-semibold whitespace-nowrap shadow-flat disabled:opacity-50">

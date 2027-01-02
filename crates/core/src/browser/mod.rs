@@ -42,7 +42,6 @@ pub enum Jar {
 /// Owns every Chrome the app runs: 1 for sites, and 1 that only prints. Each starts at its first use
 /// and closes after 5 minutes with no tab.
 pub struct Host {
-    clock: Arc<Clock>,
     sites: Arc<Profile>,
     printer: Arc<Profile>,
     found_at_start: Option<PathBuf>,
@@ -63,7 +62,6 @@ impl Host {
             found_at_start: printer.installed().ok().map(Path::to_owned),
             printer,
             search: Arc::default(),
-            clock,
         }
     }
 
@@ -77,19 +75,14 @@ impl Host {
 
     /// Opens a blank tab for a site, and starts Chrome when it does not run.
     pub async fn open(&self, jar: Jar) -> Result<Tab, BrowserError> {
-        Tab::open(self.sites.use_chrome(false).await?, jar, &self.clock).await
+        Tab::open(&self.sites, jar, false).await
     }
 
     /// Opens a blank tab for a form that a test run fills and never sends, with the cookies of the app's own
     /// profile. Its Chrome holds back what can carry a form, from [`Tab::writes`] until its own end, so this
     /// waits for the other tabs to close when it needs a Chrome that nobody wrote in.
     pub async fn open_for_test_run(&self) -> Result<Tab, BrowserError> {
-        Tab::open(
-            self.sites.use_chrome(true).await?,
-            Jar::Profile,
-            &self.clock,
-        )
-        .await
+        Tab::open(&self.sites, Jar::Profile, true).await
     }
 
     /// Names the candidate's main display, once, before a site has to see the candidate's own Chrome.
@@ -109,8 +102,7 @@ impl Host {
         html: String,
         options: PdfOptions,
     ) -> Result<Vec<u8>, BrowserError> {
-        let chrome = self.printer.use_chrome(false).await?;
-        let tab = Tab::open(chrome, Jar::Clean, &self.clock).await?;
+        let tab = Tab::open(&self.printer, Jar::Clean, false).await?;
         let print = |page: Page| async move { page.print_pdf(&html, &options).await };
         let pdf = tab.run(Deadline::PDF_PRINT, print).await?;
         tab.close().await?;
