@@ -3189,7 +3189,7 @@ async fn r11_20_with_no_human_in_the_loop_a_captcha_ends_its_run_and_the_next_on
     let set = json!({ "human_in_the_loop": false });
     app.call("settings.update", set).await?;
     for (at_load, status, code) in [
-        ("sends();", "blocked", "captcha_shown"),
+        ("if (self === top) sends();", "blocked", "captcha_shown"),
         ("", "unconfirmed", "submit_unconfirmed"),
     ] {
         let form = rillet_by_hand(NAME, SHOWS_A_CAPTCHA, at_load);
