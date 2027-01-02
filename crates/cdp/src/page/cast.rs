@@ -18,6 +18,8 @@ pub struct Cast {
     page: Page,
     events: Receiver<Event>,
     taken: Option<i64>,
+    widest: u32,
+    highest: u32,
     /// The size of the last picture that [`Cast::next`] gave.
     size: Option<Size>,
 }
@@ -34,6 +36,8 @@ impl Page {
             page: self.clone(),
             events,
             taken: None,
+            widest: width,
+            highest: height,
             size: None,
         })
     }
@@ -42,7 +46,8 @@ impl Page {
 impl Cast {
     /// The next picture of the view. A call that is dropped halfway loses none. For a picture of the whole page
     /// Chrome stretches the view for a moment and casts that too, narrower or taller than the view itself. The view
-    /// keeps its size, so this leaves such a picture out.
+    /// keeps its size, so this leaves such a picture out. It also leaves out a picture that is larger than this cast
+    /// asked for, because Chrome may still send 1 of the cast before it.
     pub async fn next(&mut self) -> Result<Vec<u8>, PageError> {
         let page = self.page.clone();
         loop {
@@ -57,7 +62,10 @@ impl Cast {
             self.taken = Some(frame.session_id);
             let picture = decoded(Base64File { data: frame.data })?;
             let size = size_of(&picture);
-            if size >= self.size {
+            let fits = size.is_none_or(|(wide, Reverse(high))| {
+                u32::from(wide) <= self.widest && u32::from(high) <= self.highest
+            });
+            if fits && size >= self.size {
                 self.size = size;
                 return Ok(picture);
             }

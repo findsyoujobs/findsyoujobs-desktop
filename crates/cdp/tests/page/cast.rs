@@ -65,6 +65,28 @@ async fn a_second_cast_of_a_page_shows_it_too() -> Outcome {
     Ok(())
 }
 
+/// Chrome may send a picture of the cast that stopped when the next one already runs.
+#[tokio::test]
+async fn a_smaller_cast_leaves_out_a_late_picture_of_the_larger_one_before_it() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.blank().await?;
+    let beside = rig.blank().await?;
+    let changes = "let turn = 0; setInterval(() => document.body.style.background = `rgb(0, 0, ${++turn % 200})`, 15); 1";
+    reads(&page, changes).await?;
+    for _ in 0..30 {
+        let mut large = done(page.cast(600, 400)).await?;
+        done(large.next()).await?;
+        done(large.stop()).await?;
+        let mut small = done(page.cast(300, 1000)).await?;
+        for _ in 0..3 {
+            let seen = looks(&beside, &done(small.next()).await?).await?;
+            assert_eq!(seen["width"], 300);
+        }
+        done(small.stop()).await?;
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn a_cast_ends_with_its_page() -> Outcome {
     let rig = Rig::start().await?;

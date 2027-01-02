@@ -128,7 +128,8 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step, pause }
   if (planned.length > 0) {
     const sends = !planned.includes("stop_before_submit") && !planned.includes("next_page_or_stop");
     if (pause === "reached") return [{ says: t("row.submit"), is: "ask", line: t("row.full"), act: t("row.submit") }];
-    return [{ says: t(sends ? "row.submit" : "row.stop"), is: "next", isFar: true, pause: sends ? pause : undefined, line: pause === "asked" ? t("row.pauses") : undefined }];
+    const canPause = sends && !run?.steps.some(({ kind, state }) => kind === "code_asked" && state === "waiting");
+    return [{ says: t(sends ? "row.submit" : "row.stop"), is: "next", isFar: true, pause: canPause ? pause : undefined, line: canPause && pause === "asked" ? t("row.pauses") : undefined }];
   }
   const going = form?.going ?? null;
   if (run?.ended_at === null && run.steps.length > 0) return [];
