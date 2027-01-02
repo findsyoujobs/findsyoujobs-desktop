@@ -50,6 +50,16 @@ async fn invited(notes: u32, then: &str) -> Outcome<Seen> {
                 form.addEventListener('input', look);
             }};
             const after_the_note = (change) => after(10, () => setTimeout(change, 400));
+            const in_the_pause = (ms, change) => {{
+                const opens = () => setTimeout(change, ms);
+                form.querySelector('button').addEventListener('click', opens, {{ once: true }});
+            }};
+            const for_a_moment = (change, back) => {{
+                form.to = stranger[1];
+                change();
+                setTimeout(back, 300);
+            }};
+            const named = form.querySelector('p').textContent.replace('{NAME}', stranger[0]);
             const as_the_mouse = (does, change) => after(10, () => addEventListener(does, change, {{ capture: true, once: true }}));
             {then}
         }}, true)</script>"
@@ -185,6 +195,32 @@ async fn r12_10_a_form_that_turns_to_another_person_gets_no_press_and_no_invite(
 }
 
 #[tokio::test]
+async fn r12_10_a_form_that_named_another_person_between_2_looks_gets_no_key_and_no_invite()
+-> Outcome {
+    let runs = [
+        "in_the_pause(0, () => for_a_moment(() => form.names(...stranger), () => form.takes_a_note()));",
+        "in_the_pause(300, () => {
+            const text = form.querySelector('p').firstChild;
+            const before = text.data;
+            for_a_moment(() => (text.data = named), () => (text.data = before));
+        });",
+        "const other = Object.assign(document.createElement('p'), { textContent: named, hidden: true });
+        form.append(other);
+        in_the_pause(800, () => for_a_moment(() => (other.hidden = false), () => (other.hidden = true)));",
+        "after_the_note(() => for_a_moment(() => form.names(...stranger), () => form.takes_a_note('Hello w368')));",
+    ];
+    assert_eq!(astray(3, &runs, (0, "queued")).await?, NONE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_10_a_note_that_the_page_wrote_gets_no_letter_of_ours() -> Outcome {
+    let filled = ["after(3, () => { form.to = 's901'; form.note().value = 'Hi w900'; });"];
+    assert_eq!(astray(3, &filled, (0, "queued")).await?, NONE);
+    Ok(())
+}
+
+#[tokio::test]
 async fn r12_10_a_note_that_the_page_changed_is_not_sent() -> Outcome {
     let runs = [
         "after_the_note(() => (form.note().value = 'Hel'));",
@@ -258,6 +294,18 @@ async fn r12_10_only_1_open_form_that_names_the_whole_person_gets_a_press() -> O
             [0, 0, 0, 0],
         ),
         (
+            "a form that named another and then them again",
+            format!(
+                "const form = {theirs}; read('form'); form.names('{STRANGER}', 's901'); read('form'); form.names('{NAME}', '{HANDLE}')"
+            ),
+            [0, 0, 0, 0],
+        ),
+        (
+            "their form with a note that is not ours",
+            format!("const form = {theirs}; read('form'); form.takes_a_note('Hi w900')"),
+            [0, 0, 0, 0],
+        ),
+        (
             "a field outside their form",
             format!("{theirs}; document.body.prepend(document.createElement('textarea'))"),
             [1, 1, 0, 0],
@@ -278,7 +326,7 @@ async fn r12_10_only_1_open_form_that_names_the_whole_person_gets_a_press() -> O
     let calls = [
         format!("button('Add a note', '{NAME}', '{HANDLE}')"),
         format!("button('Send without a note', '{NAME}', '{HANDLE}')"),
-        format!("note('{NAME}', '{HANDLE}')"),
+        format!("note('{NAME}', '{HANDLE}', '{NOTE}')"),
         format!("sendNote('{NAME}', '{HANDLE}', '{NOTE}')"),
     ];
     let reads = include_str!("../../../linkedin/src/page.js").trim_ascii_end();
@@ -294,6 +342,38 @@ async fn r12_10_only_1_open_form_that_names_the_whole_person_gets_a_press() -> O
             let answers = answers_after(&app, &change, call).await?;
             assert_eq!(answers.len(), found, "{call} with {case}");
         }
+    }
+    app.end().await
+}
+
+#[tokio::test]
+async fn r12_10_the_app_counts_each_field_that_the_form_shows_for_the_note() -> Outcome {
+    let server = serving(a_stranger(), Some(TOP_BAR.to_owned())).await?;
+    let app = on(&server).await?;
+    let reads = include_str!("../../../linkedin/src/page.js").trim_ascii_end();
+    for (then, count) in [
+        ("", 0),
+        ("form.takes_a_note();", 1),
+        (
+            "form.takes_a_note(); look(); form.note().value = 'Hel'; look();",
+            1,
+        ),
+        ("form.takes_a_note(); look(); form.takes_a_note('Hel');", 2),
+    ] {
+        let change = format!(
+            "if (window === top) {{
+                const look = () => ({reads})(verbs).fields('{NAME}', '{HANDLE}');
+                const form = ({FORM})('{NAME}', '{HANDLE}');
+                look();
+                {then}
+            }}"
+        );
+        let call = format!("fields('{NAME}', '{HANDLE}')");
+        assert_eq!(
+            answers_after(&app, &change, &call).await?,
+            [count],
+            "{then}"
+        );
     }
     app.end().await
 }
