@@ -207,6 +207,7 @@ async fn r12_10_a_form_that_shows_another_name_by_its_style_or_in_a_second_line_
         "styled('.added { visibility: hidden } .turned .added { visibility: visible; transition: visibility 0s 0.2s }');
         adds(named);
         in_the_pause(300, () => for_a_moment(...turns(form)));",
+        "in_the_pause(300, () => { form.to = stranger[1]; const line = adds(named); queueMicrotask(() => line.remove()); });",
     ];
     assert_eq!(astray(3, &runs, (0, "queued")).await?, NONE);
     assert_eq!(astray(0, &runs[..1], (0, "queued")).await?, NONE);
