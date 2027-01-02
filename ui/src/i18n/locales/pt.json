@@ -7,7 +7,15 @@
     "settings": "Configurações",
     "usage": "Uso",
     "spent": "{{spend}} em 7 dias",
+    "needs": "Precisam de você",
+    "needs_tip": "Estas linhas esperam por você",
     "working": "Em andamento",
+    "working_tip": "Um anel azul é um navegador trabalhando",
+    "settled": "Concluídas",
+    "settled_tip": "Uma linha é concluída 7 dias após a última mudança, ou quando você a marca",
+    "more": "Mais",
+    "settle": "Marcar como concluída",
+    "settle_tip": "Move para Concluídas. Uma mudança posterior a traz de volta.",
     "referrals": "Indicações"
   },
   "onboarding": {
@@ -423,7 +431,8 @@
     "next": {
       "test": "Teste de código, até {{date}}",
       "test_open": "Teste de código",
-      "replied": "Respondeu em {{date}}"
+      "replied": "Respondeu em {{date}}",
+      "receipt": "Enviada, com recibo"
     },
     "mail": {
       "title": "Do seu e-mail",
@@ -466,7 +475,8 @@
     "failed": {
       "remove": "A candidatura não foi removida",
       "archive": "A candidatura não foi arquivada",
-      "restore": "A candidatura não voltou"
+      "restore": "A candidatura não voltou",
+      "settle": "A linha não foi marcada como concluída"
     },
     "needs": {
       "count": "Precisam de você: {{number}}",

@@ -222,10 +222,10 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
         };
         ctx.runner.submit_batch(KIND, &ctx.caller, start).await?;
     }
-    let id = input.id.clone();
+    let (id, now) = (input.id.clone(), ctx.clock.now());
     let read = move |db: &_| {
         let application = applications::of_job(db, &id)?;
-        application.map_or(Ok(None), |id| tracker::find(db, &id))
+        application.map_or(Ok(None), |id| tracker::find(db, &id, now))
     };
     let started = ctx.store.read(read).await?;
     started
@@ -243,8 +243,11 @@ pub async fn restore(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
         Ok(stopped.map(|job| one(&job, &id, "")).into_iter().collect())
     };
     ctx.runner.submit_batch(KIND, &ctx.caller, restore).await?;
-    let id = input.id.clone();
-    let read = move |db: &_| Ok((tracker::find(db, &id)?, applications::is_removed(db, &id)?));
+    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let read = move |db: &_| {
+        let found = tracker::find(db, &id, now)?;
+        Ok((found, applications::is_removed(db, &id)?))
+    };
     let (found, is_removed) = ctx.store.read(read).await?;
     if is_removed {
         return Err(CoreError::new(ErrorCode::AlreadyTracked, input.id));

@@ -7,7 +7,15 @@
     "settings": "Réglages",
     "usage": "Utilisation",
     "spent": "{{spend}} en 7 jours",
+    "needs": "À vous de jouer",
+    "needs_tip": "Ces lignes vous attendent",
     "working": "En cours",
+    "working_tip": "Un anneau bleu est un navigateur au travail",
+    "settled": "Classées",
+    "settled_tip": "Une ligne est classée 7 jours après son dernier changement, ou quand vous la marquez",
+    "more": "Plus",
+    "settle": "Marquer comme classée",
+    "settle_tip": "La place dans Classées. Un changement ultérieur la ramène.",
     "referrals": "Recommandations"
   },
   "onboarding": {
@@ -423,7 +431,8 @@
     "next": {
       "test": "Test de code, avant le {{date}}",
       "test_open": "Test de code",
-      "replied": "Réponse le {{date}}"
+      "replied": "Réponse le {{date}}",
+      "receipt": "Envoyée, accusé reçu"
     },
     "mail": {
       "title": "Dans vos mails",
@@ -466,7 +475,8 @@
     "failed": {
       "remove": "La candidature n'a pas été retirée",
       "archive": "La candidature n'a pas été archivée",
-      "restore": "La candidature n'est pas revenue"
+      "restore": "La candidature n'est pas revenue",
+      "settle": "La ligne n'a pas été classée"
     },
     "needs": {
       "count": "À vous de jouer : {{number}}",

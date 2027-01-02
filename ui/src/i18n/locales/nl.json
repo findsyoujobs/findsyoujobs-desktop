@@ -7,7 +7,15 @@
     "settings": "Instellingen",
     "usage": "Verbruik",
     "spent": "{{spend}} in 7 dagen",
+    "needs": "Heeft je nodig",
+    "needs_tip": "Deze rijen wachten op jou",
     "working": "Bezig",
+    "working_tip": "Een blauwe ring is een browser aan het werk",
+    "settled": "Afgerond",
+    "settled_tip": "Een rij is afgerond 7 dagen na de laatste wijziging, of als jij haar markeert",
+    "more": "Meer",
+    "settle": "Markeren als afgerond",
+    "settle_tip": "Verplaatst haar naar Afgerond. Een latere wijziging haalt haar terug.",
     "referrals": "Aanbevelingen"
   },
   "onboarding": {
@@ -419,7 +427,8 @@
     "next": {
       "test": "Programmeertest, uiterlijk {{date}}",
       "test_open": "Programmeertest",
-      "replied": "Antwoord op {{date}}"
+      "replied": "Antwoord op {{date}}",
+      "receipt": "Verstuurd, bevestigd"
     },
     "mail": {
       "title": "Uit je mail",
@@ -462,7 +471,8 @@
     "failed": {
       "remove": "De sollicitatie is niet verwijderd",
       "archive": "De sollicitatie is niet gearchiveerd",
-      "restore": "De sollicitatie kwam niet terug"
+      "restore": "De sollicitatie kwam niet terug",
+      "settle": "De rij is niet afgerond"
     },
     "needs": {
       "count": "Heeft je nodig: {{number}}",

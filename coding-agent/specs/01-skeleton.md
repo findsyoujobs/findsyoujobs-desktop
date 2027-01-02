@@ -140,7 +140,7 @@ The rig is the test code that drives the app's real window, the way the candidat
 
 - Tokens exactly as [`ui.md` section 3][ui-3], as CSS variables on `:root` and `:root[data-theme="dark"]`, mapped into Tailwind 4's `@theme`. No component writes a raw color.
 - Fonts from `@fontsource/plus-jakarta-sans` and `@fontsource/fredoka` (both OFL 1.1), bundled. `THIRD_PARTY_NOTICES.md` lists them.
-- The sidebar per [`ui.md` section 4.1][ui-4.1]: the logo and wordmark, and the bottom row with Settings. It is 216 px wide, and 68 px below a window width of 1180 px ([`ui.md` section 6][ui-6]). Usage joins the bottom row in step 3. In step 1 the nav list is empty, and the run inbox and My resume aren't shown (they arrive in steps 2 and 4). v0.1.1 adds the workspace's name to the bottom row ([design section 13.3][ws]).
+- The sidebar per [`ui.md` section 4.1][ui-4.1]: the logo and wordmark, and the bottom row with Settings. It is 224 px wide, and 64 px below a window width of 1180 px ([`ui.md` section 6][ui-6]). Usage joins the bottom row in step 3. In step 1 the nav list is empty, and the rows and My resume aren't shown (they arrive in steps 2 and 4). v0.1.1 adds the workspace's name to the bottom row ([design section 13.3][ws]).
 - The Casey drawing and the icon set as 2 components ([`ui.md` section 3.4][ui-3.4]).
 - Settings per [`ui.md`, Settings][ui-4.4], showing 2 items in its nav, General under "Start here" and About under "This Mac":
   - **General**: "The app's language" (13 languages, each in its own name) and "How it looks" (Light, System, Dark, per [R1.19][R1.19]).
@@ -217,7 +217,7 @@ Secrets (the maintainer sets them; same names as the old repo): `APPLE_CERTIFICA
 | The built app's CSP has no remote source. No request leaves for a font host while every step 1 screen renders, by the network shaper's record | Rust unit, [J1.6][j1] | [R1.10][R1.10], [R1.11][R1.11] |
 | The manifest builder maps the 6 known artifact names and fails on an unknown one | Rust unit (in `tools/`) | [R1.13][R1.13] |
 | Settings, General and About: screenshots in light, dark and Arabic. Theme and language survive a relaunch | [J1.1][j1] to [J1.3][j1] | [R1.16][R1.16], [`ui.md`][ui] |
-| The sidebar is 216 px wide in a 1280 px window and 68 px in a 1024 px window, per [`ui.md` section 4.1][ui-4.1] | No J row checks this yet. P1.6 of [the step 1 plan][plan] adds one | [`ui.md`][ui] |
+| The sidebar is 224 px wide in a 1280 px window and 64 px in a 1024 px window, per [`ui.md` section 4.1][ui-4.1] | No J row checks this yet. P1.6 of [the step 1 plan][plan] adds one | [`ui.md`][ui] |
 | The accessibility check on each screen state, in light, dark and Arabic | [J1.14][j1] | [R1.18][R1.18] |
 | Clicking "Check for updates" against a local manifest server with a newer signed version shows it. Nothing downloads until "Install and restart" | [J1.7][j1], with the manifest server named in `test-world.json` | [R1.12][R1.12] |
 | A second launch focuses the first window | [J1.4][j1], by the rig's `launch` verb | [R1.8][R1.8] |

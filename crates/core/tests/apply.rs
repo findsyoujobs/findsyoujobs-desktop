@@ -1212,7 +1212,8 @@ async fn listed(app: &App, id: &Value, is_it: impl Fn(&Value) -> bool) -> Outcom
     app.soon(true, is_there).await
 }
 
-/// Waits until the app tells the window that the run of `id` wants `wants` from the candidate.
+/// Waits until the app tells the window that the run of `id` wants `wants` from the candidate. Its row needs
+/// them for that long and no longer.
 async fn wants(app: &App, id: &Value, wants: Value) -> Outcome {
     let is_there = async {
         loop {
@@ -1220,7 +1221,11 @@ async fn wants(app: &App, id: &Value, wants: Value) -> Outcome {
             let application = app.call("applications.get", json!({ "id": id })).await?;
             let card = &application["card"];
             if card["run_wants"] == wants {
-                assert_eq!(card["form"], "filling");
+                let stands = [&card["form"], &card["needs_user"], &card["is_settled"]];
+                assert_eq!(
+                    stands,
+                    [&json!("filling"), &json!(!wants.is_null()), &json!(false)]
+                );
                 return Ok(());
             }
             while !matches!(events.recv().await?, Event::ApplicationsChanged) {}
