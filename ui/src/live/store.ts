@@ -7,8 +7,6 @@ export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined
 export type LiveStore = {
   read: () => LiveState;
   subscribe: (changed: () => void) => () => void;
-  /** Asks which pages are live, and hears each change from then on. */
-  open: () => void;
   /** Draws a page on `canvas` until the function it returns runs. */
   watch: (page: number, canvas: HTMLCanvasElement) => () => void;
   /** Gives a page to the candidate, or back to the app. */
@@ -27,7 +25,6 @@ function isSame(one: Shown | undefined, other: Shown | undefined): boolean {
 export function startLive(): LiveStore {
   const watchers = new Set<() => void>();
   let state: LiveState = { pages: [] };
-  let isOpen = false;
   let turn = Promise.resolve();
   let canvas: HTMLCanvasElement | undefined;
   let wanted: Shown | undefined;
@@ -124,9 +121,8 @@ export function startLive(): LiveStore {
     isDrawing = false;
   }
 
-  on("browser.pages_changed", () => {
-    if (isOpen) inTurn(load);
-  }).catch(reportError);
+  inTurn(load);
+  on("browser.pages_changed", () => inTurn(load)).catch(reportError);
   document.addEventListener("visibilitychange", () => inTurn(bring));
 
   return {
@@ -136,10 +132,6 @@ export function startLive(): LiveStore {
       return () => {
         watchers.delete(changed);
       };
-    },
-    open() {
-      isOpen = true;
-      inTurn(load);
     },
     drive,
     send(hand) {

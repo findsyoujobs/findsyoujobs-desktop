@@ -7,7 +7,15 @@
     "settings": "Ustawienia",
     "usage": "Zużycie",
     "spent": "{{spend}} w 7 dni",
+    "needs": "Potrzebuje cię",
+    "needs_tip": "Te wiersze czekają na ciebie",
     "working": "W toku",
+    "working_tip": "Niebieski pierścień to przeglądarka przy pracy",
+    "settled": "Zakończone",
+    "settled_tip": "Wiersz kończy się 7 dni po ostatniej zmianie albo gdy go oznaczysz",
+    "more": "Więcej",
+    "settle": "Oznacz jako zakończone",
+    "settle_tip": "Przenosi do Zakończonych. Późniejsza zmiana go przywróci.",
     "referrals": "Polecenia"
   },
   "onboarding": {
@@ -427,7 +435,8 @@
     "next": {
       "test": "Test programistyczny, termin: {{date}}",
       "test_open": "Test programistyczny",
-      "replied": "Odpowiedź: {{date}}"
+      "replied": "Odpowiedź: {{date}}",
+      "receipt": "Wysłana, potwierdzona"
     },
     "mail": {
       "title": "Z Twojej poczty",
@@ -471,7 +480,8 @@
     "failed": {
       "remove": "Nie udało się usunąć",
       "archive": "Nie udało się zarchiwizować",
-      "restore": "Nie udało się przywrócić"
+      "restore": "Nie udało się przywrócić",
+      "settle": "Nie udało się oznaczyć wiersza"
     },
     "needs": {
       "count": "Potrzebuje cię: {{number}}",

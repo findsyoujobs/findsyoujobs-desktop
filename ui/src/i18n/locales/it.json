@@ -7,7 +7,15 @@
     "settings": "Impostazioni",
     "usage": "Utilizzo",
     "spent": "{{spend}} in 7 giorni",
+    "needs": "Serve il tuo aiuto",
+    "needs_tip": "Queste righe ti aspettano",
     "working": "In corso",
+    "working_tip": "Un anello blu è un browser al lavoro",
+    "settled": "Concluse",
+    "settled_tip": "Una riga si conclude 7 giorni dopo l'ultima modifica, o quando la segni tu",
+    "more": "Altro",
+    "settle": "Segna come conclusa",
+    "settle_tip": "La sposta in Concluse. Una modifica successiva la riporta indietro.",
     "referrals": "Segnalazioni"
   },
   "onboarding": {
@@ -423,7 +431,8 @@
     "next": {
       "test": "Prova di codice, entro il {{date}}",
       "test_open": "Prova di codice",
-      "replied": "Risposta il {{date}}"
+      "replied": "Risposta il {{date}}",
+      "receipt": "Inviata, ricevuta trovata"
     },
     "mail": {
       "title": "Dalle tue email",
@@ -467,7 +476,8 @@
     "failed": {
       "remove": "La candidatura non è stata rimossa",
       "archive": "La candidatura non è stata archiviata",
-      "restore": "La candidatura non è tornata"
+      "restore": "La candidatura non è tornata",
+      "settle": "La riga non è stata segnata come conclusa"
     },
     "needs": {
       "count": "Serve il tuo aiuto: {{number}}",

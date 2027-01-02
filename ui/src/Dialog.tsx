@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 
-type Props = { name: string; panel: string; popover?: boolean; close: () => void; children: ReactNode };
+type Props = { name: string; panel: string; place?: CSSProperties; popover?: boolean; close: () => void; children: ReactNode };
 
 function showInFront(dialog: HTMLDialogElement): () => void {
   dialog.showModal();
@@ -11,9 +11,9 @@ function showInFront(dialog: HTMLDialogElement): () => void {
 
 /**
  * A window in front of the screen, which the keyboard can't leave until it closes. The keyboard starts in its first text field.
- * Escape closes it. A popover leaves the screen behind it bright, and a click beside it closes it too.
+ * Escape closes it. A popover leaves the screen behind it bright, and a click beside it closes it too. `place` puts it beside its button.
  */
-export function Dialog({ name, panel, popover = false, close, children }: Props) {
+export function Dialog({ name, panel, place, popover = false, close, children }: Props) {
   return (
     <dialog
       ref={showInFront}
@@ -27,7 +27,7 @@ export function Dialog({ name, panel, popover = false, close, children }: Props)
       }}
       className={`m-0 h-full max-h-none w-full max-w-none text-ink backdrop:bg-transparent ${popover ? "bg-transparent" : "place-items-center bg-scrim p-6 open:grid"}`}
     >
-      <div className={`bg-panel shadow-winSh ${popover ? "" : "flex max-h-full min-h-0 flex-col overflow-hidden"} ${panel}`}>{children}</div>
+      <div style={place} className={`bg-panel shadow-winSh ${popover ? "" : "flex max-h-full min-h-0 flex-col overflow-hidden"} ${panel}`}>{children}</div>
     </dialog>
   );
 }

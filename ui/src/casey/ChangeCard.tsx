@@ -18,6 +18,7 @@ const kinds = {
   "applications.move": "casey.did.changed",
   "applications.update": "casey.did.changed",
   "applications.archive": "applications.archived_badge",
+  "applications.set_settled": "casey.did.changed",
   "applications.remove": "casey.did.removed",
   "jobs.apply": "casey.did.started",
   "jobs.trash": "discover.chip.trashed",
@@ -50,7 +51,7 @@ function named(t: Ready["t"], { source, about: [title, company] }: ChatChange): 
 }
 
 type Referrer = "referrer_name" | "referrer_contact" | "may_name_referrer";
-type Field = Exclude<keyof SettingsPatch, "autopilot_apply" | "stops_before_submit"> | keyof PrefsPatch | Exclude<keyof PeoplePatch, "asks_first" | "limit"> | Kind | Referrer | "stage" | "notes" | "is_enabled";
+type Field = Exclude<keyof SettingsPatch, "autopilot_apply" | "stops_before_submit"> | keyof PrefsPatch | Exclude<keyof PeoplePatch, "asks_first" | "limit"> | Kind | Referrer | "stage" | "notes" | "is_settled" | "is_enabled";
 type OwnLimit = `${PeopleMeter}_${PeopleWindow}`;
 
 const labels = {
@@ -92,6 +93,7 @@ const labels = {
   mail: "models.work.mail",
   stage: "applications.detail.stage",
   notes: "applications.detail.notes",
+  is_settled: "nav.settled",
 } as const satisfies Record<Exclude<Field, "is_enabled">, string>;
 
 const isLabelled = (name: string): name is keyof typeof labels => name in labels;
@@ -116,6 +118,7 @@ function valueOf({ t, settings: { language } }: Ready, name: Field | OwnLimit, w
       return t(`general.${word as Theme}`);
     case "extra_usage_allowed":
     case "may_name_referrer":
+    case "is_settled":
     case "is_enabled":
       return t(word === "true" ? "casey.on" : "models.off");
     case "note_asks":

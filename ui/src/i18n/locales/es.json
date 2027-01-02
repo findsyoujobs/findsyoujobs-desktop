@@ -7,7 +7,15 @@
     "settings": "Ajustes",
     "usage": "Uso",
     "spent": "{{spend}} en 7 días",
+    "needs": "Te necesitan",
+    "needs_tip": "Estas filas te esperan",
     "working": "En marcha",
+    "working_tip": "Un anillo azul es un navegador trabajando",
+    "settled": "Concluidas",
+    "settled_tip": "Una fila concluye 7 días después de su último cambio, o cuando la marcas",
+    "more": "Más",
+    "settle": "Marcar como concluida",
+    "settle_tip": "La mueve a Concluidas. Un cambio posterior la trae de vuelta.",
     "referrals": "Recomendaciones"
   },
   "onboarding": {
@@ -423,7 +431,8 @@
     "next": {
       "test": "Prueba de código, hasta el {{date}}",
       "test_open": "Prueba de código",
-      "replied": "Respondió el {{date}}"
+      "replied": "Respondió el {{date}}",
+      "receipt": "Enviada, con acuse"
     },
     "mail": {
       "title": "De tu correo",
@@ -467,7 +476,8 @@
     "failed": {
       "remove": "La candidatura no se quitó",
       "archive": "La candidatura no se archivó",
-      "restore": "La candidatura no volvió"
+      "restore": "La candidatura no volvió",
+      "settle": "La fila no se marcó como concluida"
     },
     "needs": {
       "count": "Te necesitan: {{number}}",

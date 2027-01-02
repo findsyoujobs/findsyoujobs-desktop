@@ -7,7 +7,15 @@
     "settings": "设置",
     "usage": "用量",
     "spent": "7 天内 {{spend}}",
+    "needs": "需要你处理",
+    "needs_tip": "这些行在等你",
     "working": "进行中",
+    "working_tip": "蓝色圆环表示浏览器正在工作",
+    "settled": "已了结",
+    "settled_tip": "一行在最后一次变化 7 天后了结，或在你标记时了结",
+    "more": "更多",
+    "settle": "标记为已了结",
+    "settle_tip": "移到“已了结”。之后有变化时会回来。",
     "referrals": "内推"
   },
   "onboarding": {
@@ -419,7 +427,8 @@
     "next": {
       "test": "编程测试，截止 {{date}}",
       "test_open": "编程测试",
-      "replied": "{{date}}回复"
+      "replied": "{{date}}回复",
+      "receipt": "已发送，已收到确认"
     },
     "mail": {
       "title": "来自你的邮件",
@@ -463,7 +472,8 @@
     "failed": {
       "remove": "申请没有移除",
       "archive": "申请没有归档",
-      "restore": "申请没有恢复"
+      "restore": "申请没有恢复",
+      "settle": "这一行没有标记为已了结"
     },
     "needs": {
       "count": "需要你处理：{{number}}",

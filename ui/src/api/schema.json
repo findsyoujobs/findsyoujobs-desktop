@@ -279,8 +279,27 @@
           "description": "Whether the employer has it, or may have it. The app never removes such a one.",
           "type": "boolean"
         },
+        "is_settled": {
+          "description": "Whether nothing is expected of it: nothing changed about it since the candidate marked it as\nsettled, or for 7 days in which it did not need them. A later change makes it false again.",
+          "type": "boolean"
+        },
         "job_id": {
           "type": "string"
+        },
+        "mail_to_answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MailKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the newest such mail wants that the candidate must answer: an interview, a test or an offer."
+        },
+        "needs_user": {
+          "description": "Whether it waits for the candidate: for an answer, a finish by hand, a word on what was sent, a\nresume, or a look at a mail to answer.",
+          "type": "boolean"
         },
         "news": {
           "anyOf": [
@@ -356,28 +375,31 @@
               "type": "null"
             }
           ],
-          "description": "What stops the model calls for its form now, or null when nothing does."
+          "description": "What stops the model calls for its form or its resume now, or null when nothing does."
         }
       },
       "required": [
-        "applied_at",
-        "company",
-        "form",
-        "has_new_mail",
         "id",
-        "is_archived",
-        "is_sent",
         "job_id",
-        "news",
-        "open_questions",
-        "origin",
-        "resume",
-        "run_wants",
-        "score",
-        "stage",
-        "stage_since",
         "title",
-        "waits_for"
+        "company",
+        "stage",
+        "origin",
+        "applied_at",
+        "stage_since",
+        "score",
+        "is_sent",
+        "is_archived",
+        "needs_user",
+        "is_settled",
+        "resume",
+        "form",
+        "run_wants",
+        "waits_for",
+        "open_questions",
+        "news",
+        "has_new_mail",
+        "mail_to_answer"
       ],
       "title": "ApplicationCard",
       "type": "object"
@@ -2442,7 +2464,7 @@
           "type": "object"
         },
         {
-          "description": "The run of an application began to wait for the candidate, or goes on. `applications.list` has it.",
+          "description": "The row of an application stands in another place: its run began to wait for the candidate or goes on,\nor its 7 days ended. `applications.list` has it.",
           "properties": {
             "type": {
               "const": "applications.changed",
@@ -3396,6 +3418,10 @@
             "null"
           ]
         },
+        "needs_user": {
+          "description": "Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.",
+          "type": "boolean"
+        },
         "provider": {
           "anyOf": [
             {
@@ -3433,6 +3459,7 @@
         "model",
         "detail",
         "until",
+        "needs_user",
         "waiting"
       ],
       "title": "Hold",
@@ -8078,6 +8105,24 @@
       "title": "Settle",
       "type": "object"
     },
+    "SettleApplication": {
+      "additionalProperties": false,
+      "description": "The input of `applications.set_settled`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "is_settled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "is_settled"
+      ],
+      "title": "SettleApplication",
+      "type": "object"
+    },
     "Shortened": {
       "properties": {
         "after": {
@@ -9625,6 +9670,22 @@
           "properties": {
             "input": {
               "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "applications.set_settled": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SettleApplication"
             },
             "output": {
               "$ref": "#/$defs/Application"
@@ -11395,6 +11456,7 @@
         "applications.move",
         "applications.remove",
         "applications.restore",
+        "applications.set_settled",
         "applications.update",
         "apply.code",
         "apply.get",

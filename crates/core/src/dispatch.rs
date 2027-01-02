@@ -341,6 +341,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, documents::restore),
     },
     ActionSpec {
+        name: "applications.set_settled",
+        description: "Marks 1 application as settled, or as not settled. A settled row stands in the sidebar's group Settled. The application keeps its stage, the app still reads its mail, and a later change brings the row back",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::SettleApplication>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::set_settled),
+    },
+    ActionSpec {
         name: "applications.update",
         description: "Replaces the notes of 1 application",
         cost: Cost::Free,
@@ -1804,6 +1817,8 @@ pub struct Ctx {
     pub codes: Arc<apply::Codes>,
     /// The runs that wait for the candidate with their page open.
     pub waits: Arc<apply::Waits>,
+    /// What tells the window that a row settles by itself.
+    pub settling: Arc<applications::Settling>,
     /// The job boards that a scan reads in Chrome. The app sets those it ships with, and a test its own.
     pub job_boards: &'static [JobBoard],
     /// The countries where the app can't read a job board yet, by the board's name.
@@ -1848,6 +1863,7 @@ impl Ctx {
             browser: Arc::new(browser),
             codes: Arc::default(),
             waits: Arc::default(),
+            settling: Arc::default(),
             job_boards: job_boards.rows.leak(),
             planned_boards: Box::leak(Box::new(job_boards.planned)),
             next_paced_job: Arc::default(),

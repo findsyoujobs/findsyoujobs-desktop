@@ -49,8 +49,9 @@ const TURN_OFF: &str = "UPDATE settings SET mail_is_on = 0";
 const USE_MODEL: &str = "UPDATE settings SET mail_uses_model = ?1";
 const ACCOUNT: &str = "SELECT provider, address, host, port, is_picked, only_folder, connected_at,
     asked_at, read_at, error_code FROM mail_account";
-const CONNECT: &str = "INSERT INTO mail_account (id, provider, address, host, port, connected_at)
-    VALUES (1, ?1, ?2, ?3, ?4, ?5)
+const CONNECT: &str = "INSERT INTO mail_account (id, provider, address, host, port, connected_at,
+        first_connected_at)
+    VALUES (1, ?1, ?2, ?3, ?4, ?5, ?5)
     ON CONFLICT (id) DO UPDATE SET port = ?4, connected_at = ?5, asked_at = NULL, error_code = NULL";
 const IS_SAME: &str = "SELECT EXISTS (SELECT 1 FROM mail_account
     WHERE provider = ?1 AND address = ?2 AND host IS ?3)";
