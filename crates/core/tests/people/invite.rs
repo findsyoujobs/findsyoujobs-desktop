@@ -294,6 +294,11 @@ async fn r12_10_only_1_open_form_that_names_the_whole_person_gets_a_press() -> O
             [0, 0, 0, 0],
         ),
         (
+            "a form that named another before them",
+            format!("const form = {others}; read('form'); form.names('{NAME}', '{HANDLE}')"),
+            [0, 0, 0, 0],
+        ),
+        (
             "a form that named another and then them again",
             format!(
                 "const form = {theirs}; read('form'); form.names('{STRANGER}', 's901'); read('form'); form.names('{NAME}', '{HANDLE}')"
