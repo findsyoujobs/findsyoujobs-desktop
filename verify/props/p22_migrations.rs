@@ -57,6 +57,9 @@ const MOVED: [(&str, &str, &str); 4] = [
     ),
 ];
 
+/// The columns whose value a migration sets for every user on purpose, and the schema version that it makes.
+const SET: [(&str, &str, usize); 1] = [("settings", "autopilot_apply", 50)];
+
 type Note = (i64, String, Option<f64>, Option<Vec<u8>>);
 type Edge = (i64, &'static str, Option<f64>, Option<&'static [u8]>);
 type Rows = BTreeMap<String, Vec<Vec<Value>>>;
@@ -158,6 +161,19 @@ fn rows(db: &Connection, tables: &[(String, String)]) -> rusqlite::Result<Rows> 
             Ok((table.clone(), rows))
         })
         .collect()
+}
+
+/// The tables of a store at `version` without the columns that a later migration sets.
+fn without_set(tables: &[(String, String)], version: usize) -> Vec<(String, String)> {
+    let is_kept = |table: &str, column: &str| {
+        let mut later = SET.iter().filter(|(_, _, sets)| version < *sets);
+        !later.any(|(of, name, _)| (*of, *name) == (table, column))
+    };
+    let keep = |(table, columns): &(String, String)| {
+        let columns = columns.split(',').filter(|column| is_kept(table, column));
+        (table.clone(), columns.collect::<Vec<_>>().join(","))
+    };
+    tables.iter().map(keep).collect()
 }
 
 fn fill(db: &Connection, drawn: &Drawn) -> rusqlite::Result<()> {
@@ -265,17 +281,19 @@ fn migrates(left: &Left, version: usize, schema: &[&str]) -> TestCaseResult {
     Store::open_with(folder, schema)?.close()?;
 
     let state = format!("P22: from version {version}");
-    let after = read_only(&folder.join(FILE_NAME))?;
-    let mut kept = rows(&after, &left.tables)?;
-    for table in SHIPPED {
-        if let Some(shipped) = kept.get_mut(table) {
-            shipped.retain(|row| left.rows[table].contains(row));
-        }
-    }
-    prop_assert_eq!(&kept, &left.rows, "{}", state);
     let backup = read_only(&folder.join("backups").join(format!("{version}.sqlite")))?;
     prop_assert_eq!(&tables(&backup)?, &left.tables, "{}", state);
     prop_assert_eq!(&rows(&backup, &left.tables)?, &left.rows, "{}", state);
+    let unset = without_set(&left.tables, version);
+    let before = rows(&backup, &unset)?;
+    let after = read_only(&folder.join(FILE_NAME))?;
+    let mut kept = rows(&after, &unset)?;
+    for table in SHIPPED {
+        if let Some(shipped) = kept.get_mut(table) {
+            shipped.retain(|row| before[table].contains(row));
+        }
+    }
+    prop_assert_eq!(&kept, &before, "{}", state);
     Ok(())
 }
 

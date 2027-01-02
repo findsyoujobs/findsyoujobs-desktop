@@ -11,6 +11,7 @@ use tempfile::TempDir;
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
 const KEPT: &str = "
+    INSERT INTO applications (id, job_id, stage, origin) SELECT 'application', id, 'queued', 'discovered' FROM jobs;
     INSERT INTO mail_account (id, address, host, port, is_picked, connected_at)
       VALUES (1, 'asha@mail.example', 'imap.mail.example', 993, 1, 1);
     INSERT INTO mail_folders VALUES ('INBOX', 7, 12);
@@ -33,8 +34,7 @@ const UNSORTED: &str = "
     INSERT INTO operations (id, kind, state, requested_by, input, created_at)
       SELECT 'read ' || n, 'mail', 'queued', 'app', json_object('id', printf('%036d', 2 * n + 1)), n FROM many;";
 
-/// Starts an application, and returns its id.
-fn apply(db: &Connection) -> Result<Option<String>, StoreError> {
+fn a_job(db: &Connection) -> Result<String, StoreError> {
     let job = ManualJob {
         canonical_url: Some("https://jobs.example/1".to_owned()),
         content_hash: None,
@@ -45,8 +45,7 @@ fn apply(db: &Connection) -> Result<Option<String>, StoreError> {
         search_text: String::new(),
         role_key: None,
     };
-    let job = jobs::find_or_insert(db, &job, 1)?;
-    applications::start(db, &job, RequestedBy::User, 1)
+    jobs::find_or_insert(db, &job, 1)
 }
 
 /// The steps that SQLite takes to find `many` mails for a model beside as many that it reads already.
@@ -54,7 +53,7 @@ fn steps_to_find(many: u32) -> Outcome<i32> {
     let db = Connection::open_in_memory()?;
     add_functions(&db)?;
     db.execute_batch(&MIGRATIONS.concat())?;
-    apply(&db)?;
+    applications::start(&db, &a_job(&db)?, RequestedBy::User, 1)?;
     db.execute(COUNT, [many])?;
     db.execute_batch(UNSORTED)?;
     let statements = STATEMENTS.concat();
@@ -78,11 +77,10 @@ async fn r10_5_an_update_keeps_each_mail_its_application_its_move_and_how_far_a_
     let folder = TempDir::new()?;
     let old = Store::open_with(folder.path(), &MIGRATIONS[..31])?;
     let fill = |db: &Connection| {
-        let application = apply(db)?;
-        db.execute_batch(KEPT)?;
-        Ok(application)
+        a_job(db)?;
+        Ok(db.execute_batch(KEPT)?)
     };
-    let application = old.write(fill).await?.ok_or("no application")?;
+    old.write(fill).await?;
     old.close()?;
 
     let store = Store::open(folder.path())?;
@@ -98,7 +96,7 @@ async fn r10_5_an_update_keeps_each_mail_its_application_its_move_and_how_far_a_
         (2, vec![("receipt", "7:12"), ("code", "7:11")])
     );
     assert_eq!(mails[1].code.as_deref(), Some("123456"));
-    assert_eq!(mails[0].beside[0].id, application);
+    assert_eq!(mails[0].beside[0].id, "application");
     assert!(mails[0].moved_to.is_some());
     let broken = "SELECT count(*) FROM pragma_foreign_key_check";
     let broken = store.read(move |db| Ok(db.query_row(broken, [], |row| row.get::<_, i64>(0))?));
