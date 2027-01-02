@@ -4,13 +4,13 @@ import { count } from "../discover/words";
 import { Icon, type IconName } from "../icons";
 import type { Ready } from "../shell";
 import type { ReferralsStore } from "./store";
-import { queued, stamp } from "./words";
+import { isOver, queued, stamp } from "./words";
 
 type Told = { isWarning: boolean; icon: IconName; title: string; line: string; act?: { words: string; go: () => void } };
 
 function told(shell: Ready, store: ReferralsStore, account: PeopleAccount, waiting: number): Told | undefined {
   const { t, settings } = shell;
-  const { state, state_since, site, pause, meters } = account;
+  const { state, state_since, site, pauses, meters } = account;
   const when = stamp(shell, state_since);
   const line = waiting === 0 ? t("referrals.banner.goes_on") : t("referrals.banner.waits", { count: waiting, number: count(settings.language, waiting) });
   switch (state) {
@@ -25,29 +25,36 @@ function told(shell: Ready, store: ReferralsStore, account: PeopleAccount, waiti
     case "connected":
       break;
   }
-  if (pause === null) return undefined;
-  const { signal, meter, since, until } = pause;
-  const title = t(`referrals.banner.${signal}`, { site, when: stamp(shell, since) });
+  const [first] = pauses;
+  if (first === undefined) return undefined;
+  const { signal, until } = first;
+  const title = t(`referrals.banner.${signal}`, { site, when: stamp(shell, newest(account)) });
   if (until === null) return { isWarning: false, icon: "shield", title, line: t("referrals.banner.for_good", { site }) };
   const day = meters.find((use) => use.meter === "invites")?.windows.find(({ span }) => span === "day");
+  const ends = pauses.flatMap(({ meter, until }) => (until === null ? [] : [t(meter === null ? "referrals.banner.until" : `referrals.banner.until_${meter}`, { site, when: stamp(shell, until) })]));
   const lines = [
-    t(meter === null ? "referrals.banner.until" : `referrals.banner.until_${meter === "messages" ? "messages" : "invites"}`, { site, when: stamp(shell, until) }),
+    ...(isOver(first) ? [t("referrals.banner.over", { site })] : ends),
     ...(signal === "restricted" && day ? [t("referrals.banner.then", { number: count(settings.language, day.most) })] : []),
     t("referrals.banner.goes_on"),
   ];
   return { isWarning: signal === "throttled", icon: "shield", title, line: lines.join(" ") };
 }
 
+function newest({ pauses }: PeopleAccount): number {
+  return Math.max(0, ...pauses.map(({ since }) => since));
+}
+
 /** Across the top of every screen: the site stopped the asks, or waits for the candidate. */
 export function ReferralsBanner({ shell, store, open }: { shell: Ready; store: ReferralsStore; open: (() => void) | undefined }) {
   const { people } = useSyncExternalStore(store.subscribe, store.read);
-  const [hidden, setHidden] = useState("");
+  const [hidden, setHidden] = useState({ stop: "", since: 0 });
   if (people.phase !== "listed") return null;
   const { t } = shell;
   const { account } = people.list;
-  const about = `${account.state} ${account.state_since} ${account.pause?.since ?? 0}`;
+  const stop = `${account.state} ${account.state_since}`;
+  const since = newest(account);
   const said = told(shell, store, account, queued(people.list).length);
-  if (said === undefined || hidden === about || account.signing_in !== null) return null;
+  if (said === undefined || (hidden.stop === stop && since <= hidden.since) || account.signing_in !== null) return null;
   const { isWarning, icon, title, line, act } = said;
   const hide = t(account.state === "to_continue" ? "referrals.banner.not_now" : "holds.hide");
   return (
@@ -68,7 +75,7 @@ export function ReferralsBanner({ shell, store, open }: { shell: Ready; store: R
           {t("referrals.banner.details")}
         </button>
       )}
-      <button type="button" aria-label={hide} title={hide} onClick={() => setHidden(about)} className="grid size-[34px] shrink-0 place-items-center rounded-[9px] text-ink2">
+      <button type="button" aria-label={hide} title={hide} onClick={() => setHidden({ stop, since })} className="grid size-[34px] shrink-0 place-items-center rounded-[9px] text-ink2">
         <Icon name="x" size={16} />
       </button>
     </div>

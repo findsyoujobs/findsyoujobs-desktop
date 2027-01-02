@@ -147,10 +147,10 @@ pub(super) fn pause(
         })
         .map(|last| last.wait_ms.saturating_mul(2).min(most));
     let wait_ms = named.unwrap_or(usual).max(doubled.unwrap_or(0));
-    let meters: &[Meter] = match (shown.signal, shown.meter) {
-        (Signal::Limit, Some(Meter::Messages)) => &[Meter::Messages],
-        (Signal::Limit | Signal::Restricted, _) => &[Meter::Invites],
-        (Signal::Throttled, _) => &[],
+    let meters = match shown.signal {
+        Signal::Limit => shown.meter.as_slice(),
+        Signal::Restricted => &[Meter::Invites],
+        Signal::Throttled => &[],
     };
     let mut counted = Vec::new();
     for meter in meters {
@@ -181,7 +181,7 @@ pub(super) fn stops_all(pauses: &[Pause]) -> Option<&Pause> {
     open.max_by_key(|pause| pause.until_at.unwrap_or(i64::MAX))
 }
 
-pub(super) fn stops_send(pauses: &[Pause], meter: Meter) -> Option<&Pause> {
+pub(super) fn stops_meter(pauses: &[Pause], meter: Meter) -> Option<&Pause> {
     let of_kind = pauses
         .iter()
         .filter(|pause| pause.cleared_at.is_none() && pause.meter.as_deref() == Some(meter.name()));
@@ -327,19 +327,30 @@ mod tests {
     }
 
     #[test]
-    fn a_restriction_for_good_has_no_end_and_a_limit_stops_1_kind_of_send() {
+    fn a_restriction_for_good_has_no_end_and_a_limit_stops_what_met_it_alone() {
         let for_good = Shown {
             is_final: true,
             ..shown(Signal::Restricted, None)
         };
         let for_good = pause(for_good, &[], &[], BackOff::Safest, NOW);
         assert_eq!(for_good.until_at, None);
-        let limit = pause(shown(Signal::Limit, None), &[], &[], BackOff::Safest, NOW);
-        assert_eq!(stops_all(std::slice::from_ref(&limit)), None);
-        assert!(stops_send(std::slice::from_ref(&limit), Meter::Messages).is_none());
-        let both = [limit, for_good.clone()];
-        assert_eq!(stops_all(&both), Some(&for_good));
-        assert!(stops_send(&both, Meter::Invites).is_some());
+        let kinds = [Meter::Invites, Meter::Messages, Meter::Searches];
+        for met in kinds {
+            let limit = Shown {
+                meter: Some(met),
+                ..shown(Signal::Limit, None)
+            };
+            let limit = pause(limit, &[], &[], BackOff::Safest, NOW);
+            let counted = limit.counted.as_array().into_iter().flatten();
+            let counted: Vec<_> = counted.map(|one| &one["meter"]).collect();
+            assert_eq!(counted, [met.name(); 4]);
+            let limits = std::slice::from_ref(&limit);
+            assert_eq!(stops_all(limits), None);
+            for other in kinds {
+                assert_eq!(stops_meter(limits, other).is_some(), other == met);
+            }
+            assert_eq!(stops_all(&[limit, for_good.clone()]), Some(&for_good));
+        }
     }
 
     #[test]

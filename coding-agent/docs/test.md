@@ -929,7 +929,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J12.3 | Unbuilt. The app has no job search on LinkedIn yet. Search jobs logged out, press Next page, move the clock 12 hours | 10 a page, Next works, the cursor expires, and the meter allows 7 pages an hour | [R12.4][sp12-4] |
 | J12.4 | Set each membership, a risk percent and 1 limit by hand | The caps shown match, and sends stop at the cap. Another membership takes the limit set by hand away | [R12.5][sp12-5] |
 | J12.5 | A send that hits the limit dialog | The send is charged, then refunded | [R12.6][sp12-6] |
-| J12.6 | 429, 999, the limit dialog and "unusual activity", in turn | Each pauses every LinkedIn operation and shows when the pause ends, by the pause rules | [R12.7][sp12-7] |
+| J12.6 | 429, 999, "unusual activity", and a limit on invites, on messages and on people searches, in turn | The first 3 pause every LinkedIn operation. A limit pauses only what met it. The banner names what stopped and when the pause ends, by the pause rules | [R12.7][sp12-7] |
 | J12.7 | 503, 401, 403 and 404 | 3 retries, an expired session, then the person skipped | [R12.8][sp12-8] |
 | J12.8 | Kill the app after Connect, after the click in its form that sends the invite, and after the one that sends the message, then relaunch and click nothing | The fake shows 1 invite and 1 message. Both settle by reading, which the relaunched app starts by itself | [R12.10][sp12-10], [R2.41][sp2-41], [I5][t-inv] |
 | J12.9 | 20 sends | The gaps between them follow R12.11, and typing follows R12.12 | [R12.11][sp12-11], [R12.12][sp12-12] |
