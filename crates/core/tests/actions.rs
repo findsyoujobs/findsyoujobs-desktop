@@ -125,6 +125,7 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 false
             ),
             ("apply.get", Cost::Free, Reversibility::Read, true),
+            ("apply.picture", Cost::Free, Reversibility::Read, true),
             (
                 "apply.settle",
                 Cost::Free,
@@ -729,7 +730,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
                 "notice": { "type": "working", "days": 30 },
                 "current_pay": null,
             }),
-            "apply.get" | "apply.start" | "apply.steps" | "apply.take_over" => {
+            "apply.get" | "apply.picture" | "apply.start" | "apply.steps" | "apply.take_over" => {
                 json!({ "id": "application-1" })
             }
             "apply.code" => json!({ "id": "application-1", "code": "hQ7rTz2M" }),
