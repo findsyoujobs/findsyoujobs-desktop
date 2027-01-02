@@ -221,6 +221,27 @@ test("a shortcut of the window stays with the window, and Shift and Tab lead out
   await waitFor(() => expect(hands(app.core)).toEqual([{ type: "key", down: true, key: "@", code: "KeyQ", key_code: 81 }]));
 });
 
+test("the page takes no click, no wheel, no key and no paste while the app works on it, and says what to do first", async () => {
+  const { core, user } = await launch(page);
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  expect(screen.queryByText("Take control to change something"), "nobody can take a page that does not show yet").toBeNull();
+  core.live.send(7, "the form");
+  await screen.findByRole("button", { name: "Take control" });
+  expect(theFrame().querySelector(".at-page")).toBeTruthy();
+  const canvas = theFrame().querySelector("canvas") as HTMLCanvasElement;
+  await user.click(canvas);
+  await user.keyboard("60 days");
+  fireEvent.wheel(canvas, { deltaY: 100 });
+  fireEvent.keyDown(canvas, { key: "a", code: "KeyA", keyCode: 65 });
+  fireEvent.paste(canvas, { clipboardData: { getData: () => "60 days" } });
+  expect([canvas.tabIndex, sent(core, "browser.input"), sent(core, "browser.take_control")]).toEqual([-1, [], []]);
+  expect(within(theFrame()).getByText("Take control to change something")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Take control" }));
+  await user.click(await screen.findByRole("application", { name: "Your keys and clicks go to this page" }));
+  await waitFor(() => expect(hands(core).length, "the same click goes to the page once the candidate has it").toBeGreaterThan(0));
+  expect(screen.queryByText("Take control to change something")).toBeNull();
+});
+
 test("the candidate who leaves the row hands the page back", async () => {
   const app = await launch(page);
   await takesControl(app);

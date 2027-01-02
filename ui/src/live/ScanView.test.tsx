@@ -97,7 +97,7 @@ test("a press on the row shows what the scan read, reads now and will read, besi
   expect([...document.querySelectorAll("main dl > div")].map(({ textContent }) => textContent)).toEqual(["GreenhouseNew: 6", "LeverNew: 2", "AshbyNew: 1"]);
   await waitFor(() => expect(core.live.shown()?.page).toBe(9));
   for (const name of ["Take control", "Pause here", "Stop this application", "More", "Mark as settled"]) expect(screen.queryByRole("button", { name }), name).toBeNull();
-  expect(screen.queryByText("Your notes")).toBeNull();
+  for (const words of ["Your notes", "Take control to change something"]) expect(screen.queryByText(words), words).toBeNull();
   expect(await violations()).toEqual([]);
 
   const read = { ...reads, reading: { what: "job", title: "Data Engineer" } } as const;

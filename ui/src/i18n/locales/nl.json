@@ -1374,6 +1374,7 @@
     "turn": "De automatische piloot vult 1 formulier tegelijk in.",
     "take": "Overnemen",
     "take_tip": "Typ zelf op de pagina. De automatische piloot wacht.",
+    "locked": "Neem de pagina over om iets te wijzigen",
     "hand_back": "Teruggeven",
     "hand_back_tip": "Geeft de pagina terug aan de automatische piloot",
     "taken": "Jij hebt de besturing",

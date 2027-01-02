@@ -6,6 +6,8 @@ import { type LiveStore, paint } from "./store";
 
 const bars = ["h-[15px] w-2/5 rounded-[7px]", "h-[11px] w-[72%] rounded-[6px]", "h-[34px] rounded-lg", "h-[34px] rounded-lg", "h-[34px] w-3/5 rounded-lg"];
 
+const pill = "pointer-events-none absolute start-3 bottom-3 flex h-7 items-center rounded-full bg-ink px-[11px] text-11.5 font-bold text-bg";
+
 /** What stands in for a page until its first picture. */
 export function Skeleton() {
   return (
@@ -19,8 +21,8 @@ export function Skeleton() {
 
 type OnCanvas<Event> = Event & { currentTarget: HTMLCanvasElement };
 
-/** A live page as it looks now, in a frame that has the page's own shape, or that takes the whole room under a `cover`. The candidate types and clicks on it while they have it. */
-export function Picture({ t, store, page: { id, is_taken }, isAtWork, cover }: { t: Translate; store: LiveStore; page: LivePage; isAtWork: boolean; cover: ReactNode }) {
+/** A live page as it looks now, in a frame that has the page's own shape, or that takes the whole room under a `cover`. The candidate types and clicks on it while they have it, and until then it says how to take it if they can. */
+export function Picture({ t, store, page: { id, is_taken }, isAtWork, canTake = false, cover }: { t: Translate; store: LiveStore; page: LivePage; isAtWork: boolean; canTake?: boolean; cover: ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const watch = useCallback((room: HTMLDivElement | null) => (canvas.current === null || room === null ? undefined : store.watch(id, canvas.current, room)), [store, id]);
 
@@ -55,11 +57,12 @@ export function Picture({ t, store, page: { id, is_taken }, isAtWork, cover }: {
   };
   return (
     <div ref={watch} className="relative flex min-h-0 flex-1 justify-center [container-type:size]">
-      <div className={`relative rounded-xl bg-panel shadow-flat ${cover ? "size-full" : "h-fit"} ${isAtWork ? "at-page" : ""}`}>
+      <div className={`peer/page relative rounded-xl bg-panel shadow-flat ${cover ? "size-full" : "h-fit"} ${isAtWork ? "at-page" : ""}`}>
         <canvas ref={canvas} {...(is_taken && hands)} className={`rounded-xl ${cover ? "absolute inset-0 size-full" : "max-h-[100cqh] max-w-[100cqw]"}`} />
         {cover && <div className="absolute inset-0 overflow-hidden rounded-xl">{cover}</div>}
       </div>
-      {is_taken && <span className="pointer-events-none absolute start-3 bottom-3 flex h-7 items-center rounded-full bg-ink px-[11px] text-11.5 font-bold text-bg">{t("live.hands")}</span>}
+      {is_taken && <span className={pill}>{t("live.hands")}</span>}
+      {!is_taken && canTake && <span className={`${pill} invisible peer-hover/page:visible`}>{t("live.locked")}</span>}
     </div>
   );
 }

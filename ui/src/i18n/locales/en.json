@@ -1374,6 +1374,7 @@
     "turn": "Autopilot fills 1 form at a time.",
     "take": "Take control",
     "take_tip": "Type into the page yourself. Autopilot waits.",
+    "locked": "Take control to change something",
     "hand_back": "Hand back",
     "hand_back_tip": "Give the page back to autopilot",
     "taken": "You have control",

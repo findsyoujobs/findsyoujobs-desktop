@@ -146,11 +146,12 @@ test("an answer that the app could not save says so, and the words stay", async 
   expect((form.getByRole("textbox") as HTMLTextAreaElement).value).toBe("30 days");
 });
 
-test("the step asks if a form that may have gone out was sent, and keeps what the candidate says", async () => {
-  const { core, user } = await launch({ card: { form: "unconfirmed" }, form: { runs: [{ ...run, status: "unconfirmed", code: "submit_unconfirmed" }] } });
-  await user.click(await screen.findByRole("button", { name: "Yes, they have it" }));
-  expect(sent(core, "apply.settle")).toEqual([{ run_id: "run-1", sent: true }]);
-  expect(screen.queryByRole("button", { name: "Tell the app" })).toBeNull();
+test.each([["Yes, they have it", true], ["No, it did not arrive", false]])("a row that asks if the form was sent takes %s in its step, with no window", async (answer, sent_) => {
+  const { core, user } = await launch({ card: { form: "unconfirmed", needs_user: true }, form: { runs: [{ ...run, status: "unconfirmed", code: "submit_unconfirmed" }] } });
+  await user.click(await screen.findByRole("button", { name: /Was it sent\? Tell the app$/ }));
+  await user.click(within(screen.getByRole("main")).getByRole("button", { name: answer }));
+  expect(sent(core, "apply.settle")).toEqual([{ run_id: "run-1", sent: sent_ }]);
+  expect([screen.queryByRole("dialog"), screen.queryByRole("button", { name: "Tell the app" })]).toEqual([null, null]);
 });
 
 test("the resume opens in place of the live page, and the page comes back", async () => {

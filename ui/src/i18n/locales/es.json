@@ -1380,6 +1380,7 @@
     "turn": "El piloto automático rellena 1 formulario a la vez.",
     "take": "Tomar el control",
     "take_tip": "Escribe tú en la página. El piloto automático espera.",
+    "locked": "Toma el control para cambiar algo",
     "hand_back": "Devolver el control",
     "hand_back_tip": "Devuelve la página al piloto automático",
     "taken": "Tienes el control",

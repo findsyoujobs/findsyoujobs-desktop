@@ -1374,6 +1374,7 @@
     "turn": "Der Autopilot füllt 1 Formular nach dem anderen aus.",
     "take": "Übernehmen",
     "take_tip": "Du tippst selbst auf der Seite. Der Autopilot wartet.",
+    "locked": "Übernimm die Seite, um etwas zu ändern",
     "hand_back": "Zurückgeben",
     "hand_back_tip": "Gibt die Seite an den Autopiloten zurück",
     "taken": "Du hast die Kontrolle",

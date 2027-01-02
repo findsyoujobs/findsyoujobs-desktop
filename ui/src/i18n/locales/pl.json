@@ -1386,6 +1386,7 @@
     "turn": "Autopilot wypełnia 1 formularz naraz.",
     "take": "Przejmij stronę",
     "take_tip": "Piszesz na stronie samodzielnie. Autopilot czeka.",
+    "locked": "Przejmij stronę, aby coś zmienić",
     "hand_back": "Oddaj stronę",
     "hand_back_tip": "Oddaje stronę autopilotowi",
     "taken": "Ty sterujesz",

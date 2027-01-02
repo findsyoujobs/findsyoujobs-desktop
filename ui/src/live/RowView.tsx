@@ -121,7 +121,7 @@ export function Pane({ shell, live, applications, page, hand, isOpening = false,
         {hand && <Hint words={hand.tip}>{(hint) => <button type="button" aria-describedby={hint} onClick={hand.go} className={`h-9 shrink-0 rounded-[10px] px-3.5 text-13 font-bold whitespace-nowrap ${page?.is_taken ? "bg-acc text-white" : "bg-fill"}`}>{hand.name}</button>}</Hint>}
       </div>
       {page && withheld === page.id && <p role="status" className="shrink-0 text-13 leading-1.45 whitespace-pre-line text-ink2">{t("live.test_strip")}</p>}
-      {page ? <Picture key={page.id} t={t} store={live} page={page} isAtWork={isAtWork} cover={cover} /> : (
+      {page ? <Picture key={page.id} t={t} store={live} page={page} isAtWork={isAtWork} canTake={hand !== undefined} cover={cover} /> : (
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-panel shadow-flat">
           {resting?.is === "picture" && <div tabIndex={0} role="group" aria-label={rests} className="scroll-pane h-full bg-white outline-offset-[-2px]"><Still name={rests} picture={resting.picture} /></div>}
           {resting?.is === "paper" && <div tabIndex={0} role="group" aria-label={rests} className="scroll-pane h-full p-4 outline-offset-[-2px]"><Page name={t("tailored.preview")} store={applications.tailored} html={resting.html} /></div>}

@@ -1380,6 +1380,7 @@
     "turn": "Il pilota automatico compila 1 modulo alla volta.",
     "take": "Prendi il controllo",
     "take_tip": "Scrivi tu nella pagina. Il pilota automatico aspetta.",
+    "locked": "Prendi il controllo per cambiare qualcosa",
     "hand_back": "Restituisci il controllo",
     "hand_back_tip": "Restituisce la pagina al pilota automatico",
     "taken": "Hai il controllo",
