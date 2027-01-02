@@ -4,7 +4,7 @@
 use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::iter::zip;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use findsyoujobs_sources::words::fold;
 use findsyoujobs_store::llm::{self, CallOf};
@@ -226,6 +226,7 @@ pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
         return Err(CoreError::new(ErrorCode::NoModel, detail));
     }
     let by = ctx.caller.requested_by();
+    let runner = Arc::clone(&ctx.runner);
     let claim = move |db: &Connection, id: &str| {
         let last = match resume::titles_id(db)?.flatten() {
             Some(last) => ops::get(db, &last)?,
@@ -234,7 +235,7 @@ pub async fn from_resume(ctx: Ctx, input: NoInput) -> Result<Prefs, CoreError> {
         let open = last
             .filter(|last| matches!(last.state, State::Queued | State::Running | State::Waiting));
         match &open {
-            Some(open) => ops::hurry(db, &open.id, by)?,
+            Some(open) => runner.hurry(db, &open.id, by)?,
             None => resume::set_titles_id(db, id)?,
         }
         Ok(open.is_none())

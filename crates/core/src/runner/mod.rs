@@ -202,6 +202,21 @@ impl Runner {
         Ok(self.end_what_waits_then(id, move || drop(stop)).await?)
     }
 
+    /// Gives an unfinished operation to `requested_by`, in the caller's write. Once it is the user's, a
+    /// Stop of the turn that queued it no longer reaches it.
+    pub(crate) fn hurry(
+        &self,
+        db: &Connection,
+        id: &str,
+        requested_by: RequestedBy,
+    ) -> Result<(), StoreError> {
+        ops::hurry(db, id, requested_by)?;
+        if requested_by == RequestedBy::User {
+            self.news.leaves_its_turn(id);
+        }
+        Ok(())
+    }
+
     /// Every operation that was told to stop, up to its end in the store.
     pub(crate) fn told_to_stop(&self) -> HashSet<OperationId> {
         self.news.told_to_stop()
@@ -535,9 +550,9 @@ impl News {
     fn ended(&self, ended: &Moved, error_code: Option<ErrorCode>) {
         self.now.send_modify(|now| {
             now.running.remove(&ended.id);
-            now.stopped
-                .retain(|stopped| !matches!(stopped, Stopped::One(id) if *id == ended.id));
             if ended.state != State::Waiting {
+                now.stopped
+                    .retain(|stopped| !matches!(stopped, Stopped::One(id) if *id == ended.id));
                 let of_turn = |run: &&mut Running| run.turn.as_ref() == Some(&ended.id);
                 for run in now.running.values_mut().filter(of_turn) {
                     run.turn = None;
@@ -607,6 +622,14 @@ impl News {
             });
             true
         })
+    }
+
+    fn leaves_its_turn(&self, id: &str) {
+        self.now.send_modify(|now| {
+            if let Some(run) = now.running.get_mut(id) {
+                run.turn = None;
+            }
+        });
     }
 
     fn goes_on(&self, turn: &str) {

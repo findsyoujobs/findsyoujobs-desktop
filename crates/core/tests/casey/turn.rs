@@ -1,6 +1,7 @@
+use std::cell::Cell;
 use std::error::Error;
 use std::pin::pin;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::Duration;
 
@@ -509,9 +510,10 @@ impl Asked {
         within(async { Ok(app.ctx.runner.cancel(&self.turn).await?) }).await
     }
 
-    async fn ends(&self, app: &App) -> Outcome<(Option<Line>, Value, Value)> {
+    /// Waits for the end of the turn, and returns its state.
+    async fn turn_ends(&self, app: &App) -> Outcome<Value> {
         let of_turn = json!({ "id": self.turn });
-        let turn = within(async {
+        within(async {
             let mut events = app.ctx.events.subscribe();
             loop {
                 let turn = app.call("operations.get", of_turn.clone()).await?;
@@ -520,8 +522,12 @@ impl Asked {
                 }
                 events.recv().await?;
             }
-        });
-        let turn = turn.await?;
+        })
+        .await
+    }
+
+    async fn ends(&self, app: &App) -> Outcome<(Option<Line>, Value, Value)> {
+        let turn = self.turn_ends(app).await?;
         let chat = app.rested(&self.chat).await?;
         Ok((shown(&chat).pop(), turn, score(app).await?))
     }
@@ -530,6 +536,17 @@ impl Asked {
         let answer = line("casey", "It waits for your limit.", "");
         let ends = (Some(answer), json!("succeeded"), json!(score));
         assert_eq!(self.ends(app).await?, ends);
+        Ok(())
+    }
+
+    /// The turn ends with its Stop, and the score goes on to its own end.
+    async fn leaves_the_score(&self, app: &App, scored: GoesOn) -> Outcome {
+        let (last, turn, _) = self.ends(app).await?;
+        let stop = line("casey", "", "turn_stopped");
+        assert_eq!((last, turn), (Some(stop), json!("cancelled")));
+        scored.send(()).map_err(|()| "the server left")?;
+        app.until_idle().await?;
+        assert_eq!(score(app).await?, "succeeded");
         Ok(())
     }
 
@@ -584,6 +601,16 @@ async fn scored_while_casey_answers(app: &App) -> Outcome<(Asked, [GoesOn; 2])> 
     Ok((asked, [goes_on, score]))
 }
 
+const SCORED: &str = "===SCORE===\n72\n===REASONS===\n- fit | You ran payments | \"We run payments\"\n\
+    ===BREAKDOWN===\nData, senior\n===FACTORS===\ncore_stack: 0.9 | Kafka\n";
+
+/// Scripts a score that the model gives once the test says so.
+fn held_score(app: &App) -> (oneshot::Receiver<()>, GoesOn) {
+    let (scored, scoring, score) = Reply::stream().hold();
+    app.fake.script(streamed_after(scored, SCORED));
+    (scoring, score)
+}
+
 /// Casey's score runs, and Casey waits for `answer`.
 async fn scored_while(
     app: &App,
@@ -591,10 +618,9 @@ async fn scored_while(
     answers: oneshot::Receiver<()>,
 ) -> Outcome<(Asked, GoesOn)> {
     let chat = app.chat().await?;
-    let (scored, scoring, score) = Reply::stream().hold();
     app.fake.script(streamed(&scores_at_the_limit(app).await?));
     app.fake.script(answer);
-    app.fake.script(scored);
+    let (scoring, score) = held_score(app);
     app.send(&chat, "Score the job").await?;
     came(answers).await?;
     limit(app, 3.0).await?;
@@ -774,17 +800,23 @@ impl Asked {
     }
 }
 
+/// Casey's score waits for the limit, and Casey waits for `answer`.
+async fn score_that_waits(app: &App, answer: Reply) -> Outcome<(Asked, GoesOn)> {
+    let chat = app.chat().await?;
+    let (answer, answers, goes_on) = answer.hold();
+    app.fake.script(streamed(&scores_at_the_limit(app).await?));
+    app.fake.script(answer);
+    app.send(&chat, "Score the job").await?;
+    came(answers).await?;
+    assert_eq!(score(app).await?, "waiting");
+    Ok((Asked::of(app, chat).await?, goes_on))
+}
+
 #[tokio::test]
 async fn a_stop_while_the_store_is_busy_for_2_s_ends_the_turn_and_its_score_with_no_error()
 -> Outcome {
     let app = App::new().await?;
-    let chat = app.chat().await?;
-    let (held, reached, _release) = Reply::stream().hold();
-    app.fake.script(streamed(&scores_at_the_limit(&app).await?));
-    app.fake.script(held);
-    app.send(&chat, "Score the job").await?;
-    came(reached).await?;
-    let asked = Asked::of(&app, chat).await?;
+    let (asked, _answer) = score_that_waits(&app, Reply::stream()).await?;
     let mut store = Held::at(&app, ANY)?;
     let mut events = app.ctx.events.subscribe();
     asked.stop(&app).await?;
@@ -815,6 +847,215 @@ async fn a_stop_while_the_store_is_busy_for_2_s_ends_the_turn_and_its_score_with
     });
     assert_eq!(heard.await?, ["score", "chat"]);
     Ok(())
+}
+
+/// What a press of "Score this job" sends.
+async fn the_press(app: &App) -> Outcome<Value> {
+    let sql = "SELECT id FROM jobs WHERE title = 'Data engineer'";
+    let find = move |db: &Connection| Ok(db.query_row(sql, [], |row| row.get::<_, String>(0))?);
+    let id = app.ctx.store.read(find).await?;
+    let job = app.call("jobs.get", json!({ "id": id })).await?;
+    Ok(json!({ "id": id, "price": job["price"] }))
+}
+
+async fn the_user_asks_for_the_score(app: &App) -> Outcome {
+    let press = the_press(app).await?;
+    app.call("scoring.rescore", press).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_stop_leaves_a_score_that_waited_until_the_user_asked_for_it() -> Outcome {
+    let app = App::new().await?;
+    let (asked, _answer) = score_that_waits(&app, Reply::stream()).await?;
+    let (scoring, scored) = held_score(&app);
+    the_user_asks_for_the_score(&app).await?;
+    came(scoring).await?;
+    asked.stop(&app).await?;
+    asked.leaves_the_score(&app, scored).await
+}
+
+#[tokio::test]
+async fn a_stop_leaves_a_score_that_ran_as_the_user_asked_for_it() -> Outcome {
+    let app = App::new().await?;
+    let (asked, [_answer, scored]) = scored_while_casey_answers(&app).await?;
+    the_user_asks_for_the_score(&app).await?;
+    asked.stop(&app).await?;
+    asked.leaves_the_score(&app, scored).await
+}
+
+#[tokio::test]
+async fn a_stop_as_the_store_starts_a_score_that_the_user_asked_for_leaves_it() -> Outcome {
+    let app = App::new().await?;
+    let (asked, _answer) = score_that_waits(&app, Reply::stream()).await?;
+    let (_scoring, scored) = held_score(&app);
+    let mut held = Held::at(&app, CLAIMED)?;
+    the_user_asks_for_the_score(&app).await?;
+    held.reached().await?;
+    asked.stop(&app).await?;
+    drop(held);
+    asked.leaves_the_score(&app, scored).await
+}
+
+#[tokio::test]
+async fn casey_does_not_take_over_a_score_that_the_user_asked_for() -> Outcome {
+    let app = App::new().await?;
+    scores(&app).await?;
+    let (scoring, _scored) = held_score(&app);
+    the_user_asks_for_the_score(&app).await?;
+    came(scoring).await?;
+    let press = the_press(&app).await?;
+    let replies = [
+        calls("I score it.", "scoring.rescore", press),
+        says("It runs."),
+    ];
+    let chat = app.asked("Score the job", &replies).await?;
+    assert_eq!(shown(&chat)[1], line("tool", "I score it.", "done"));
+    let scores = app
+        .call("operations.list", json!({ "kind": "score" }))
+        .await?;
+    assert_eq!(scores["operations"][0]["requested_by"], "user", "{scores}");
+    assert_eq!(scores["total"], 1);
+    Ok(())
+}
+
+const ANOTHER_SCORE: &str = "INSERT INTO operations
+    (id, kind, state, requested_by, job_id, parent_id, input, created_at, hold_id)
+    SELECT ?1, kind, state, ?2, ?1, ?3, input, created_at, hold_id FROM operations
+    WHERE kind = 'score' ORDER BY rowid LIMIT 1";
+
+#[tokio::test]
+async fn a_stop_ends_all_the_work_of_its_turn_and_no_other() -> Outcome {
+    let app = App::new().await?;
+    let (asked, _answer) = score_that_waits(&app, Reply::stream()).await?;
+    let turn = Some(asked.turn.clone());
+    let add = move |db: &Connection| {
+        for (id, by, turn) in [
+            ("casey's 2nd", "agent", turn.clone()),
+            (
+                "casey's in another chat",
+                "agent",
+                Some("another".to_owned()),
+            ),
+            ("the app's", "app", None),
+            ("the user's", "user", None),
+            ("the user's, once casey's", "user", turn),
+        ] {
+            db.execute(ANOTHER_SCORE, (id, by, turn))?;
+        }
+        Ok(())
+    };
+    app.ctx.store.write(add).await?;
+    asked.stop(&app).await?;
+    assert_eq!(asked.turn_ends(&app).await?, "cancelled");
+    let read = |db: &Connection| {
+        let mut left = db.prepare(
+            "SELECT id FROM operations WHERE kind = 'score' AND state = 'waiting' ORDER BY id",
+        )?;
+        let left = left.query_map([], |row| row.get::<_, String>(0))?;
+        Ok(left.collect::<Result<Vec<_>, _>>()?)
+    };
+    let left = [
+        "casey's in another chat",
+        "the app's",
+        "the user's",
+        "the user's, once casey's",
+    ];
+    assert_eq!(app.ctx.store.read(read).await?, left);
+    Ok(())
+}
+
+const STOPPED: &str = "SELECT count(*) FROM operations WHERE state = 'cancelled'";
+
+/// Calls `first` in each write, and refuses the first `times` writes that stop something. The
+/// receiver says how many such writes came.
+fn refuses(
+    app: &App,
+    times: u8,
+    first: impl Fn(&Connection) + Send + 'static,
+) -> Outcome<watch::Receiver<u8>> {
+    let (stops, tried) = watch::channel(0);
+    app.ctx.store.before_commit(move |db| {
+        first(db);
+        if db.query_row(STOPPED, [], |row| row.get(0)) != Ok(0) {
+            stops.send_modify(|stops| *stops += 1);
+            assert!(*stops.borrow() > times, "the test refuses this write");
+        }
+    })?;
+    Ok(tried)
+}
+
+/// The store refused both writes of a Stop. The limit goes up, and the score ends with no call.
+async fn ends_the_score_as_it_starts(app: &App, mut tried: watch::Receiver<u8>) -> Outcome {
+    within(async { Ok(tried.wait_for(|tried| *tried == 2).await.map(|_| ())?) }).await?;
+    limit(app, 3.0).await?;
+    within(async {
+        loop {
+            let mut events = app.ctx.events.subscribe();
+            if score(app).await? == "cancelled" {
+                return Ok(());
+            }
+            events.recv().await?;
+        }
+    })
+    .await?;
+    assert_eq!(app.fake.requests().len(), 2, "only Casey asked its model");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_stop_that_the_store_refused_once_ends_the_turn_and_its_score() -> Outcome {
+    let app = App::new().await?;
+    let (asked, _answer) = score_that_waits(&app, Reply::stream()).await?;
+    refuses(&app, 1, |_| ())?;
+    asked.stop(&app).await?;
+    asked.ends_with_its_stop(&app).await?;
+    limit(&app, 3.0).await?;
+    asked.ends_with_its_stop(&app).await?;
+    assert_eq!(app.fake.requests().len(), 2, "only Casey asked its model");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_stop_that_the_store_refused_twice_lets_no_score_of_the_turn_begin() -> Outcome {
+    let app = App::new().await?;
+    let (asked, _answer) = score_that_waits(&app, Reply::stream()).await?;
+    let tried = refuses(&app, 2, |_| ())?;
+    asked.stop(&app).await?;
+    ends_the_score_as_it_starts(&app, tried).await
+}
+
+/// The user stops the turn in the write that says it waits for credits. The store then refuses the
+/// first `times` writes of the Stop.
+async fn stopped_as_it_starts_to_wait(
+    app: &App,
+    times: u8,
+) -> Outcome<(Asked, watch::Receiver<u8>)> {
+    let (asked, no_credits) = score_that_waits(app, refused(402)).await?;
+    let (runner, turn) = (Arc::clone(&app.ctx.runner), asked.turn.clone());
+    let is_told = Cell::new(false);
+    let tried = refuses(app, times, move |db| {
+        if db.query_row(WAITS, [], |row| row.get(0)) == Ok(1) && !is_told.replace(true) {
+            assert_eq!(runner.cancel(&turn).now_or_never(), Some(Ok(())));
+        }
+    })?;
+    no_credits.send(()).map_err(|()| "the server left")?;
+    Ok((asked, tried))
+}
+
+#[tokio::test]
+async fn a_stop_that_the_store_refused_once_as_the_turn_starts_to_wait_ends_both() -> Outcome {
+    let app = App::new().await?;
+    let (asked, _) = stopped_as_it_starts_to_wait(&app, 1).await?;
+    asked.ends_with_its_stop(&app).await
+}
+
+#[tokio::test]
+async fn a_stop_that_the_store_refused_twice_as_the_turn_starts_to_wait_lets_no_score_begin()
+-> Outcome {
+    let app = App::new().await?;
+    let (_, tried) = stopped_as_it_starts_to_wait(&app, 2).await?;
+    ends_the_score_as_it_starts(&app, tried).await
 }
 
 #[tokio::test]
@@ -977,13 +1218,7 @@ async fn a_stop_while_casey_waits_for_credits_stops_a_score_that_runs() -> Outco
 #[tokio::test]
 async fn a_chat_deleted_while_casey_works_stops_its_score() -> Outcome {
     let app = App::new().await?;
-    let chat = app.chat().await?;
-    let (held, reached, _release) = Reply::stream().hold();
-    app.fake.script(streamed(&scores_at_the_limit(&app).await?));
-    app.fake.script(held);
-    app.send(&chat, "Score the job").await?;
-    came(reached).await?;
-    assert_eq!(score(&app).await?, "waiting");
+    let (Asked { chat, .. }, _answer) = score_that_waits(&app, Reply::stream()).await?;
     app.call("chats.delete", json!({ "id": chat })).await?;
     app.until_idle().await?;
     let gone = app.call("chats.get", json!({ "id": chat })).await;
