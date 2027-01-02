@@ -5,6 +5,7 @@ import type { Translate } from "../i18n/i18n";
 import { Icon } from "../icons";
 import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
+import { joined } from "../usage/holds";
 import { Avatar } from "../Avatar";
 import { CloseButton } from "./CloseButton";
 import type { Go } from "./CodeCard";
@@ -128,7 +129,7 @@ function Notes({ shell: { t, settings }, store, draft, application }: Omit<Found
 }
 
 function MailRow({ shell: { t, settings }, mail, open }: { shell: Ready; mail: MailSignal; open: (link: string) => void }) {
-  const { kind, sender, sender_name, subject, received_at, code, link, due_on, moved_to, beside, sorted_by } = mail;
+  const { kind, sender, sender_name, subject, received_at, code, link, due_on, moved_to, beside, sorted_by, gave_up_by } = mail;
   const facts = [
     t(`applications.mail.kind.${kind}`),
     new Intl.DateTimeFormat(settings.language, { dateStyle: "medium", timeStyle: "short" }).format(received_at),
@@ -143,6 +144,7 @@ function MailRow({ shell: { t, settings }, mail, open }: { shell: Ready; mail: M
       <p className="wrap-anywhere">{facts.filter(Boolean).join(" · ")}</p>
       {moved_to !== null && <p className="font-semibold text-ink2">{t("applications.history.stage_change", { stage: t(`applications.stage.${moved_to}`) })}</p>}
       {sorted_by === "model" && <p>{t("applications.mail.by_model")}</p>}
+      {gave_up_by !== null && <p className="text-warnInk">{joined(t(`error.${gave_up_by}`), t("applications.mail.gave_up"))}</p>}
       {beside.length > 1 && <p className="text-warnInk">{t("applications.mail.many")}</p>}
       {code !== null && (
         <p className="flex items-baseline gap-2 text-ink2">

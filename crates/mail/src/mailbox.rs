@@ -103,11 +103,11 @@ impl Mailbox {
         }
     }
 
-    /// 1 whole mail, or `None` when it is gone.
+    /// 1 whole mail, or `None` when this folder does not hold it now.
     pub async fn mail(&mut self, folder: &str, id: &str) -> Result<Option<Mail>, Failure> {
         match self {
             Self::Imap(mailbox) => mailbox.mail(folder, id).await,
-            Self::Gmail(mailbox) => mailbox.mail(id).await,
+            Self::Gmail(mailbox) => mailbox.mail(folder, id).await,
         }
     }
 
