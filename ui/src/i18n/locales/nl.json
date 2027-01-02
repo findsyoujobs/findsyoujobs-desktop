@@ -1067,7 +1067,7 @@
     "people_checkpoint": "De site wil controleren of jij het bent. Open de controle op het scherm Aanbevelingen en doe die zelf.",
     "people_paused": "Vragen om aanbevelingen staat op pauze, omdat de site een limiet liet zien. Het scherm Aanbevelingen zegt tot wanneer.",
     "person_gone": "De pagina van deze persoon staat niet meer op de site.",
-    "site_changed": "De site liet een pagina zien die de app niet kent. De app is daar gestopt en heeft niets meer verstuurd.",
+    "site_changed": "De site liet een pagina zien die de app niet kent. De app is daar gestopt en heeft niets meer verstuurd. De app leest de site alleen in het Engels. Controleer op welke taal de site staat.",
     "ask_is_out": "Deze vraag is al verstuurd, dus de app kan hem niet meer stoppen."
   },
   "tailored": {
@@ -1643,6 +1643,10 @@
       "person_gone": "De pagina van de persoon staat niet meer op {{site}}, dus er ging niets uit.",
       "already_connected": "Jullie zijn al verbonden, dus er ging geen uitnodiging uit.",
       "not_connected": "{{site}} neemt geen bericht aan deze persoon aan, dus er ging niets uit.",
+      "another_name": "Het profiel op {{site}} heeft nu een andere naam, dus er ging niets uit.",
+      "profile_moved": "Het profiel op {{site}} heeft nu een ander adres, dus er ging niets uit.",
+      "text_changed": "De tekst in de chat op {{site}} is veranderd, dus er ging niets uit.",
+      "wrong_chat": "De app wist niet zeker of de chat op {{site}} alleen met deze persoon was, dus er ging niets uit.",
       "draft_in_the_way": "Een bericht van jou aan deze persoon wacht onverstuurd. De app liet het met rust en verstuurde niets.",
       "not_there": "Het verscheen nooit op {{site}}, dus er ging niets uit."
     },

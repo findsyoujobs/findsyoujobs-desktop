@@ -680,7 +680,8 @@ async fn asked_for(app: &App, server: &Server, path: &str) -> Outcome {
 }
 
 #[tokio::test]
-async fn a_page_that_never_shows_what_the_site_waits_for_ends_the_run_as_timed_out() -> Outcome {
+async fn a_page_that_never_shows_what_the_site_waits_for_ends_the_run_as_a_changed_page() -> Outcome
+{
     const FACE: &str =
         "(verbs) => (() => ({ face: () => { fetch('/looked'); return null; } }))(verbs).face()";
     let server = Server::plain(|_| ok("")).await?;
@@ -700,7 +701,7 @@ async fn a_page_that_never_shows_what_the_site_waits_for_ends_the_run_as_timed_o
     app.seam.run(Duration::from_secs(20));
     assert_eq!(
         why_it_ended(&app, &mut events).await?,
-        ErrorCode::BrowserTimedOut
+        ErrorCode::SiteChanged
     );
     let kept = app.folder.path().join("people-pages/people_sign_in.html");
     let page = std::fs::read_to_string(kept)?;

@@ -142,3 +142,110 @@ async fn a_page_that_asks_for_a_file_opens_no_dialog_of_the_computer() -> Outcom
     assert_eq!(reads(&page, "document.title").await?, json!("fields"));
     Ok(())
 }
+
+const EDITABLE: &str = "() => {
+    const own = document.querySelector('#editable');
+    return own && !document.body.dataset.other ? [[own, null]] : [];
+}";
+
+#[tokio::test]
+async fn a_key_goes_only_into_the_node_that_the_script_still_gives() -> Outcome {
+    const BOXES: &str = "const own = document.querySelector('#editable');
+        own.textContent = '';
+        const other = document.body.appendChild(document.createElement('div'));
+        other.id = 'other';
+        other.contentEditable = true;
+        const frame = document.body.appendChild(document.createElement('iframe'));
+        const framed = frame.contentDocument.body;
+        framed.contentEditable = true;
+        globalThis.held = () => [own, other, framed].map((box) => box.innerText);
+        const gives_another = () => (document.body.dataset.other = 'yes');
+        const after = (letters, change) =>
+            own.addEventListener('input', () => own.innerText.length === letters && change());
+        const at = (letter, change) =>
+            own.addEventListener('keydown', ({ key }) => key === letter && change());
+        const during = (event, letter, change) =>
+            own.addEventListener(event, ({ key, data }) => (key ?? data) === letter && change());
+        const gives_another_during = (letter) => {
+            addEventListener('keydown', ({ key }) => key === letter && gives_another(), true);
+            addEventListener('keyup', () => delete document.body.dataset.other, true);
+        };";
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    for (change, held) in [
+        ("after(3, () => other.focus())", "abc"),
+        ("after(3, () => framed.focus())", "abc"),
+        ("after(3, () => own.blur())", "abc"),
+        ("after(3, gives_another)", "abc"),
+        ("after(3, () => { own.remove(); other.focus(); })", "abc"),
+        ("at('d', () => other.focus())", "abc"),
+        ("at('d', gives_another)", "abc"),
+        ("during('keypress', 'd', () => other.focus())", "abc"),
+        ("during('beforeinput', 'd', () => other.focus())", "abc"),
+        ("during('keypress', 'd', () => framed.focus())", "abc"),
+        ("during('beforeinput', 'd', () => own.blur())", "abc"),
+        ("during('beforeinput', 'é', () => other.focus())", "abcd"),
+        ("gives_another_during('d')", "abc"),
+        ("after(4, () => other.focus())", "abcd"),
+        ("after(5, gives_another)", "abcdé"),
+    ] {
+        done(page.navigate(&rig.site.url("fields.html"))).await?;
+        reads(&page, &format!("{{ {BOXES} {change}; }}")).await?;
+        let editable = done(page.find("#editable")).await?;
+        let plan = typed("abcdéf🚀gh").staying();
+        let stopped = refused(page.type_if(&editable, &plan, EDITABLE)).await?;
+        assert_eq!(stopped, PageError::HeldBack, "{change}");
+        let now = reads(&page, "held()").await?;
+        assert_eq!(now, json!([held, "", ""]), "{change}");
+        let other = done(page.find("#other")).await?;
+        assert_eq!(done(page.type_text(&other, &typed("free"))).await?, "free");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_field_that_has_the_keyboard_between_2_looks_gets_no_letter() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    for (takes, gives_back) in [
+        ("keydown", "keypress"),
+        ("keypress", "beforeinput"),
+        ("beforeinput", "textInput"),
+    ] {
+        done(page.navigate(&rig.site.url("fields.html"))).await?;
+        let borrow = format!(
+            "{{ const own = document.querySelector('#editable');
+                own.textContent = '';
+                const other = document.body.appendChild(document.createElement('div'));
+                other.id = 'other';
+                other.contentEditable = true;
+                own.addEventListener('{takes}', () => other.focus());
+                addEventListener('{gives_back}', () => own.focus(), true); }}"
+        );
+        reads(&page, &borrow).await?;
+        let editable = done(page.find("#editable")).await?;
+        let text = typed("aaa").staying();
+        let typing = page.type_if(&editable, &text, EDITABLE);
+        assert_eq!(done(typing).await?, "aaa", "{takes}");
+        let other = reads(&page, "document.querySelector('#other').innerText").await?;
+        assert_eq!(other, json!(""), "{takes}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_text_goes_whole_into_a_node_that_the_script_gives_to_the_end() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    let editable = done(page.find("#editable")).await?;
+    let (text, other) = ("Zoë 🚀 #1. (a;b)", "another text");
+    let plan = typed(text).staying();
+    assert_eq!(done(page.type_if(&editable, &plan, EDITABLE)).await?, text);
+    reads(&page, "document.body.dataset.other = 'yes'").await?;
+    let plan = typed(other).staying();
+    let held_back = refused(page.type_if(&editable, &plan, EDITABLE)).await?;
+    assert_eq!(held_back, PageError::HeldBack);
+    let holds = "document.querySelector('#editable').innerText";
+    assert_eq!(reads(&page, holds).await?, json!(text));
+    Ok(())
+}

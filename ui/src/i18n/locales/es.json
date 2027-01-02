@@ -1073,7 +1073,7 @@
     "people_checkpoint": "El sitio quiere comprobar que eres tú. Abre la comprobación en la pantalla Recomendaciones y hazla tú.",
     "people_paused": "Las peticiones de recomendación están en pausa porque el sitio mostró un límite. La pantalla Recomendaciones dice hasta cuándo.",
     "person_gone": "La página de esta persona ya no está en el sitio.",
-    "site_changed": "El sitio mostró una página que la app no conoce, así que se detuvo ahí y no envió nada más.",
+    "site_changed": "El sitio mostró una página que la app no conoce, así que se detuvo ahí y no envió nada más. La app solo lee el sitio en inglés, así que revisa en qué idioma está configurado.",
     "ask_is_out": "Esta petición ya salió, así que la app no puede detenerla."
   },
   "tailored": {
@@ -1655,6 +1655,10 @@
       "person_gone": "Su página ya no está en {{site}}, así que no salió nada.",
       "already_connected": "Ya estáis conectados, así que no salió ninguna invitación.",
       "not_connected": "{{site}} no acepta mensajes para esta persona, así que no salió nada.",
+      "another_name": "Su perfil de {{site}} tiene ahora otro nombre, así que no salió nada.",
+      "profile_moved": "Su perfil de {{site}} tiene ahora otra dirección, así que no salió nada.",
+      "text_changed": "El texto del chat en {{site}} cambió, así que no salió nada.",
+      "wrong_chat": "La app no pudo confirmar que el chat en {{site}} fuera solo con esta persona, así que no salió nada.",
       "draft_in_the_way": "Un mensaje tuyo a esta persona espera sin enviar. La app no lo tocó y no envió nada.",
       "not_there": "Nunca apareció en {{site}}, así que no salió nada."
     },

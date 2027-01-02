@@ -1073,7 +1073,7 @@
     "people_checkpoint": "Le site veut vérifier que c'est bien vous. Ouvrez la vérification sur l'écran Recommandations et faites-la vous-même.",
     "people_paused": "Les demandes de recommandation sont en pause, car le site a affiché une limite. L'écran Recommandations dit jusqu'à quand.",
     "person_gone": "La page de cette personne n'est plus sur le site.",
-    "site_changed": "Le site a affiché une page que l'app ne connaît pas. Elle s'est arrêtée là et n'a plus rien envoyé.",
+    "site_changed": "Le site a affiché une page que l'app ne connaît pas. Elle s'est arrêtée là et n'a plus rien envoyé. L'app ne lit le site qu'en anglais. Vérifiez dans quelle langue il est réglé.",
     "ask_is_out": "Cette demande est déjà partie, l'app ne peut donc plus l'arrêter."
   },
   "tailored": {
@@ -1655,6 +1655,10 @@
       "person_gone": "Sa page n'est plus sur {{site}}, donc rien n'est parti.",
       "already_connected": "Vous êtes déjà en relation, donc aucune invitation n'est partie.",
       "not_connected": "{{site}} n'accepte pas de message pour cette personne, donc rien n'est parti.",
+      "another_name": "Son profil {{site}} porte maintenant un autre nom, donc rien n'est parti.",
+      "profile_moved": "Son profil {{site}} a maintenant une autre adresse, donc rien n'est parti.",
+      "text_changed": "Le texte dans la discussion sur {{site}} a changé, donc rien n'est parti.",
+      "wrong_chat": "L'app n'était pas sûre que la discussion sur {{site}} était avec cette personne seule, donc rien n'est parti.",
       "draft_in_the_way": "Un de vos messages à cette personne attend sans être envoyé. L'app n'y a pas touché et n'a rien envoyé.",
       "not_there": "Elle n'est jamais apparue sur {{site}}, donc rien n'est parti."
     },

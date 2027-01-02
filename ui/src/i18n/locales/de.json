@@ -1067,7 +1067,7 @@
     "people_checkpoint": "Die Seite will prüfen, dass du es bist. Öffne die Prüfung unter Empfehlungen und mach sie selbst.",
     "people_paused": "Die Bitten um Empfehlungen pausieren, weil die Seite eine Grenze gezeigt hat. Unter Empfehlungen steht, bis wann.",
     "person_gone": "Die Seite dieser Person gibt es dort nicht mehr.",
-    "site_changed": "Die Seite hat etwas gezeigt, das die App nicht kennt. Sie hat dort aufgehört und nichts mehr gesendet.",
+    "site_changed": "Die Seite hat etwas gezeigt, das die App nicht kennt. Sie hat dort aufgehört und nichts mehr gesendet. Die App liest die Seite nur auf Englisch. Prüfe, welche Sprache dort eingestellt ist.",
     "ask_is_out": "Diese Bitte ist schon raus, die App kann sie nicht mehr stoppen."
   },
   "tailored": {
@@ -1643,6 +1643,10 @@
       "person_gone": "Die Seite der Person gibt es auf {{site}} nicht mehr, darum ging nichts raus.",
       "already_connected": "Ihr seid schon verbunden, darum ging keine Einladung raus.",
       "not_connected": "{{site}} nimmt keine Nachricht an diese Person an, darum ging nichts raus.",
+      "another_name": "Das Profil auf {{site}} hat jetzt einen anderen Namen, darum ging nichts raus.",
+      "profile_moved": "Das Profil auf {{site}} hat jetzt eine andere Adresse, darum ging nichts raus.",
+      "text_changed": "Der Text im Chat auf {{site}} hat sich geändert, darum ging nichts raus.",
+      "wrong_chat": "Die App war nicht sicher, dass der Chat auf {{site}} nur mit dieser Person war, darum ging nichts raus.",
       "draft_in_the_way": "Eine Nachricht von dir an diese Person wartet ungesendet. Die App hat sie nicht angefasst und nichts gesendet.",
       "not_there": "Sie erschien nie auf {{site}}, also ging nichts raus."
     },

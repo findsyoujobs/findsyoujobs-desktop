@@ -86,8 +86,10 @@ pub enum Act {
     /// Clicks the 1 node that a script finds.
     Click { find: String, path: Vec<Move> },
     /// A click that can send the ask. With the mouse on the node, the app counts these and marks the ask as
-    /// going out, and the press follows at once. The next ask waits `rest_ms` from the mark on. The app
-    /// refuses when no count is left, and presses nothing then.
+    /// going out. Then the script runs again, and the press follows only if it still finds that node alone.
+    /// If it does not, the app takes the count and the mark back. The page gets no event of a press that the
+    /// script no longer finds a node for. The next ask waits `rest_ms` from the mark on. The app refuses
+    /// when no count is left, and presses nothing then.
     Send {
         meters: Vec<Meter>,
         find: String,
@@ -97,7 +99,9 @@ pub enum Act {
     /// The page proves that the last click of this kind sent nothing, so the app takes back what it counted,
     /// the mark and the wait of the next ask. Another one has to follow.
     Unsent,
-    /// Types in the 1 node that a script finds, which has to be empty.
+    /// Types in the 1 node that a script finds, in place of what it holds. The script runs again before the page
+    /// gets a key. Once it no longer finds that node alone, or another one has the keyboard, the page gets none.
+    /// The answer is the text that the node then holds. With no keys the node is left empty.
     Type { find: String, keys: Vec<Stroke> },
     /// Turns the mouse wheel.
     Wheel { turns: Vec<Turn> },
@@ -154,6 +158,8 @@ pub enum Broke {
     Status { status: u16 },
     /// No node, or more than 1, or one that the mouse can't reach.
     NoTarget { detail: String },
+    /// The script found its node, and then something else, so the app stopped in the middle of the act.
+    HeldBack { detail: String },
     /// The page never showed what an [`Act::Await`] waits for.
     TimedOut { detail: String },
     /// The network, the tab or the browser gave way.
@@ -235,6 +241,12 @@ pub enum Why {
     AlreadyInvited,
     AlreadyConnected,
     NotConnected,
+    /// The name on their page can be another person's.
+    AnotherName,
+    /// The address of their page leads to another one now.
+    ProfileMoved,
+    /// The page changed the text before it went out.
+    TextChanged,
     /// The thread has a text that nobody sent yet.
     DraftInTheWay,
     /// The site shows no trace of it.
@@ -276,6 +288,10 @@ pub enum Fault {
     },
     /// The person's page is closed to the candidate, or gone.
     PersonGone,
+    /// The chat that stands open is not with the person alone. Nothing went out.
+    WrongChat {
+        wanted: String,
+    },
     /// The page has not what it had when the module was written.
     PageChanged {
         wanted: String,

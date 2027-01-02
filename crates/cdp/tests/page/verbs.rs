@@ -172,6 +172,9 @@ async fn a_file_is_dropped_on_a_zone_and_a_deaf_zone_is_named() -> Outcome {
     Ok(())
 }
 
+const NEXT: &str =
+    "() => (document.body.dataset.other ? [] : [[document.querySelector('#next'), null]])";
+
 #[tokio::test]
 async fn a_click_asks_for_its_yes_with_the_mouse_on_the_node_and_a_no_presses_nothing() -> Outcome {
     const HEARS: &str = "globalThis.heard = []; for (const name of ['mouseover', 'mousedown'])
@@ -186,16 +189,110 @@ async fn a_click_asks_for_its_yes_with_the_mouse_on_the_node_and_a_no_presses_no
         heard.push(page.read("[...heard]").await);
         false
     };
-    let held_back = refused(page.click_if(&next, &path(), no)).await?;
+    let held_back = refused(page.click_if(&next, &path(), NEXT, no)).await?;
     assert_eq!(held_back, PageError::HeldBack);
     let yes = async {
         heard.push(page.read("[...heard]").await);
         true
     };
-    done(page.click_if(&next, &path(), yes)).await?;
+    done(page.click_if(&next, &path(), NEXT, yes)).await?;
     done(page.loaded_after(before)).await?;
     let on_the_node = Ok(json!(["mouseover"]));
     assert_eq!(heard, [on_the_node.clone(), on_the_node]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_node_that_the_page_gave_away_after_the_yes_gets_no_press() -> Outcome {
+    const HEARS: &str = "globalThis.heard = []; for (const name of ['mousedown', 'click'])
+        document.querySelector('#next').addEventListener(name, () => heard.push(name))";
+    const CHANGES: &str = "document.body.dataset.other = 'yes'";
+    const CHANGES_UNDER_THE_PRESS: &str = "delete document.body.dataset.other;
+        document.querySelector('#next').addEventListener('mousedown', () => (document.body.dataset.other = 'yes'))";
+    let rig = Rig::start().await?;
+    let page = rig.at("next.html").await?;
+    let before = page.mark();
+    reads(&page, HEARS).await?;
+    let next = done(page.find("#next")).await?;
+    let changes = async { page.read(CHANGES).await.is_ok() };
+    let held_back = refused(page.click_if(&next, &path(), NEXT, changes)).await?;
+    assert_eq!(held_back, PageError::HeldBack);
+    assert_eq!(reads(&page, "heard").await?, json!([]));
+
+    reads(&page, CHANGES_UNDER_THE_PRESS).await?;
+    let stopped = refused(page.click_if(&next, &path(), NEXT, async { true })).await?;
+    assert_eq!(stopped, PageError::ClickNotReceived);
+    assert_eq!(reads(&page, "heard").await?, json!(["mousedown"]));
+
+    done(page.click(&next, &path())).await?;
+    done(page.loaded_after(before)).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_press_that_lands_on_another_button_reaches_neither() -> Outcome {
+    const TWO_BUTTONS: &str = "globalThis.heard = [];
+        const next = document.querySelector('#next');
+        const other = document.body.appendChild(document.createElement('button'));
+        other.textContent = 'Other';
+        other.style = 'position: fixed; left: -500px; top: 0';
+        for (const node of [next, other])
+            for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+                node.addEventListener(name, () => heard.push(`${name} on ${node.textContent}`));
+        globalThis.move = (left) => {
+            next.style = `position: fixed; top: 0; left: ${left ? 300 : 0}px; width: 100px; height: 40px`;
+            other.style = `position: fixed; top: 0; left: ${left ? 0 : 300}px; width: 100px; height: 40px`;
+        };
+        move(false)";
+    const COMES_BACK: &str =
+        "void addEventListener('pointerdown', () => move(false), { capture: true })";
+    let rig = Rig::start().await?;
+    let page = rig.at("next.html").await?;
+    reads(&page, &format!("{{ {TWO_BUTTONS}; }}")).await?;
+    let next = done(page.find("#next")).await?;
+    for comes_back in [false, true] {
+        if comes_back {
+            reads(&page, &format!("move(false); {COMES_BACK}")).await?;
+        }
+        let moves = async { page.read("move(true)").await.is_ok() };
+        let stopped = refused(page.click_if(&next, &path(), NEXT, moves)).await?;
+        assert_eq!(stopped, PageError::ClickNotReceived, "{comes_back}");
+        assert_eq!(reads(&page, "heard").await?, json!([]), "{comes_back}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_press_goes_through_what_stands_in_the_button_of_a_recorded_page() -> Outcome {
+    const JOBVITE: &str = include_str!("../../../../fixtures/apply/jobvite-2-addresses.html");
+    const WORKABLE: &str = include_str!("../../../../fixtures/apply/workable-hidden-required.html");
+    const TEAMTAILOR: &str =
+        include_str!("../../../../fixtures/apply/teamtailor-consent-boxes.html");
+    const LINKEDIN: &str = include_str!("../../../../fixtures/linkedin/profile.html");
+    let rig = Rig::start().await?;
+    for (recorded, button, lands_on) in [
+        (JOBVITE, "button[type=submit]", "SPAN"),
+        (WORKABLE, "button[aria-haspopup=true]", "SPAN"),
+        (TEAMTAILOR, ".iti__selected-country", "DIV"),
+        (LINKEDIN, "[aria-label='Profile photo']", "IMG"),
+    ] {
+        let page = rig.at("next.html").await?;
+        let draw = format!(
+            "{{ document.open(); document.write({}); document.close();
+                addEventListener('click', (click) => {{
+                    click.preventDefault();
+                    document.body.dataset.hit = click.target.tagName;
+                }}); }}",
+            json!(recorded)
+        );
+        reads(&page, &draw).await?;
+        let node = done(page.find(button)).await?;
+        let find = format!("() => [[document.querySelector({}), null]]", json!(button));
+        let pressed = done(page.click_if(&node, &path(), &find, async { true })).await;
+        pressed.map_err(|error| format!("{button}: {error}"))?;
+        let hit = reads(&page, "document.body.dataset.hit").await?;
+        assert_eq!(hit, json!(lands_on), "{button}");
+    }
     Ok(())
 }
 

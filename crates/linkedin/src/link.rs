@@ -53,7 +53,7 @@ impl Link {
     }
 
     async fn why(&mut self, broke: Broke) -> Fault {
-        let is_target = matches!(broke, Broke::NoTarget { .. });
+        let is_target = matches!(broke, Broke::NoTarget { .. } | Broke::HeldBack { .. });
         let fault = router::of_broke(broke);
         if !is_target {
             return fault;
@@ -150,12 +150,12 @@ impl Link {
         name: &str,
         arguments: &[&str],
         text: &str,
-    ) -> Result<(), Fault> {
+    ) -> Result<String, Fault> {
         let act = Act::Type {
             find: script(name, arguments),
             keys: human::typing(&mut self.rng, text),
         };
-        self.act(act).await.map(drop)
+        parsed(self.act(act).await?)
     }
 
     pub(crate) async fn scroll(&mut self, down: u32) -> Result<(), Fault> {

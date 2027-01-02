@@ -1,9 +1,13 @@
 (verbs) => {
   const INVITE = 'a[href*="/preload/custom-invite/"]';
   const CHAT = '[class*="msg-overlay-conversation-bubble"], [class*="msg-convo-wrapper"], [class*="msg-thread"]';
-  const LISTED = "[class*=msg-s-message-list], [class*=msg-s-event], [class*=conversation-listitem]";
+  const SAID = "[class*=msg-s-message-list__event], [class*=msg-s-event], [class*=conversation-listitem]";
+  const LIST = "[class*=msg-s-message-list]";
+  const DAY = /^(today|yesterday|(mon|tues|wednes|thurs|fri|satur|sun)day|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) \d{1,2}(, \d{4})?)$/i;
+  const OF_NOBODY = /^(New message|[123](st|nd|rd)|Mobile|Active now|\d+\w+ ago|Write a message(…|\.{3}))$/;
+  const PRONOUNS = /^(He\/Him|She\/Her|They\/Them)$/;
   const isPage = window === top;
-  const words = (text) => (text ?? "").replace(/\s+/g, " ").trim();
+  const words = (text) => (text ?? "").normalize().replace(/\s+/g, " ").trim();
   const isFilled = (name) => name !== "" && !/[{}]/.test(name);
   const drawn = (selector) => verbs.find(selector).filter(verbs.drawn);
   const shown = (selector) => (isPage ? drawn(selector) : []);
@@ -16,6 +20,8 @@
     return kind === part ? decodeURIComponent(handle ?? "") : "";
   };
 
+  const isAt = (handle) => handleOf(location, "in").toLowerCase() === handle.toLowerCase();
+
   const isOnTop = (node) => {
     node.scrollIntoView({ block: "center", behavior: "instant" });
     const box = node.getBoundingClientRect();
@@ -27,48 +33,128 @@
     const name = words(document.title).match(/^(?:\(\d+\+?\) )?(.+) \| LinkedIn$/)?.[1];
     const heading = [...(main()?.querySelectorAll("h1, h2") ?? [])].find((node) => words(node.innerText) === name);
     const card = heading?.closest("section");
-    return card ? { name, card } : null;
+    return card ? { name, heading, card } : null;
   };
 
   const pressable = (within) => shown("button, a, [role=button], [role=menuitem]").filter((node) => !within || within.contains(node));
   const found = (nodes) => nodes.filter(isOnTop).map((node) => [node, null]);
-  const dialog = () => shown("[role=dialog], [role=alertdialog], dialog, .artdeco-modal")[0];
+  const dialogs = () => shown("[role=dialog], [role=alertdialog], dialog, .artdeco-modal");
+  const nameOfForm = (globalThis.nameOfForm ??= new WeakMap());
 
-  const linked = (part, action) => {
+  const ownForm = (name, handle) => {
+    const forms = dialogs().filter((node) => words(node.innerText).includes("Add a note to your invitation"));
+    const [form, another] = forms.filter((node) => !forms.some((inner) => inner !== node && node.contains(inner)));
+    if (!form || another) return null;
+    const named = words(form.innerText).match(/Personalize your invitation to (.+?) by adding a note/)?.[1];
+    if (named) nameOfForm.set(form, named);
+    return nameOfForm.get(form) === name && isAt(handle) && profile()?.name === name ? form : null;
+  };
+
+  const buttonIn = (form, label) => (form ? found(pressable(form).filter((node) => reads(node, label))).slice(0, 1) : []);
+  const noteIn = (form) => shown("textarea").filter((node) => form?.contains(node)).slice(0, 1);
+
+  const linked = (part, action, isOwn = () => true) => {
     const seen = new Map();
     for (const link of main()?.querySelectorAll(`a[href*="/${part}/"]`) ?? []) {
       const handle = handleOf(link, part);
-      const name = words(link.innerText).split(/ [•·] /)[0];
+      const name = nameOn(words(link.innerText));
       if (!handle || !isFilled(name) || seen.has(handle)) continue;
       let card = link;
       for (let up = 0; up < 8 && card.parentElement && !action.test(card.innerText); up += 1) card = card.parentElement;
-      seen.set(handle, { link, handle, name, card });
+      const one = { link, handle, name, card };
+      if (isOwn(one)) seen.set(handle, one);
     }
     return [...seen.values()];
   };
 
+  const linesIn = (card) => {
+    const furniture = /^(View |Status is |Connect$|Message$|Follow$|Following$|Pending$|[•·]|[123](st|nd|rd))|mutual connection|degree connection/;
+    return card.innerText.split("\n").map(words).filter((line) => line && !furniture.test(line));
+  };
+
+  const linesOf = ({ card, name }) => linesIn(card).filter((line) => !line.startsWith(name));
+
+  const nameOn = (line) => line.split(/ [•·] /)[0];
+
   const people = (action) => {
-    const cards = linked("in", action).filter(({ card }) => (card.innerText.match(/[•·] ?[123](st|nd|rd)\b/g) ?? []).length < 2);
+    const isOwn = ({ card, name }) => nameOn(linesIn(card)[0] ?? "") === name;
+    const cards = linked("in", action, isOwn).filter(({ card }) => (card.innerText.match(/[•·] ?[123](st|nd|rd)\b/g) ?? []).length < 2);
     return cards.filter(({ link }, at) => !cards.slice(0, at).some(({ card }) => card.contains(link)));
   };
 
   const degreeOf = (text) => Number(text.match(/[•·] ?([123])(st|nd|rd)\b/)?.[1] ?? 0) || null;
 
-  const linesOf = ({ card, name }) => {
-    const furniture = /^(View |Status is |Connect$|Message$|Follow$|Following$|Pending$|[•·]|[123](st|nd|rd))|mutual connection|degree connection/;
-    const lines = card.innerText.split("\n").map(words).filter(Boolean);
-    return lines.filter((line) => !line.startsWith(name) && !furniture.test(line));
+  const boxes = () => shown(".msg-form__contenteditable, [contenteditable=true][role=textbox]");
+
+  const isSeen = (node) =>
+    getComputedStyle(node).display === "contents"
+      ? isSeen(node.parentElement ?? node.getRootNode().host)
+      : verbs.drawn(node) && node.checkVisibility({ opacityProperty: true });
+
+  const partsOf = (text, name) => (text === name ? [name] : text.split(/[•·()]/).map(words).filter(Boolean));
+
+  const isOfThemAlone = (texts, name, headline) => {
+    const parts = texts.flatMap((text) => (text === headline ? [text] : partsOf(text, name)));
+    const isPronoun = (part, at) => PRONOUNS.test(part) && parts[at - 1] === name;
+    return parts.every((part, at) => part === name || part === headline || OF_NOBODY.test(part) || isPronoun(part, at));
   };
 
-  const boxes = () => shown(".msg-form__contenteditable, [contenteditable=true][role=textbox]");
+  const headOf = (chat, box) => {
+    const inRootOfBox = (node) => (node.getRootNode() === box.getRootNode() ? node : inRootOfBox(node.getRootNode().host));
+    const isOver = (node) => box.compareDocumentPosition(inRootOfBox(node)) & Node.DOCUMENT_POSITION_PRECEDING;
+    const all = [chat, ...verbs.everyRoot(chat).flatMap((root) => [...root.querySelectorAll("*")])];
+    const nodes = all.filter((node) => isOver(node) && !inRootOfBox(node).closest(SAID));
+    const ownText = (node) => [...node.childNodes].filter((part) => part.nodeType === Node.TEXT_NODE && isOver(part)).map((part) => part.data);
+    const textOf = (node) => words(node.localName === "input" ? node.value : ownText(node).join(""));
+    const isDay = (node) => inRootOfBox(node).closest(LIST) && DAY.test(textOf(node));
+    return {
+      texts: nodes.filter((node) => isSeen(node) && !isDay(node)).map(textOf),
+      links: nodes.filter((node) => node.matches("a[href]")),
+      pictures: nodes.filter((node) => node.localName === "img").map((picture) => words(picture.alt)),
+    };
+  };
 
   const chatWith = (name) => {
     const chats = boxes().flatMap((box) => {
       const chat = verbs.find(CHAT).find((node) => node.contains(box));
-      const isOver = (node) => !node.contains(box) && !box.contains(node) && !node.closest(LISTED) && words(node.innerText) === name;
-      return [...(chat?.querySelectorAll("*") ?? [])].some(isOver) ? [{ box, chat }] : [];
+      const head = chat && headOf(chat, box);
+      return head?.texts.some((text) => partsOf(text, name).includes(name)) ? [{ box, chat, head }] : [];
     });
     return chats.length === 1 ? chats[0] : null;
+  };
+
+  const headlineOf = ({ heading, card, name }) => {
+    let block = heading;
+    while (block !== card && !degreeOf(words(block.innerText))) block = block.parentElement;
+    const lines = block.innerText.split("\n").map(words);
+    const next = block.nextElementSibling;
+    return isOfThemAlone(lines, name) && next?.localName === "p" ? words(next.innerText) : null;
+  };
+
+  const ownMessages = (handle) => {
+    const card = isAt(handle) ? profile()?.card : null;
+    const isOwn = (link) => card?.contains(link) && !link.hasAttribute("aria-label") && reads(link, "Message");
+    return shown('a[href*="/messaging/compose/"]').filter(isOwn);
+  };
+
+  const leadsTo = (handle, id) => (link) => {
+    if (!/^(https?:)?\//.test(link.getAttribute("href"))) return false;
+    const [, kind, to] = (link.pathname ?? "").split("/").map(decodeURIComponent);
+    return /^in$/i.test(kind) && Boolean(to) && (to.toLowerCase() === handle.toLowerCase() || to === id);
+  };
+
+  const ownChat = (name, handle, id) => {
+    const [person, chat] = [isAt(handle) ? profile() : null, chatWith(name)];
+    if (person?.name !== name || !chat) return null;
+    const { texts, links, pictures } = chat.head;
+    const isOfThem = (alt) => alt === "" || alt === name;
+    const isLinkedToThem = links.some(isSeen) && links.every(leadsTo(handle, id));
+    return isLinkedToThem && isOfThemAlone(texts, name, headlineOf(person)) && pictures.every(isOfThem) ? chat : null;
+  };
+
+  const written = (box, text) => {
+    const [held, ask] = [words(box.innerText), words(text)];
+    return { is_whole: held === ask, is_start: ask.startsWith(held) };
   };
 
   const linesWith = (name) => {
@@ -78,16 +164,14 @@
 
   const talks = () => shown("li[class*=conversation-listitem]").map((item) => [item, words(item.querySelector("[class*=participant-names]")?.innerText)]);
 
-  const ownInvites = () => {
-    const person = handleOf(location, "in").toLowerCase();
-    return shown(INVITE).filter((link) => new URL(link.href).searchParams.get("vanityName")?.toLowerCase() === person);
-  };
+  const ownInvites = (handle) =>
+    shown(INVITE).filter((link) => new URL(link.href).searchParams.get("vanityName")?.toLowerCase() === handle.toLowerCase());
 
   return {
     warnings: () => drawn("[role=alert], [role=alertdialog], [role=dialog], dialog, .artdeco-modal").map((node) => [node, words(node.innerText).slice(0, 2000)]),
 
     me: () => {
-      const name = words(drawn(".global-nav__me img[alt]")[0]?.alt);
+      const name = words(drawn(".global-nav__me img[alt]")[0]?.alt).replace(/^Photo of /, "");
       return isFilled(name) ? { name } : null;
     },
 
@@ -130,22 +214,23 @@
         return [one.link, { handle: one.handle, name: one.name, about: lines[0] ?? "" }];
       }),
 
-    profile: () => {
+    profile: (handle) => {
       const person = profile();
       if (!person) return null;
       return {
         name: person.name,
+        is_theirs: isAt(handle),
         degree: degreeOf(words(person.card.innerText)),
         is_invited: pressable(person.card).some((node) => names(node).some((text) => /^Pending\b/.test(text))),
       };
     },
 
-    invite: () => found(ownInvites()).slice(0, 1),
+    invite: (handle) => found(ownInvites(handle)).slice(0, 1),
 
-    unknownInvite: (name) => {
+    unknownInvite: (name, handle) => {
       const isTheirs = ([text, label]) => (label === "" ? text === "Connect" : label === `Invite ${name} to connect`);
       const unknown = pressable().filter((node) => isTheirs(names(node)) && !node.matches(INVITE));
-      return [...ownInvites(), ...unknown].map((node) => [node, null]);
+      return [...ownInvites(handle), ...unknown].map((node) => [node, null]);
     },
 
     more: () => {
@@ -153,28 +238,31 @@
       return found(pressable().filter((node) => card?.contains(node) && (reads(node, "More") || reads(node, "More actions")))).slice(0, 1);
     },
 
-    form: () => {
-      const form = dialog();
+    form: (name, handle) => {
+      const own = ownForm(name, handle);
+      const form = own ?? dialogs()[0];
       if (!form) return null;
       const bare = pressable(form).find((node) => reads(node, "Send without a note"));
       return {
         text: words(form.innerText).slice(0, 2000),
+        is_theirs: own !== null,
         asks_for_email: verbs.everyRoot(form).some((root) => root.querySelector("input[type=email]")),
         can_send: Boolean(bare) && !bare.matches(":disabled, [aria-disabled=true]"),
         can_note: pressable(form).some((node) => reads(node, "Add a note")),
       };
     },
 
-    noForm: () => (isPage && !dialog() ? true : null),
+    noForm: () => (isPage && dialogs().length === 0 ? true : null),
 
-    button: (label) => {
-      const form = dialog();
-      return form ? found(pressable(form).filter((node) => reads(node, label))).slice(0, 1) : [];
+    button: (label, name, handle) => buttonIn(ownForm(name, handle), label),
+
+    note: (name, handle) => noteIn(ownForm(name, handle)).map((node) => [node, null]),
+
+    sendNote: (name, handle, note) => {
+      const form = ownForm(name, handle);
+      const isWhole = noteIn(form).some((field) => words(field.value) === words(note));
+      return isWhole ? buttonIn(form, "Send") : [];
     },
-
-    note: () => shown("textarea").slice(0, 1).map((node) => [node, null]),
-
-    noteIs: () => shown("textarea").map((node) => [node, node.value]),
 
     invited: () => (location.pathname.includes("/invitation-manager/") ? linked("in", /\bWithdraw\b/).map(({ link, handle }) => [link, handle]) : []),
 
@@ -182,26 +270,36 @@
 
     chats: () => found(pressable().filter((node) => names(node).some((name) => /^Close your .*conversation/.test(name)))).slice(0, 1),
 
-    message: () => {
-      const card = profile()?.card;
-      const isOwn = (link) => card?.contains(link) && !link.hasAttribute("aria-label") && reads(link, "Message");
-      const own = shown('a[href*="/messaging/compose/"]').filter(isOwn);
-      return new Set(own.map((link) => link.href)).size === 1 ? found(own).slice(0, 1) : [];
+    message: (handle) => {
+      const own = ownMessages(handle);
+      if (new Set(own.map((link) => link.href)).size !== 1) return [];
+      const id = new URL(own[0].href).searchParams.get("recipient") ?? "";
+      return own.filter(isOnTop).slice(0, 1).map((link) => [link, id]);
     },
 
-    chatWith: (name) => {
-      const chat = chatWith(name);
-      return chat ? words(chat.box.innerText) : null;
+    box: () => boxes().map((box) => [box, null]),
+
+    chatWith: (name) => (chatWith(name) ? true : null),
+
+    ownChat: (name, handle, id, text) => {
+      const chat = ownChat(name, handle, id);
+      return chat ? written(chat.box, text) : null;
     },
 
-    writeIn: (name) => {
-      const chat = chatWith(name);
-      return chat ? [[chat.box, null]] : [];
+    held: (name, handle, id, text) => {
+      const chat = ownChat(name, handle, id);
+      return chat ? [[chat.box, written(chat.box, text)]] : [];
     },
 
-    send: (name) => {
-      const { chat } = chatWith(name) ?? {};
-      return found(shown("button").filter((node) => chat?.contains(node) && reads(node, "Send"))).slice(0, 1);
+    writeIn: (name, handle, id, text) => {
+      const chat = ownChat(name, handle, id);
+      return chat && written(chat.box, text).is_start ? [[chat.box, null]] : [];
+    },
+
+    send: (name, handle, id, text) => {
+      const own = ownChat(name, handle, id);
+      if (!own || !written(own.box, text).is_whole) return [];
+      return found(shown("button").filter((node) => own.chat.contains(node) && reads(node, "Send"))).slice(0, 1);
     },
 
     said: (name) => (linesWith(name).length > 0 ? true : null),

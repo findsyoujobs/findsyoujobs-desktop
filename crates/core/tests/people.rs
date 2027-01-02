@@ -11,8 +11,14 @@
     )
 )]
 
+#[cfg(unix)]
+#[path = "people/chat.rs"]
+mod chat;
 #[path = "common/chrome_clock.rs"]
 mod chrome_clock;
+#[cfg(unix)]
+#[path = "people/invite.rs"]
+mod invite;
 #[path = "common/model.rs"]
 mod model;
 #[cfg(unix)]
@@ -49,7 +55,7 @@ use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::ops::{RequestedBy, Subject};
 use findsyoujobs_store::people::{
-    self as store_people, AccountState, account, asks, sending, set_account, spend, spends,
+    self as store_people, AccountState, Spend, account, asks, sending, set_account, spend, spends,
 };
 use findsyoujobs_store::{Connection, Store};
 use model::{connect_to, streamed};
@@ -465,11 +471,19 @@ impl App {
     async fn start_linked(&self, title: &str, link: Option<&str>) -> Outcome<Value> {
         let job = self.job(title, link).await?;
         let started = self.call("referrals.start", json!({ "id": job })).await?;
-        assert_eq!(started["card"]["stage"], "seeking_referral");
         Ok(started["card"]["id"].clone())
     }
 
     async fn until(&self, action: &str, is_so: impl Fn(&Value) -> bool) -> Outcome<Value> {
+        self.within(Duration::from_secs(20), action, is_so).await
+    }
+
+    async fn within(
+        &self,
+        limit: Duration,
+        action: &str,
+        is_so: impl Fn(&Value) -> bool,
+    ) -> Outcome<Value> {
         let clock = Clock::start(0);
         let mut last = Value::Null;
         let wait = async {
@@ -488,7 +502,7 @@ impl App {
                 }
             }
         };
-        let ended = clock.within(Deadline::lasting(Duration::from_secs(20)), wait);
+        let ended = clock.within(Deadline::lasting(limit), wait);
         match ended.await {
             Ok(ended) => ended.map(|()| last),
             Err(_) => Err(format!("it never came: {:?}\n{last:#}", self.site.asked()).into()),
@@ -2074,14 +2088,11 @@ async fn a_search_that_met_a_changed_page_or_none_at_all_runs_again_after_a_day(
     let changed = Fault::PageChanged {
         wanted: wanted.clone(),
     };
-    for (fault, code) in [
-        (changed, "site_changed"),
-        (Fault::TimedOut { wanted }, "browser_timed_out"),
-    ] {
+    for fault in [changed, Fault::TimedOut { wanted }] {
         let app = App::connected().await?;
         app.site.on("people", Says::Now(Err(fault)));
         app.start().await?;
-        assert_eq!(app.failed("people_find").await?, code);
+        assert_eq!(app.failed("people_find").await?, "site_changed");
         app.seam.run(HOUR * 2);
         app.site.on("people", nobody());
         app.start_for("Platform Engineer").await?;
@@ -2366,7 +2377,9 @@ async fn an_employer_that_the_site_does_not_list_has_nobody() -> Outcome {
 async fn a_question_that_nobody_answers_holds_the_application_no_longer_than_its_wait() -> Outcome {
     let app = App::connected().await?;
     app.site.on("companies", companies(THREE));
-    app.start_for("Backend Engineer").await?;
+    let job = app.job("Backend Engineer", None).await?;
+    let started = app.call("referrals.start", json!({ "id": job })).await?;
+    assert_eq!(started["card"]["stage"], "seeking_referral");
     app.until("referrals.list", |list| {
         !offered(&list["jobs"][0]).is_empty()
     })

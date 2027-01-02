@@ -3,6 +3,8 @@
   const UNTYPED = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
   const PICKED = new Set(["date", "datetime-local", "month", "time", "week"]);
   const OFFERED = 50;
+  const PRESS = ["pointerdown", "mousedown", "pointerup", "mouseup", "click"];
+  const KEYS = ["keydown", "keypress", "textInput", "beforeinput", "keyup"];
 
   const everyRoot = (root) =>
     [...root.querySelectorAll("*")].reduce(
@@ -126,6 +128,31 @@
     return spots.find((spot) => activates(over(spot), node)) ?? { blocked: describe(over(spots[0])) };
   };
 
+  const isInUse = (node) => node.getRootNode().activeElement === node;
+
+  const givesOnly = (node, find) => {
+    const found = find();
+    return found.length === 1 && found[0][0] === node;
+  };
+
+  const holdBack = (names, node, find, mayGo) => {
+    const act = { over: new AbortController(), mayGo: givesOnly(node, find) };
+    const look = (event) => {
+      const isStillOn = act.mayGo;
+      act.mayGo = false;
+      try {
+        act.mayGo = isStillOn && mayGo(event) && givesOnly(node, find);
+      } finally {
+        if (!act.mayGo) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      }
+    };
+    for (const name of names) addEventListener(name, look, { capture: true, signal: act.over.signal });
+    return act;
+  };
+
   const until = (read) =>
     new Promise((done) => {
       globalThis.watch?.disconnect();
@@ -183,6 +210,24 @@
       const hit = topmost(frame, at.x, at.y);
       return hit === frame ? at : { blocked: describe(hit) };
     },
+
+    watchPress: (node, find) => {
+      const press = holdBack(PRESS, node, find, (event) => event.composedPath().includes(node));
+      const { giveUp } = globalThis;
+      globalThis.giveUp = () => {
+        press.over.abort();
+        giveUp();
+      };
+      return press.mayGo;
+    },
+
+    watchKeys: (node, find) => {
+      globalThis.keys = holdBack(KEYS, node, find, () => isInUse(node));
+    },
+
+    mayType: (node) => globalThis.keys.mayGo && isInUse(node),
+
+    endKeys: () => globalThis.keys.over.abort(),
 
     receipt: () => globalThis.awaitReceipt(),
 

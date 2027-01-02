@@ -7,7 +7,7 @@ use tokio::sync::broadcast::error::TryRecvError;
 use tokio::{join, select};
 
 use super::keys::{Key, Leave, TypingPlan, key_for, plain_key};
-use super::{Node, Page, PageError, Point, gone, parsed};
+use super::{Node, Page, PageError, Point, VERBS, gone, parsed};
 use crate::client::Command;
 use crate::commands::dom::{Focus, GetFrameOwner, SetFileInputFiles};
 use crate::commands::input::{
@@ -150,23 +150,40 @@ impl Page {
     /// Moves the mouse along `path` to the middle of `node` and clicks it. A checkbox or a radio
     /// button that the page draws through its label is clicked on that label.
     pub async fn click(&self, node: &Node, path: &MousePath) -> Result<Pressed, PageError> {
-        self.click_if(node, path, async { true }).await
+        self.press_if(node, path, async { Ok(true) }).await
     }
 
-    /// The same, and `may` decides with the mouse on `node`. Nothing runs between its yes and the press.
-    /// After a no the press fails with [`PageError::HeldBack`].
+    /// The same, for a `node` that the script `find` gives alone, and `may` decides with the mouse on it.
+    /// Only the script runs between its yes and the press. If it does not give `node` alone any more, or
+    /// after a no, nothing is pressed, and the click fails with [`PageError::HeldBack`]. The script runs
+    /// again in each event of the press, before the event gets to the document. From the event on in which
+    /// it gives something else the document gets none, and the click fails with [`PageError::ClickNotReceived`].
     pub async fn click_if(
         &self,
         node: &Node,
         path: &MousePath,
+        find: &str,
         may: impl Future<Output = bool>,
+    ) -> Result<Pressed, PageError> {
+        let watch = format!(
+            "((node) => {{ const verbs = {VERBS}; return verbs.watchPress(node, () => ({find})(verbs)); }})"
+        );
+        let may = async { Ok(may.await && self.call_on(node, &watch, vec![]).await?) };
+        self.press_if(node, path, may).await
+    }
+
+    async fn press_if(
+        &self,
+        node: &Node,
+        path: &MousePath,
+        may: impl Future<Output = Result<bool, PageError>>,
     ) -> Result<Pressed, PageError> {
         let at = self.reach(node, path, "click").await?;
         let mut events = self.0.client.events()?;
         let asked = self.asked();
         let press = async {
             let _input = self.input().await?;
-            if !may.await {
+            if !may.await? {
                 return Err(PageError::HeldBack);
             }
             self.mouse_event(MouseAction::Press, at).await?;
@@ -246,6 +263,38 @@ impl Page {
     /// The page judges the field only when the plan leaves it. A date or a time goes in at once, in
     /// the format its field keeps, such as `2026-12-25`, and 2 trusted keys tell the page.
     pub async fn type_text(&self, node: &Node, plan: &TypingPlan) -> Result<String, PageError> {
+        self.type_keys(node, plan, false).await
+    }
+
+    /// The same, for a `node` that the script `find` gives alone. The script runs in each event of a key,
+    /// before the event gets to the document. From the event on in which it gives something else, or in
+    /// which `node` is not in use, the document gets none, and the typing ends with [`PageError::HeldBack`].
+    /// What was typed before stays.
+    pub async fn type_if(
+        &self,
+        node: &Node,
+        plan: &TypingPlan,
+        find: &str,
+    ) -> Result<String, PageError> {
+        let watch = format!(
+            "((node) => {{ const verbs = {VERBS}; verbs.watchKeys(node, () => ({find})(verbs)); }})"
+        );
+        self.call_on::<Value>(node, &watch, vec![]).await?;
+        let typed = self.type_keys(node, plan, true).await;
+        let end = self.evaluate_in(&node.document, format!("{VERBS}.endKeys()"));
+        match (typed, end.await) {
+            (Err(PageError::NodeGone { .. }), _) => Err(PageError::HeldBack),
+            (typed, Ok(_)) => typed,
+            (_, Err(error)) => Err(error),
+        }
+    }
+
+    async fn type_keys(
+        &self,
+        node: &Node,
+        plan: &TypingPlan,
+        is_watched: bool,
+    ) -> Result<String, PageError> {
         let text = plan.text();
         let breaks = json!(text.contains('\n'));
         let ready: Checked = self
@@ -272,6 +321,9 @@ impl Page {
         for key in &plan.keys {
             pace(key.gap).await;
             let _input = self.input().await?;
+            if is_watched {
+                self.may_type(node).await?;
+            }
             match key_for(key.character) {
                 Some(event) => self.press_key(node, event).await?,
                 None => {
@@ -281,11 +333,23 @@ impl Page {
                 }
             }
         }
+        if is_watched {
+            self.may_type(node).await?;
+        }
         if plan.leave == Leave::Tab {
             let _input = self.input().await?;
             self.press_key(node, plain_key("Tab", 9)).await?;
         }
         self.typed(node, &text, plan.leave).await
+    }
+
+    async fn may_type(&self, node: &Node) -> Result<(), PageError> {
+        let may_type: bool = self.on(node, "mayType", vec![]).await?;
+        if may_type {
+            Ok(())
+        } else {
+            Err(PageError::HeldBack)
+        }
     }
 
     async fn typed(&self, node: &Node, text: &str, leave: Leave) -> Result<String, PageError> {

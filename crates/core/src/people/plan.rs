@@ -558,11 +558,7 @@ fn try_at(last: Option<&Try>, now: i64) -> Option<i64> {
     if is_going(last) {
         return None;
     }
-    let lasts = [
-        ErrorCode::GateFailed,
-        ErrorCode::SiteChanged,
-        ErrorCode::BrowserTimedOut,
-    ];
+    let lasts = [ErrorCode::GateFailed, ErrorCode::SiteChanged];
     let code = last.error_code.as_deref();
     let lasts = lasts
         .iter()

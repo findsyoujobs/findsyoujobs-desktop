@@ -140,7 +140,8 @@ pub(super) async fn ask(
 async fn keep_page(run: &OpCtx, tab: &Tab, fault: &Fault) -> Result<(), CoreError> {
     if !matches!(
         fault,
-        Fault::PageChanged { .. }
+        Fault::WrongChat { .. }
+            | Fault::PageChanged { .. }
             | Fault::TimedOut { .. }
             | Fault::LimitReached { .. }
             | Fault::Restricted { .. }
@@ -238,7 +239,15 @@ impl Browser<'_> {
                 }
             }
             Act::Click { find, path } => self.click(find, path).await,
-            Act::Type { find, keys } => self.type_in(find, keys).await,
+            Act::Type { find, keys } => {
+                let detail = called(&find);
+                match self.type_in(find, keys).await {
+                    Err(BrowserError::Page(PageError::HeldBack)) => {
+                        return Ok(Err(Broke::HeldBack { detail }));
+                    }
+                    typed => typed,
+                }
+            }
             Act::Wheel { turns } => self.wheel(turns).await,
         };
         Ok(done.map_err(broke))
@@ -254,7 +263,7 @@ impl Browser<'_> {
         let Some(id) = self.ask_id.clone() else {
             return Ok(Err(refused("this request sends nothing")));
         };
-        let (run, budgets) = (self.run, self.budgets.clone());
+        let (run, budgets, detail) = (self.run, self.budgets.clone(), called(&find));
         let tab = match self.tab().await {
             Ok(tab) => tab,
             Err(error) => return Ok(Err(broke(error))),
@@ -267,7 +276,7 @@ impl Browser<'_> {
         let (path, limit) = way(path);
         let click = |page: Page| async move {
             let node = only(&page, &find).await?;
-            page.click_if(&node, &path, may).await
+            page.click_if(&node, &path, &find, may).await
         };
         let clicked = tab.run(limit, click).await;
         if let Some(marked) = marked {
@@ -276,7 +285,12 @@ impl Browser<'_> {
             }
             self.is_committed = true;
         }
-        Ok(clicked.map(|_| Value::Null).map_err(broke))
+        match clicked {
+            Err(BrowserError::Page(PageError::HeldBack)) => {
+                Ok(self.take_back().await?.and(Err(Broke::HeldBack { detail })))
+            }
+            clicked => Ok(clicked.map(|_| Value::Null).map_err(broke)),
+        }
     }
 
     async fn take_back(&mut self) -> Result<Result<Value, Broke>, CoreError> {
@@ -377,7 +391,7 @@ impl Browser<'_> {
         let (path, limit) = way(path);
         let click = |page: Page| async move {
             let node = only(&page, &find).await?;
-            page.click(&node, &path).await
+            page.click_if(&node, &path, &find, async { true }).await
         };
         self.tab().await?.run(limit, click).await?;
         Ok(Value::Null)
@@ -395,15 +409,12 @@ impl Browser<'_> {
         let limit = Deadline::PAGE_ACTION.plus(plan.duration() * 2);
         let write = |page: Page| async move {
             let node = only(&page, &find).await?;
-            match page.type_text(&node, &plan).await {
-                Err(PageError::ValueChanged { read }) if words(&read) == words(&plan.text()) => {
-                    Ok(read)
-                }
+            match page.type_if(&node, &plan, &find).await {
+                Err(PageError::ValueChanged { read }) => Ok(read),
                 typed => typed,
             }
         };
-        self.tab().await?.run(limit, write).await?;
-        Ok(Value::Null)
+        Ok(json!(self.tab().await?.run(limit, write).await?))
     }
 
     async fn wheel(&mut self, turns: Vec<Turn>) -> Result<Value, BrowserError> {
@@ -488,12 +499,11 @@ async fn only(page: &Page, find: &str) -> Result<Node, PageError> {
 }
 
 fn called(script: &str) -> String {
-    let call = script.rsplit("(verbs).").next();
-    call.unwrap_or_default().to_owned()
-}
-
-fn words(text: &str) -> Vec<&str> {
-    text.split_whitespace().collect()
+    let call = script.rsplit("(verbs).").next().unwrap_or_default();
+    match call.split_once("\", \"") {
+        Some((with_the_first, _)) => format!("{with_the_first}\")"),
+        None => call.to_owned(),
+    }
 }
 
 fn refused(detail: &str) -> Broke {
@@ -540,7 +550,8 @@ fn broke(error: BrowserError) -> Broke {
     match error {
         BrowserError::Page(PageError::HttpStatus { status, .. }) => Broke::Status { status },
         BrowserError::Page(
-            PageError::SelectorMissing { .. }
+            PageError::HeldBack
+            | PageError::SelectorMissing { .. }
             | PageError::SelectorAmbiguous { .. }
             | PageError::NodeGone { .. }
             | PageError::TargetHidden

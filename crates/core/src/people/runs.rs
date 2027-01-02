@@ -201,7 +201,7 @@ fn settle(
         }
         Outcome::NotSent {
             why: Why::DraftInTheWay,
-        } => store::put_off(db, &ask.id, now + DAY_MS)?,
+        } => store::put_off(db, &ask.id, now + DAY_MS, None)?,
         Outcome::NotSent { why } => store::not_sent(db, &ask.id, reason(*why), now)?,
     }
     if fresh.state == AskState::Sending && ask.state == AskState::Queued {
@@ -215,7 +215,7 @@ fn look_again(db: &Connection, ask: &Ask, now: i64) -> Result<(), StoreError> {
         store::read_again(db, &ask.id, now + LOOK_AGAIN_MS, MOST_LOOKS, now)?;
         return Ok(());
     }
-    store::put_off(db, &ask.id, now + DAY_MS)
+    store::put_off(db, &ask.id, now + DAY_MS, None)
 }
 
 fn reason(why: Why) -> NotAsked {
@@ -225,6 +225,9 @@ fn reason(why: Why) -> NotAsked {
         Why::AlreadyInvited => NotAsked::AlreadyInvited,
         Why::AlreadyConnected => NotAsked::AlreadyConnected,
         Why::NotConnected => NotAsked::NotConnected,
+        Why::AnotherName => NotAsked::AnotherName,
+        Why::ProfileMoved => NotAsked::ProfileMoved,
+        Why::TextChanged => NotAsked::TextChanged,
         Why::DraftInTheWay => NotAsked::DraftInTheWay,
         Why::NotThere => NotAsked::NotThere,
     }
@@ -379,8 +382,9 @@ fn coded(fault: &Fault) -> CoreError {
         Fault::LimitReached { .. } => (ErrorCode::PeoplePaused, "the site takes no more of these"),
         Fault::Restricted { .. } => (ErrorCode::PeoplePaused, "the site limits the account"),
         Fault::PersonGone => (ErrorCode::PersonGone, "the site shows no such person"),
-        Fault::PageChanged { wanted } => (ErrorCode::SiteChanged, wanted.as_str()),
-        Fault::TimedOut { wanted } => (ErrorCode::BrowserTimedOut, wanted.as_str()),
+        Fault::WrongChat { wanted }
+        | Fault::PageChanged { wanted }
+        | Fault::TimedOut { wanted } => (ErrorCode::SiteChanged, wanted.as_str()),
         Fault::Transient { detail } => (ErrorCode::Network, detail.as_str()),
         Fault::Refused { detail } => (ErrorCode::PeoplePaused, detail.as_str()),
         Fault::Cancelled => (ErrorCode::Cancelled, "the run was cancelled"),
@@ -419,6 +423,18 @@ fn keep_fault(
                 store::not_sent(db, &ask.id, NotAsked::PersonGone, now)?;
             }
         }
+        Fault::WrongChat { .. } => {
+            if let Some(ask) = ask
+                && !is_out(ask)?
+            {
+                let why = NotAsked::WrongChat;
+                if ask.why == Some(why) {
+                    store::not_sent(db, &ask.id, why, now)?;
+                } else {
+                    store::put_off(db, &ask.id, now + DAY_MS, Some(why))?;
+                }
+            }
+        }
         Fault::PageChanged { .. }
         | Fault::TimedOut { .. }
         | Fault::Transient { .. }
@@ -427,7 +443,7 @@ fn keep_fault(
                 if ask.state == AskState::Sending {
                     look_again(db, ask, now)?;
                 } else if !is_out(ask)? {
-                    store::put_off(db, &ask.id, now + DAY_MS)?;
+                    store::put_off(db, &ask.id, now + DAY_MS, None)?;
                 }
             }
         }
@@ -435,7 +451,7 @@ fn keep_fault(
             if let Some(ask) = ask
                 && !is_out(ask)?
             {
-                store::put_off(db, &ask.id, now + DAY_MS)?;
+                store::put_off(db, &ask.id, now + DAY_MS, None)?;
             }
         }
     }

@@ -1079,7 +1079,7 @@
     "people_checkpoint": "Serwis chce sprawdzić, że to Ty. Otwórz weryfikację na ekranie Polecenia i przejdź ją samodzielnie.",
     "people_paused": "Prośby o polecenie są wstrzymane, bo serwis pokazał limit. Ekran Polecenia podaje, do kiedy.",
     "person_gone": "Strony tej osoby nie ma już w serwisie.",
-    "site_changed": "Serwis pokazał stronę, której aplikacja nie zna, więc zatrzymała się tam i nic więcej nie wysłała.",
+    "site_changed": "Serwis pokazał stronę, której aplikacja nie zna, więc zatrzymała się tam i nic więcej nie wysłała. Aplikacja czyta serwis tylko po angielsku, więc sprawdź, jaki język jest w nim ustawiony.",
     "ask_is_out": "Ta prośba już wyszła, więc aplikacja nie może jej zatrzymać."
   },
   "tailored": {
@@ -1667,6 +1667,10 @@
       "person_gone": "Jej strony nie ma już na {{site}}, więc nic nie wyszło.",
       "already_connected": "Jesteście już w kontaktach, więc zaproszenie nie wyszło.",
       "not_connected": "{{site}} nie przyjmuje wiadomości do tej osoby, więc nic nie wyszło.",
+      "another_name": "Profil tej osoby na {{site}} ma teraz inne imię lub nazwisko, więc nic nie wyszło.",
+      "profile_moved": "Profil tej osoby na {{site}} ma teraz inny adres, więc nic nie wyszło.",
+      "text_changed": "Tekst na czacie {{site}} zmienił się, więc nic nie wyszło.",
+      "wrong_chat": "Aplikacja nie miała pewności, że czat na {{site}} jest tylko z tą osobą, więc nic nie wyszło.",
       "draft_in_the_way": "Twoja wiadomość do tej osoby czeka niewysłana. Aplikacja jej nie ruszyła i nic nie wysłała.",
       "not_there": "Nigdy nie pojawiła się na {{site}}, więc nic nie wyszło."
     },

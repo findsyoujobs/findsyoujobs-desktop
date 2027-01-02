@@ -5520,6 +5520,26 @@
           "type": "string"
         },
         {
+          "const": "another_name",
+          "description": "The name on their page can be another person's.",
+          "type": "string"
+        },
+        {
+          "const": "profile_moved",
+          "description": "The address of their page leads to another one now.",
+          "type": "string"
+        },
+        {
+          "const": "text_changed",
+          "description": "The page changed the text before it went out.",
+          "type": "string"
+        },
+        {
+          "const": "wrong_chat",
+          "description": "The chat that opened was not theirs alone, 2 times.",
+          "type": "string"
+        },
+        {
           "const": "draft_in_the_way",
           "description": "A message of the candidate's own waits in the box.",
           "type": "string"

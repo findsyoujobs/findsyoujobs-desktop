@@ -1073,7 +1073,7 @@
     "people_checkpoint": "Il sito vuole verificare che sia tu. Apri la verifica dalla schermata Segnalazioni e completala di persona.",
     "people_paused": "Le richieste di segnalazione sono in pausa, perché il sito ha mostrato un limite. La schermata Segnalazioni dice fino a quando.",
     "person_gone": "La pagina di questa persona non è più sul sito.",
-    "site_changed": "Il sito ha mostrato una pagina che l'app non conosce, quindi si è fermata lì e non ha inviato altro.",
+    "site_changed": "Il sito ha mostrato una pagina che l'app non conosce, quindi si è fermata lì e non ha inviato altro. L'app legge il sito solo in inglese, quindi controlla in che lingua è impostato.",
     "ask_is_out": "Questa richiesta è già partita, quindi l'app non può fermarla."
   },
   "tailored": {
@@ -1655,6 +1655,10 @@
       "person_gone": "La sua pagina non è più su {{site}}, quindi non è partito nulla.",
       "already_connected": "Siete già collegati, quindi non è partito nessun invito.",
       "not_connected": "{{site}} non accetta messaggi per questa persona, quindi non è partito nulla.",
+      "another_name": "Il suo profilo {{site}} ha ora un altro nome, quindi non è partito nulla.",
+      "profile_moved": "Il suo profilo {{site}} ha ora un altro indirizzo, quindi non è partito nulla.",
+      "text_changed": "Il testo nella chat su {{site}} è cambiato, quindi non è partito nulla.",
+      "wrong_chat": "L'app non era sicura che la chat su {{site}} fosse solo con questa persona, quindi non è partito nulla.",
       "draft_in_the_way": "Un tuo messaggio a questa persona aspetta non inviato. L'app non l'ha toccato e non ha inviato nulla.",
       "not_there": "Non è mai apparsa su {{site}}, quindi non è partito nulla."
     },
