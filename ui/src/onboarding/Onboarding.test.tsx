@@ -946,7 +946,7 @@ test("when the core can't say which step the user is at, the app says so and ask
 test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation on any step of onboarding in %s", async (language) => {
   const core = fakeCore({ settings: { language }, step: "language", resume, prefs: { suggested: { titles: ["Cook", "Baker"], is_old: true }, titles: ["Cook"] } });
   const user = await launch(core);
-  for (let at = 0; at < 6; at += 1) {
+  for (let at = 0; at < 7; at += 1) {
     await vi.waitFor(() => expect(document.querySelectorAll("li[aria-current=step] h2[tabindex]")).toHaveLength(1));
     await vi.waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeNull());
     expect(await violations()).toEqual([]);

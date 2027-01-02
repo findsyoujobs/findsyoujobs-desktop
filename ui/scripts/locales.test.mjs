@@ -38,6 +38,7 @@ const sameInEnglish = {
   "models.name.zai": codes,
   "models.name.zai-coding": codes,
   "models.work.chat": codes,
+  "onboarding.step.autopilot": ["de", "pl"],
   "onboarding.step.chrome": codes,
   "onboarding.step.people": codes,
   "referrals.head.person": ["de"],
