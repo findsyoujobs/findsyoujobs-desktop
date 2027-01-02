@@ -52,6 +52,7 @@ If no test can kill a mutant, rewrite the code so the mutant is gone. If that fa
 | No `unsafe` Rust, and the core's Clippy lints ([`verify.md` section 5](../docs/verify.md#5-rules-that-stop-shortcuts), rule 6) | `Cargo.toml` |
 | Every crate under `crates/`, and every other crate the workspace lists, such as `verify`, has `[lints] workspace = true`, so the bans and the `unsafe` rule reach it | `.github/scripts/crate_lints.py` |
 | The Kani job passes only when Kani verified every `#[kani::proof]` function in `verify/src` and ran no other proof ([`verify.md` section 3](../docs/verify.md#3-the-5-kinds-of-proof)) | `.github/scripts/kani_proofs.py` |
+| Each seeded defect in `verify/seeds` applies to the code of every pull request. Kani tries the defects only in the merge queue, on `build` and under the label `slow-checks` ([`verify.md` section 5](../docs/verify.md#5-rules-that-stop-shortcuts), rule 5) | `.github/scripts/seeds_check.py` |
 | Every ban fires on the past mistake behind it, kept in `lint/cases/` in a file named by its commit or pull request | `.github/scripts/lint_cases.py` |
 | A product change shows a video, and a screenshot of each changed screen | `.github/scripts/proof_check.py` |
 | After a pull request changes its base branch, every check runs again before it passes | `.github/scripts/base_check.py` |
