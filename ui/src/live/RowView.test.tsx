@@ -680,7 +680,7 @@ test("a form that the candidate may have sent leaves the press on Submit to them
   core.live.send(7, "the form with an error");
   says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("taken"), step("handed_back", "waiting")]);
   await runGoes("yours");
-  const asks = "The press on Submit is yours | The form may have gone out. Press Submit if it has not.";
+  const asks = "Press Submit yourself | The form may have gone out. Press Submit if it has not.";
   await waitFor(() => expect(shown()).toEqual([expect.stringMatching(/^Opened the form/), expect.stringMatching(/^Page 1/), asks]));
   const steps = within(screen.getByRole("list"));
   await user.click(await steps.findByRole("button", { name: "Take control" }));
@@ -693,7 +693,7 @@ test("a form that the candidate may have sent leaves the press on Submit to them
   await waitFor(() => expect(sent(core, "browser.hand_back")).toEqual([{ page: 7 }]));
   says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("taken"), step("handed_back", "now")]);
   await runGoes("sending");
-  await waitFor(() => expect(shown().some((row) => row.startsWith("The press on Submit is yours"))).toBe(false));
+  await waitFor(() => expect(shown().some((row) => row.startsWith("Press Submit yourself"))).toBe(false));
 });
 
 test("the candidate who says that the form was not sent gives its press back to the app", async () => {
