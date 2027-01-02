@@ -38,7 +38,7 @@ export function fakeLive() {
         case "browser.pages":
           return { pages };
         case "apply.steps":
-          return { ended_at: null, steps: [] };
+          return { ended_at: null, may_be_out: false, steps: [] };
         case "apply.picture":
           return { picture: null };
         case "browser.show":

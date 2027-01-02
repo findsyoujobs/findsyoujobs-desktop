@@ -589,6 +589,10 @@ export type StepKind =
    */
   | "code_asked"
   /**
+   * A press of the candidate, the last "Continue" or a mailed code sent the form.
+   */
+  | "sent"
+  /**
    * A page whose fields the app does not know yet.
    */
   | "next_page"
@@ -2519,6 +2523,10 @@ export interface RunSteps {
    * When the try ended, or null while it goes on.
    */
   ended_at: number | null;
+  /**
+   * Whether the app or the candidate pressed something that may have sent the form.
+   */
+  may_be_out: boolean;
   /**
    * What it did, then what it does now, then what it does next. A step is done only once the code
    * that did it said so, and a planned one is there only because the code will do it. The step that an
@@ -6955,9 +6963,10 @@ export function readRunStepState(value: unknown, at: string, fail: Fail): RunSte
 }
 
 export function readRunSteps(value: unknown, at: string, fail: Fail): RunSteps {
-  const fields = readFields(value, at, fail, ["ended_at", "steps"]);
+  const fields = readFields(value, at, fail, ["ended_at", "may_be_out", "steps"]);
   return {
     "ended_at": (fields["ended_at"] === null ? null : readInteger(fields["ended_at"], child(at, "ended_at"), fail, 0, 9007199254740991)),
+    "may_be_out": readBoolean(fields["may_be_out"], child(at, "may_be_out"), fail),
     "steps": readList(fields["steps"], child(at, "steps"), fail, (item, at) => readRunStep(item, at, fail)),
   };
 }
@@ -7229,7 +7238,7 @@ export function readStepField(value: unknown, at: string, fail: Fail): StepField
 }
 
 export function readStepKind(value: unknown, at: string, fail: Fail): StepKind {
-  return readOneOf(value, at, fail, ["handed_back", "code_typed", "opening", "opened", "page", "taken", "puzzle", "pressed", "refused", "code_asked", "next_page", "next_page_or_submit", "next_page_or_stop", "submit", "stop_before_submit"]);
+  return readOneOf(value, at, fail, ["handed_back", "code_typed", "opening", "opened", "page", "taken", "puzzle", "pressed", "refused", "code_asked", "sent", "next_page", "next_page_or_submit", "next_page_or_stop", "submit", "stop_before_submit"]);
 }
 
 export function readStepState(value: unknown, at: string, fail: Fail): StepState {

@@ -21,6 +21,7 @@ macro_rules! run {
     };
 }
 
+const CANCELLED: &str = "cancelled";
 const START: &str = "INSERT INTO apply_runs
     (id, application_id, operation_id, document_id, status, source_url, sends, started_at)
     VALUES (?1, ?2, ?3, ?4, 'filling', ?5, ?6, ?7)";
@@ -42,6 +43,8 @@ const TELL: &str = "UPDATE apply_runs SET status = ?2, code = NULL, detail = '',
         evidence_from = 'user', ended_at = ?3,
         submitted_at = CASE ?2 WHEN 'submitted' THEN submitted_at END
     WHERE id = ?1 AND status = 'unconfirmed' RETURNING application_id";
+const TELL_A_RUN: &str = "UPDATE apply_runs SET submitted_at = NULL
+    WHERE id = ?1 AND status = 'filling' AND submitted_at IS NOT NULL";
 const TELL_BY_MAIL: &str = "UPDATE apply_runs SET status = 'submitted', code = NULL, detail = '',
         evidence_from = 'mail', evidence = mail.subject, ended_at = ?2
     FROM (SELECT m.subject, m.received_at FROM application_events AS e
@@ -52,6 +55,7 @@ const OPEN: &str = "SELECT id FROM apply_runs WHERE ended_at IS NULL";
 const FILLING: &str = "SELECT id FROM apply_runs
     WHERE application_id = ?1 AND status = 'filling'";
 const FILLED_BY: &str = "SELECT id FROM apply_runs WHERE operation_id = ?1 AND status = 'filling'";
+const OPENED_BY: &str = "SELECT id FROM apply_runs WHERE operation_id = ?1 AND ended_at IS NULL";
 const OF: &str = concat!(run!(), " WHERE application_id = ?1 ORDER BY rowid DESC");
 const GET: &str = concat!(run!(), " WHERE id = ?1");
 const SENT: &str = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE application_id = ?1
@@ -105,10 +109,12 @@ pub(crate) const STATEMENTS: &[&str] = &[
     PICTURED,
     END,
     TELL,
+    TELL_A_RUN,
     TELL_BY_MAIL,
     OPEN,
     FILLING,
     FILLED_BY,
+    OPENED_BY,
     OF,
     GET,
     SENT,
@@ -328,6 +334,15 @@ impl End {
             evidence: String::new(),
         }
     }
+
+    /// The candidate stopped the run.
+    pub fn cancelled() -> Self {
+        Self {
+            status: Status::Cancelled,
+            code: Some(CANCELLED.to_owned()),
+            ..Self::cut_off()
+        }
+    }
 }
 
 /// 1 answer of a form.
@@ -429,10 +444,10 @@ pub fn go_back(db: &Connection, id: &str, pressed_at: Option<i64>) -> Result<(),
     Ok(())
 }
 
-/// Goes back before the app's click, when it is certain that nobody pressed the button. `pressed_at` is an
-/// earlier click that may have sent the form.
-pub fn never_pressed(db: &Connection, id: &str, pressed_at: Option<i64>) -> Result<(), StoreError> {
-    go_back(db, id, pressed_at)?;
+/// Goes back before the app's click, when it is certain that nobody pressed the button. The database refuses
+/// that click once an earlier press may have sent the form, so there was none.
+pub fn never_pressed(db: &Connection, id: &str) -> Result<(), StoreError> {
+    go_back(db, id, None)?;
     db.execute(NEVER_PRESSED, [id])?;
     Ok(())
 }
@@ -465,13 +480,12 @@ pub fn steps(db: &Connection, run_id: &str) -> Result<Vec<Step>, StoreError> {
 /// Ends the run of an operation that the candidate stopped while it filled the form. One past the click
 /// stays open, because the app still reads what became of it.
 pub fn cancelled(db: &Connection, operation_id: &str, now: i64) -> Result<(), StoreError> {
-    let end = End {
-        status: Status::Cancelled,
-        code: Some("cancelled".to_owned()),
-        ..End::cut_off()
-    };
-    end_each(db, FILLED_BY, [operation_id], &end, now)?;
-    Ok(())
+    end_each(db, FILLED_BY, [operation_id], &End::cancelled(), now)
+}
+
+/// Ends the run of an operation that the candidate stopped, also past a press, once nothing reads its page any more.
+pub fn cut_off(db: &Connection, operation_id: &str, now: i64) -> Result<(), StoreError> {
+    end_each(db, OPENED_BY, [operation_id], &End::cancelled(), now)
 }
 
 pub fn pictured(db: &Connection, id: &str, screenshots: u32) -> Result<(), StoreError> {
@@ -495,10 +509,13 @@ pub fn end(db: &Connection, id: &str, end: &End, now: i64) -> Result<End, StoreE
         Some(_) if !is_out => End {
             status: Status::Unconfirmed,
             code: Some("submit_unconfirmed".to_owned()),
-            detail: end.code.as_ref().map_or(String::new(), |code| {
-                let detail = &end.detail;
-                format!("the run stopped after the click with {code}: {detail}")
-            }),
+            detail: match end.code.as_deref() {
+                None | Some(CANCELLED) => String::new(),
+                Some(code) => {
+                    let detail = &end.detail;
+                    format!("the run stopped after the click with {code}: {detail}")
+                }
+            },
             ..end.clone()
         },
         _ => end.clone(),
@@ -545,8 +562,11 @@ pub(crate) fn tell_by_mail(db: &Connection, application: &str, now: i64) -> Resu
 }
 
 /// Keeps what the candidate found out about a run the app could not confirm. `false` says that the
-/// run waits for no such word.
+/// run waits for no such word. A run that goes on hears only that the form did not go out.
 pub fn tell(db: &Connection, id: &str, was_sent: bool, now: i64) -> Result<bool, StoreError> {
+    if !was_sent && db.execute(TELL_A_RUN, [id])? == 1 {
+        return Ok(true);
+    }
     let status = if was_sent {
         Status::Submitted
     } else {

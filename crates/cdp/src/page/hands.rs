@@ -62,7 +62,8 @@ impl Page {
         self.0.state.borrow().driver
     }
 
-    /// Whether the candidate ever pressed the mouse or a key on the page. No later hand back takes it away.
+    /// Whether the candidate ever pressed the mouse or a key on the page, or pasted there. No later hand back takes it
+    /// away.
     pub fn has_candidates_press(&self) -> bool {
         self.0.state.borrow().has_candidates_press
     }
@@ -71,6 +72,15 @@ impl Page {
     pub async fn taken(&self) -> Result<(), PageError> {
         self.until(|state| (state.driver != Driver::App).then_some(()))
             .await
+    }
+
+    /// Ends once the candidate has pressed the mouse or a key or pasted, or no longer has the page.
+    pub async fn pressed_or_back(&self) -> Result<(), PageError> {
+        self.until(|state| {
+            let is_over = state.has_candidates_press || state.driver != Driver::Candidate;
+            is_over.then_some(())
+        })
+        .await
     }
 
     /// Ends once the candidate has had the page and gave it back, and lets the app's input through again.
@@ -103,11 +113,12 @@ impl Page {
         let presses = match &hand {
             Hand::Mouse { action, .. } => *action == MouseAction::Press,
             Hand::Key { down, .. } => *down,
-            Hand::Text { .. } => false,
+            Hand::Text { .. } => true,
         };
-        self.0
-            .state
-            .send_modify(|state| state.has_candidates_press |= presses);
+        self.0.state.send_modify(|state| {
+            state.has_candidates_press |= presses;
+            state.traffic.stir();
+        });
         match hand {
             Hand::Mouse {
                 action,
@@ -154,6 +165,9 @@ impl Page {
     }
 
     fn driven_by(&self, driver: Driver) {
-        self.0.state.send_modify(|state| state.driver = driver);
+        self.0.state.send_modify(|state| {
+            state.driver = driver;
+            state.traffic.learns = false;
+        });
     }
 }

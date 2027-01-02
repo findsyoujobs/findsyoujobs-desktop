@@ -10,7 +10,7 @@ use super::traffic::Traffic;
 use crate::client::{Client, Event, SessionId};
 use crate::commands::browser::DownloadWillBegin;
 use crate::commands::network::{
-    LoadingFailed, LoadingFinished, RequestWillBeSent, ResponseReceived,
+    self, LoadingFailed, LoadingFinished, RequestWillBeSent, ResponseReceived,
 };
 use crate::commands::page::{
     AddScriptToEvaluateOnNewDocument, DialogKind, Disposition, Enable, Frame, FrameDetached,
@@ -63,6 +63,10 @@ pub(super) struct PageState {
     /// The documents, of any frame, that asked the network for nothing for 500 ms.
     pub quiet: Vec<LoaderId>,
     pub traffic: Traffic,
+    /// The page's workers of any kind, which send requests of their own.
+    pub workers: Vec<SessionId>,
+    /// The app hears the requests of the page, so it hears those of each new worker too.
+    pub hears: bool,
     /// The frames that asked for a new document of their own, the newest last.
     pub asked: Vec<FrameId>,
     /// The app itself leaves the document, so a `beforeunload` dialog is accepted.
@@ -79,9 +83,12 @@ pub(super) struct PageState {
     pub destroyed: bool,
 }
 
+/// Chrome's `worker`, `shared_worker` and `service_worker`.
+const WORKER: &str = "worker";
+
 enum Answer {
     None,
-    Attached(SessionId, bool),
+    Attached(SessionId, String),
     Dialog(SessionId, HandleJavaScriptDialog),
 }
 
@@ -115,8 +122,8 @@ impl Listener {
             });
             match heard {
                 Ok(Answer::None) => {}
-                Ok(Answer::Attached(session, frame)) => {
-                    tokio::spawn(self.clone().prepare_child(session, frame));
+                Ok(Answer::Attached(session, kind)) => {
+                    tokio::spawn(self.clone().prepare_child(session, kind));
                 }
                 Ok(Answer::Dialog(session, answer)) => {
                     tokio::spawn(self.clone().answer(session, answer));
@@ -137,6 +144,7 @@ impl Listener {
         if let Some(TargetCreated { target_info: new }) = event.parse()? {
             if new.kind == "page" && new.opener_id.as_ref() == Some(&self.target) {
                 state.opened.push_back(new.target_id);
+                state.traffic.tabs += 1;
             }
             return Ok(Answer::None);
         }
@@ -170,8 +178,11 @@ impl Listener {
         if let Some(attached) = event.parse::<AttachedToTarget>()? {
             let child = attached.session_id;
             state.parents.insert(child.clone(), session.clone());
-            let frame = attached.target_info.kind == "iframe";
-            return Ok(Answer::Attached(child, frame));
+            let kind = attached.target_info.kind;
+            if kind.ends_with(WORKER) {
+                state.workers.push(child.clone());
+            }
+            return Ok(Answer::Attached(child, kind));
         }
         if let Some(FrameNavigated { frame }) = event.parse()? {
             if *session == self.session && frame.id == self.target.main_frame() {
@@ -211,7 +222,7 @@ impl Listener {
                 state.loaded = true;
             }
         } else if let Some(sent) = event.parse::<RequestWillBeSent>()? {
-            state.traffic.begin(sent);
+            state.traffic.begin(sent, state.workers.contains(session));
         } else if let Some(answer) = event.parse::<ResponseReceived>()? {
             let (id, status) = (answer.request_id, answer.response.status);
             state.traffic.answer(&id, status);
@@ -237,13 +248,20 @@ impl Listener {
         }
     }
 
-    async fn prepare_child(self: Arc<Self>, session: SessionId, frame: bool) {
+    async fn prepare_child(self: Arc<Self>, session: SessionId, kind: String) {
+        let hears = self.state.borrow().hears && kind.ends_with(WORKER);
         let prepared = async {
-            if frame {
+            if kind == "iframe" {
                 self.prepare(&session).await?;
             }
             let run = RunIfWaitingForDebugger {};
-            self.client.call(Some(&session), &run).await
+            let runs = self.client.call(Some(&session), &run);
+            if !hears {
+                return runs.await;
+            }
+            let heard = self.client.call(Some(&session), &network::Enable {});
+            let (heard, runs) = tokio::join!(heard, runs);
+            heard.and(runs)
         };
         match prepared.await {
             Ok(_)
@@ -344,6 +362,7 @@ impl PageState {
         while let Some(session) = gone.pop() {
             self.documents.retain(|d| d.session != session);
             self.parents.remove(&session);
+            self.workers.retain(|worker| *worker != session);
             let below = self.parents.iter().filter(|(_, above)| **above == session);
             gone.extend(below.map(|(below, _)| below.clone()));
         }

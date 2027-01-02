@@ -11,7 +11,7 @@ A row of the sidebar opens in the main area. Its steps stand on one side, and it
 - `live-watching` shows the form, and each value as the app types it.
 - `live-left` stops the pictures when the user opens another screen, and the app goes on with the form.
 - `live-around` shows the page's address, "Live", and a blue ring around the page while the app works on it.
-- `live-stop` closes the form and leaves it unsent.
+- `live-stop` closes the form and leaves it unsent. Once a press of yours or a last "Continue" may have sent it, the hint of the button says so, and the card then asks "Was it sent?".
 - `live-control` gives the page to the user. Their clicks and keys go to the form, and the app waits.
 - `live-back` gives the page back. The app keeps what the user typed and fills the rest.
 - `live-captcha` shows that the form has a CAPTCHA, which only the user can solve.
@@ -66,7 +66,7 @@ Preconditions:
 - While a film of the window runs, `qa.py shot` saves a blank picture. Take the pictures from the film.
 - A snapshot does not hold the picture. Look at the `.png` file to see the form.
 - The page is 756 x 469 pixels in Chrome, so its text is soft in a big window.
-- After a press of Submit or Return in a field during "Take control", the app never presses Submit in that run. If the form comes back with an error, the pill reads "Casey asked" and the strip "The press on Submit is yours."
+- After a press of Submit or Return in a field during "Take control", the app presses Submit in that run only after "It was not sent". If the form comes back with an error, the pill reads "Casey asked" and the strip "The form may have gone out."
 - A CAPTCHA is for a person to solve. An agent never clicks it. With the stop on, a CAPTCHA before Submit ends the run, because nobody can take the page.
 - A hand back tells the app that the CAPTCHA is solved. The app does not check, and presses Submit next.
 - macOS spends the first click after the focus on the window itself. `hand.py` makes that click on an empty part of the sidebar.

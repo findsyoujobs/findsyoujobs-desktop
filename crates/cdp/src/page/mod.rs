@@ -34,7 +34,6 @@ use crate::commands::target::{
 };
 use crate::error::CdpError;
 use state::{Document, Listener, PageState};
-use traffic::Traffic;
 
 pub use cast::Cast;
 pub use error::PageError;
@@ -241,19 +240,50 @@ impl Page {
     /// Hears each request with data that the page sends from now on, and forgets what it sent before.
     /// The frame that holds `node` is the one it listens to, or the page's own.
     pub async fn listen(&self, node: Option<&Node>) -> Result<(), PageError> {
-        match node {
-            Some(node) => self.send_to(node, &network::Enable {}).await?,
-            None => self.call(&network::Enable {}).await.map(drop)?,
-        };
-        self.0.state.send_modify(|state| {
-            state.traffic = Traffic::default();
-            state.traffic.stir();
-        });
+        self.hear(node).await?;
+        self.0.state.send_modify(|state| state.traffic.listen());
         Ok(())
     }
 
+    /// Learns the addresses that the frame of `node` sends data to, or the page's own, until the app listens or the
+    /// candidate takes the page. None of them takes the form, because nobody presses its submit meanwhile.
+    pub async fn learn(&self, node: Option<&Node>) -> Result<(), PageError> {
+        let _input = self.input().await?;
+        self.hear(node).await?;
+        self.0
+            .state
+            .send_modify(|state| state.traffic.learns = true);
+        Ok(())
+    }
+
+    async fn hear(&self, node: Option<&Node>) -> Result<(), PageError> {
+        match node {
+            Some(node) => self.send_to(node, &network::Enable {}).await?,
+            None => {
+                self.call(&network::Enable {}).await?;
+            }
+        }
+        let mut workers = Vec::new();
+        self.0.state.send_modify(|state| {
+            state.hears = true;
+            workers.clone_from(&state.workers);
+        });
+        for worker in workers {
+            match self.0.client.call(Some(&worker), &network::Enable {}).await {
+                Ok(_) | Err(CdpError::TargetDetached | CdpError::TargetDestroyed) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(())
+    }
+
+    /// How many requests with data went to an address that the page sent nothing to while the app learned.
+    pub fn news(&self) -> usize {
+        self.0.state.borrow().traffic.news
+    }
+
     /// Ends once the page has the answer to each request with data that it sent since the app put the
-    /// first file in, or listened. A poll and a request of a worker are not among them.
+    /// first file in, or listened. A poll is not among them.
     pub async fn answered(&self) -> Result<Sent, PageError> {
         self.until(|state| state.traffic.sent(&state.documents))
             .await
@@ -268,6 +298,11 @@ impl Page {
     /// How many requests with data the page has sent since the app listened.
     pub fn requests(&self) -> usize {
         self.0.state.borrow().traffic.requests()
+    }
+
+    /// The status that each of the requests got that [`Page::requests`] counts, or 0 for one that failed.
+    pub fn statuses(&self) -> Vec<Option<u16>> {
+        self.0.state.borrow().traffic.statuses()
     }
 
     /// What the page got for the requests that [`Page::requests`] counts.

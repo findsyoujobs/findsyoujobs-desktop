@@ -5,6 +5,9 @@ import { count } from "../discover/words";
 import type { Ready } from "../shell";
 import { because, goesOn, joined } from "../usage/holds";
 
+/** A button of a step: it opens the card of the application, hands over its page, or says that its form was not sent. */
+export type Act = { name: string; tip?: string; of: "card" | "page" | "unsent" };
+
 /** 1 step of an application. A run ended at the step that `waits`, or that is `stopped` or `failed`. `isFar` says that nobody knows yet what comes before it. */
 export type Step = {
   says: string;
@@ -14,7 +17,9 @@ export type Step = {
   /** What the app does now, or why it waits. */
   line?: string | undefined;
   fields?: readonly StepField[];
-  act?: { name: string; of: "card" | "page" } | undefined;
+  act?: Act | undefined;
+  /** What the candidate can say in place of `act`. */
+  other?: Act | undefined;
   /** What the candidate says in the step itself. */
   asks?: "code" | "questions" | "sent" | undefined;
   /** Whether the step shows the resume. */
@@ -26,7 +31,7 @@ export type Step = {
 export type Known = { application: Application; form: ApplicationForm | undefined; run: RunSteps | undefined; step: string | undefined; isTaken: boolean; pause: Pause | undefined };
 
 const titles = {
-  opening: "row.open", opened: "row.opened", puzzle: "applications.needs.is.captcha", pressed: "row.pressed", refused: "error.submit_refused",
+  opening: "row.open", opened: "row.opened", puzzle: "applications.needs.is.captcha", pressed: "row.pressed", sent: "row.sent", refused: "error.submit_refused",
   code_asked: "applications.needs.is.email_code",
 } as const satisfies { [kind in RunStep["kind"]]?: string };
 const ends = { done: "done", now: "now", planned: "next", waiting: "waits", stopped: "stopped", failed: "failed" } as const satisfies { [state in RunStep["state"]]: Step["is"] };
@@ -46,14 +51,15 @@ function isNamed(kind: RunStep["kind"]): kind is keyof typeof titles {
   return kind in titles;
 }
 
-/** Whether the form may be with the employer: the app pressed Submit, and nothing is left to do on the page. */
-function mayBeOut({ steps }: RunSteps): boolean {
-  return steps.some(({ kind }) => kind === "pressed") && !steps.some(({ state }) => state === "planned");
+/** Whether the press of the app on Submit may have sent the form: the page has asked for nothing more since. */
+function hasPressed({ steps }: RunSteps): boolean {
+  const answers = steps.filter(({ kind }) => kind === "pressed" || kind === "refused" || kind === "code_asked");
+  return answers.at(-1)?.kind === "pressed";
 }
 
-/** Whether a run goes on that a stop still leaves unsent. The steps hear of its end before the form does. */
+/** Whether a run goes on that the candidate can still stop. The steps hear of its end before the form does. */
 export function canStop({ form, run, step }: Pick<Known, "form" | "run" | "step">): boolean {
-  return form !== undefined && form.going !== null && step !== "sending" && (run === undefined || (run.ended_at === null && !mayBeOut(run)));
+  return form !== undefined && form.going !== null && step !== "sending" && (run === undefined || (run.ended_at === null && !hasPressed(run)));
 }
 
 /** What happened around the form: who wrote the resume, where the application moved, and what the employer mailed. */
@@ -87,18 +93,22 @@ function didOf(shell: Ready, { form, run, step, isTaken, pause }: Known): Step[]
   if (!isLive && run.steps.length === 0 && last && last.submitted_at !== null) return [{ says: t("row.pressed"), is: "done", at: last.submitted_at }];
   const filled = run.steps.flatMap(({ fields }) => fields).filter(({ state }) => state === "filled");
   const lastPage = run.steps.filter(({ kind }) => kind === "page").at(-1);
+  const asks = run.steps.filter(({ kind, state }) => state === "waiting" && isNamed(kind)).at(-1);
+  const isBack = run.steps.some(({ kind, state }) => kind === "handed_back" && state !== "done");
   const hold = form?.going?.waits_for;
   return run.steps.flatMap((one): Step[] => {
-    const { kind, state, at, page, fields } = one;
-    const is = !isLive || state === "done" ? ends[state] : pause === "reached" && kind === "page" ? "done" : state === "waiting" && kind !== "page" ? "ask" : "now";
+    const { kind, at, page, fields } = one;
+    const state = isLive && isBack && one === lastPage ? "now" : one.state;
+    const isPast = step === "yours" || (pause === "reached" && kind === "page") || (asks !== undefined && asks !== one);
+    const is = !isLive || state === "done" ? ends[state] : isPast ? "done" : state === "waiting" && kind !== "page" ? "ask" : "now";
     if (kind === "page") {
       if (!isLive) return one === lastPage ? leftOn(shell, one, is, filled) : [];
       const busy = fields.find(({ state }) => state === "writing" || state === "typing");
-      const does = busy ? t(busy.state === "writing" ? "row.writing" : "row.typing", { question: busy.label }) : state === "now" ? t("sending.step.filling") : undefined;
+      const does = busy ? t(busy.state === "writing" ? "row.writing" : "row.typing", { question: busy.label }) : state === "now" ? t(step === "sending" ? "sending.step.sending" : "sending.step.filling") : undefined;
       return [{ says: t("row.page", { number: page }), is, at, fields: is === "done" ? fields : [], line: is === "done" ? undefined : hold ? joined(because(shell, hold), goesOn(shell, hold)) : does }];
     }
     if (!isNamed(kind)) return [];
-    const line = { opening: starting(t, step), pressed: t("sending.step.sending"), puzzle: t(mayBeOut(run) ? "error.submit_unconfirmed" : "live.captcha_strip") };
+    const line = { opening: starting(t, step), pressed: t("sending.step.sending"), puzzle: t(run.may_be_out ? "error.submit_unconfirmed" : "live.captcha_strip") };
     const isAsking = is === "ask" && !isTaken;
     return [{
       says: t(titles[kind]), is, at, asks: isAsking && kind === "code_asked" ? "code" : undefined, act: isAsking && kind === "puzzle" ? { name: t("live.take"), of: "page" } : undefined,
@@ -111,7 +121,8 @@ function didOf(shell: Ready, { form, run, step, isTaken, pause }: Known): Step[]
 function aheadOf(shell: Ready, { application: { card }, form, run, step, isTaken, pause }: Known): Step[] {
   const { t } = shell;
   if (run?.ended_at === null && step === "yours") {
-    return [{ says: t("applications.needs.is.submit"), is: "ask", line: t("live.yours_strip"), act: isTaken ? undefined : { name: t("live.take"), of: "page" } }];
+    const asks: Step = { says: t("applications.needs.is.submit"), is: "ask", line: t("live.yours_strip") };
+    return [isTaken ? asks : { ...asks, act: { name: t("live.take"), of: "page" }, other: { name: t("live.unsent"), tip: t("live.unsent_tip"), of: "unsent" } }];
   }
   const planned = run?.ended_at === null ? run.steps.filter(({ state }) => state === "planned").map(({ kind }) => kind) : [];
   const submit = (isFar: boolean): Step => ({ says: t("row.submit"), is: "next", isFar });
