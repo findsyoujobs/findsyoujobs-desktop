@@ -1,5 +1,6 @@
 //! What the app does once the site shows a limit, or the candidate lowers one.
 
+use findsyoujobs_core::event::Event;
 use findsyoujobs_store::people::{Pause, Signal, pause};
 
 use super::*;
@@ -146,6 +147,7 @@ async fn r12_7_a_look_with_no_answer_comes_again_after_10_minutes_and_3_times_at
             sending(db, &ask.id, &[Meter::Invites.name()], now)
         };
         assert!(app.ctx.store.write(out).await?);
+        app.ctx.events.send(Event::PeopleChanged)?;
         for look in 1..=3 {
             app.site.on("is_invited", end());
             app.seam.run(MINUTE * 10);
@@ -188,6 +190,11 @@ async fn r12_7_after_a_limit_an_invite_waits_until_the_site_was_read_with_no_lim
         let account = app.call("people.get", json!({})).await?;
         assert_eq!(account["pauses"][0]["meter"], "invites");
         assert_eq!(account["pauses"][1], Value::Null);
+        if wait > HOUR {
+            app.seam.run(HOUR);
+            another_search_ends(&app, "Platform Engineer").await?;
+            assert_eq!(app.site.times("session"), 1);
+        }
 
         app.site.on("session", signed_in());
         app.seam.run(wait);

@@ -919,6 +919,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn r12_5_a_choice_that_changes_before_the_count_makes_the_app_read_the_limits_again()
+    -> Result<(), Box<dyn Error>> {
+        let folder = TempDir::new()?;
+        let (ctx, _) = core(&folder)?;
+        let read = |db: &Connection| Desk::read(db, NOW);
+        let mut desk = ctx.store.read(read).await?;
+        let choices = limits::choices(&desk.account)?;
+        let usual = vec![Budget {
+            meter: Meter::Invites,
+            window: Window::Day,
+            most: 13,
+        }];
+        let read_for = |desk: &Desk| site::budgets_for(desk, &choices, usual.clone(), NOW);
+        assert_eq!(read_for(&desk)?, Some(usual.clone()));
+        desk.account.risk_pct -= 10;
+        assert_eq!(read_for(&desk)?, None);
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn r12_7_a_repeat_is_queued_only_while_it_is_due_and_for_whoever_asked_first()
     -> Result<(), Box<dyn Error>> {
         let folder = TempDir::new()?;

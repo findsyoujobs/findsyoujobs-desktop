@@ -251,7 +251,7 @@ async fn counted(
     }
 }
 
-fn budgets_for(
+pub(super) fn budgets_for(
     desk: &Desk,
     choices: &Choices,
     usual: Vec<Budget>,
