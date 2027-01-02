@@ -15,7 +15,7 @@ async fn the_last_picture_is_the_last_one_of_the_newest_run_that_took_any() -> O
     let begin = move |db: &Connection| {
         let runs = took.iter().zip(1_i64..).map(|(count, turn)| {
             let begun = turn * 100;
-            let run = apply::start(db, &id, "an-operation", PAPER, FORM, true, begun)?;
+            let run = started(db, &id, begun)?;
             apply::pictured(db, &run, *count)?;
             ended(db, &run, Status::Failed, None, begun + 7)?;
             Ok(run)
@@ -43,7 +43,7 @@ async fn the_last_picture_is_the_last_one_of_the_newest_run_that_took_any() -> O
     assert_eq!(last().await?, json!({ "png": png, "at": 207 }));
     let id = app.id.clone();
     let goes_on = move |db: &Connection| {
-        let run = apply::start(db, &id, "an-operation", PAPER, FORM, true, 400)?;
+        let run = started(db, &id, 400)?;
         apply::pictured(db, &run, 1)?;
         Ok(run)
     };
