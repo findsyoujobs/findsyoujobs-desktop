@@ -51,7 +51,7 @@ use findsyoujobs_store::ops::{RequestedBy, Subject};
 use findsyoujobs_store::people::{
     self as store_people, AccountState, account, asks, sending, set_account, spend, spends,
 };
-use findsyoujobs_store::{Connection, Store};
+use findsyoujobs_store::{Connection, Store, applications};
 use model::{connect_to, streamed};
 use serde_json::{Value, json};
 use server::{Answer, Server, ok, reply};
@@ -1617,14 +1617,23 @@ async fn r12_7_after_a_pause_only_the_searches_that_are_still_wanted_run() -> Ou
     Ok(())
 }
 
+/// "Archive" stops the search of the second application. The third one is put away with no stop, as after a
+/// crash, so its search starts.
 #[tokio::test]
 async fn r12_7_a_queued_search_for_an_application_that_was_archived_opens_no_page() -> Outcome {
     let app = App::connected().await?;
     let jobs = three_jobs_with_people(&app).await?;
     let before = app.site.asked().len();
-    let go = with_the_rest_queued(&app, &jobs[..2], nobody()).await?;
+    let go = with_the_rest_queued(&app, &jobs, nobody()).await?;
     app.call("applications.archive", json!({ "id": jobs[1] }))
         .await?;
+    let list = app.call("operations.list", json!({})).await?;
+    let is_stopped = |one: &&Value| one["application_id"] == jobs[1] && one["state"] == "cancelled";
+    assert!(finds(&list).iter().any(is_stopped), "{list:#}");
+    let third = jobs[2].as_str().ok_or("no id")?.to_owned();
+    let now = app.ctx.clock.now();
+    let put_away = move |db: &Connection| applications::archive(db, &third, now);
+    app.ctx.store.write(put_away).await?;
     go.notify_one();
     assert_eq!(app.failed("people_find").await?, "cancelled");
     assert_eq!(app.site.asked().len(), before + 1);
