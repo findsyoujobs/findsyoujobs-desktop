@@ -40,7 +40,7 @@ Preconditions:
   ./target/debug/examples/serve "$box/authority" asha.raman.jobs@example.com abcdefghijklmnop < "$box/say" > "$box/port" &
   ```
 
-  The file `$box/port` then holds its port, `<port>` below. `echo "deliver rejection" > "$box/say"` puts the mail `fixtures/mail/rejection.eml` in the inbox.
+  The file `$box/port` then holds its port, `<port>` below. `echo "deliver rejection" > "$box/say"` puts the mail `fixtures/mail/rejection.eml` in the inbox. `echo "folder Work" > "$box/say"` adds an empty folder.
 - **The app trusts the fake server.** Launch with `FINDSYOUJOBS_MAIL_AUTHORITY="$box/authority" qa.py launch`, and set the same variable at each later launch of the run. `qa.py doctor --run <run>` prints no `FAIL` line.
 - **2 applications.** Log both as in [Applications](./applications.md), with the stage "Applied". The first has the title `Backend Engineer`, the company `Tideline Systems` and the link `https://job-boards.greenhouse.io/tideline/jobs/4410021`. The second has the title `Platform Engineer`, the company `Northwind` and the link `https://jobs.lever.co/northwind/6d1f0c52-7f0e-4b8e-9d7b-3f3b5a6c0d11`.
 
