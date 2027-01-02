@@ -12,6 +12,7 @@ const groups = ["discover", "applications", "referrals", "mailbox", "casey", "mo
 const ends = ["working", "done", "unfinished"] as const satisfies readonly End[];
 const tones = { working: "acc", needs_you: "warn", not_confirmed: "mute", tested: "mute", done: "good", stopped: "mute", interrupted: "mute", failed: "bad" } as const satisfies Record<RunEnd, Tone>;
 const wide = "max-[1100px]:hidden";
+const number = "text-end!";
 
 type Opens = { application: (id: string) => void; referrals: () => void };
 type Props = { shell: Ready; store: ListStore<RunsFilter, Page>; opens: Opens; scan: () => void };
@@ -35,8 +36,8 @@ function Line({ shell, line, site, opens }: { shell: Ready; line: RunLine; site:
       </th>
       <td className={`${cell} text-12.5 text-ink2`}>{startedBy(shell, line.started_by)}</td>
       <td className={`${cell} text-12.5`}>{soon(settings.language, at)}</td>
-      <td className={`${cell} ${wide} text-end text-12.5`}>{took_ms !== null && lasted(settings.language, took_ms, "narrow")}</td>
-      <td className={`${cell} text-end text-12.5`}>{hasCost && <Spend shell={shell} used={used} />}</td>
+      <td className={`${cell} ${wide} ${number} text-12.5`}>{took_ms !== null && lasted(settings.language, took_ms, "narrow")}</td>
+      <td className={`${cell} ${number} text-12.5`}>{hasCost && <Spend shell={shell} used={used} />}</td>
       <td className={cell}>
         <Pill tone={tones[ended]} words={t(`activity.ended.${ended}`)} why={ended === "not_confirmed" ? t("activity.never_twice") : ""} />
       </td>
@@ -72,8 +73,8 @@ export function Runs({ shell, store, opens, scan }: Props) {
       <th scope="col" className={`${head} w-[32%]`}>{t("activity.head.ran")}</th>
       <th scope="col" className={`${head} w-[14%]`}>{t("activity.head.who")}</th>
       <th scope="col" className={`${head} w-[15%]`}>{t("activity.head.started")}</th>
-      <th scope="col" className={`${head} ${wide} w-[11%] text-end`}>{t("activity.head.took")}</th>
-      <th scope="col" className={`${head} w-[12%] text-end`}>{t("activity.head.cost")}</th>
+      <th scope="col" className={`${head} ${wide} ${number} w-[11%]`}>{t("activity.head.took")}</th>
+      <th scope="col" className={`${head} ${number} w-[12%]`}>{t("activity.head.cost")}</th>
       <th scope="col" className={`${head} w-[16%]`}>{t("activity.head.ended")}</th>
     </>
   );

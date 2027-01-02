@@ -92,6 +92,17 @@ test("each run says what it was about, who started it, how long it took, what it
   expect(await violations()).toEqual([]);
 });
 
+test("how long a run took and what it cost stand at the end of their columns", async () => {
+  await open(filled("Halcyon Labs"));
+  const ending = within(screen.getByRole("table", { name: "What ran" }))
+    .getAllByRole("row")
+    .map((row) => [...row.children].flatMap(({ classList }, at) => (classList.contains("text-end!") ? [at] : [])));
+  expect(ending).toEqual([
+    [3, 4],
+    [3, 4],
+  ]);
+});
+
 test("a form says what it waits for, and only a failed one shows an error", async () => {
   await open(
     filled("Vellum", { ended: "needs_you", code: "captcha_shown" }),
