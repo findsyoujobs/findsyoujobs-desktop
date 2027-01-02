@@ -1642,6 +1642,9 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
     let stopped = [json!("failed"), json!("stopped_before_submit"), Value::Null];
     assert_eq!(ended, stopped.each_ref(), "{run:#}");
     assert_eq!(run["screenshots"], 1, "no picture shows the filled form");
+    let last = app.call("apply.picture", json!({ "id": id })).await?;
+    let png = last["picture"]["png"].as_str().unwrap_or_default();
+    assert!(png.starts_with("iVBORw0KGgo"), "not a PNG file: {last:#}");
     let application = app.call("applications.get", json!({ "id": id })).await?;
     let card = &application["card"];
     assert_eq!(
@@ -1679,6 +1682,8 @@ async fn a_chrome_that_opens_no_tab_does_not_end_the_run() -> Outcome {
 async fn goes_on_after(command: &str) -> Outcome {
     let app = App::that_runs_before_chrome(command).await?;
     let (_employer, id) = application_on(&app, NICE, "").await?;
+    let none = app.call("apply.picture", json!({ "id": id })).await?;
+    assert_eq!(none, json!({ "picture": null }));
     app.call("apply.start", json!({ "id": id })).await?;
     let run = &app.ended(&id).await?["runs"][0];
     let ended = [&run["status"], &run["code"]];
@@ -1905,6 +1910,18 @@ async fn r11_46_the_candidate_gets_no_page_while_the_stop_is_on() -> Outcome {
     let code = told.err().map(|error| error.code().to_string());
     assert_eq!(code.as_deref(), Some("stopped_before_submit"));
     stopped_before_submit(&app, &employer, &id).await?;
+    app.closed().await
+}
+
+#[tokio::test]
+async fn a_picture_of_a_form_that_is_gone_from_the_disk_fails_loud() -> Outcome {
+    let (app, employer, id) = a_test_run_at_nice(NICE, "Kafka").await?;
+    let form = stopped_before_submit(&app, &employer, &id).await?;
+    let folder = form["runs"][0]["folder"].as_str().ok_or("no folder")?;
+    std::fs::remove_file(Path::new(folder).join("1.png"))?;
+    let told = app.call("apply.picture", json!({ "id": id })).await;
+    let code = told.err().map(|error| error.code().to_string());
+    assert_eq!(code.as_deref(), Some("store_failed"));
     app.closed().await
 }
 

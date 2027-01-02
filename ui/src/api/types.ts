@@ -1405,6 +1405,10 @@ export interface Contract {
       input: ApplicationInput;
       output: ApplicationForm;
     };
+    "apply.picture": {
+      input: ApplicationInput;
+      output: LastPicture;
+    };
     "apply.settle": {
       input: Settle;
       output: ApplicationForm;
@@ -2429,6 +2433,28 @@ export interface FormRun {
    * When it pressed the button that sends the form.
    */
   submitted_at: number | null;
+}
+/**
+ * The output of `apply.picture`.
+ */
+export interface LastPicture {
+  /**
+   * Null while no run took one.
+   */
+  picture: FormPicture | null;
+}
+/**
+ * The last picture of a form that the app filled.
+ */
+export interface FormPicture {
+  /**
+   * When its run ended, or when it began while it goes on.
+   */
+  at: number;
+  /**
+   * The PNG file in base64.
+   */
+  png: string;
 }
 /**
  * The input of `apply.settle`.
@@ -5702,6 +5728,14 @@ export function readFormAnswer(value: unknown, at: string, fail: Fail): FormAnsw
   };
 }
 
+export function readFormPicture(value: unknown, at: string, fail: Fail): FormPicture {
+  const fields = readFields(value, at, fail, ["at", "png"]);
+  return {
+    "at": readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991),
+    "png": readString(fields["png"], child(at, "png"), fail),
+  };
+}
+
 export function readFormQuestion(value: unknown, at: string, fail: Fail): FormQuestion {
   const fields = readFields(value, at, fail, ["answer", "key", "kind", "label", "options", "sends"]);
   return {
@@ -6048,6 +6082,13 @@ export function readKnownProvider(value: unknown, at: string, fail: Fail): Known
 
 export function readLanguage(value: unknown, at: string, fail: Fail): Language {
   return readOneOf(value, at, fail, ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"]);
+}
+
+export function readLastPicture(value: unknown, at: string, fail: Fail): LastPicture {
+  const fields = readFields(value, at, fail, ["picture"]);
+  return {
+    "picture": (fields["picture"] === null ? null : readFormPicture(fields["picture"], child(at, "picture"), fail)),
+  };
 }
 
 export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
@@ -7403,6 +7444,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "applications.update": (value, fail) => readApplication(value, "", fail),
   "apply.code": (value, fail) => readApplicationForm(value, "", fail),
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
+  "apply.picture": (value, fail) => readLastPicture(value, "", fail),
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),
   "apply.show_pictures": (value, fail) => readNoOutput(value, "", fail),
   "apply.start": (value, fail) => readApplicationForm(value, "", fail),
