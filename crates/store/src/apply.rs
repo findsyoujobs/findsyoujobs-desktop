@@ -15,8 +15,8 @@ use crate::{StoreError, new_id};
 macro_rules! run {
     () => {
         "SELECT id, application_id, operation_id, document_id, status, code, detail, source_url,
-            final_url, evidence_from, evidence, clicks, screenshots, started_at, submitted_at,
-            ended_at
+            final_url, evidence_from, evidence, clicks, screenshots, sends, started_at,
+            submitted_at, ended_at
         FROM apply_runs"
     };
 }
@@ -66,13 +66,21 @@ const TO_RESUME: &str = "SELECT a.id, a.job_id, job.company,
     UNION ALL SELECT id, job_id, company, sends FROM waiting_forms
     WHERE open_questions = 0 AND state = 'interrupted'";
 const PLAN: &str = "INSERT INTO form_answers
-        (run_id, page, position, section, label, required, source, answer, state)
-    VALUES (:run_id, :page, :position, :section, :label, :required, :source, :answer, :state)
+        (run_id, page, position, section, label, required, source, answer, state, filled_at)
+    VALUES (:run_id, :page, :position, :section, :label, :required, :source, :answer, :state,
+        :filled_at)
     ON CONFLICT (run_id, page, position) DO UPDATE SET section = excluded.section,
         label = excluded.label, required = excluded.required, source = excluded.source,
-        answer = excluded.answer, state = excluded.state";
-const ANSWERS: &str = "SELECT page, position, section, label, required, source, answer, state
+        answer = excluded.answer, state = excluded.state, filled_at = excluded.filled_at";
+const CLEAR_PAGE: &str = "DELETE FROM form_answers WHERE run_id = ?1 AND page = ?2";
+const ANSWERS: &str = "SELECT page, position, section, label, required, source, answer, state,
+        filled_at
     FROM form_answers WHERE run_id = ?1 ORDER BY page, position";
+const DID: &str = "INSERT INTO run_steps (run_id, kind, page, at) VALUES (?1, ?2, ?3, ?4)
+    ON CONFLICT (run_id, page) DO NOTHING";
+const STEPS: &str = "SELECT kind, page, at FROM run_steps WHERE run_id = ?1 ORDER BY id";
+const NEVER_PRESSED: &str = "DELETE FROM run_steps WHERE id =
+    (SELECT MAX(id) FROM run_steps WHERE run_id = ?1 AND kind = 'pressed')";
 const ASKS: &str = "INSERT INTO run_questions (run_id, key, position, refused, error)
     VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING";
 const QUESTIONS: &str = "SELECT * FROM asks WHERE run_id = ?1 ORDER BY position";
@@ -103,7 +111,11 @@ pub(crate) const STATEMENTS: &[&str] = &[
     SENT,
     TO_RESUME,
     PLAN,
+    CLEAR_PAGE,
     ANSWERS,
+    DID,
+    STEPS,
+    NEVER_PRESSED,
     ASKS,
     QUESTIONS,
     SENT_BY,
@@ -221,6 +233,28 @@ pub enum Kind {
     Choices,
 }
 
+/// What a run did that is no answer to a field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepKind {
+    /// The form is on the screen.
+    Opened,
+    /// The app read a page of the form.
+    Page,
+    /// The candidate took the page.
+    Taken,
+    HandedBack,
+    /// The page showed a CAPTCHA.
+    Puzzle,
+    /// The app pressed the button that sends the form.
+    Pressed,
+    /// The form stayed open after the press and named what to put right.
+    Refused,
+    /// The page wants the code that its site mailed.
+    CodeAsked,
+    CodeTyped,
+}
+
 macro_rules! stored_by_name {
     ($($name:ty),*) => {$(
         impl fmt::Display for $name {
@@ -237,7 +271,7 @@ macro_rules! stored_by_name {
     )*};
 }
 
-stored_by_name!(Status, EvidenceFrom, Source, AnswerState, Kind);
+stored_by_name!(Status, EvidenceFrom, Source, AnswerState, StepKind, Kind);
 
 /// 1 try to fill and send the form of an application.
 #[derive(Clone, Debug)]
@@ -260,6 +294,8 @@ pub struct Run {
     pub clicks: u32,
     /// How many pictures of the form it took.
     pub screenshots: u32,
+    /// Whether it was to send the form, or only to fill it.
+    pub sends: bool,
     /// Milliseconds since the Unix epoch, as every time in this table.
     pub started_at: i64,
     /// When it clicked submit last, unless the page proved that nothing went out.
@@ -303,6 +339,24 @@ pub struct Answer {
     pub source: Source,
     pub answer: String,
     pub state: AnswerState,
+    /// When the page held it, or `None` while it does not.
+    pub filled_at: Option<i64>,
+}
+
+impl Answer {
+    /// Whether the run saw the field and has not decided what goes in it.
+    pub fn is_undecided(&self) -> bool {
+        self.state == AnswerState::Planned && self.source == Source::LeftEmpty
+    }
+}
+
+/// 1 thing that a run did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step {
+    pub kind: StepKind,
+    /// The number of the form's page, for [`StepKind::Page`] alone.
+    pub page: Option<u32>,
+    pub at: i64,
 }
 
 /// The form of an application that the app may fill again by itself.
@@ -359,7 +413,11 @@ pub fn start(
 /// the run clicked before, that its application was removed or moved to a stage that sends nothing,
 /// or that the app would click in a run that only fills the form.
 pub fn submitting(db: &Connection, id: &str, now: i64, clicks: bool) -> Result<bool, StoreError> {
-    Ok(db.execute(SUBMITTING, (id, now, clicks))? == 1)
+    let passes = db.execute(SUBMITTING, (id, now, clicks))? == 1;
+    if passes && clicks {
+        did(db, id, StepKind::Pressed, now)?;
+    }
+    Ok(passes)
 }
 
 /// Goes back to the form, which stays open after a click. `pressed_at` is the last click that may have
@@ -367,6 +425,39 @@ pub fn submitting(db: &Connection, id: &str, now: i64, clicks: bool) -> Result<b
 pub fn go_back(db: &Connection, id: &str, pressed_at: Option<i64>) -> Result<(), StoreError> {
     db.execute(GO_BACK, (id, pressed_at))?;
     Ok(())
+}
+
+/// Goes back before the app's click, when it is certain that nobody pressed the button. `pressed_at` is an
+/// earlier click that may have sent the form.
+pub fn never_pressed(db: &Connection, id: &str, pressed_at: Option<i64>) -> Result<(), StoreError> {
+    go_back(db, id, pressed_at)?;
+    db.execute(NEVER_PRESSED, [id])?;
+    Ok(())
+}
+
+/// Keeps what a run did, but for the pages it turned to and its presses, which [`submitting`] keeps.
+pub fn did(db: &Connection, run_id: &str, kind: StepKind, at: i64) -> Result<(), StoreError> {
+    db.execute(DID, (run_id, kind.to_string(), None::<u32>, at))?;
+    Ok(())
+}
+
+/// Keeps that a run read a page of its form, the first time that it did.
+pub fn turned(db: &Connection, run_id: &str, page: u32, at: i64) -> Result<(), StoreError> {
+    db.execute(DID, (run_id, StepKind::Page.to_string(), page, at))?;
+    Ok(())
+}
+
+/// What a run did, the oldest first.
+pub fn steps(db: &Connection, run_id: &str) -> Result<Vec<Step>, StoreError> {
+    let mut query = db.prepare(STEPS)?;
+    let rows = query.query_map([run_id], |row| {
+        Ok(Step {
+            kind: row.get(0)?,
+            page: row.get(1)?,
+            at: row.get(2)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 /// Ends the run of an operation that the candidate stopped while it filled the form. One past the click
@@ -539,12 +630,32 @@ pub fn write_answers(db: &Connection, run_id: &str, answers: &[Answer]) -> Resul
             ":source": answer.source.to_string(),
             ":answer": answer.answer,
             ":state": answer.state.to_string(),
+            ":filled_at": answer.filled_at,
         })?;
     }
     Ok(())
 }
 
+/// Keeps `fields` as all that a page has.
+pub fn write_page(
+    db: &Connection,
+    run_id: &str,
+    page: u32,
+    fields: &[Answer],
+) -> Result<(), StoreError> {
+    db.execute(CLEAR_PAGE, (run_id, page))?;
+    write_answers(db, run_id, fields)
+}
+
+/// What a run decided for each field.
 pub fn answers(db: &Connection, run_id: &str) -> Result<Vec<Answer>, StoreError> {
+    let mut answers = fields(db, run_id)?;
+    answers.retain(|answer| !answer.is_undecided());
+    Ok(answers)
+}
+
+/// Each field that a run saw, with its answer if the run decided on one.
+pub fn fields(db: &Connection, run_id: &str) -> Result<Vec<Answer>, StoreError> {
     let mut query = db.prepare(ANSWERS)?;
     let rows = query.query_map([run_id], |row| {
         Ok(Answer {
@@ -556,6 +667,7 @@ pub fn answers(db: &Connection, run_id: &str) -> Result<Vec<Answer>, StoreError>
             source: row.get(5)?,
             answer: row.get(6)?,
             state: row.get(7)?,
+            filled_at: row.get(8)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -636,6 +748,7 @@ fn run(row: &Row<'_>) -> rusqlite::Result<Run> {
         evidence: row.get("evidence")?,
         clicks: row.get("clicks")?,
         screenshots: row.get("screenshots")?,
+        sends: row.get("sends")?,
         started_at: row.get("started_at")?,
         submitted_at: row.get("submitted_at")?,
         ended_at: row.get("ended_at")?,

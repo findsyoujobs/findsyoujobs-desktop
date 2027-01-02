@@ -208,6 +208,7 @@ Step deadlines: 90 s per page action (old app AS-13), the run's whole budget 20 
 | `apply.mark_submitted` | Free, ReversibleWrite | "I submitted it" on a run the user finished by hand: evidence channel `user` |
 | `apply.cancel` | Free, ReversibleWrite | Cancels before submit; after the point of no return, the settle rule runs |
 | `apply.runs`, `apply.run` | Free, Read | The history ([R11.25][R11.25]), 1 run with its fields and screenshots |
+| `apply.steps` | Free, Read | What the newest run did, does now and does next, as 1 list ([section 5.5][s5.5-steps]) |
 | `accounts.list` | Free, Read | The account ledger, without passwords |
 | `notifications.list`, `notifications.read` | Free, Read / ReversibleWrite | [R11.24][R11.24] |
 | `autopilot.settings.get`, `autopilot.settings.set` | Free, Read / ReversibleWrite | Switch, minimum score |
@@ -219,6 +220,14 @@ The autonomy rules for `apply.start` and `apply.submit` ([R11.23][R11.23]) are t
 - **Settings, Applying**: 1 switch, "Apply on its own", with its consequence in 1 line ("Applications go out under your name, with no click, for every job at or above your minimum score"); minimum score; "Location on your documents" (shared with Documents, old app D70); the account ledger (tenant, email, status, created); and a link to Applicant details.
 - **Settings, Applicant details**: its own section, listed after Applying, because 26 answers in 2 tables don't fit a pane of switches (Decision, maintainer, 2026-12-14, the screen review). It holds the [R11.1][R11.1] facts, and the table of what each form asked, what the app answered and where that answer came from ([R11.5][R11.5], [R11.33][R11.33]).
 - **The card's apply segment and detail**: "Review and send", which names what goes out and to whom before the run starts ([`ui.md` section 8.3][ui-8.3]), the run's live state, "Watch" (opens the live view), the fields with their source and pass, the screenshots, the evidence, "I submitted it", Retry.
+- <a id="s5-5-steps"></a>**Built today, steps.** `apply.steps` answers with the steps of the newest run, for the step log of the live view ([`ui.md` section 4.6][ui-4.6]).
+  - Table `run_steps` keeps what the run did and when: it opened the form, turned to a page, gave the page to the candidate and got it back, met a CAPTCHA, pressed Submit, saw the form stay open, was asked for a mailed code, and typed it. The code that did the thing writes the row. A press that the app took back leaves no row, and a page has 1 row, however often the app reads it. If the candidate takes the form before the app read it, the first page that the app reads is page 1.
+  - `form_answers` keeps each answer, its source and, in `filled_at`, when the page held it. The run writes each answer as soon as the page holds it, so a stop in the middle of a page keeps the marks. It writes all that it decided before it asks a model or the candidate. A field that it saw and has not decided on is in the record too, as `planned` with the source `left_empty`. `apply.steps` lists that field with no source, and the card does not list it. What the candidate types while they have the page gets no time.
+  - The fields of the page on the screen come from the run's own plan in memory. They are in the order that the app fills them: the files, the checkboxes, then the rest from the top down.
+  - Only the code that did a step says that it is done. The step that an ended run was at says how the run left it: `stopped` after a stop, a quit or a crash, `waiting` if the run asked the candidate or nobody knows whether the form went out, and `failed` after any other end. A run that sends nothing and came up to Submit did all of its steps, and so did a test run that the switch "Stop before Submit" ended there.
+  - Between the opened form and the first page that the app read, the run is at page 1, with no fields yet. A stop there says that page 1 was stopped.
+  - After the press, the press is the step that goes on until the app read what became of the form, also when the candidate took the page and gave it back.
+  - A planned step is there only because the code will do it. The list never says how many pages a form has, because no form tells the app. If the page shows no button yet, 1 row says "Next page or Submit". A run that sends nothing ends at "Stop before Submit". Once the form may be out, nothing is planned.
 - **Built today.** `applications.list` and `applications.get` answer with `form`, the state of the newest try, and `open_questions`. The core computes both on each read. Table `run_questions` (migration 0039) keeps which questions each run asked, in the form's order, so 1 question that 2 forms asked counts for both. [`ui.md` section 4.5][ui-4.5] has the words.
 - **Built today, answers.** `applicant.answer` keeps the answer and queues, in 1 write, each application whose newest run waited for that answer alone. It queues none that the candidate took over, stopped or archived, and none with a resume older than My resume. Its own `sends` names the employers whose form that save sends, read in the same write. If a run ends after the candidate answered all that it asked, the write that ends its operation queues the form again. The form goes on as its last run was, so a form that was only filled ([R13.18][R13.18]) is only filled again. An answer that Casey brings sends a form only when Casey may apply by itself ([R13.6][R13.6], [R13.18][R13.18]), and else the form is only filled. `apply.get` and `applicant.get` name in `sends` the employers that an answer sends to. `apply.get` answers with `questions`, what the newest run asked, in the form's order. Migration 0040 adds the refused answer and the form's words to `run_questions`. In migration 0041 a question is its words, its kind of answer, its list of answers and its place among the same words in 1 form, and only the candidate changes its answer. `run_questions` says what each form still waits for: a question with no answer, or with the answer that this form refused. A required box is ticked, whether it asks for consent or certifies something ([R11.4][R11.4], [R11.44][R11.44]). A box about the right to work, a visa or citizenship gets the candidate's own answer, or it is a question. [`ui.md` section 8.5][ui-8.5] has the words.
 - **The runs panel** from the Applications header: today's counts (sent, need you, failed) and the run list grouped by those 3, each with its reason in plain words.
@@ -513,6 +522,7 @@ A recording leaves out the scripts of the site, so it does not show what the liv
 [readme]: README.md
 [roadmap]: ../../../finds-you-jobs/docs/internal/applier/roadmap.md
 [s5.3]: #53-the-apply-operation
+[s5.5-steps]: #s5-5-steps
 [s5.6]: #56-the-benchmark
 [s6]: #6-tests
 [state]: ../../../finds-you-jobs/docs/internal/applier/STATE.md
@@ -546,6 +556,7 @@ A recording leaves out the scripts of the site, so it does not show what the liv
 [ui]: ui.md
 [ui-2]: ui.md#2-where-the-design-disagrees-with-the-values
 [ui-4.5]: ui.md#45-applications-and-application-detail
+[ui-4.6]: ui.md#46-the-live-view-and-the-queue
 [ui-8.5]: ui.md#85-a-question-for-the-candidate
 [ui-8.3]: ui.md#83-apply-now
 [values]: ../VALUES.md
