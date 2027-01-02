@@ -23,18 +23,26 @@ pub enum RunWants {
     Submit,
 }
 
-/// What each run that waits for the candidate wants now, by application.
+/// Where the last wait of a run stands.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Wait {
+    /// `None` once it ended.
+    pub wants: Option<RunWants>,
+    pub ended_at: i64,
+}
+
+/// The last wait of each run that waited for the candidate since the app started, by application.
 #[derive(Default)]
-pub struct Waits(Mutex<HashMap<String, RunWants>>);
+pub struct Waits(Mutex<HashMap<String, Wait>>);
 
 impl Waits {
-    fn open(&self) -> MutexGuard<'_, HashMap<String, RunWants>> {
+    fn open(&self) -> MutexGuard<'_, HashMap<String, Wait>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// What the run of this application waits for the candidate to do.
-    pub(crate) fn of(&self, application_id: &str) -> Option<RunWants> {
-        self.open().get(application_id).copied()
+    /// What the run of this application waits for the candidate to do, or when it last did.
+    pub(crate) fn of(&self, application_id: &str) -> Wait {
+        self.open().get(application_id).copied().unwrap_or_default()
     }
 }
 
@@ -46,7 +54,9 @@ pub(super) struct Waiting {
 
 impl Waiting {
     pub fn begin(ctx: &Ctx, application_id: &str, wants: RunWants) -> Self {
-        ctx.waits.open().insert(application_id.to_owned(), wants);
+        let mut waits = ctx.waits.open();
+        waits.entry(application_id.to_owned()).or_default().wants = Some(wants);
+        drop(waits);
         applications::changed(ctx);
         Self {
             ctx: ctx.clone(),
@@ -57,7 +67,10 @@ impl Waiting {
 
 impl Drop for Waiting {
     fn drop(&mut self) {
-        self.ctx.waits.open().remove(&self.application_id);
+        if let Some(wait) = self.ctx.waits.open().get_mut(&self.application_id) {
+            wait.wants = None;
+            wait.ended_at = self.ctx.clock.now();
+        }
         applications::changed(&self.ctx);
     }
 }

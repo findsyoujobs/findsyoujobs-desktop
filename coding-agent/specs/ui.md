@@ -625,7 +625,7 @@ An empty column is a dashed `ring` box.
 
 **The next step.** The boards draw these lines, and [section 6][s-notdrawn] adds the coding test and "Stopped" (Decision taken by the agent, implied by the canvas, for the order).
 
-1. A run that waits for the candidate says why in its badge.
+1. A run that waits for the candidate says why in its badge, and the card then has no next step.
 2. Else a running segment gives its work, such as "Tailoring…" or "Applying…", in `warnInk`.
 3. Else a coding test read from mail gives "Coding test, due Dec 23", as [section 6][s-notdrawn] rules.
 4. Else a reply read from mail gives the event and its date, such as "Replied Dec 13" in `goodInk` or "Rejected Dec 9" in `mute`.
