@@ -806,6 +806,9 @@ impl Sheet {
     /// file or to its own site runs. A file that the server refused is not sent.
     pub async fn has_sent_files(&self) -> Result<bool, BrowserError> {
         let is_over = self.rests(Deadline::UPLOAD).await? || !self.tab.page().uploads();
+        if let Some(took) = self.tab.page().upload_took() {
+            eprintln!("the form's last upload took {} ms", took.as_millis());
+        }
         let is_test = !self.tab.held_back().is_empty();
         Ok(is_over && (is_test || !self.tab.page().has_lost_file()))
     }

@@ -125,6 +125,7 @@ fn r11_32_a_file_is_lost_when_its_last_request_failed() -> Heard {
             let id = number.to_string();
             uploads(&mut traffic, &id, FORM)?;
             traffic.answer(&RequestId(id), status);
+            assert!(traffic.upload_took.is_some(), "{statuses:?}");
         }
         assert_eq!(traffic.has_lost_file(), is_lost, "{statuses:?}");
         traffic.take_file();
@@ -135,6 +136,8 @@ fn r11_32_a_file_is_lost_when_its_last_request_failed() -> Heard {
             is_lost,
             "{statuses:?} and another file"
         );
+        traffic.take_file();
+        assert_eq!(traffic.upload_took, None, "{statuses:?}");
     }
     Ok(())
 }

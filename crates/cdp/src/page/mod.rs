@@ -11,6 +11,7 @@ mod traffic;
 mod verbs;
 
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -313,6 +314,11 @@ impl Page {
     /// Whether the server did not take a file that the app put in.
     pub fn has_lost_file(&self) -> bool {
         self.0.state.borrow().traffic.has_lost_file()
+    }
+
+    /// How long after the app put the last file in the page had the answer to its upload.
+    pub fn upload_took(&self) -> Option<Duration> {
+        self.0.state.borrow().traffic.upload_took
     }
 
     /// Whether a request still runs that holds a file, or that goes to the page's own site.

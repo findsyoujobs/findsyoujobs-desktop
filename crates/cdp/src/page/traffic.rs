@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::state::Document;
 use crate::commands::network::{Request, RequestId, RequestWillBeSent, ResourceType};
@@ -69,6 +69,10 @@ pub(super) struct Traffic {
     posts: Vec<Post>,
     /// Whether a file before the last one did not arrive.
     has_lost_earlier: bool,
+    /// When the page got its last file.
+    got_file: Option<Instant>,
+    /// How long after that the page had the last answer to a request with a file.
+    pub upload_took: Option<Duration>,
     /// Whether only the app fills the form now, so that each address it hears of is no address of a submit.
     pub learns: bool,
     known: HashSet<String>,
@@ -92,6 +96,7 @@ impl Traffic {
     /// The page gets another file.
     pub fn take_file(&mut self) {
         self.has_lost_earlier = self.has_lost_file();
+        (self.got_file, self.upload_took) = (Some(Instant::now()), None);
         self.stir();
     }
 
@@ -139,6 +144,9 @@ impl Traffic {
         let mut waiting = self.posts.iter_mut().filter(|post| post.status.is_none());
         if let Some(post) = waiting.find(|post| post.id == *id) {
             post.status = Some(status);
+            if post.holds_file() {
+                self.upload_took = self.got_file.map(|at| at.elapsed());
+            }
             self.stir();
         }
     }
