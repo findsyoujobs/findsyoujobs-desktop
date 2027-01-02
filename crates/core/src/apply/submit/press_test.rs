@@ -90,9 +90,11 @@ impl Rig {
         Ok(Submit {
             run: OpCtx::alone(self.ctx.clone()),
             run_id: self.run_id.clone(),
+            application_id: self.run().await?.application_id,
             sheet: Arc::clone(&self.sheet),
             before: Shown::before(&self.sheet).await?,
             is_theirs: false,
+            wants: RunWants::Submit,
             settling: Settling::default(),
             folder: self.folder.path().to_owned(),
             pictures: 0,

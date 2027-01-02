@@ -93,7 +93,7 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 
 | What Casey calls | What the undo calls |
 |---|---|
-| `settings.update`, `prefs.save`, `applications.move`, `applications.update` | The same action, with the old values |
+| `settings.update`, `prefs.save`, `applications.move`, `applications.update`, `applications.set_settled` | The same action, with the old values |
 | `llm.routes.set`, `llm.routes.set_all` | `llm.routes.set` for each kind of work that changed |
 | `applications.archive`, `applications.remove` | `applications.restore` |
 | `jobs.trash`, `jobs.restore` | The other of the 2 |

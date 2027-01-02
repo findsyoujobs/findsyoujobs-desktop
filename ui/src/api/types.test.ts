@@ -31,6 +31,7 @@ test("R1.5: the UI holds each of the core's error codes, and reads each", () => 
     "action_panicked",
     "link_refused",
     "link_not_opened",
+    "folder_not_opened",
     "unknown_kind",
     "no_lane",
     "unknown_operation",
@@ -296,7 +297,7 @@ test.each([
 });
 
 test.each([
-  ["type", "operation.lost", 'one of "operation.changed", "browser.status_changed", "browser.pages_changed", "chat.changed", "people.changed", "settings.changed"'],
+  ["type", "operation.lost", 'one of "operation.changed", "browser.status_changed", "applications.changed", "browser.pages_changed", "chat.changed", "people.changed", "settings.changed"'],
   ["id", 1, "a string"],
   ["kind", null, "a string"],
   ["state", "paused", aState],

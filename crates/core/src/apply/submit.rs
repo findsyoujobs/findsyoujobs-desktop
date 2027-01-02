@@ -18,6 +18,7 @@ use super::refusal;
 use super::run::Settling;
 use super::steps::Then;
 use super::unsent::refused;
+use super::waits::{RunWants, Waiting};
 use super::words::Said;
 use crate::browser::{Answered, BrowserError, Driver, Node, PageError};
 use crate::clock::Deadline;
@@ -185,11 +186,14 @@ impl Verdict {
 /// A form that may go out now, by the app's click or by the candidate's.
 pub(super) struct Submit {
     pub run: OpCtx,
+    pub application_id: String,
     pub run_id: String,
     pub sheet: Arc<Sheet>,
     pub before: Shown,
     /// The candidate may have sent the form before, so only they press its submit.
     pub is_theirs: bool,
+    /// What the candidate takes the page for, if they do not have it yet.
+    pub wants: RunWants,
     /// Locked until the database says how the form settled.
     pub settling: Settling,
     pub folder: PathBuf,
@@ -654,6 +658,14 @@ async fn keep(form: &Submit, kind: StepKind) {
     }
 }
 
+/// Ends once the candidate has the page. They take it by themselves, or the form waits for what it `wants` from them.
+async fn taken(form: &Submit, wants: RunWants) -> Result<(), PageError> {
+    let page = form.sheet.tab.page();
+    let _waits = (page.driver() == Driver::App)
+        .then(|| Waiting::begin(&form.run.core, &form.application_id, wants));
+    page.taken().await
+}
+
 /// Whether the wait for the candidate ended with the run and its page still there.
 async fn goes_on(form: &Submit, wait: impl Future<Output = Result<(), PageError>>) -> bool {
     select! {
@@ -670,7 +682,7 @@ async fn goes_on(form: &Submit, wait: impl Future<Output = Result<(), PageError>
 async fn handed_back(form: &Submit, own: &Shown) -> Result<Back, CoreError> {
     let page = form.sheet.tab.page();
     let pressed = async {
-        page.taken().await?;
+        taken(form, RunWants::Captcha).await?;
         keep(form, StepKind::Taken).await;
         page.pressed_or_back().await
     };
@@ -835,7 +847,7 @@ async fn clicked(form: &Submit, press: &Press) -> Result<Clicked, CoreError> {
     );
     if is_by_hand {
         select! {
-            taken = form.sheet.tab.page().taken() => taken.map_err(BrowserError::from)?,
+            taken = taken(form, form.wants) => taken.map_err(BrowserError::from)?,
             () = form.run.cancel.cancelled() => return Ok(Clicked::Open(Vec::new())),
             said = said_unsent(form), if form.is_theirs => {
                 return said.map(|()| Clicked::Open(Vec::new()));

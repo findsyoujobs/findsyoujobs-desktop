@@ -37,6 +37,10 @@ export function fakeLive() {
       switch (name) {
         case "browser.pages":
           return { pages };
+        case "apply.steps":
+          return { ended_at: null, steps: [] };
+        case "apply.picture":
+          return { picture: null };
         case "browser.show":
           shown = input as Input<"browser.show">;
           return {};

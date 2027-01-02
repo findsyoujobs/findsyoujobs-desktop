@@ -7,7 +7,15 @@
     "settings": "Einstellungen",
     "usage": "Verbrauch",
     "spent": "{{spend}} in 7 Tagen",
+    "needs": "Braucht dich",
+    "needs_tip": "Diese Zeilen warten auf dich",
     "working": "In Arbeit",
+    "working_tip": "Ein blauer Ring ist ein Browser bei der Arbeit",
+    "settled": "Erledigt",
+    "settled_tip": "Eine Zeile ist 7 Tage nach ihrer letzten Änderung erledigt, oder wenn du sie so markierst",
+    "more": "Mehr",
+    "settle": "Als erledigt markieren",
+    "settle_tip": "Verschiebt sie zu Erledigt. Eine spätere Änderung holt sie zurück.",
     "referrals": "Empfehlungen"
   },
   "onboarding": {
@@ -105,9 +113,15 @@
     "no_network": "Die App konnte keine Jobbörse erreichen. Prüfe deine Netzwerkverbindung.",
     "read_none": "Die App konnte keine der {{number}} Jobbörsen lesen.",
     "kept": "Die Jobs unten stammen aus der Suche vom {{when}}.",
-    "unread": "Nicht ganz gelesene Quellen: {{number}}. Die nächste Suche liest sie noch einmal.",
-    "unread_title": "Nicht ganz gelesene Quellen",
-    "missing": "Jobbörsen, die die App noch nicht lesen kann ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "Nicht ganz gelesen",
+      "line": "Nicht ganz gelesen: {{number}}",
+      "again": "Die nächste Suche liest diese Quellen noch einmal",
+      "sources_one": "{{number}} Quelle",
+      "sources_other": "{{number}} Quellen",
+      "boards_one": "{{number}} Jobbörse",
+      "boards_other": "{{number}} Jobbörsen"
+    },
     "missing_title": "Jobbörsen, die die App noch nicht lesen kann",
     "missing_country": "{{country}}:",
     "search_old": "Deine Jobsuche hat sich nach dieser Suche geändert. Die nächste Suche findet die Jobs, die dazu passen.",
@@ -141,7 +155,6 @@
     "older": "Ältere Jobs zeigen",
     "older_hide": "Ältere Jobs ausblenden",
     "older_tip": "Ältere Jobs: vor mehr als 14 Tagen veröffentlicht",
-    "folded": "Vor mehr als 14 Tagen veröffentlicht: {{number}}",
     "empty": "Noch keine Jobs",
     "first_look": "Ich suche deine ersten Jobs.",
     "none": "Hier sind keine Jobs",
@@ -414,7 +427,8 @@
     "next": {
       "test": "Programmiertest, fällig am {{date}}",
       "test_open": "Programmiertest",
-      "replied": "Antwort am {{date}}"
+      "replied": "Antwort am {{date}}",
+      "receipt": "Gesendet, Bestätigung da"
     },
     "mail": {
       "title": "Aus deinen Mails",
@@ -457,7 +471,8 @@
     "failed": {
       "remove": "Die Bewerbung wurde nicht entfernt",
       "archive": "Die Bewerbung wurde nicht archiviert",
-      "restore": "Die Bewerbung kam nicht zurück"
+      "restore": "Die Bewerbung kam nicht zurück",
+      "settle": "Die Zeile wurde nicht als erledigt markiert"
     },
     "needs": {
       "count": "Braucht dich: {{number}}",
@@ -466,6 +481,7 @@
         "answered": "Alles beantwortet, noch nicht gesendet",
         "captcha": "Gestoppt bei einem CAPTCHA",
         "email_code": "Es will einen Code aus einer E-Mail",
+        "submit": "Absenden drückst du",
         "account": "Es will ein Konto",
         "file": "Es will eine weitere Datei",
         "closed": "Die Anzeige ist geschlossen",
@@ -925,6 +941,7 @@
     "action_panicked": "In der App ist etwas kaputtgegangen.",
     "link_refused": "Die App öffnet diesen Link nicht.",
     "link_not_opened": "Die App konnte diesen Link nicht öffnen.",
+    "folder_not_opened": "Die App konnte diesen Ordner nicht öffnen.",
     "unknown_kind": "Diese Version der App kennt diese Art von Arbeit nicht.",
     "no_lane": "Die App kann diese Art von Arbeit nicht ausführen.",
     "unknown_operation": "Die App hat keinen Eintrag zu dieser Arbeit.",
@@ -1321,13 +1338,13 @@
       "left_empty": "Leer gelassen",
       "referral": "Aus den Empfehlungen zu diesem Job"
     },
-    "pictures": "Bilder des ausgefüllten Formulars liegen in",
-    "pictures_after": "Bilder des ausgefüllten Formulars und der Seite nach dem Druck auf Absenden liegen in",
+    "pictures": "Bilder zeigen",
     "failed": {
       "start": "Die App hat mit dem Formular nicht begonnen",
       "stop": "Die App hat nicht angehalten",
       "settle": "Deine Antwort wurde nicht gespeichert",
-      "code": "Der Code kam nicht beim Formular an"
+      "code": "Der Code kam nicht beim Formular an",
+      "pictures": "Die Bilder ließen sich nicht öffnen"
     },
     "review": {
       "title": "Diese Bewerbung senden?",
@@ -1360,16 +1377,8 @@
     "open": "Live-Ansicht öffnen",
     "page": "Die Seite, an der die App arbeitet",
     "failed": "Die Seite wurde nicht angezeigt",
-    "watching": "Du siehst zu",
-    "opening": "Die Seite wird geöffnet",
     "stop": "Diese Bewerbung anhalten",
     "stop_tip": "Schließt das Formular, ohne es zu senden",
-    "frame": "Live, {{number}} Bild pro Sekunde",
-    "frames": "Live, {{number}} Bilder pro Sekunde",
-    "typing": "Der Autopilot tippt.",
-    "answer": "{{number}} Antwort ist drin, auf dieser Seite fehlen noch {{left}}.",
-    "answers": "{{number}} Antworten sind drin, auf dieser Seite fehlen noch {{left}}.",
-    "form": "Das Formular wird geöffnet.",
     "queued": "Wartet auf den Autopiloten.",
     "turn": "Der Autopilot füllt 1 Formular nach dem anderen aus.",
     "take": "Übernehmen",
@@ -1377,21 +1386,35 @@
     "hand_back": "Zurückgeben",
     "hand_back_tip": "Gibt die Seite an den Autopiloten zurück",
     "taken": "Du hast die Kontrolle",
-    "taken_strip": "Du hast die Kontrolle.\nDer Autopilot hat nach dem aktuellen Feld angehalten und behält, was du tippst.",
     "by_hand": "Du tippst",
     "hands": "Deine Tasten und Klicks gehen an diese Seite",
-    "asked": "Casey fragt dich",
     "captcha_strip": "Die App kam hier nicht weiter.\nLöse es hier und gib die Seite zurück. Es wurde nichts gesendet.",
-    "yours_strip": "Das Formular ist vielleicht schon rausgegangen.\nWenn nicht, drück auf Absenden.",
+    "yours_strip": "Das Formular ist vielleicht schon rausgegangen. Wenn nicht, drück auf Absenden.",
     "unsent": "Es ging nicht raus",
     "unsent_tip": "Dann drückt die App auf Absenden",
     "test_strip": "Das ist ein Testlauf.\nDu kannst nicht übernehmen, weil ein Klick von dir die Bewerbung senden könnte.",
-    "title": "Live-Bewerbung",
-    "idle": "Gerade wird nichts ausgefüllt.",
-    "none": "Kein Formular ist offen.",
-    "queue": "Warteschlange öffnen",
     "nothing": "Nichts zu sehen.",
     "application": "Die Bewerbung öffnen"
+  },
+  "row": {
+    "resume_done": "Deinen Lebenslauf für diese Stelle geschrieben",
+    "open": "Das Formular öffnen",
+    "opened": "Das Formular geöffnet",
+    "page": "Seite {{number}}",
+    "filled": "Antworten im Formular: {{number}}",
+    "decided": "Antworten bereit: {{number}}",
+    "see": "Ansehen",
+    "pressed": "Auf Absenden gedrückt",
+    "submit": "Auf Absenden drücken",
+    "stop": "Vor dem Absenden anhalten",
+    "receipt": "Die Empfangsbestätigung gefunden",
+    "writing": "Schreibt die Antwort auf: {{question}}",
+    "typing": "Gibt die Antwort ein auf: {{question}}",
+    "paused": "Pausiert, solange du die Kontrolle hast",
+    "now": "Jetzt",
+    "live": "Live",
+    "picture": "Bild der Seite, {{when}}",
+    "reopen": "Zurück zu In Arbeit"
   },
   "mailbox": {
     "line": "Die 1 Adresse für deine ganze Jobsuche.",

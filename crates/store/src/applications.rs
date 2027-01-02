@@ -10,7 +10,9 @@ use crate::apply;
 use crate::jobs::{self, ManualJob};
 use crate::mail;
 use crate::ops::{RequestedBy, State, named};
-use crate::{StoreError, new_id};
+use crate::{DueAt, StoreError, new_id};
+
+const SETTLES_AFTER_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
 
 macro_rules! cards {
     () => {
@@ -18,6 +20,24 @@ macro_rules! cards {
             last.created_at AS stage_since, job.canonical_url, job.location_text, a.notes,
             a.job_id, job.score,
             a.archived_at IS NOT NULL AS is_archived,
+            a.settled_at, a.was_needed,
+            max(ifnull(a.reopened_at, 0),
+                (SELECT max(e.created_at) FROM application_events AS e
+                    LEFT JOIN mails AS m ON m.id = e.mail_id
+                    WHERE e.application_id = a.id AND e.kind <> 'notes'
+                        AND (m.id IS NULL OR m.received_at >= news_from)),
+                ifnull((SELECT max(ifnull(finished_at, created_at)) FROM operations
+                    WHERE application_id = a.id), 0),
+                ifnull((SELECT max(made_at(m.id)) FROM mail_applications AS t
+                    JOIN mails AS m ON m.id = t.mail_id
+                    WHERE t.application_id = a.id AND m.received_at >= news_from), 0),
+                ifnull((SELECT max(ifnull(sent_at, created_at)) FROM referral_asks
+                    WHERE application_id = a.id), 0),
+                ifnull((SELECT max(r.read_at) FROM referral_asks AS ask
+                    JOIN replies AS r ON r.contact_id = ask.contact_id
+                    WHERE ask.application_id = a.id), 0)) AS changed_at,
+            EXISTS (SELECT 1 FROM operations WHERE application_id = a.id
+                AND state IN ('queued', 'running', 'waiting')) AS has_work,
             a.applied_at IS NOT NULL OR a.stage IN ('applied', 'interviewing', 'offer')
                 OR EXISTS (SELECT 1 FROM apply_runs
                     WHERE application_id = a.id AND submitted_at IS NOT NULL) AS is_sent,
@@ -27,15 +47,26 @@ macro_rules! cards {
             (SELECT state FROM operations WHERE application_id = a.id AND kind = 'tailor'
                 ORDER BY rowid DESC LIMIT 1) AS tailoring,
             job.closed_at IS NOT NULL AS is_closed,
-            (SELECT id FROM operations WHERE application_id = a.id AND kind = 'apply'
-                AND state IN ('queued', 'running', 'waiting')) AS applying,
+            EXISTS (SELECT 1 FROM operations WHERE application_id = a.id AND kind = 'apply'
+                AND state IN ('queued', 'running', 'waiting')) AS is_applying,
+            (SELECT id FROM operations WHERE application_id = a.id AND kind IN ('apply', 'tailor')
+                AND state = 'waiting' ORDER BY kind LIMIT 1) AS waiting,
             run.status AS run_status, run.code AS run_code,
             EXISTS (SELECT 1 FROM run_questions WHERE run_id = run.id) AS has_asked,
             (SELECT count(*) FROM asks WHERE run_id = run.id AND is_open) AS open_questions,
             news.kind AS news_kind, news.received_at AS news_at, news.due_on AS news_due,
             EXISTS (SELECT 1 FROM mail_applications
-                WHERE application_id = a.id AND seen_at IS NULL) AS has_new_mail
+                WHERE application_id = a.id AND seen_at IS NULL) AS has_new_mail,
+            (SELECT m.kind FROM mail_applications AS t JOIN mails AS m ON m.id = t.mail_id
+                WHERE t.application_id = a.id AND t.seen_at IS NULL
+                    AND m.kind IN ('interview', 'assessment', 'offer')
+                    AND m.received_at >= news_from
+                ORDER BY m.received_at DESC, m.rowid DESC LIMIT 1) AS mail_to_answer,
+            (SELECT unixepoch(max(m.due_on), '+1 day', 'utc') * 1000 FROM mail_applications AS t
+                JOIN mails AS m ON m.id = t.mail_id
+                WHERE t.application_id = a.id AND a.stage <> 'rejected') AS due_at
         FROM applications AS a JOIN jobs AS job ON job.id = a.job_id
+        JOIN (SELECT ifnull(max(first_connected_at), 0) - 604800000 AS news_from FROM mail_account)
         JOIN application_events AS last ON last.rowid = (
             SELECT max(rowid) FROM application_events
             WHERE application_id = a.id AND to_stage IS NOT NULL)
@@ -62,6 +93,8 @@ const START: &str = "INSERT INTO applications (id, job_id, stage, origin)
 const REMOVE: &str = "UPDATE applications SET removed_at = ?2, archived_at = NULL WHERE id = ?1";
 const ARCHIVE: &str = "UPDATE applications SET archived_at = ?2
     WHERE id = ?1 AND removed_at IS NULL AND archived_at IS NULL";
+const SETTLE: &str = "UPDATE applications SET settled_at = iif(?2, ?3, NULL),
+    reopened_at = iif(?2, NULL, ?3), was_needed = ?4 WHERE id = ?1 AND removed_at IS NULL";
 const RESTORE: &str = "UPDATE applications SET removed_at = NULL, archived_at = NULL
     WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM job_twins AS t
         JOIN applications AS a ON a.job_id = t.twin_id
@@ -71,6 +104,10 @@ const STOPPED: &str = "SELECT job_id FROM applications AS a WHERE id = ?1
     AND NOT EXISTS (SELECT 1 FROM documents WHERE application_id = a.id)
     AND (SELECT state = 'cancelled' AND finished_at >= a.removed_at FROM operations
         WHERE application_id = a.id AND kind = 'tailor' ORDER BY rowid DESC LIMIT 1)";
+const IS_STOPPING: &str = "SELECT EXISTS (SELECT 1 FROM applications AS a
+    JOIN operations AS o ON o.application_id = a.id AND o.kind = 'tailor'
+        AND o.state IN ('queued', 'running', 'waiting')
+    WHERE (a.id = ?1 OR a.job_id = ?1) AND a.removed_at IS NOT NULL)";
 const GOING: &str = "SELECT id FROM operations
     WHERE application_id = ?1 AND state IN ('queued', 'running', 'waiting')";
 const IS_REMOVED: &str = "SELECT removed_at IS NOT NULL FROM applications WHERE id = ?1";
@@ -107,8 +144,10 @@ pub(crate) const STATEMENTS: &[&str] = &[
     START,
     REMOVE,
     ARCHIVE,
+    SETTLE,
     RESTORE,
     STOPPED,
+    IS_STOPPING,
     GOING,
     IS_REMOVED,
     EVENT,
@@ -247,6 +286,14 @@ pub struct Application {
     pub score: Option<u8>,
     /// Whether the candidate put it away.
     pub is_archived: bool,
+    /// When the candidate marked it as settled.
+    pub settled_at: Option<i64>,
+    /// Whether it needed them at that mark.
+    pub was_needed: bool,
+    /// When something last changed about it, the candidate's own notes left out.
+    pub changed_at: i64,
+    /// Whether an operation for it is on its way.
+    pub has_work: bool,
     /// Whether the employer has it, or may have it.
     pub is_sent: bool,
     /// Whether the app keeps a tailored resume for it.
@@ -255,8 +302,10 @@ pub struct Application {
     pub is_resume_old: bool,
     /// The state of the newest operation that was to write one.
     pub tailoring: Option<State>,
-    /// The operation on the way that fills its form.
-    pub applying: Option<String>,
+    /// Whether an operation that fills its form is on the way.
+    pub is_applying: bool,
+    /// The operation that waits, of those that fill its form or write its resume.
+    pub waiting: Option<String>,
     /// Whether the board closed its posting.
     pub is_closed: bool,
     /// The newest try to send its form.
@@ -265,6 +314,27 @@ pub struct Application {
     pub news: Option<News>,
     /// Whether a mail came that the candidate did not see beside it.
     pub has_new_mail: bool,
+    /// What the newest such mail wants that asks for an interview or a test, or makes an offer.
+    pub mail_to_answer: Option<mail::Kind>,
+    /// When the last day of its newest test ends.
+    pub due_at: Option<i64>,
+}
+
+impl Application {
+    /// Whether nothing is expected of it at `now`. Since the candidate marked it nothing changed and no need
+    /// began, or nothing changed for 7 days, in which it did not need them and no test was open.
+    pub fn is_settled(&self, now: i64, needs_user: bool) -> bool {
+        let is_marked = self.settled_at.is_some_and(|at| at >= self.changed_at);
+        (is_marked && (self.was_needed || !needs_user))
+            || (!needs_user && self.settles_at(now).is_some_and(|due| due.at_ms() <= now))
+    }
+
+    /// When it settles by itself if nothing changes and no need begins, or `None` while the app works on it.
+    pub fn settles_at(&self, now: i64) -> Option<DueAt> {
+        let week_ends = self.changed_at.saturating_add(SETTLES_AFTER_MS);
+        let at = week_ends.max(self.due_at.unwrap_or(0));
+        (!self.has_work).then(|| DueAt::kept(at, at.saturating_sub(now)))
+    }
 }
 
 /// How the newest try to send a form ended, or where it is.
@@ -409,13 +479,32 @@ pub fn archive(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Keeps the candidate's word that the row of an application is settled, or that it is not, and whether
+/// it needs them now.
+pub fn set_settled(
+    db: &Connection,
+    id: &str,
+    is_settled: bool,
+    needs_user: bool,
+    now: i64,
+) -> Result<(), StoreError> {
+    db.execute(SETTLE, (id, is_settled, now, needs_user))?;
+    Ok(())
+}
+
 /// Brings back an application that was removed or archived. A removed one stays gone when another
 /// posting of the same role has an application since. It returns the job whose resume the removal
-/// stopped.
+/// stopped, once that writing has ended.
 pub fn restore(db: &Connection, id: &str) -> Result<Option<String>, StoreError> {
     let stopped = db.query_row(STOPPED, [id], |row| row.get(0)).optional()?;
     let is_back = db.execute(RESTORE, [id])? == 1;
     Ok(stopped.filter(|_| is_back))
+}
+
+/// Whether the app removed the application that `id` or its job names, and the writing of its resume
+/// has yet to end.
+pub fn is_stopping(db: &Connection, id: &str) -> Result<bool, StoreError> {
+    Ok(db.query_row(IS_STOPPING, [id], |row| row.get(0))?)
 }
 
 /// Whether the app keeps this application out of sight, as one the candidate removed.
@@ -584,14 +673,21 @@ fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
         notes: row.get("notes")?,
         score: row.get("score")?,
         is_archived: row.get("is_archived")?,
+        settled_at: row.get("settled_at")?,
+        was_needed: row.get("was_needed")?,
+        changed_at: row.get("changed_at")?,
+        has_work: row.get("has_work")?,
         is_sent: row.get("is_sent")?,
         has_resume: row.get("has_resume")?,
         is_resume_old: row.get("is_resume_old")?,
         tailoring: row.get("tailoring")?,
-        applying: row.get("applying")?,
+        is_applying: row.get("is_applying")?,
+        waiting: row.get("waiting")?,
         is_closed: row.get("is_closed")?,
         last_run: last_run(row)?,
         news: news(row)?,
         has_new_mail: row.get("has_new_mail")?,
+        mail_to_answer: row.get("mail_to_answer")?,
+        due_at: row.get("due_at")?,
     })
 }

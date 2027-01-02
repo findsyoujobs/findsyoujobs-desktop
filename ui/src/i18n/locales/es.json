@@ -7,7 +7,15 @@
     "settings": "Ajustes",
     "usage": "Uso",
     "spent": "{{spend}} en 7 días",
+    "needs": "Te necesitan",
+    "needs_tip": "Estas filas te esperan",
     "working": "En marcha",
+    "working_tip": "Un anillo azul es un navegador trabajando",
+    "settled": "Concluidas",
+    "settled_tip": "Una fila concluye 7 días después de su último cambio, o cuando la marcas",
+    "more": "Más",
+    "settle": "Marcar como concluida",
+    "settle_tip": "La mueve a Concluidas. Un cambio posterior la trae de vuelta.",
     "referrals": "Recomendaciones"
   },
   "onboarding": {
@@ -107,9 +115,17 @@
     "no_network": "La app no pudo conectarse a ninguna bolsa de empleo. Revisa tu red.",
     "read_none": "La app no pudo leer ninguna de las {{number}} bolsas de empleo.",
     "kept": "Los empleos de abajo son de la búsqueda del {{when}}.",
-    "unread": "Fuentes no leídas del todo: {{number}}. La próxima búsqueda las lee de nuevo.",
-    "unread_title": "Fuentes no leídas del todo",
-    "missing": "Bolsas de empleo que la app aún no puede leer ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "No leído del todo",
+      "line": "No leído del todo: {{number}}",
+      "again": "La próxima búsqueda lee de nuevo estas fuentes",
+      "sources_one": "{{number}} fuente",
+      "sources_many": "{{number}} fuentes",
+      "sources_other": "{{number}} fuentes",
+      "boards_one": "{{number}} bolsa de empleo",
+      "boards_many": "{{number}} bolsas de empleo",
+      "boards_other": "{{number}} bolsas de empleo"
+    },
     "missing_title": "Bolsas de empleo que la app aún no puede leer",
     "missing_country": "{{country}}:",
     "search_old": "Cambiaste lo que buscas después de esta búsqueda. La próxima encuentra los empleos que encajan.",
@@ -143,7 +159,6 @@
     "older": "Mostrar empleos más antiguos",
     "older_hide": "Ocultar empleos más antiguos",
     "older_tip": "Empleos más antiguos: publicados hace más de 14 días",
-    "folded": "Publicados hace más de 14 días: {{number}}",
     "empty": "Aún no hay empleos",
     "first_look": "Estoy buscando tus primeros empleos.",
     "none": "Aquí no hay empleos",
@@ -416,7 +431,8 @@
     "next": {
       "test": "Prueba de código, hasta el {{date}}",
       "test_open": "Prueba de código",
-      "replied": "Respondió el {{date}}"
+      "replied": "Respondió el {{date}}",
+      "receipt": "Enviada, con acuse"
     },
     "mail": {
       "title": "De tu correo",
@@ -459,7 +475,8 @@
     "failed": {
       "remove": "La candidatura no se quitó",
       "archive": "La candidatura no se archivó",
-      "restore": "La candidatura no volvió"
+      "restore": "La candidatura no volvió",
+      "settle": "La fila no se marcó como concluida"
     },
     "needs": {
       "count": "Te necesitan: {{number}}",
@@ -468,6 +485,7 @@
         "answered": "Todo respondido, aún sin enviar",
         "captcha": "Parada en un CAPTCHA",
         "email_code": "Pide un código del correo",
+        "submit": "Enviar lo pulsas tú",
         "account": "Pide una cuenta",
         "file": "Pide otro archivo",
         "closed": "La oferta se cerró",
@@ -931,6 +949,7 @@
     "action_panicked": "Algo se rompió en la app.",
     "link_refused": "La app no abre este enlace.",
     "link_not_opened": "La app no pudo abrir este enlace.",
+    "folder_not_opened": "La app no pudo abrir esta carpeta.",
     "unknown_kind": "Esta versión de la app no tiene ese tipo de trabajo.",
     "no_lane": "La app no puede ejecutar este tipo de trabajo.",
     "unknown_operation": "La app no tiene ningún registro de este trabajo.",
@@ -1327,13 +1346,13 @@
       "left_empty": "En blanco",
       "referral": "De las recomendaciones de este empleo"
     },
-    "pictures": "Las capturas del formulario están en",
-    "pictures_after": "Las capturas del formulario relleno y de la página después de pulsar enviar están en",
+    "pictures": "Mostrar las capturas",
     "failed": {
       "start": "La app no empezó con el formulario",
       "stop": "La app no se detuvo",
       "settle": "Tu respuesta no se guardó",
-      "code": "El código no llegó al formulario"
+      "code": "El código no llegó al formulario",
+      "pictures": "Las capturas no se abrieron"
     },
     "review": {
       "title": "¿Enviar esta candidatura?",
@@ -1366,16 +1385,8 @@
     "open": "Abrir la vista en directo",
     "page": "La página en la que trabaja la app",
     "failed": "La página no se mostró",
-    "watching": "Estás mirando",
-    "opening": "Abriendo la página",
     "stop": "Detener esta candidatura",
     "stop_tip": "Cierra el formulario y lo deja sin enviar",
-    "frame": "En directo, {{number}} imagen por segundo",
-    "frames": "En directo, {{number}} imágenes por segundo",
-    "typing": "El piloto automático está escribiendo.",
-    "answer": "{{number}} respuesta puesta, faltan {{left}} en esta página.",
-    "answers": "{{number}} respuestas puestas, faltan {{left}} en esta página.",
-    "form": "Abriendo el formulario.",
     "queued": "En cola para el piloto automático.",
     "turn": "El piloto automático rellena 1 formulario a la vez.",
     "take": "Tomar el control",
@@ -1383,21 +1394,35 @@
     "hand_back": "Devolver el control",
     "hand_back_tip": "Devuelve la página al piloto automático",
     "taken": "Tienes el control",
-    "taken_strip": "Tienes el control.\nEl piloto automático paró después del campo en el que estaba y conserva lo que escribes.",
     "by_hand": "Estás escribiendo",
     "hands": "Tus teclas y clics van a esta página",
-    "asked": "Casey te lo pide",
     "captcha_strip": "La app no pudo pasar esta prueba.\nResuélvela aquí y devuelve el control. No se ha enviado nada.",
-    "yours_strip": "Puede que el formulario ya haya salido.\nSi no, pulsa Enviar.",
+    "yours_strip": "Puede que el formulario ya haya salido. Si no, pulsa Enviar.",
     "unsent": "No se envió",
     "unsent_tip": "Entonces la app pulsa Enviar",
     "test_strip": "Esta es una prueba.\nNo puedes tomar el control, porque un clic tuyo podría enviar la candidatura.",
-    "title": "Candidatura en directo",
-    "idle": "Ahora no se rellena nada.",
-    "none": "No hay ningún formulario abierto.",
-    "queue": "Abrir la cola",
     "nothing": "Nada que mostrar.",
     "application": "Abrir la candidatura"
+  },
+  "row": {
+    "resume_done": "Escribió tu currículum para este empleo",
+    "open": "Abrir el formulario",
+    "opened": "Abrió el formulario",
+    "page": "Página {{number}}",
+    "filled": "Respuestas en el formulario: {{number}}",
+    "decided": "Respuestas listas: {{number}}",
+    "see": "Verlas",
+    "pressed": "Pulsó Enviar",
+    "submit": "Pulsar Enviar",
+    "stop": "Parar antes de Enviar",
+    "receipt": "Encontró el acuse de recibo",
+    "writing": "Escribe la respuesta a: {{question}}",
+    "typing": "Introduce la respuesta a: {{question}}",
+    "paused": "En pausa mientras tienes el control",
+    "now": "Ahora",
+    "live": "En directo",
+    "picture": "Imagen de la página, {{when}}",
+    "reopen": "Devolver a En marcha"
   },
   "mailbox": {
     "line": "La única dirección que usa toda tu búsqueda de empleo.",

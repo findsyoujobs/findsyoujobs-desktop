@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::{Future, poll_fn};
 use std::io;
 use std::panic::{self, AssertUnwindSafe};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
 use std::sync::Arc;
 use std::task::Poll;
@@ -341,6 +341,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, documents::restore),
     },
     ActionSpec {
+        name: "applications.set_settled",
+        description: "Marks 1 application as settled, or as not settled. A settled row stands in the sidebar's group Settled. The application keeps its stage, the app still reads its mail, and a later change brings the row back",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::SettleApplication>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::set_settled),
+    },
+    ActionSpec {
         name: "applications.update",
         description: "Replaces the notes of 1 application",
         cost: Cost::Free,
@@ -380,6 +393,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, apply::get),
     },
     ActionSpec {
+        name: "apply.picture",
+        description: "The last picture that the app took of the form of 1 application, as a PNG file in base64, or none",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::Excluded("it is a picture for the window, and apply.get has the words"),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::LastPicture>,
+        call: |ctx, input| json_call(ctx, input, apply::picture),
+    },
+    ActionSpec {
         name: "apply.settle",
         description: "Keeps the user's word on whether the employer has an application that the app sent and could not confirm. If they say no, the app may send it again",
         cost: Cost::Free,
@@ -391,6 +417,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<apply::ApplicationForm>,
         call: |ctx, input| json_call(ctx, input, apply::settle),
+    },
+    ActionSpec {
+        name: "apply.show_pictures",
+        description: "Opens the folder with the pictures of 1 run of a form, in the computer's own file window. Returns {}",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<apply::ShowPictures>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, apply::show_pictures),
     },
     ActionSpec {
         name: "apply.start",
@@ -1763,6 +1802,9 @@ const EVENT_CAPACITY: usize = 1024;
 /// Hands a checked link to the operating system, which opens it in the user's browser or mail app.
 pub type OpenLink = Arc<dyn Fn(&ExternalLink) -> io::Result<()> + Send + Sync>;
 
+/// Hands a folder of the app to the operating system, which shows it in the user's file window.
+pub type OpenFolder = Arc<dyn Fn(&Path) -> io::Result<()> + Send + Sync>;
+
 /// The handles every action receives, and who calls it.
 #[derive(Clone)]
 pub struct Ctx {
@@ -1775,6 +1817,7 @@ pub struct Ctx {
     pub tools: Arc<llm::Tools>,
     pub secrets: Secrets,
     pub open_link: OpenLink,
+    pub open_folder: OpenFolder,
     pub store: Arc<Store>,
     pub clock: Arc<Clock>,
     pub runner: Arc<Runner>,
@@ -1785,6 +1828,10 @@ pub struct Ctx {
     pub live: Arc<Live>,
     /// The mailed codes that forms wait for.
     pub codes: Arc<apply::Codes>,
+    /// The runs that wait for the candidate with their page open.
+    pub waits: Arc<apply::Waits>,
+    /// What tells the window that a row settles by itself.
+    pub settling: Arc<applications::Settling>,
     /// Wakes the runs that wait for the candidate's word on whether their form went out.
     pub told: Arc<Notify>,
     /// The job boards that a scan reads in Chrome. The app sets those it ships with, and a test its own.
@@ -1823,12 +1870,15 @@ impl Ctx {
             data_dir,
             secrets: Secrets::keychain(),
             open_link: Arc::new(link::open_in_browser),
+            open_folder: Arc::new(link::open_folder),
             store,
             clock,
             runner: Arc::new(runner),
             http: Arc::new(Http::new()?),
             browser: Arc::new(browser),
             codes: Arc::default(),
+            waits: Arc::default(),
+            settling: Arc::default(),
             told: Arc::default(),
             job_boards: job_boards.rows.leak(),
             planned_boards: Box::leak(Box::new(job_boards.planned)),

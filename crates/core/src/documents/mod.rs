@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use crate::applications::{self as tracker, Application, ApplicationInput};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
+use crate::event::an_operation_ended;
 use crate::jobs::JobInput;
 use crate::llm::Kind;
 use crate::llm::holds::Hold;
@@ -209,6 +210,7 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
             let detail = "the job is in the trash";
             return Err(CoreError::new(ErrorCode::InvalidInput, detail));
         }
+        the_stopped_writing_ended(&ctx, &input.id).await?;
         let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
         let start = move |db: &_| {
             let Some(application) = applications::start(db, &id, by, now)? else {
@@ -220,33 +222,49 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
         };
         ctx.runner.submit_batch(KIND, &ctx.caller, start).await?;
     }
-    let id = input.id.clone();
+    let (id, now) = (input.id.clone(), ctx.clock.now());
     let read = move |db: &_| {
         let application = applications::of_job(db, &id)?;
-        application.map_or(Ok(None), |id| tracker::find(db, &id))
+        application.map_or(Ok(None), |id| tracker::find(db, &id, now))
     };
     let started = ctx.store.read(read).await?;
     started
         .ok_or_else(|| CoreError::new(ErrorCode::AlreadyTracked, input.id))?
-        .try_into()
+        .told(&ctx)
 }
 
 /// Brings back an application that was removed or archived. If the removal stopped the writing of
 /// its resume, that starts again.
 pub async fn restore(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
+    the_stopped_writing_ended(&ctx, &input.id).await?;
     let id = input.id.clone();
     let restore = move |db: &_| {
         let stopped = applications::restore(db, &id)?;
         Ok(stopped.map(|job| one(&job, &id, "")).into_iter().collect())
     };
     ctx.runner.submit_batch(KIND, &ctx.caller, restore).await?;
-    let id = input.id.clone();
-    let read = move |db: &_| Ok((tracker::find(db, &id)?, applications::is_removed(db, &id)?));
+    let (id, now) = (input.id.clone(), ctx.clock.now());
+    let read = move |db: &_| {
+        let found = tracker::find(db, &id, now)?;
+        Ok((found, applications::is_removed(db, &id)?))
+    };
     let (found, is_removed) = ctx.store.read(read).await?;
     if is_removed {
         return Err(CoreError::new(ErrorCode::AlreadyTracked, input.id));
     }
-    tracker::known(&ctx.caller, found, input.id)
+    tracker::known(&ctx, found, input.id)
+}
+
+async fn the_stopped_writing_ended(ctx: &Ctx, id: &str) -> Result<(), CoreError> {
+    let mut events = ctx.events.subscribe();
+    loop {
+        let id = id.to_owned();
+        let after_the_removal = move |db: &_| applications::is_stopping(db, &id);
+        if !ctx.store.write(after_the_removal).await? {
+            return Ok(());
+        }
+        an_operation_ended(&mut events).await?;
+    }
 }
 
 /// Queues a new resume for an application. The one before it stays until the new one passes every
