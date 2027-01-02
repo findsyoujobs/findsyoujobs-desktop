@@ -190,10 +190,8 @@ pub(super) struct Submit {
     pub before: Shown,
     /// The candidate may have sent the form before, so only they press its submit.
     pub is_theirs: bool,
-    /// What the candidate takes the page for, if they do not have it yet.
+    /// What the candidate takes the page for, or has it for at a pause.
     pub wants: RunWants,
-    /// Whether the candidate has the page because they asked for a pause here.
-    pub is_paused: bool,
     /// Locked until the database says how the form settled.
     pub settling: Settling,
     pub folder: PathBuf,
@@ -798,8 +796,7 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
     let (failed, by_hand) = match button {
         Some(button) => (form.sheet.click(button).await.err(), None),
         None => {
-            let _waits = form
-                .is_paused
+            let _waits = (form.wants == RunWants::Look)
                 .then(|| Waiting::begin(ctx, &form.application_id, RunWants::Look));
             (None, Some(handed_back(form, &form.before).await))
         }

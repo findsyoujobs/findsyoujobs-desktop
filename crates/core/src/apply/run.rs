@@ -566,7 +566,6 @@ async fn through(
             } else {
                 RunWants::Submit
             },
-            is_paused,
             settling: Arc::clone(settling),
             folder: filler.folder.clone(),
             pictures: filler.pictures,
