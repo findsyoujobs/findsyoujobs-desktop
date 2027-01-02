@@ -272,6 +272,24 @@ fn a_form_that_comes_back_after_the_press_is_read_as_the_press_goes_on() {
 }
 
 #[test]
+fn a_page_that_the_app_turns_keeps_its_plan_while_the_form_may_be_out() {
+    let turning = Run {
+        submitted_at: Some(4),
+        ..run(Status::Submitting)
+    };
+    let ahead = Some(page(1, Then::NextPage));
+    let steps = list(&turning, &did(&[OPENED, PAGE_1]), &[], ahead, false);
+    assert_eq!(
+        rows(&steps)[1..],
+        [
+            (StepKind::Page, RunStepState::Now),
+            (StepKind::NextPage, RunStepState::Planned),
+            (StepKind::Submit, RunStepState::Planned),
+        ]
+    );
+}
+
+#[test]
 fn a_run_that_let_its_page_go_plans_nothing_more() {
     let steps = listed(Status::Filling, &[OPENED, PAGE_1], None, false);
     assert_eq!(

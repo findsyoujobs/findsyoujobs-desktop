@@ -54,6 +54,7 @@ const OPEN: &str = "SELECT id FROM apply_runs WHERE ended_at IS NULL";
 const FILLING: &str = "SELECT id FROM apply_runs
     WHERE application_id = ?1 AND status = 'filling'";
 const FILLED_BY: &str = "SELECT id FROM apply_runs WHERE operation_id = ?1 AND status = 'filling'";
+const OPENED_BY: &str = "SELECT id FROM apply_runs WHERE operation_id = ?1 AND ended_at IS NULL";
 const OF: &str = concat!(run!(), " WHERE application_id = ?1 ORDER BY rowid DESC");
 const GET: &str = concat!(run!(), " WHERE id = ?1");
 const SENT: &str = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE application_id = ?1
@@ -112,6 +113,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     OPEN,
     FILLING,
     FILLED_BY,
+    OPENED_BY,
     OF,
     GET,
     SENT,
@@ -331,6 +333,15 @@ impl End {
             evidence: String::new(),
         }
     }
+
+    /// The candidate stopped the run.
+    pub fn cancelled() -> Self {
+        Self {
+            status: Status::Cancelled,
+            code: Some("cancelled".to_owned()),
+            ..Self::cut_off()
+        }
+    }
 }
 
 /// 1 answer of a form.
@@ -468,13 +479,12 @@ pub fn steps(db: &Connection, run_id: &str) -> Result<Vec<Step>, StoreError> {
 /// Ends the run of an operation that the candidate stopped while it filled the form. One past the click
 /// stays open, because the app still reads what became of it.
 pub fn cancelled(db: &Connection, operation_id: &str, now: i64) -> Result<(), StoreError> {
-    let end = End {
-        status: Status::Cancelled,
-        code: Some("cancelled".to_owned()),
-        ..End::cut_off()
-    };
-    end_each(db, FILLED_BY, [operation_id], &end, now)?;
-    Ok(())
+    end_each(db, FILLED_BY, [operation_id], &End::cancelled(), now)
+}
+
+/// Ends the run of an operation that the candidate stopped, also past a press, once nothing reads its page any more.
+pub fn cut_off(db: &Connection, operation_id: &str, now: i64) -> Result<(), StoreError> {
+    end_each(db, OPENED_BY, [operation_id], &End::cancelled(), now)
 }
 
 pub fn pictured(db: &Connection, id: &str, screenshots: u32) -> Result<(), StoreError> {

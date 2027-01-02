@@ -782,19 +782,12 @@ pub(super) async fn settle(form: Submit, press: Press) -> Result<Clicked, CoreEr
         let Err(unheard) = sender.send(clicked) else {
             return;
         };
-        if !matches!(unheard, Ok(Clicked::Ended(_))) {
-            let end = End {
-                status: Status::Cancelled,
-                code: Some(ErrorCode::Cancelled.to_string()),
-                detail: String::new(),
-                final_url: String::new(),
-                evidence_from: None,
-                evidence: String::new(),
-            };
-            if let Err(error) = keep_end(&form.run.core, &form.run_id, &end).await {
-                eprintln!("the end of a cancelled run was not kept: {error}");
-            }
+        if !matches!(unheard, Ok(Clicked::Ended(_)))
+            && let Err(error) = keep_end(&form.run.core, &form.run_id, &End::cancelled()).await
+        {
+            eprintln!("the end of a cancelled run was not kept: {error}");
         }
+        form.run.ended_late();
     });
     let lost = |_| CoreError::new(ErrorCode::RunPanicked, "the submit ended with no word");
     receiver.await.map_err(lost)?
@@ -807,6 +800,31 @@ pub(super) async fn keep_end(ctx: &Ctx, run_id: &str, end: &End) -> Result<End, 
         .store
         .write(move |db| apply::end(db, &id, &end, now))
         .await?)
+}
+
+/// Keeps in the database that the form may be out from `now` on, for a click of the app on its submit or for another
+/// press of the app. Gives the time of an earlier press that may have sent it, and fails if the form may not go out.
+pub(super) async fn passes(
+    run: &OpCtx,
+    run_id: &str,
+    now: i64,
+    is_clicked: bool,
+) -> Result<Option<i64>, CoreError> {
+    let id = run_id.to_owned();
+    let pass = move |db: &_| {
+        if let Some(unsent) = refused(db)? {
+            return Ok(Err(unsent));
+        }
+        let run = apply::get(db, &id)?;
+        let pressed_at = run.as_ref().and_then(|run| run.submitted_at);
+        if apply::submitting(db, &id, now, is_clicked)? {
+            return Ok(Ok(pressed_at));
+        }
+        let refused = run.map_or(Ok(None), |run| refusal(db, &run.application_id))?;
+        Ok(Err(refused.unwrap_or((ErrorCode::AlreadySent, id))))
+    };
+    let passed = run.core.store.write(pass).await?;
+    passed.map_err(|(code, detail)| CoreError::new(code, detail))
 }
 
 async fn clicked(form: &Submit, press: &Press) -> Result<Clicked, CoreError> {
@@ -833,20 +851,12 @@ async fn clicked(form: &Submit, press: &Press) -> Result<Clicked, CoreError> {
     }
     form.sheet.listen().await?;
     let (id, now) = (run_id.clone(), ctx.clock.now());
-    let pass = move |db: &_| {
-        if !is_by_hand && let Some(unsent) = refused(db)? {
-            return Ok(Err(unsent));
-        }
-        let run = apply::get(db, &id)?;
-        let pressed_at = run.as_ref().and_then(|run| run.submitted_at);
-        if is_by_hand || apply::submitting(db, &id, now, is_clicked)? {
-            return Ok(Ok(pressed_at));
-        }
-        let refused = run.map_or(Ok(None), |run| refusal(db, &run.application_id))?;
-        Ok(Err(refused.unwrap_or((ErrorCode::AlreadySent, id))))
+    let pressed_at = if is_by_hand {
+        let run = ctx.store.read(move |db| apply::get(db, &id)).await?;
+        run.and_then(|run| run.submitted_at)
+    } else {
+        passes(&form.run, run_id, now, is_clicked).await?
     };
-    let passed = ctx.store.write(pass).await?;
-    let pressed_at = passed.map_err(|(code, detail)| CoreError::new(code, detail))?;
     let back = async |pressed_at| {
         let id = run_id.to_owned();
         let back = move |db: &_| apply::go_back(db, &id, pressed_at);
@@ -890,6 +900,9 @@ async fn clicked(form: &Submit, press: &Press) -> Result<Clicked, CoreError> {
         failed => failed,
     };
     let (read, sign) = settled(form, is_clicked, sign).await?;
+    let answers = form.sheet.tab.page().statuses();
+    let failed_ones = answers.iter().filter(|status| **status == Some(0)).count();
+    eprintln!("the press got the answers {answers:?}, and {failed_ones} requests failed");
     let is_apps = is_clicked && sign == Sign::Nothing;
     let may_be_out = match sign {
         Sign::Pressed => true,

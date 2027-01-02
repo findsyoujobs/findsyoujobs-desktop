@@ -1,4 +1,4 @@
-use findsyoujobs_cdp::page::{PageError, Sent};
+use findsyoujobs_cdp::page::{Answered, PageError, Sent};
 use serde_json::json;
 
 use crate::rig::{Outcome, Rig, done, path, reads, refused, typed};
@@ -205,6 +205,37 @@ async fn r11_16_a_page_sends_news_to_an_address_that_it_did_not_use_before() -> 
     done(page.take_control()).await?;
     reads(&page, &posts("/fields.html?op=d")).await?;
     assert_eq!(page.news(), 2, "the candidate has the page");
+    Ok(())
+}
+
+/// A worker that the page has before the app listens, and one that it starts later. Then the page opens a tab.
+#[tokio::test]
+async fn r11_16_a_page_answers_for_its_workers_and_for_the_tabs_it_opens() -> Outcome {
+    let rig = Rig::start().await?;
+    let page = rig.at("fields.html").await?;
+    let starts = r#"globalThis.sends = () => {
+        const script = 'onmessage = async ({ data }) => postMessage((await fetch(data, { method: "POST", body: "1" })).status)';
+        const worker = new Worker(URL.createObjectURL(new Blob([script])));
+        return () => new Promise((done) => {
+            worker.onmessage = ({ data }) => done(data);
+            worker.postMessage(`${location.origin}/fields.html`);
+        });
+    }; globalThis.early = sends(); early()"#;
+    let status = reads(&page, starts).await?;
+    let one = done(page.find("#one-file")).await?;
+    for worker in ["early()", "sends()()"] {
+        done(page.listen(Some(&one))).await?;
+        assert_eq!(page.answers(), Answered::NoRequest);
+        assert_eq!(reads(&page, worker).await?, status);
+        done(page.answered()).await?;
+        assert_eq!(json!(page.statuses()), json!([status]), "{worker}");
+    }
+    done(page.listen(Some(&one))).await?;
+    let opens = r#"document.body.insertAdjacentHTML('afterbegin', '<button id=opens onclick="window.open(location)">Open</button>')"#;
+    reads(&page, opens).await?;
+    crate::rig::click(&page, "#opens").await?;
+    done(page.opened()).await?;
+    assert_eq!(page.answers(), Answered::Unclear);
     Ok(())
 }
 

@@ -18,7 +18,9 @@ use super::fill::{Filler, Stop, did};
 use super::form::{Button, Sheet};
 use super::rules::Me;
 use super::steps::Then;
-use super::submit::{Clicked, Press, Shown, Submit, keep_end, press_next, proves_no_press, settle};
+use super::submit::{
+    Clicked, Press, Shown, Submit, keep_end, passes, press_next, proves_no_press, settle,
+};
 use super::unsent::{self, refused};
 use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
@@ -83,7 +85,7 @@ pub(super) type Settling = Arc<Mutex<()>>;
 
 pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreError> {
     let settling = Settling::default();
-    let cancel = run.cancel.clone();
+    let (cancel, core, id) = (run.cancel.clone(), run.core.clone(), run.id.clone());
     let ended = select! {
         biased;
         () = cancel.cancelled() => None,
@@ -93,6 +95,9 @@ pub(crate) async fn run(run: OpCtx, input: ApplyTo) -> Result<NoOutput, CoreErro
         return ended;
     }
     drop(settling.lock().await);
+    let now = core.clock.now();
+    let cut_off = move |db: &_| apply::cut_off(db, &id, now);
+    core.store.write(cut_off).await?;
     Err(CoreError::new(
         ErrorCode::Cancelled,
         "the run was cancelled",
@@ -433,14 +438,20 @@ async fn to_the_button(
             filler.picture().await?;
             tries.before = Shown::before(&sheet).await?;
             sheet.tab.begins(&button.text);
-            tries.next_at = Some(filler.run.core.clock.now());
+            if !stops {
+                let now = filler.run.core.clock.now();
+                tries.next_at = Some(now);
+                passes(&filler.run, &filler.run_id, now, false).await?;
+            }
             let next = press_next(&sheet, &tries.before, &node).await;
             let is_kept = match &next {
                 Ok(next) => next.may_be_out.is_none(),
                 Err(error) => proves_no_press(error),
             } || stops;
-            if is_kept {
-                tries.next_at = None;
+            if is_kept && tries.next_at.take().is_some() {
+                let id = filler.run_id.clone();
+                let back = move |db: &_| apply::go_back(db, &id, None);
+                filler.run.core.store.write(back).await?;
             }
             let next = next?;
             let errors = next.errors;

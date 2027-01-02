@@ -300,7 +300,10 @@ fn a_run_that_breaks_off_past_the_click_is_unconfirmed() -> Outcome {
         assert!(apply::submitting(&db, &run, 3, true)?);
         apply::cancelled(&db, "an-operation", 4)?;
         assert_eq!(apply::get(&db, &run)?.ok_or("no run")?.ended_at, None);
-        apply::end(&db, &run, &ended(status), 5)?;
+        match status {
+            Status::Cancelled => apply::cut_off(&db, "an-operation", 5)?,
+            _ => drop(apply::end(&db, &run, &ended(status), 5)?),
+        }
         let left = apply::get(&db, &run)?.ok_or("no run")?;
         assert_eq!(left.status, Status::Unconfirmed, "{status}");
         assert!(apply::is_sent(&db, &application)?);

@@ -258,9 +258,23 @@ impl Page {
 
     async fn hear(&self, node: Option<&Node>) -> Result<(), PageError> {
         match node {
-            Some(node) => self.send_to(node, &network::Enable {}).await,
-            None => self.call(&network::Enable {}).await.map(drop),
+            Some(node) => self.send_to(node, &network::Enable {}).await?,
+            None => {
+                self.call(&network::Enable {}).await?;
+            }
         }
+        let mut workers = Vec::new();
+        self.0.state.send_modify(|state| {
+            state.hears = true;
+            workers.clone_from(&state.workers);
+        });
+        for worker in workers {
+            match self.0.client.call(Some(&worker), &network::Enable {}).await {
+                Ok(_) | Err(CdpError::TargetDetached | CdpError::TargetDestroyed) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(())
     }
 
     /// How many requests with data went to an address that the page sent nothing to while the app learned.
@@ -269,7 +283,7 @@ impl Page {
     }
 
     /// Ends once the page has the answer to each request with data that it sent since the app put the
-    /// first file in, or listened. A poll and a request of a worker are not among them.
+    /// first file in, or listened. A poll is not among them.
     pub async fn answered(&self) -> Result<Sent, PageError> {
         self.until(|state| state.traffic.sent(&state.documents))
             .await
@@ -284,6 +298,11 @@ impl Page {
     /// How many requests with data the page has sent since the app listened.
     pub fn requests(&self) -> usize {
         self.0.state.borrow().traffic.requests()
+    }
+
+    /// The status that each of the requests got that [`Page::requests`] counts, or 0 for one that failed.
+    pub fn statuses(&self) -> Vec<Option<u16>> {
+        self.0.state.borrow().traffic.statuses()
     }
 
     /// What the page got for the requests that [`Page::requests`] counts.

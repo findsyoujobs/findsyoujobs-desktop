@@ -14,7 +14,7 @@ fn begins(traffic: &mut Traffic, id: &str, request: Value) -> Heard {
         "request": request,
         "type": "Fetch",
     });
-    traffic.begin(serde_json::from_value(sent)?);
+    traffic.begin(serde_json::from_value(sent)?, false);
     Ok(())
 }
 
@@ -32,7 +32,7 @@ fn listening() -> Traffic {
 /// Each answer has its status, or 0 for a request that failed, and says whether the page has all of it.
 #[test]
 fn r11_16_1_refused_request_says_nothing_of_the_others() -> Heard {
-    let cases: [(&[(u16, bool)], Answered); 8] = [
+    let cases: [(&[(u16, bool)], Answered); 11] = [
         (&[], Answered::NoRequest),
         (&[(422, true)], Answered::Refused),
         (&[(400, true), (404, false)], Answered::Refused),
@@ -41,6 +41,9 @@ fn r11_16_1_refused_request_says_nothing_of_the_others() -> Heard {
         (&[(200, false), (400, true)], Answered::Unclear),
         (&[(500, true), (400, true)], Answered::Unclear),
         (&[(400, true), (0, false)], Answered::Unclear),
+        (&[(408, true)], Answered::Unclear),
+        (&[(425, true)], Answered::Unclear),
+        (&[(429, true), (200, true)], Answered::Unclear),
     ];
     for (answers, wanted) in cases {
         let mut traffic = listening();

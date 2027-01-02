@@ -277,7 +277,9 @@ fn list(
         !after.iter().any(|step| goes_on.contains(&step.kind))
     });
     let is_taken = last == DidKind::Taken;
-    let may_be_out = pressed.is_some() || !is_taken && run.submitted_at.is_some();
+    let has_next = live.as_ref().map(|ahead| ahead.then) == Some(Then::NextPage);
+    let is_turning = has_next && run.status == Status::Submitting && last == DidKind::Page;
+    let may_be_out = pressed.is_some() || !is_taken && !is_turning && run.submitted_at.is_some();
     let may_have_sent = newest(DidKind::HandedBack).max(newest(DidKind::CodeTyped));
     let own = pressed.or(run.submitted_at.and(may_have_sent).max(page));
     let waits = [DidKind::Taken, DidKind::Puzzle, DidKind::CodeAsked].contains(&last);
