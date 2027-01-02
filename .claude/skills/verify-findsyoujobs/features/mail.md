@@ -1,6 +1,6 @@
 # Mail
 
-The app reads the mail that answers the user's applications. A receipt, a rejection, an interview, a coding test or an offer moves its application on the board, and the application shows the mail. The user connects a mailbox in Settings, or in step 6 of [onboarding](./onboarding.md), with a sign-in at Google or with an app password. The press that connects it lets the app read mail.
+The app reads the mail that answers the user's applications. A receipt, a rejection, an interview, a coding test or an offer moves its application on the board, and the application shows the mail. The user connects a mailbox in Settings, or in step 6 of [onboarding](./onboarding.md), with a sign-in at Google or Microsoft, or with an app password. The press that connects it lets the app read mail.
 
 ## Sub-features
 
@@ -8,7 +8,8 @@ The app reads the mail that answers the user's applications. A receipt, a reject
 - `mail-google` opens Google's page in the user's browser and waits for the answer. The page in the browser then says how the sign-in ended.
 - `mail-google-cancel` ends that wait, and `mail-google-no` says that the user did not let the app read the mail.
 - `mail-google-ended` says that Google signed the app out, and offers a new sign-in.
-- `mail-route` offers Google's sign-in for a Gmail address that the user types under "Other mailbox".
+- `mail-microsoft` does the same at Microsoft. It also says when an employer has to allow the app first, and when an account has no mailbox.
+- `mail-route` offers the sign-in of Google or Microsoft for an address there that the user types under "Other mailbox".
 - `mail-connect` connects a mailbox with an address, a server, a port and an app password, and reads nothing before the user picks what it may read.
 - `mail-refused` keeps the form when the server refuses the password, and names the reason and the code `mail_refused`.
 - `mail-scope` lets the app read all mail, or 1 folder or label.
@@ -85,9 +86,25 @@ FINDSYOUJOBS_MAIL_AUTHORITY="$box/authority" FINDSYOUJOBS_GOOGLE="<google>" FIND
 8. Click "Sign out". The 3 buttons are back. Click "Other mailbox" and fill "Email address" with `asha@gmail.com`. The form has "Sign in with Google" and "Use an app password instead", and no field for a password. Run `qa.py shot --run <run> google-5-route`. Click "Use an app password instead", then fill "Email address" with `asha@outlook.com`. The form has "Sign in with Microsoft", and the field for a password is gone.
 9. Run `echo refuse > "$box/say"`, which makes Google refuse the app itself. Click "Sign in with Google", wait for the heading, and run `echo yes > "$box/say"`. The alert has `The mail provider refused this copy of the app`, `invalid_client: The provided client secret is invalid.` and `mail_app_refused`. `$box/said` has the same sentence and the same words of Google. Run `qa.py shot --run <run> google-6-app-refused`.
 
+### Sign in with Microsoft
+
+This part needs a new run too. Start the same program with `FINDSYOUJOBS_QA_MICROSOFT` in place of `FINDSYOUJOBS_QA_GOOGLE`. `$box/said` then has a line with `microsoft` and an address. Launch with it:
+
+```sh
+FINDSYOUJOBS_MAIL_AUTHORITY="$box/authority" FINDSYOUJOBS_MICROSOFT="<microsoft>" FINDSYOUJOBS_LINKS="<links>" qa.py launch
+```
+
+1. Open "Mailbox" and click "Sign in with Microsoft". Wait for `heading "Waiting for Microsoft"`. Run `qa.py shot --run <run> microsoft-1-waiting`.
+2. Run `echo approval > "$box/say"`. The alert has `Your employer or school has to allow this app` and `mail_needs_approval`. `$box/said` has the same sentence. Run `qa.py shot --run <run> microsoft-2-approval`.
+3. Click "Other mailbox", and fill "Email address" with `asha.raman.jobs@outlook.com`. Click "Sign in with Microsoft", wait for the heading, and run `echo yes > "$box/say"`. Wait for `text "Waiting for your pick"`. `$box/said` has `Your mailbox is connected`. Run `qa.py shot --run <run> microsoft-3-connected`.
+4. Run `echo "deliver rejection" > "$box/say"`. Click the radio "1 folder or label". The list has "Inbox" and "Junk Email", and neither "Sent Items" nor "Deleted Items". Pick "Inbox", and wait for `listitem "Your application to Tideline Systems"`. Run `qa.py shot --run <run> microsoft-4-inbox`.
+5. Run `echo end > "$box/say"`. Click "Check now", and wait up to 120 s for `alert`. It has `Microsoft signed the app out` and `mail_refused`. Run `qa.py shot --run <run> microsoft-5-ended`.
+6. Click "Sign in with Microsoft", wait for the heading, and run `echo yes > "$box/say"`. Wait for `text "Working"`.
+7. Click "Sign out". Run `echo empty > "$box/say"`, which takes the mailbox of the account away. Click "Sign in with Microsoft", wait for the heading, and run `echo yes > "$box/say"`. The alert has `This account has no mailbox that the app can read` and `mail_no_inbox`. Run `qa.py shot --run <run> microsoft-6-no-mailbox`.
+
 ## Gotchas
 
-- Without `FINDSYOUJOBS_LINKS`, "Sign in with Google" opens the computer's own browser. Never press it then in a run on someone's computer. A build with no client id answers `mail_unregistered` and opens nothing.
+- Without `FINDSYOUJOBS_LINKS`, "Sign in with Google" and "Sign in with Microsoft" open the computer's own browser. Never press them then in a run on someone's computer. A build with no client id answers `mail_unregistered` and opens nothing.
 
 - Never type a real address, server or password here.
 - The variable `FINDSYOUJOBS_MAIL_AUTHORITY` works only in a test build, as `qa.py launch` makes. A release build ignores it.
@@ -96,4 +113,4 @@ FINDSYOUJOBS_MAIL_AUTHORITY="$box/authority" FINDSYOUJOBS_GOOGLE="<google>" FIND
 - `qa.py` snapshots show what a password box holds. The picture shows dots.
 - "How to make one" and "Open the link" open the computer's browser. Leave them out of a run on someone's computer, or set `FINDSYOUJOBS_LINKS`.
 - macOS gives the password only to the binary that saved it, as in [AI models](./ai-models.md).
-- These paths are not in this recipe: a sign-in at the real Google, a sign-in with Microsoft, which the app does not have yet, a model that sorts an unclear mail, a mail that fits 2 applications, a code that finishes an application, and a server that changes its numbers. `crates/core/tests/mail/` covers all but the first.
+- These paths are not in this recipe: a sign-in at the real Google or the real Microsoft, a model that sorts an unclear mail, a mail that fits 2 applications, a code that finishes an application, and a server that changes its numbers. `crates/core/tests/mail/` covers all but the 2 real sign-ins.

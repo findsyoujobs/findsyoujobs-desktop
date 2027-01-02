@@ -19,7 +19,6 @@ Linear, team SRI, is the permanent home of tasks ([build flow][build-flow]). Eac
 | B2 | 2 | The laptop sleep test: the idle-sleep block and a scheduled wake, with the lid open and closed ([design section 17.3][s17.3]) | A MacBook | A MacBook is on hand |
 | B3 | 2 | The idle-sleep block on Windows (`SetThreadExecutionState`) and Linux (`systemd-inhibit`), measured ([design section 10.4][s10.4]) | The Windows and Linux builds | Step 2 starts on those OSes |
 | D126 | 10 | Mail through Google OAuth, part of T10.1 of [spec 10][10mail] | Step 9 | Step 10 starts |
-| D127 | 10 | Mail through Microsoft Graph, part of T10.1 of [spec 10][10mail] | Step 9 | Step 10 starts |
 | B11 | 10 | Google's written answer on whether an app that keeps Gmail data on the device needs the yearly security assessment ([design section 17.3][s17.3]) | The project's Google OAuth client | Before the Google verification request, in step 10 |
 
 ## v0.1.1

@@ -60,6 +60,8 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 - 1 connection per check on a dedicated task. OAuth uses the system browser and a loopback redirect, and the core keeps the refresh token.
 - IMAP runs over TLS (rustls), port 993, with the address and the app password.
 - IMAP's `check()`: for each folder, `UID SEARCH UID <high-water>:*`, then `UID FETCH ... (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)])`, then the body (`BODY.PEEK[TEXT]`) only for matches.
+- Microsoft's `check()` asks [`messages/delta`][graph-delta] of each folder, at most 100 mails at a time, and keeps the address that Microsoft names for the next question. The first question asks for 30 days, and [Microsoft answers it with 5,000 mails at most][graph-delta-mail]. If Microsoft forgot that place, the app reads the 30 days again. The app follows such an address only at the server of the API, because its token goes there.
+- A folder at Microsoft has the name that Outlook shows, after the names of the folders above it, such as `Inbox/Jobs`. The app reads no search folder, because it shows mail of other folders. It reads none of the folders for sent, deleted and unsent mail.
 - The IMAP client crate and the MIME parser crate are picked in T10.1, each with its 1-line dependency note. Both must be MIT or Apache, and pure Rust.
 
 ### 5.2 The tables
@@ -84,6 +86,7 @@ After the user turns it on and says yes to a plain consent screen, the app reads
 - If the candidate turns the switch off and on again before a call has ended, its mail is read at the next check.
 - A model that answers `unknown` has sorted the mail, so no model reads it again.
 - The app fetches a mail from 1 folder, and the mailbox answers whether this folder holds the mail at that moment. No caller can fetch a mail without the name of its folder. IMAP looks in 1 folder only. The Gmail API finds a mail by its id wherever it is, so the app asks for the labels first, with `format=minimal` and `fields=labelIds`. [`minimal`][gmail-format] leaves out the headers and the body. [`fields`][gmail-fields] leaves out the [`snippet`][gmail-message], which is a short part of the text. The app fetches the mail only if the label of the folder is there and neither Trash nor Spam is.
+- Microsoft finds a mail by its id wherever it is too. So the app asks for [`parentFolderId`][graph-message] alone first, and fetches the mail only if that is the folder. [A mail gets a new id when it moves][graph-id], so the app does not find a mail that moves between the 2 questions.
 - The folder "All Mail" of Gmail holds neither Trash nor Spam. Spam is a folder of its own, which all mail includes ([R10.5][R10.5]). A mail in it is fetched only for that folder.
 - A mail that its folder does not hold goes to no model, and its entry says so. This ends its tries at once. When a check finds the mail again, its tries start anew. "Check now" looks for it 1 more time.
 - A call that fails and a reply that names no kind each count as 1 of 3 tries. These ends do not count: a cancel, a mailbox that does not answer, a wait for credits or for the spend limit, a refused key, and a provider that asks the app to wait. After the third try the app stops, and the mail's entry names the error and asks the candidate to move the application.
@@ -100,7 +103,7 @@ Settings, Data, Mail (and the same screen from the Applier's first account wall 
 3. What leaves: the connection to the user's mail provider. With LLM classification on (a separate switch), the sender, subject and first 2,000 characters of matched mail go to the user's LLM provider. The line of the switch says which words leave, and its tooltip says that each such mail is 1 call to the AI model and what it likely costs ([the rule][ui-calls]).
 4. Which mailbox: the screen suggests a fresh address made only for the job search. The app reads every ATS mail in it, and the ATS accounts it creates (step 11) use it as their identity. A separate mailbox keeps the user's personal mail out of reach. A candidate who connects another mailbox picks a folder or a label ([R10.4b][R10.4b]).
 
-Once a mailbox is connected, "Turn off" stops all reading at once. "Sign out" deletes the token or password and every signal, and tells Google to end the sign-in. Each says so beside its button, and the consent screen does not (the manager, 2027-01-01).
+Once a mailbox is connected, "Turn off" stops all reading at once. "Sign out" deletes the token or password and every signal, and tells Google to end the sign-in. Microsoft has no address for that, so its access ends with the deleted token. Each says so beside its button, and the consent screen does not (the manager, 2027-01-01).
 
 Then the 3 ways to connect: "Sign in with Google", "Sign in with Microsoft" and "Other mailbox". "Other mailbox" asks for the address first. An address at Gmail or Outlook gets the button of that provider, and "Use an app password instead" (Decision, maintainer, 2026-12-30). That choice holds for this provider only. If the user then types an address elsewhere, the server and the password they typed go, so no provider gets the password of another. Every other address gets the fields for the host, the port and the app password, and a link that says how to make one. The app then shows the read setting of R10.4b, and runs 1 check to show what it found.
 
@@ -110,9 +113,20 @@ Then the 3 ways to connect: "Sign in with Google", "Sign in with Microsoft" and 
 2. Google sends the browser back to that port with a code. The browser waits while the app gets the tokens, reads the mailbox's address and keeps the mailbox.
 3. The page in the browser then says "Your mailbox is connected", or "The mailbox did not connect" with the same reason as the app shows.
 
-If Google refuses the app itself, the error is `mail_app_refused`, and both screens show Google's own words, such as "invalid_request: client_secret is missing." On 2026-12-30 [a sign-in at the real Google][google-run] ended that way, and the app hid the reason.
+If the provider refuses the app itself, the error is `mail_app_refused`, and both screens show the provider's own words, such as "invalid_request: client_secret is missing." On 2026-12-30 [a sign-in at the real Google][google-run] ended that way, and the app hid the reason.
 
 The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDSYOUJOBS_GOOGLE_CLIENT_SECRET`. A build without 1 of them opens no page. It answers `mail_unregistered` and names the missing setting.
+
+**The sign-in with Microsoft** takes the same 3 steps ([Microsoft's guide][microsoft-code]), for a personal account and for 1 of an employer or a school. These points differ:
+
+- The app waits on a port of `127.0.0.1`, and the address in the link names `localhost`. Microsoft [takes any port only after that name][microsoft-localhost].
+- The app asks for `Mail.Read` and `offline_access`, and for `openid` and `email`. The last 2 give the address of the account, because `Mail.Read` does not.
+- Microsoft's page asks which account, also if the browser is signed in with 1 already.
+- Each use of a token gives a newer one, and [a token ends after 90 days][microsoft-tokens]. So each check keeps the newer one. It never replaces the token of another sign-in, and it writes none after a sign-out.
+- An employer or a school can keep the right to say yes to its administrators, and [that is Microsoft's default for reading mail][microsoft-consent]. The error is `mail_needs_approval`. It advises a personal account or another way to connect.
+- A Microsoft account made with an address of another provider has no mailbox. The app looks for the inbox before it keeps the sign-in, and answers `mail_no_inbox`.
+
+The build reads the registration from `FINDSYOUJOBS_MICROSOFT_CLIENT_ID`. Microsoft gives an app on a computer no secret.
 
 ### 5.5 Actions
 
@@ -123,7 +137,7 @@ The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDS
 | `mail.connect` | Free, ReversibleWrite | Signs in 1 time, and saves the mailbox and its password when the server took them |
 | `mail.sign_in` | Free, ReversibleWrite | Opens the provider's page in the candidate's browser, waits for their answer, and saves the mailbox and its token. A second call ends the wait of the first |
 | `mail.cancel_sign_in` | Free, ReversibleWrite | Ends that wait |
-| `mail.disconnect` | Free, ReversibleWrite | Signs out: deletes the mailbox, its password or token and every mail, and tells Google. The applications stay where they are |
+| `mail.disconnect` | Free, ReversibleWrite | Signs out: deletes the mailbox, its password or token and every mail, and tells Google ([section 5.4][s5.4]). The applications stay where they are |
 | `mail.folders` | Free, Read | The folders or labels of the mailbox, for the read setting |
 | `mail.settings.set` | Free, ReversibleWrite | The read setting and the switch for the model |
 | `mail.check_now` | Free, Read | Queues `mail_check`, and gives each mail whose tries ended 1 more ([section 5.3][s5.3]) |
@@ -150,6 +164,8 @@ The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDS
 
 **Built on 2027-01-01:** the reads at each check of the mails that are still unsorted, the 3 tries, the 1 more try of "Check now", and the look at the folder before each fetch ([section 5.3][s5.3]). `crates/core/tests/mail/reads_again.rs`, `crates/core/tests/mail/outside.rs` and `crates/mail/tests/gmail.rs` prove them against the same stand-ins. No run has read a real mailbox this way.
 
+**Built on 2027-01-02:** the sign-in with Microsoft and the reader of Microsoft Graph ([R10.4][R10.4], [R10.5][R10.5]). The code is in `crates/mail/src/graph.rs` and the files of the sign-in with Google. `crates/mail/tests/graph.rs` and `crates/core/tests/mail/microsoft.rs` prove it against a stand-in for Microsoft that runs inside the tests. No run has reached the real Microsoft, so that part is unproven. It needs the app's registration there.
+
 The build differs from this spec in these points:
 
 - In Settings, the app reads nothing until the candidate picks what it may read, all mail or 1 folder. This spec makes all mail the default. Step 6 of onboarding does: it says which mails the app opens, and the press that connects it agrees to that.
@@ -163,7 +179,6 @@ The build differs from this spec in these points:
 
 These parts are not built:
 
-- The sign-in with Microsoft ([R10.4][R10.4]). Its button answers `mail_unregistered` (Decision, maintainer, 2026-12-30: Google first).
 - Google's check of the restricted scope `gmail.readonly`. Until then, only the test users of our registration can sign in, Google shows them "Google hasn't verified this app", and [their sign-in ends after 7 days][google-expiry].
 - The third rule of [R10.9][R10.9], which uses the time of an apply run.
 - A link or a code that opens an account on a site. The Applier uses `wait_for_verification` at 1 step, where a form wants a mailed code before it goes out (`crates/core/src/apply/code.rs`).
@@ -190,10 +205,11 @@ These parts are not built:
 | A refused key and a rate limit are no tries, and a read that waits for credits counts as open. After 3 tries "Check now" asks 1 more time, and a check that the app makes by itself does not. The reason stays while the mailbox is out of reach, after a cancel, and after a press about a removed application. `operations.retry` of a failed read starts none | Rust integration | [R10.13][R10.13] |
 | The app kept an unclear mail from the inbox, and the candidate picks the folder `Work`. No model gets the mail, and the app does not open the inbox: when the switch goes on, at a check, while the read asks the model, while it signs in, and for a read that an earlier run of the app queued. With all mail picked again, or with a label picked a second time, the mail is read. A mail in `Work/Old` goes to no model either, and neither does one whose read waited while mail went off. An answer that comes after the new setting moves no application. A mail that was sorted meanwhile gets no second call | Rust integration | R10.4b, [R10.13][R10.13] |
 | The app kept an unclear mail from a Gmail label or from "All Mail". The candidate takes the label off, moves the mail to the Trash or to Spam, or deletes the label or the mail. No model gets the mail, and the app asks Gmail for its labels alone. Once its folder holds it again, the next check has it read. With all mail picked, a mail in Spam is read there | Rust integration | [R10.5][R10.5], R10.4b, [R10.13][R10.13] |
+| The app kept an unclear mail from the folder `Jobs` at Microsoft. The candidate moves, throws away or deletes the mail, or renames the folder. No model gets the mail, and the app asks Microsoft for its folder alone. With all mail picked, the mail is read in its new folder, and the app keeps it 1 time | Rust integration | [R10.5][R10.5], R10.4b, [R10.13][R10.13] |
 | While a model reads a mail and the store is busy, the candidate turns mail off, signs out, signs in again, picks another folder or turns off the switch for the model: the call ends before the store has written the change, and no other call starts | Rust integration | [R10.3][R10.3], [R10.13][R10.13] |
 | Logs from a check hold no address and no app password (search the log file) | Rust integration | [R10.14][R10.14] |
 | A wrong password: 1 login attempt, status `auth_failed`, polling stops | Rust integration | [R10.15][R10.15] |
-| OAuth against a local fake provider: a denied consent, a provider that refuses the app, an expired refresh token (status `mail_refused`, polling stops), what the browser shows at each end, and a Google and a Microsoft check that read only inside the read setting | Rust integration | [R10.4][R10.4], R10.4b |
+| OAuth against a local fake provider: a denied consent, a provider that refuses the app, an expired refresh token (status `mail_refused`, polling stops), what the browser shows at each end, and a Google and a Microsoft check that read only inside the read setting. At Microsoft also: an administrator has to say yes, an account has no mailbox or no address, each check keeps the newer token, and a place that Microsoft forgot adds no mail twice | Rust integration | [R10.4][R10.4], R10.4b |
 | An alert with 3 job links, 1 already stored, adds 2 jobs. A malformed alert keeps its signal and adds no job | Rust integration | R10.12a |
 | The consent screen, connect, each account status, the card's mail section with a mail-moved card. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui] |
 | Live: on the maintainer's inbox, read-only, the last 30 days of ATS mail land as signals with the right applications | live, needs the maintainer | G5's exit |
@@ -256,6 +272,14 @@ These parts are not built:
 [gmail-format]: https://developers.google.com/workspace/gmail/api/reference/rest/v1/Format
 [gmail-message]: https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages
 [gmail-fields]: https://developers.google.com/workspace/gmail/api/guides/performance#partial-response
+[graph-delta]: https://learn.microsoft.com/en-us/graph/api/message-delta
+[graph-delta-mail]: https://learn.microsoft.com/en-us/graph/delta-query-messages
+[graph-id]: https://learn.microsoft.com/en-us/graph/outlook-immutable-id
+[graph-message]: https://learn.microsoft.com/en-us/graph/api/resources/message
+[microsoft-code]: https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow
+[microsoft-consent]: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-app-consent-policies
+[microsoft-localhost]: https://learn.microsoft.com/en-us/entra/identity-platform/reply-url#localhost-exceptions
+[microsoft-tokens]: https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens
 [google-run]: https://github.com/findsyoujobs/findsyoujobs-lab/tree/main/coding-agent/evidence/2026-12-30-google-sign-in
 [ui-4.2]: ui.md#42-onboarding
 [s4.9]: ../docs/design/finding-jobs.md#49-the-job-search-mailbox
