@@ -91,8 +91,11 @@ function didOf(shell: Ready, { form, run, step, isTaken }: Known): Step[] {
 }
 
 /** What comes after, as far as the app knows: what it does now, what it needs, and the press on Submit. */
-function aheadOf(shell: Ready, { application: { card }, form, run, step }: Known): Step[] {
+function aheadOf(shell: Ready, { application: { card }, form, run, step, isTaken }: Known): Step[] {
   const { t } = shell;
+  if (run?.ended_at === null && step === "yours") {
+    return [{ says: t("applications.needs.is.submit"), is: "ask", line: t("live.yours_strip"), act: isTaken ? undefined : { name: t("live.take"), of: "page" } }];
+  }
   const planned = run?.ended_at === null ? run.steps.filter(({ state }) => state === "planned").map(({ kind }) => kind) : [];
   const submit = (isFar: boolean): Step => ({ says: t("row.submit"), is: "next", isFar });
   if (planned.length > 0) {

@@ -1397,7 +1397,7 @@
     "by_hand": "Estás escribiendo",
     "hands": "Tus teclas y clics van a esta página",
     "captcha_strip": "La app no pudo pasar esta prueba.\nResuélvela aquí y devuelve el control. No se ha enviado nada.",
-    "yours_strip": "Enviar lo pulsas tú.\nCorrige lo que marca la página y pulsa Enviar. La app no lo pulsa, porque puede que ya hayas enviado el formulario.",
+    "yours_strip": "Corrige lo que marca la página y pulsa Enviar. La app no lo pulsa, porque puede que ya hayas enviado el formulario.",
     "test_strip": "Esta es una prueba.\nNo puedes tomar el control, porque un clic tuyo podría enviar la candidatura.",
     "nothing": "Nada que mostrar.",
     "application": "Abrir la candidatura"

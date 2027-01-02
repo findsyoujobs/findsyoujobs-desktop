@@ -1397,7 +1397,7 @@
     "by_hand": "Vous écrivez",
     "hands": "Vos touches et vos clics vont à cette page",
     "captcha_strip": "L'app n'a pas pu passer ce test.\nRésolvez-le ici, puis rendez la main. Rien n'a été envoyé.",
-    "yours_strip": "C'est à vous d'appuyer sur Envoyer.\nCorrigez ce que la page signale, puis appuyez sur Envoyer. L'app ne le fait pas, car vous avez peut-être déjà envoyé le formulaire.",
+    "yours_strip": "Corrigez ce que la page signale, puis appuyez sur Envoyer. L'app ne le fait pas, car vous avez peut-être déjà envoyé le formulaire.",
     "test_strip": "C'est un essai.\nVous ne pouvez pas prendre la main, car un clic de votre part pourrait envoyer la candidature.",
     "nothing": "Rien à montrer.",
     "application": "Ouvrir la candidature"

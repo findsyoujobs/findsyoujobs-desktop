@@ -1389,7 +1389,7 @@
     "by_hand": "Du tippst",
     "hands": "Deine Tasten und Klicks gehen an diese Seite",
     "captcha_strip": "Die App kam hier nicht weiter.\nLöse es hier und gib die Seite zurück. Es wurde nichts gesendet.",
-    "yours_strip": "Absenden drückst du.\nKorrigiere, was die Seite markiert, und drück auf Absenden. Die App drückt nicht, weil du das Formular vielleicht schon abgesendet hast.",
+    "yours_strip": "Korrigiere, was die Seite markiert, und drück auf Absenden. Die App drückt nicht, weil du das Formular vielleicht schon abgesendet hast.",
     "test_strip": "Das ist ein Testlauf.\nDu kannst nicht übernehmen, weil ein Klick von dir die Bewerbung senden könnte.",
     "nothing": "Nichts zu sehen.",
     "application": "Die Bewerbung öffnen"

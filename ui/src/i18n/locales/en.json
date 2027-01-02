@@ -1389,7 +1389,7 @@
     "by_hand": "You are typing",
     "hands": "Your keys and clicks go to this page",
     "captcha_strip": "The app could not pass this one.\nSolve it here and hand back. Nothing has been sent.",
-    "yours_strip": "The press on Submit is yours.\nCorrect what the page marks, then press Submit. The app does not press it, because you may have sent the form.",
+    "yours_strip": "Correct what the page marks, then press Submit. The app does not press it, because you may have sent the form.",
     "test_strip": "This is a test run.\nYou can't take control, because a click of yours could send the application.",
     "nothing": "Nothing to show.",
     "application": "Open the application"

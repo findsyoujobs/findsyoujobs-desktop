@@ -1405,7 +1405,7 @@
     "by_hand": "Ty piszesz",
     "hands": "Twoje klawisze i kliknięcia trafiają na tę stronę",
     "captcha_strip": "Aplikacja nie przeszła tej próby.\nRozwiąż ją tutaj i oddaj stronę. Nic nie zostało wysłane.",
-    "yours_strip": "Wyślij naciskasz ty.\nPopraw to, co zaznacza strona, i naciśnij Wyślij. Aplikacja tego nie robi, bo formularz może być już wysłany.",
+    "yours_strip": "Popraw to, co zaznacza strona, i naciśnij Wyślij. Aplikacja tego nie robi, bo formularz może być już wysłany.",
     "test_strip": "To próba.\nNie możesz przejąć strony, bo Twoje kliknięcie mogłoby wysłać zgłoszenie.",
     "nothing": "Nie ma nic do pokazania.",
     "application": "Otwórz aplikację"
