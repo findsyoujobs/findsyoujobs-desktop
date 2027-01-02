@@ -25,17 +25,18 @@ These steps send nothing. They read invented acts.
 Preconditions:
 
 - A run whose app was launched 1 time, taken through [the short way](./onboarding.md#the-short-way-through), and then driven through the first step below.
-- **Invented acts.** No recipe may press Submit or send an invite. After the first step, quit with `qa.py quit --run <run>` and run this with the run's folder. It turns every job board off. It adds 6 forms, 1,815 scores of 1 request, 1 check of the mailbox, and 6 invites and messages, and its LinkedIn account is signed out, so the app opens no page of LinkedIn.
+- **Invented acts.** No recipe may press Submit or send an invite. After the first step, quit with `qa.py quit --run <run>` and run this with the run's folder. It turns every job board off. The table `sources` holds the companies' boards, and `boards_off` turns off the boards that the app searches in Chrome, such as Indeed. It adds 6 forms, 1,815 scores of 1 request, 1 check of the mailbox, and 6 invites and messages, and its LinkedIn account is signed out, so the app opens no page of LinkedIn.
 
   ```sh
   python3 - <run> <<'PY'
-  import sqlite3, sys, time
+  import sqlite3, sys, time, tomllib
   db = sqlite3.connect(sys.argv[1] + "/data/findsyoujobs.sqlite")
   db.create_function("split_signs", 1, lambda text: None)
   now, minute = int(time.time() * 1000), 60_000
   def add(table, **row):
       db.execute(f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values()))
   db.execute("UPDATE sources SET enabled = 0")
+  db.executemany("INSERT OR IGNORE INTO boards_off VALUES (?)", [(row["name"],) for row in tomllib.load(open("crates/sources/data/boards.toml", "rb"))["board"]])
   db.execute("UPDATE people_account SET state = 'signed_out', state_since = ?, name = 'Asha Raman', read_at = ?", (now, now))
   forms = (
       ("Fake Robotics", "user", 1, "submitted", None, "", "page", "Thank you for applying to Fake Robotics."),
@@ -76,18 +77,19 @@ Preconditions:
   ```
 
 - **Read the empty screen.** Run `qa.py click --run <run> --role button --name "Activity"`, click "Sends" and run `qa.py wait --run <run> --line 'heading "Nothing has been sent"'`. Run `qa.py shot --run <run> 1-empty`. Click "Open Applications". The heading is "Applications". Then quit, add the acts above and run `qa.py launch --run <run> --expect-alert`, because the signed-out account shows its banner.
-- **Read the runs.** Click "Activity". Run `qa.py wait --run <run> --line 'text "Jobs: 1,570"'` and `qa.py shot --run <run> 2-runs`. "Score jobs" has 2 lines: "Jobs: 245" with "$0.74" and "Done", and "Jobs: 1,570" with no cost and "Stopped". "Check the mailbox" has "A schedule", "Failed" and "The mail server refused the address or the app password." The form of "Fake Health" has "Casey" and "Not confirmed".
+- **Read the runs.** Click "Activity". Run `qa.py wait --run <run> --line 'columnheader "Score jobs Jobs: 1,570"'` and `qa.py shot --run <run> 2-runs`. That line has no cost and ends with "Stopped". "Check the mailbox" has "A schedule", "Failed" and "The mail server refused the address or the app password." The form of "Fake Health" has "Casey" and "Not confirmed". Click "Older". The other line of the same request is "Jobs: 245" with "$0.74" and "Done".
 - **Filter the runs.** Run `qa.py select --run <run> --role combobox --name "Kind" --option "Applications"`. The list has the 6 forms, and the tab "Runs" has no number. Run `qa.py select --run <run> --role combobox --name "How it ended" --option "Did not finish"`. The list has "Fake Health" and "Fake Cloud". Run `qa.py shot --run <run> 3-runs-filtered`.
 - **Read the acts.** Click "Sends". Run `qa.py wait --run <run> --line 'text "1 to 10 of 11"'` and `qa.py shot --run <run> 4-acts`. The first line is "Submit" of "Fake Robotics · Data engineer", "You", "Sent" and "The page said: “Thank you for applying to Fake Robotics.”" "Fake Health" has "Casey", "Not confirmed" and "No receipt yet." No line names "Priya Fake", because the user stopped that ask before it went out.
 - **Read the hint.** The snapshot has the hint of "Not confirmed": "The app never sends it twice."
 - **Turn the page.** Click "Older". Run `qa.py wait --run <run> --line 'text "11 to 11 of 11"'`. Click "Newer".
 - **Filter.** Run `qa.py select --run <run> --role combobox --name "Settled" --option "Not sent"`. The list has "Fake Cloud", "Fake Gone" and "Arun Fake". Then run `qa.py select --run <run> --role combobox --name "Action" --option "Message"`. The screen says "Nothing matches these filters." Run `qa.py shot --run <run> 5-no-match`. Click "Clear all".
 - **Open an application.** Click the button "Submit Fake Pay · Data engineer". The application opens, and its history has the same proof. Click "Close", then "Activity" and "Sends".
-- **Read a removed one.** The line of "Fake Gone" has no button.
+- **Read a removed one.** `qa.py click --run <run> --role button --name "Submit Fake Gone · Data engineer"` finds no such button.
 - **Confirm it is kept.** Run `qa.py quit --run <run>` and `qa.py launch --run <run> --expect-alert`. Open Activity. The lines of both tabs are the same.
 
 ## Gotchas
 
+- A snapshot names a row by its header and leaves out the button inside it. A click on the button by the same name works.
 - "Activity" has no number in the sidebar. What needs the user stands at "Applications".
 - A stopped ask, a form that never reached Submit and a test run are not in Sends, because nothing went out. Runs has the forms and the test runs.
 - The turn from "Not confirmed" to "Sent" when a receipt arrives needs a mailbox. `ui/src/activity/Sends.test.tsx` covers the screen's part of it.
