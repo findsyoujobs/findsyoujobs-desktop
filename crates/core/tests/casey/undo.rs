@@ -66,7 +66,8 @@ async fn cases(app: &App) -> Outcome<Vec<Case>> {
     };
     let board = |read: &Value| {
         let card = &read["card"];
-        json!([card["stage"], card["is_archived"], read["notes"]])
+        let marks = [&card["is_archived"], &card["is_settled"]];
+        json!([card["stage"], marks, read["notes"]])
     };
     let of_sent =
         |tool, args| Case::new(tool, args, ("applications.get", sent.clone())).part(board);
@@ -108,6 +109,10 @@ async fn cases(app: &App) -> Outcome<Vec<Case>> {
             with(&sent, "notes", json!("Call Asha.")),
         ),
         of_sent("applications.archive", sent.clone()),
+        of_sent(
+            "applications.set_settled",
+            with(&sent, "is_settled", json!(true)),
+        ),
         of_job("jobs.set_referrer", with(&job, "referrer", mira)),
         of_job("jobs.trash", job.clone()),
     ])

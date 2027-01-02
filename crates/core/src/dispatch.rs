@@ -343,7 +343,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "applications.set_settled",
-        description: "Marks 1 application as settled, or as not settled. A settled row stands in the sidebar's group Settled. The application keeps its stage, the app still reads its mail, and a later change brings the row back",
+        description: "Marks 1 application as settled, or as not settled. A settled row stands in the sidebar's group Settled. The mark stops the work on the application, so nothing goes out for it, but a form that went out already keeps its true result. The application keeps its stage, the app still reads its mail, and a later change brings the row back. The way back starts no work",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,

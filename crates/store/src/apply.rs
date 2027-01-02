@@ -59,7 +59,8 @@ const SENT: &str = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE application_id
 const TO_RESUME: &str = "SELECT a.id, a.job_id, job.company,
         (SELECT sends FROM apply_runs WHERE application_id = a.id ORDER BY rowid DESC LIMIT 1)
     FROM applications AS a JOIN jobs AS job ON job.id = a.job_id
-    WHERE a.removed_at IS NULL AND a.archived_at IS NULL AND a.taken_over_at IS NULL
+    WHERE a.removed_at IS NULL AND a.taken_over_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM put_away WHERE id = a.id)
         AND (SELECT status FROM apply_runs WHERE application_id = a.id ORDER BY rowid DESC LIMIT 1)
             = 'interrupted'
         AND (SELECT status FROM apply_runs WHERE application_id = a.id

@@ -213,7 +213,7 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
         }
         the_stopped_writing_ended(&ctx, &input.id).await?;
         let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
-        let leaves = ctx.leaves;
+        let leaves = ctx.leaves.clone();
         let start = move |db: &_| {
             let seen = || {
                 let (mut seen, tracked) = (seen(db, &id)?, applications::of_job(db, &id)?);

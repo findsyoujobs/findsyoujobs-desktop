@@ -228,7 +228,7 @@ The sidebar holds search, the screens, the autopilot card, the rows and a bottom
 
    A row is 46 px tall, radius 10. It has a 26 px avatar (radius 8), the company (13 px, 600) and 1 line (11.5 px) that says where it stands, both cut at the end of the row, also where a name runs against the direction of the app's language. Its hint has the whole text. A row that needs the candidate has its line in `warnInk` and a 9 px dot in `active` on its avatar. A blue ring of 2 px in `blue` with a glow in `blueGlow` marks an avatar whose browser works now. It pulses, and it stands still with reduced motion. While the candidate has control there is no ring, and the line reads "You have control". There is no ring either while the run waits for the candidate. That row stands in Needs you, and its line says what it wants, such as "It wants an email code" or "Stopped at a CAPTCHA".
 
-   "More" shows on a row while the pointer is on it or the keyboard focus is in it, and holds "Mark as settled". Its hint reads "Moves it to Settled. A later change brings it back." A settled row has no "More".
+   "More" shows on a row while the pointer is on it or the keyboard focus is in it, and holds "Mark as settled". Its hint reads "Stops its work and moves it to Settled. A later change brings it back." A settled row has no "More".
 6. **The bottom row.** "Usage" (chart icon) with "$4.12 this week" at the right end of its line, named "Usage: $4.12 this week", then "Settings" (gear). The amount is in whole cents, and a spend under 1 cent reads "<$0.01". Words that do not fit beside "Usage", as in French, go on in a second line and are never cut (the manager, 2027-01-01). On Usage or Settings, that item is the selected one.
 
 The card's second line takes 4 forms on the `Shell` board: "5 queued", "5 queued · nothing new starts", "Queue empty" and "Nothing new starts".
@@ -708,7 +708,7 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 | "Stop this application" | While a run of this application waits or works. Not after the press on Submit | "Close the form and leave it unsent" |
 | The stage | Always. It changes the stage | |
 | "Open the posting" | When the posting has an address | Its name |
-| "Mark as settled", or "Move back to Working" on a settled row | Always ([R8.23][R8.23]) | Its name |
+| "Mark as settled", or "Move back to Working" on a settled row | Always ([R8.23][R8.23]) | Its name. "Mark as settled" has the hint of the sidebar below its name |
 | "More" | Always. It holds "Open the application", which opens the window of the card, and "Archive", "Bring back" or "Remove" | Its name |
 | "Close" | Always | Its name |
 

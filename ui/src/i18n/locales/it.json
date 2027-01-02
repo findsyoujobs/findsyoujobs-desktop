@@ -15,7 +15,7 @@
     "settled_tip": "Una riga si conclude 7 giorni dopo l'ultima modifica, o quando la segni tu",
     "more": "Altro",
     "settle": "Segna come conclusa",
-    "settle_tip": "La sposta in Concluse. Una modifica successiva la riporta indietro.",
+    "settle_tip": "Ferma il lavoro in corso e la sposta in Concluse. Una modifica successiva la riporta indietro.",
     "referrals": "Segnalazioni"
   },
   "onboarding": {

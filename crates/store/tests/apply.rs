@@ -473,6 +473,9 @@ fn a_run_cut_off_before_the_click_resumes_once() -> Outcome {
     applications::archive(&db, &application, 3)?;
     assert!(apply::to_resume(&db)?.is_empty(), "it is archived");
     applications::restore(&db, &application)?;
+    applications::set_settled(&db, &application, true, 3)?;
+    assert!(apply::to_resume(&db)?.is_empty(), "it is settled");
+    applications::set_settled(&db, &application, false, 3)?;
     apply::take_over(&db, &application, Some(3))?;
     assert!(apply::to_resume(&db)?.is_empty(), "the user has the form");
     apply::take_over(&db, &application, None)?;

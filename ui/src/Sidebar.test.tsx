@@ -168,7 +168,7 @@ test("More marks a row as settled with 1 press, and the menu closes", async () =
   await user.click(sidebar.getByRole("button", { name: "More: Nexwave" }));
   const menu = within(screen.getByRole("dialog", { name: "More: Nexwave" }));
   const mark = menu.getByRole("button", { name: "Mark as settled" });
-  expect(mark.title).toBe("Moves it to Settled. A later change brings it back.");
+  expect(mark.title).toBe("Stops its work and moves it to Settled. A later change brings it back.");
   expect(await violations()).toEqual([]);
   await user.click(mark);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

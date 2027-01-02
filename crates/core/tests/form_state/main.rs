@@ -260,43 +260,30 @@ async fn r8_23_a_form_or_a_resume_that_waits_for_a_model_needs_the_candidate_onl
 }
 
 #[tokio::test]
-async fn r8_23_a_hold_that_begins_after_the_mark_brings_the_row_back_and_one_from_before_it_does_not()
--> Outcome {
-    for needed_before in [false, true] {
-        let app = Opened::queued().await?;
-        app.write(move |db, id| {
-            db.execute_batch(
-                "INSERT INTO llm_holds (id, provider, reason, detail, created_at)
-                VALUES ('a-hold', 'openrouter', 'credits_out', '', 1)",
-            )?;
-            db.execute(
-                "INSERT INTO operations (id, kind, state, requested_by, application_id, created_at)
-                VALUES ('an-operation', 'apply', 'running', 'user', ?1, 1)",
-                [id],
-            )?;
-            Ok(())
-        })
-        .await?;
-        let stops = async || {
-            app.write(|db, _| {
-                Ok(db.execute_batch(
-                    "UPDATE operations SET state = 'waiting', hold_id = 'a-hold'
-                    WHERE id = 'an-operation'",
-                )?)
-            })
-            .await
-        };
-        if needed_before {
-            stops().await?;
-        }
-        let mark = json!({ "id": app.id, "is_settled": true });
-        let marked = app.dispatcher.dispatch("applications.set_settled", mark);
-        assert_eq!(marked.await?["card"]["is_settled"], true);
-        stops().await?;
-        let card = app.application().await?["card"].clone();
-        assert_eq!(card["needs_user"], true);
-        assert_eq!(card["is_settled"], needed_before);
-    }
+async fn r8_23_the_mark_ends_work_that_waits_for_the_candidate() -> Outcome {
+    let app = Opened::queued().await?;
+    app.write(move |db, id| {
+        db.execute_batch(
+            "INSERT INTO llm_holds (id, provider, reason, detail, created_at)
+            VALUES ('a-hold', 'openrouter', 'credits_out', '', 1)",
+        )?;
+        db.execute(
+            "INSERT INTO operations
+                (id, kind, state, hold_id, requested_by, application_id, created_at)
+            VALUES ('an-operation', 'apply', 'waiting', 'a-hold', 'user', ?1, 1)",
+            [id],
+        )?;
+        Ok(())
+    })
+    .await?;
+    assert_eq!(app.application().await?["card"]["needs_user"], true);
+    let mark = json!({ "id": app.id, "is_settled": true });
+    let marked = app.dispatcher.dispatch("applications.set_settled", mark);
+    assert_eq!(marked.await?["card"]["is_settled"], true);
+    let operation = json!({ "id": "an-operation" });
+    let ended = app.dispatcher.dispatch("operations.get", operation).await?;
+    assert_eq!(ended["state"], "cancelled");
+    assert_eq!(app.application().await?["card"]["is_settled"], true);
     Ok(())
 }
 

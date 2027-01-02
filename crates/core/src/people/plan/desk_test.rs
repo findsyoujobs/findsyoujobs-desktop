@@ -36,7 +36,7 @@ fn referral() -> Referral {
         searched_at: None,
         pitch: None,
         ended_at: None,
-        is_archived: false,
+        is_put_away: false,
         is_closed: false,
     }
 }
@@ -83,7 +83,7 @@ async fn r12_7_a_search_that_the_site_stopped_runs_again_only_while_it_is_wanted
         ),
         (
             "the application is archived",
-            |desk, _| desk.referrals[0].is_archived = true,
+            |desk, _| desk.referrals[0].is_put_away = true,
             None,
         ),
         (
@@ -111,7 +111,7 @@ async fn r12_7_a_search_that_the_site_stopped_runs_again_only_while_it_is_wanted
         ),
         (
             "the application is archived",
-            |desk, _| desk.referrals[0].is_archived = true,
+            |desk, _| desk.referrals[0].is_put_away = true,
             None,
         ),
         (

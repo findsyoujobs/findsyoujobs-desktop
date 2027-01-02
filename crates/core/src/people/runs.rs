@@ -77,8 +77,8 @@ pub(crate) async fn find(run: OpCtx, input: ApplicationInput) -> Result<NoOutput
     let Some((referral, known)) = run.core.store.read(read).await? else {
         return Err(CoreError::new(ErrorCode::UnknownApplication, input.id));
     };
-    if referral.is_archived {
-        let detail = "the application is archived";
+    if referral.is_put_away {
+        let detail = "the application is put away";
         return Err(CoreError::new(ErrorCode::Cancelled, detail));
     }
     let known = match known {

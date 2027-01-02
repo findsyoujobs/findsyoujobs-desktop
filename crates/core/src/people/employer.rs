@@ -57,7 +57,7 @@ mod tests {
             searched_at: None,
             pitch: None,
             ended_at: None,
-            is_archived: false,
+            is_put_away: false,
             is_closed: false,
         }
     }

@@ -15,7 +15,7 @@
     "settled_tip": "Wiersz kończy się 7 dni po ostatniej zmianie albo gdy go oznaczysz",
     "more": "Więcej",
     "settle": "Oznacz jako zakończone",
-    "settle_tip": "Przenosi do Zakończonych. Późniejsza zmiana go przywróci.",
+    "settle_tip": "Zatrzymuje pracę i przenosi do Zakończonych. Późniejsza zmiana go przywróci.",
     "referrals": "Polecenia"
   },
   "onboarding": {

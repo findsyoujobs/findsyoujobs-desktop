@@ -3020,7 +3020,8 @@ async fn r11_16_an_application_that_leaves_ends_its_run_at_a_captcha_and_the_nex
     let (puzzle, plain) = (rillet(upload, SHOWS_A_CAPTCHA), rillet(upload, THANKS));
     let moves = |stage: &str| ("applications.move", json!({ "stage": stage }));
     let archives = ("applications.archive", json!({}));
-    for (action, mut input) in [archives, moves("rejected"), moves("applied")] {
+    let settles = ("applications.set_settled", json!({ "is_settled": true }));
+    for (action, mut input) in [archives, settles, moves("rejected"), moves("applied")] {
         let (_shows, first) = application_on(&app, puzzle, "").await?;
         let (_thanks, next) = application_on(&app, plain, "").await?;
         app.start(&first).await?;
@@ -3033,6 +3034,55 @@ async fn r11_16_an_application_that_leaves_ends_its_run_at_a_captcha_and_the_nex
         assert_eq!(status(&left), "unconfirmed", "{input}: {left:#}");
         assert_eq!(status(&out), "submitted", "{input}: {out:#}");
     }
+    app.closed().await
+}
+
+/// What the candidate reads of an application that they mark as settled, or take back out of Settled.
+async fn marked_as_settled(app: &App, id: &Value, is_settled: bool) -> Outcome {
+    let mark = json!({ "id": id, "is_settled": is_settled });
+    let marked = app.call("applications.set_settled", mark).await?;
+    assert_eq!(marked["card"]["is_settled"], is_settled, "{marked:#}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_23_the_mark_ends_a_run_before_the_press_and_the_way_back_starts_none() -> Outcome {
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let (app, employer, id) = answering(NICE_SHOWS_A_PUZZLE, &said, "Kafka").await?;
+    wants(&app, &id, json!("captcha")).await?;
+    marked_as_settled(&app, &id, true).await?;
+    let stopped = app.ended(&id).await?;
+    assert_eq!(stopped["runs"][0]["status"], "cancelled", "{stopped:#}");
+    marked_as_settled(&app, &id, true).await?;
+    marked_as_settled(&app, &id, false).await?;
+    let back = app.call("apply.get", json!({ "id": id })).await?;
+    assert_eq!(back["going"], Value::Null);
+    assert_eq!(back["runs"], stopped["runs"]);
+    assert_eq!(presses(&employer), 0);
+    app.closed().await
+}
+
+/// The site has the form and has yet to say so when the candidate settles the application.
+#[tokio::test]
+async fn r8_23_a_form_past_the_press_keeps_its_true_result_and_its_row_stays_settled() -> Outcome {
+    let app = App::ready().await?;
+    let press = format!("{BY_FETCH} await fetch('/slow'); {THANKS}");
+    let form = rillet(r#"await post("/storage", file());"#, &press);
+    let (employer, id) = application_on(&app, form, "").await?;
+    app.start(&id).await?;
+    app.sends_to(&employer, &id).await?;
+    marked_as_settled(&app, &id, true).await?;
+    let is_read = |form: &Value| form["runs"][0]["status"] != "submitting";
+    let form = app.recorded(&id, is_read).await?;
+    assert_eq!(form["runs"][0]["status"], "submitted", "{form:#}");
+    let application = app.call("applications.get", json!({ "id": id })).await?;
+    let card = &application["card"];
+    assert_eq!(
+        [&card["stage"], &card["is_settled"]],
+        [&json!("applied"), &json!(true)],
+        "{card:#}"
+    );
+    assert_eq!(forms_at(&employer), 1);
     app.closed().await
 }
 

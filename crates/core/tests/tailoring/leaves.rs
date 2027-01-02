@@ -1,4 +1,4 @@
-//! An application leaves the work when the candidate archives it or moves it past the queue. What the app does for
+//! An application leaves the work when the candidate archives it, settles it or moves it past the queue. What the app does for
 //! it ends then.
 
 use std::time::Duration;
@@ -17,11 +17,12 @@ use crate::one::keeps_the_store_busy;
 use crate::{App, GOOD, Outcome, RESUME};
 
 /// What takes all work off an application.
-const AWAY: [Away; 2] = [Away::Archive, Away::To("rejected")];
+const AWAY: [Away; 3] = [Away::Archive, Away::Settled(true), Away::To("rejected")];
 
 #[derive(Clone, Copy, Debug)]
 enum Away {
     Archive,
+    Settled(bool),
     To(&'static str),
 }
 
@@ -29,6 +30,10 @@ impl App {
     async fn puts(&self, id: &str, away: Away) -> Result<Value, CoreError> {
         match away {
             Away::Archive => self.call("applications.archive", json!({ "id": id })).await,
+            Away::Settled(is_settled) => {
+                let mark = json!({ "id": id, "is_settled": is_settled });
+                self.call("applications.set_settled", mark).await
+            }
             Away::To(stage) => {
                 let to = json!({ "id": id, "stage": stage });
                 self.call("applications.move", to).await
@@ -143,6 +148,24 @@ async fn r8_7_a_writing_that_began_in_the_archive_is_the_candidates_own() -> Out
         assert_eq!(app.count(writings).await?, 2);
         assert_eq!(app.resume(&id).await?["writing"].is_null(), is_stopped);
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_23_an_application_taken_out_of_settled_starts_no_writing_by_itself() -> Outcome {
+    let app = App::with(RESUME).await?;
+    let (id, writing, _let_go) = app.being_written().await?;
+    app.puts(&id, Away::Settled(true)).await?;
+    app.until_it_is(&writing, "cancelled").await?;
+    let settled = app.call("applications.get", json!({ "id": id })).await?;
+    assert_eq!(settled["card"]["is_settled"], true);
+    let back = app.puts(&id, Away::Settled(false)).await?;
+    let stands = ["is_settled", "needs_user", "resume"].map(|name| back["card"][name].clone());
+    assert_eq!(stands, [json!(false), json!(true), json!("not_written")]);
+    assert_eq!(app.resume(&id).await?["writing"], Value::Null);
+    app.fake.script(streamed(GOOD));
+    app.again(&id, "").await?;
+    assert!(app.settled(&id).await?["document"]["markdown"].is_string());
     Ok(())
 }
 

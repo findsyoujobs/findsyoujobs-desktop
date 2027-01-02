@@ -611,8 +611,12 @@ test("the steps that the core does not give say why, and Try again brings them",
 
 test("the header settles the application, brings it back, and holds the way to its card and off the board", async () => {
   const { core, user } = await launch();
-  await user.click(screen.getByRole("button", { name: "Mark as settled" }));
-  await user.click(await screen.findByRole("button", { name: "Move back to Working" }));
+  const mark = screen.getByRole("button", { name: "Mark as settled" });
+  expect(mark.title).toBe("Mark as settled\nStops its work and moves it to Settled. A later change brings it back.");
+  await user.click(mark);
+  const back = await screen.findByRole("button", { name: "Move back to Working" });
+  expect(back.title).toBe("Move back to Working");
+  await user.click(back);
   await waitFor(() => expect(sent(core, "applications.set_settled")).toEqual([{ id, is_settled: true }, { id, is_settled: false }]));
   const header = within(screen.getByRole("banner"));
   await user.click(header.getByRole("button", { name: "More" }));

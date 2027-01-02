@@ -1617,26 +1617,37 @@ async fn r12_7_after_a_pause_only_the_searches_that_are_still_wanted_run() -> Ou
     Ok(())
 }
 
-/// "Archive" stops the search of the second application. The third one is put away with no stop, as after a
-/// crash, so its search starts.
+/// "Archive" and "Mark as settled" stop the search of the second application. The third one is put away with no stop,
+/// as after a crash, so its search starts.
 #[tokio::test]
-async fn r12_7_a_queued_search_for_an_application_that_was_archived_opens_no_page() -> Outcome {
-    let app = App::connected().await?;
-    let jobs = three_jobs_with_people(&app).await?;
-    let before = app.site.asked().len();
-    let go = with_the_rest_queued(&app, &jobs, nobody()).await?;
-    app.call("applications.archive", json!({ "id": jobs[1] }))
-        .await?;
-    let list = app.call("operations.list", json!({})).await?;
-    let is_stopped = |one: &&Value| one["application_id"] == jobs[1] && one["state"] == "cancelled";
-    assert!(finds(&list).iter().any(is_stopped), "{list:#}");
-    let third = jobs[2].as_str().ok_or("no id")?.to_owned();
-    let now = app.ctx.clock.now();
-    let put_away = move |db: &Connection| applications::archive(db, &third, now);
-    app.ctx.store.write(put_away).await?;
-    go.notify_one();
-    assert_eq!(app.failed("people_find").await?, "cancelled");
-    assert_eq!(app.site.asked().len(), before + 1);
+async fn r12_7_a_queued_search_for_an_application_that_was_put_away_opens_no_page() -> Outcome {
+    for is_settled in [false, true] {
+        let app = App::connected().await?;
+        let jobs = three_jobs_with_people(&app).await?;
+        let before = app.site.asked().len();
+        let go = with_the_rest_queued(&app, &jobs, nobody()).await?;
+        if is_settled {
+            let mark = json!({ "id": jobs[1], "is_settled": true });
+            app.call("applications.set_settled", mark).await?;
+        } else {
+            app.call("applications.archive", json!({ "id": jobs[1] }))
+                .await?;
+        }
+        let list = app.call("operations.list", json!({})).await?;
+        let is_stopped =
+            |one: &&Value| one["application_id"] == jobs[1] && one["state"] == "cancelled";
+        assert!(finds(&list).iter().any(is_stopped), "{list:#}");
+        let third = jobs[2].as_str().ok_or("no id")?.to_owned();
+        let now = app.ctx.clock.now();
+        let put_away = move |db: &Connection| match is_settled {
+            true => applications::set_settled(db, &third, true, now),
+            false => applications::archive(db, &third, now),
+        };
+        app.ctx.store.write(put_away).await?;
+        go.notify_one();
+        assert_eq!(app.failed("people_find").await?, "cancelled");
+        assert_eq!(app.site.asked().len(), before + 1, "{is_settled}");
+    }
     Ok(())
 }
 

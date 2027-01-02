@@ -20,18 +20,22 @@ macro_rules! cards {
             last.created_at AS stage_since, job.canonical_url, job.location_text, a.notes,
             a.job_id, job.score,
             a.archived_at IS NOT NULL AS is_archived,
-            a.settled_at, a.was_needed,
+            a.settled_at,
             max(ifnull(a.reopened_at, 0),
                 (SELECT max(e.created_at) FROM application_events AS e
                     LEFT JOIN mails AS m ON m.id = e.mail_id
                     WHERE e.application_id = a.id AND e.kind <> 'notes'
-                        AND (m.id IS NULL OR m.received_at >= news_from)),
-                ifnull((SELECT max(ifnull(finished_at, created_at)) FROM operations
+                        AND (m.id IS NULL OR m.received_at >= news_from)
+                        AND NOT EXISTS (SELECT 1 FROM apply_runs WHERE application_id = a.id
+                            AND started_at <= a.settled_at AND ended_at = e.created_at)),
+                ifnull((SELECT max(iif(created_at <= a.settled_at, created_at,
+                    ifnull(finished_at, created_at))) FROM operations
                     WHERE application_id = a.id), 0),
                 ifnull((SELECT max(made_at(m.id)) FROM mail_applications AS t
                     JOIN mails AS m ON m.id = t.mail_id
                     WHERE t.application_id = a.id AND m.received_at >= news_from), 0),
-                ifnull((SELECT max(ifnull(sent_at, created_at)) FROM referral_asks
+                ifnull((SELECT max(iif(created_at <= a.settled_at, created_at,
+                    ifnull(sent_at, created_at))) FROM referral_asks
                     WHERE application_id = a.id), 0),
                 ifnull((SELECT max(r.read_at) FROM referral_asks AS ask
                     JOIN replies AS r ON r.contact_id = ask.contact_id
@@ -94,7 +98,7 @@ const REMOVE: &str = "UPDATE applications SET removed_at = ?2, archived_at = NUL
 const ARCHIVE: &str = "UPDATE applications SET archived_at = ?2
     WHERE id = ?1 AND removed_at IS NULL AND archived_at IS NULL";
 const SETTLE: &str = "UPDATE applications SET settled_at = iif(?2, ?3, NULL),
-    reopened_at = iif(?2, NULL, ?3), was_needed = ?4 WHERE id = ?1 AND removed_at IS NULL";
+    reopened_at = iif(?2, NULL, ?3) WHERE id = ?1 AND removed_at IS NULL";
 const RESTORE: &str = "UPDATE applications SET removed_at = NULL, archived_at = NULL
     WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM job_twins AS t
         JOIN applications AS a ON a.job_id = t.twin_id
@@ -290,9 +294,8 @@ pub struct Application {
     pub is_archived: bool,
     /// When the candidate marked it as settled.
     pub settled_at: Option<i64>,
-    /// Whether it needed them at that mark.
-    pub was_needed: bool,
-    /// When something last changed about it, the candidate's own notes left out.
+    /// When something last changed about it, the candidate's own notes and the end of work that their mark
+    /// stopped left out.
     pub changed_at: i64,
     /// Whether an operation for it is on its way.
     pub has_work: bool,
@@ -323,11 +326,10 @@ pub struct Application {
 }
 
 impl Application {
-    /// Whether nothing is expected of it at `now`. Since the candidate marked it nothing changed and no need
-    /// began, or nothing changed for 7 days, in which it did not need them and no test was open.
+    /// Whether nothing is expected of it at `now`. Nothing changed since the candidate marked it, or nothing
+    /// changed for 7 days, in which it did not need them and no test was open.
     pub fn is_settled(&self, now: i64, needs_user: bool) -> bool {
-        let is_marked = self.settled_at.is_some_and(|at| at >= self.changed_at);
-        (is_marked && (self.was_needed || !needs_user))
+        self.settled_at.is_some_and(|at| at >= self.changed_at)
             || (!needs_user && self.settles_at(now).is_some_and(|due| due.at_ms() <= now))
     }
 
@@ -481,16 +483,16 @@ pub fn archive(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Keeps the candidate's word that the row of an application is settled, or that it is not, and whether
-/// it needs them now.
+/// Keeps the candidate's word that the row of an application is settled, or that it is not. A last change with a
+/// date in the future gives the mark its date.
 pub fn set_settled(
     db: &Connection,
     id: &str,
     is_settled: bool,
-    needs_user: bool,
     now: i64,
 ) -> Result<(), StoreError> {
-    db.execute(SETTLE, (id, is_settled, now, needs_user))?;
+    let changed_at = get(db, id)?.map_or(now, |(application, _)| application.changed_at);
+    db.execute(SETTLE, (id, is_settled, now.max(changed_at)))?;
     Ok(())
 }
 
@@ -688,7 +690,6 @@ fn application(row: &Row<'_>) -> rusqlite::Result<Application> {
         score: row.get("score")?,
         is_archived: row.get("is_archived")?,
         settled_at: row.get("settled_at")?,
-        was_needed: row.get("was_needed")?,
         changed_at: row.get("changed_at")?,
         has_work: row.get("has_work")?,
         is_sent: row.get("is_sent")?,

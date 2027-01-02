@@ -15,7 +15,7 @@
     "settled_tip": "Uma linha é concluída 7 dias após a última mudança, ou quando você a marca",
     "more": "Mais",
     "settle": "Marcar como concluída",
-    "settle_tip": "Move para Concluídas. Uma mudança posterior a traz de volta.",
+    "settle_tip": "Para o trabalho em curso e move para Concluídas. Uma mudança posterior a traz de volta.",
     "referrals": "Indicações"
   },
   "onboarding": {

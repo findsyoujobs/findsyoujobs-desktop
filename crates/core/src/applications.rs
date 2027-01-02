@@ -787,18 +787,16 @@ pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
     known(&ctx, archived, input.id)
 }
 
+/// Takes the candidate's word that they are done with an application, which ends the work on it, or that they
+/// are not. The way back starts no work.
 pub async fn set_settled(ctx: Ctx, input: SettleApplication) -> Result<Application, CoreError> {
-    let (id, now) = (input.id.clone(), ctx.clock.now());
-    let found = ctx.store.read(move |db| find(db, &id, now)).await?;
-    let changed_at = found.as_ref().map_or(now, |found| found.row.changed_at);
-    let needs_user = known(&ctx, found, input.id.clone())?.card.needs_user;
-    let id = input.id.clone();
+    let (id, is_settled, now) = (input.id.clone(), input.is_settled, ctx.clock.now());
+    let ends = if is_settled { Ends::All } else { Ends::Nothing };
     let marks = move |db: &_| {
-        let at = now.max(changed_at);
-        applications::set_settled(db, &id, input.is_settled, needs_user, at)?;
+        applications::set_settled(db, &id, is_settled, now)?;
         find(db, &id, now)
     };
-    let marked = ending(&ctx, &input.id, |_| Ok(Ends::Nothing), marks).await?;
+    let marked = ending(&ctx, &input.id, move |_| Ok(ends), marks).await?;
     known(&ctx, marked, input.id)
 }
 

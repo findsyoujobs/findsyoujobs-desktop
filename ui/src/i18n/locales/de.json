@@ -15,7 +15,7 @@
     "settled_tip": "Eine Zeile ist 7 Tage nach ihrer letzten Änderung erledigt, oder wenn du sie so markierst",
     "more": "Mehr",
     "settle": "Als erledigt markieren",
-    "settle_tip": "Verschiebt sie zu Erledigt. Eine spätere Änderung holt sie zurück.",
+    "settle_tip": "Beendet die Arbeit daran und verschiebt sie zu Erledigt. Eine spätere Änderung holt sie zurück.",
     "referrals": "Empfehlungen"
   },
   "onboarding": {

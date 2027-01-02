@@ -15,7 +15,7 @@
     "settled_tip": "Een rij is afgerond 7 dagen na de laatste wijziging, of als jij haar markeert",
     "more": "Meer",
     "settle": "Markeren als afgerond",
-    "settle_tip": "Verplaatst haar naar Afgerond. Een latere wijziging haalt haar terug.",
+    "settle_tip": "Stopt het werk eraan en verplaatst haar naar Afgerond. Een latere wijziging haalt haar terug.",
     "referrals": "Aanbevelingen"
   },
   "onboarding": {

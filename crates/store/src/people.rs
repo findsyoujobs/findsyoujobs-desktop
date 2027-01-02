@@ -66,7 +66,8 @@ const SET_EMPLOYER: &str = "INSERT INTO people_employers (key, companies, handle
 const FORGET_EMPLOYER: &str = "DELETE FROM people_employers WHERE key = ?1";
 const REFERRALS: &str = "SELECT r.application_id, job.id AS job_id, job.title, job.company,
         job.board_url, job.location_text, job.score, a.stage, r.wanted_at, r.next_page, r.searched_at, r.experience,
-        r.employer, r.detail, r.ended_at, a.archived_at IS NOT NULL AS is_archived,
+        r.employer, r.detail, r.ended_at,
+        EXISTS (SELECT 1 FROM put_away WHERE id = a.id) AS is_put_away,
         job.closed_at IS NOT NULL AS is_closed
     FROM referrals AS r JOIN applications AS a ON a.id = r.application_id
     JOIN jobs AS job ON job.id = a.job_id
@@ -484,7 +485,7 @@ pub struct Referral {
     /// When the wait ended and the application went on.
     pub ended_at: Option<i64>,
     /// Whether the candidate put the application away.
-    pub is_archived: bool,
+    pub is_put_away: bool,
     /// Whether the board closed the posting.
     pub is_closed: bool,
 }
@@ -816,7 +817,7 @@ fn referral(row: &Row<'_>) -> rusqlite::Result<Referral> {
         searched_at: row.get("searched_at")?,
         pitch,
         ended_at: row.get("ended_at")?,
-        is_archived: row.get("is_archived")?,
+        is_put_away: row.get("is_put_away")?,
         is_closed: row.get("is_closed")?,
     })
 }

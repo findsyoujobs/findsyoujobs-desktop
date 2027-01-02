@@ -228,6 +228,7 @@ async fn no_answer_sends_a_form_that_is_the_candidates_or_whose_application_move
         ("taken over", json!("answered")),
         ("behind the resume", json!("answered")),
         ("archived", json!("answered")),
+        ("settled", json!("answered")),
         ("rejected", Value::Null),
         ("applied", Value::Null),
     ] {
@@ -250,6 +251,12 @@ async fn no_answer_sends_a_form_that_is_the_candidates_or_whose_application_move
         }
         if moved == "archived" {
             app.call("applications.archive", &app.id).await?;
+        }
+        if moved == "settled" {
+            let mark = json!({ "id": app.id, "is_settled": true });
+            app.dispatcher
+                .dispatch("applications.set_settled", mark)
+                .await?;
         }
         if moved == "behind the resume" {
             for markdown in ["# Asha", "# Asha Verma"] {

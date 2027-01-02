@@ -470,7 +470,7 @@ impl Desk {
         let is_wanted = self.asks_people() && waits(referral);
         if let Some(last) = last.filter(|last| runs_again(last)) {
             let is_by_hand = last.requested_by != RequestedBy::App;
-            let goes_on = is_wanted || is_by_hand && !referral.is_archived;
+            let goes_on = is_wanted || is_by_hand && !referral.is_put_away;
             return goes_on.then(|| Due {
                 step: Step::Find {
                     application,
@@ -548,7 +548,7 @@ fn takes_asks(referral: &Referral) -> bool {
         referral.stage,
         Stage::Queued | Stage::SeekingReferral | Stage::Applied
     );
-    is_early && !referral.is_archived && !referral.is_closed
+    is_early && !referral.is_put_away && !referral.is_closed
 }
 
 fn try_at(last: Option<&Try>, now: i64) -> Option<i64> {

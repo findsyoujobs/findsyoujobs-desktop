@@ -14,7 +14,7 @@ Applications is a board with 1 column per stage. A user logs an application they
 - `applications-archive` takes an application that was sent off the board, and ends what the app still does for it. "Show archived" finds it, and "Bring back" puts it back.
 - `applications-review` names what goes out and to whom before the app starts on the employer's form.
 - `applications-needs` says on the card, in the sidebar and in the history what a stopped application needs, with the 1 action that moves it on.
-- `applications-rows` keeps a row for each application in the sidebar, under Needs you, Working or Settled. A blue ring is a browser at work. "More" on a row holds "Mark as settled", and a later change brings the row back.
+- `applications-rows` keeps a row for each application in the sidebar, under Needs you, Working or Settled. A blue ring is a browser at work. "More" on a row holds "Mark as settled", which also stops the work on the application. A later change brings the row back.
 - `applications-questions` keeps the questions of a form in the form's order, sends the form by itself after the last answer, and shows on its question an answer that the form refused. A question is its words, its kind of answer, its list and its place in the form, so a text field and a number field with the same words are 2 questions. A question says which applications its answer sends, before the save and after it. A box about the right to work is a question too, unless the candidate's facts answer it. A form that the user took over, or whose resume is old, is never sent by itself, and the application says so. An archived one is not sent either.
 - `applications-notes` saves the notes as the user types.
 - `applications-history` lists each change, the newest first.
