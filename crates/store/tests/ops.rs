@@ -1,5 +1,6 @@
 use std::error::Error;
 
+use findsyoujobs_store::holds::{self, Put, Reason};
 use findsyoujobs_store::ops::{self, End, Filter, New, RequestedBy, State, Subject};
 use findsyoujobs_store::{MIGRATIONS, StoreError, add_functions};
 use rusqlite::Connection;
@@ -270,7 +271,7 @@ fn r2_13_the_next_one_is_the_candidate_s_then_by_priority_then_the_oldest() -> O
         queue.add(id, kind, requested_by)?;
     }
     let mut order = Vec::new();
-    while let Some(id) = ops::next(&queue.db, "data", PRIORITIES)? {
+    while let Some(id) = ops::next(&queue.db, "data", PRIORITIES, false)? {
         ops::claim(&queue.db, &id, 1)?;
         order.push(id);
     }
@@ -283,8 +284,61 @@ fn r2_13_the_next_one_is_the_candidate_s_then_by_priority_then_the_oldest() -> O
         "backlog-low",
     ];
     assert_eq!(order, wanted);
-    let other = ops::next(&queue.db, "maintenance", PRIORITIES)?;
+    let other = ops::next(&queue.db, "maintenance", PRIORITIES, false)?;
     assert_eq!(other, some("other-lane"));
+    Ok(())
+}
+
+#[test]
+fn r6_27_a_lane_that_gives_way_hands_out_all_but_the_work_of_the_schedule() -> Outcome {
+    let queue = Queue::open()?;
+    queue.add("by-itself", "score", RequestedBy::Schedule)?;
+    queue.add("pressed", "score", RequestedBy::App)?;
+    let next = |gives_way| ops::next(&queue.db, "scoring", PRIORITIES, gives_way);
+    assert_eq!(next(false)?, some("by-itself"));
+    assert_eq!(next(true)?, some("pressed"));
+    ops::claim(&queue.db, "pressed", 1)?;
+    assert_eq!(next(true)?, None);
+    Ok(())
+}
+
+#[test]
+fn r6_27_a_hold_knows_if_nothing_but_scores_of_the_schedule_waits_for_it() -> Outcome {
+    let queue = Queue::open()?;
+    let used_up = Put {
+        provider: Some("claude"),
+        model: None,
+        reason: Reason::ExtraUsageOff,
+        detail: "",
+        wait_ms: Some(1_000),
+    };
+    let hold = holds::put(&queue.db, &used_up, false, 1)?;
+    let holds_only_unasked = || -> Result<bool, Box<dyn Error>> {
+        let hold = holds::get(&queue.db, &hold)?.ok_or("no hold")?;
+        Ok(hold.holds_only_unasked)
+    };
+    let waits = |id, kind, requested_by| -> Outcome {
+        queue.add(id, kind, requested_by)?;
+        ops::claim(&queue.db, id, 1)?;
+        holds::park(&queue.db, id, &hold)?;
+        Ok(())
+    };
+    assert!(!holds_only_unasked()?, "nothing waits");
+    waits("by-itself", "score", RequestedBy::Schedule)?;
+    assert!(holds_only_unasked()?);
+    waits("pressed", "score", RequestedBy::App)?;
+    assert!(!holds_only_unasked()?);
+    ops::end(
+        &queue.db,
+        "pressed",
+        State::Waiting,
+        &End::Cancelled { code: None },
+        2,
+        2,
+    )?;
+    assert!(holds_only_unasked()?);
+    waits("resume", "tailor", RequestedBy::App)?;
+    assert!(!holds_only_unasked()?);
     Ok(())
 }
 

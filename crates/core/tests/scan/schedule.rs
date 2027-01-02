@@ -51,7 +51,7 @@ impl App {
     }
 
     /// Gives the schedule time to do all it does at this moment of the test's clock.
-    async fn quiet(&self) -> Outcome {
+    pub(super) async fn quiet(&self) -> Outcome {
         for _ in 0..50 {
             tokio::task::yield_now().await;
             self.ctx.store.write(|_| Ok(())).await?;

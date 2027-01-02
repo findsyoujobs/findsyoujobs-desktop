@@ -4462,6 +4462,10 @@ export interface ScoringRun {
    */
   is_resumed: boolean;
   /**
+   * How many jobs have no score yet, when the app scores the new jobs by itself. Null for the run of a press.
+   */
+  left: number | null;
+  /**
    * Once all of its calls cost this together, it starts no more. Null when a plan pays or nobody knows the price.
    */
   most_usd: number | null;
@@ -6974,9 +6978,10 @@ export function readScoringEnd(value: unknown, at: string, fail: Fail): ScoringE
 }
 
 export function readScoringRun(value: unknown, at: string, fail: Fail): ScoringRun {
-  const fields = readFields(value, at, fail, ["is_resumed", "most_usd", "scored", "total", "waits_for"]);
+  const fields = readFields(value, at, fail, ["is_resumed", "left", "most_usd", "scored", "total", "waits_for"]);
   return {
     "is_resumed": readBoolean(fields["is_resumed"], child(at, "is_resumed"), fail),
+    "left": (fields["left"] === null ? null : readInteger(fields["left"], child(at, "left"), fail, 0, 4294967295)),
     "most_usd": (fields["most_usd"] === null ? null : readNumber(fields["most_usd"], child(at, "most_usd"), fail)),
     "scored": readInteger(fields["scored"], child(at, "scored"), fail, 0, 4294967295),
     "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),

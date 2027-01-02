@@ -325,7 +325,12 @@ pub fn enqueue(db: &Connection, new: &New) -> Result<(), StoreError> {
 /// then by `priorities`, a JSON object of each kind's number with the lowest first, then the oldest.
 /// The order of the rows says which is oldest, because a clock set back gives a newer row an older
 /// `created_at`. A run with a price starts 1 operation, and the others only once a call said what the provider takes.
-pub fn next(db: &Connection, lane: &str, priorities: &str) -> Result<Option<String>, StoreError> {
+pub fn next(
+    db: &Connection,
+    lane: &str,
+    priorities: &str,
+    _gives_way: bool,
+) -> Result<Option<String>, StoreError> {
     let mut next = db.prepare_cached(NEXT)?;
     Ok(next
         .query_row((lane, priorities), |row| row.get(0))

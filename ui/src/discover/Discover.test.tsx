@@ -25,7 +25,7 @@ const daily = { job_boards: [], company_systems: 0, missing: [], scan_every: "da
 const unreadBoards = (number: number): LastScan["unread"] => Array.from({ length: number }, (_, at) => ({ url: `https://jobs.lever.co/acme${at}`, source: "lever", company: `Acme ${at}`, failure: "board_unreachable" }));
 
 const named = (number: number, from = "job"): string[] => Array.from({ length: number }, (_, at) => `${from}-${at}`);
-const going = (scored: number, total: number, more: Partial<ScoringRun> = {}): ScoringRun => ({ scored, total, most_usd: total * 0.08, waits_for: null, is_resumed: false, ...more });
+const going = (scored: number, total: number, more: Partial<ScoringRun> = {}): ScoringRun => ({ scored, total, left: null, most_usd: total * 0.08, waits_for: null, is_resumed: false, ...more });
 
 const rows = [
   row("1", "AI Engineer", { is_new: true, is_duplicate: true, pay: { min: 90_000, max: 120_000, currency: "EUR", text: "€90,000 to €120,000" } }),
@@ -1276,6 +1276,37 @@ test("a run that goes on by itself after a pause has only Stop", async () => {
   await launch(core);
   const bar = screen.getByText(/^Scoring waits/).closest("section") as HTMLElement;
   expect(within(bar).getAllByRole("button").map((button) => button.textContent)).toEqual(["Stop"]);
+});
+
+const plan = "Your plan at the AI provider is used up for now, and paid extra usage is off.";
+
+test("while the app scores the new jobs by itself, the bar says how many are left and offers no press, and Stop says when it goes on", async () => {
+  const core = full();
+  core.answers.set("jobs.list", list(rows, { to_score: named(40), gave_up: 3, gave_up_by: "score_unparseable" }));
+  scoring(core, { run: going(3, 10, { left: 1237, is_resumed: true }) });
+  const { user } = await launch(core);
+  const bar = screen.getByText("Scoring new jobs, 1,237 left").closest("section") as HTMLElement;
+  expect(within(bar).getAllByText(/./, { selector: "p" }).map((line) => line.textContent)).toEqual(["Scoring new jobs, 1,237 left"]);
+  expect(within(bar).getAllByRole("button").map((button) => button.textContent)).toEqual(["Stop", "Sort the list again"]);
+  expect(hintOf(press("Stop"))).toBe("The app goes on after the next scan.");
+
+  scoring(core, { ended: { scored: 3, left: 1237, error: "cancelled" } });
+  await user.click(press("Stop"));
+  expect(await screen.findByText("Stopped. Scored: 3. Left: 1,237.")).toBeTruthy();
+  expect(press("Score now")).toBeTruthy();
+  expect(sent(core, "scoring.stop")).toEqual([{}]);
+});
+
+test.each([
+  ["a daily limit", hold, "Your daily spend limit is reached. The limit resets: Dec 26, 12:00 AM.", "Raise the limit"],
+  ["a used-up plan", { ...hold, reason: "extra_usage_off", provider: "claude" }, `${plan} Your plan resets: Dec 26, 12:00 AM.`, "Open AI models"],
+] satisfies [string, Hold, string, string][])("the scoring of new jobs that waits for %s says why and until when in 1 line, and has the button that lets it go on", async (_, waits_for, line, name) => {
+  const core = full();
+  scoring(core, { run: going(3, 10, { left: 7, waits_for: { ...waits_for, needs_user: false } }) });
+  await launch(core);
+  const bar = screen.getByText("Scoring of new jobs waits, 7 left").closest("section") as HTMLElement;
+  expect(within(bar).getAllByText(/./, { selector: "p" }).map((words) => words.textContent)).toEqual(["Scoring of new jobs waits, 7 left", line]);
+  expect(within(bar).getAllByRole("button").map((button) => button.textContent)).toEqual(["Stop", name, "Sort the list again"]);
 });
 
 test("after a run that a quit cut short, the list says how many are left and why, and Score now takes them", async () => {

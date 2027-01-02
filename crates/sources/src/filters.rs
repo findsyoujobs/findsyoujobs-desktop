@@ -123,6 +123,10 @@ pub fn hidden_by(
     .or_else(|| is_elsewhere(posting).then_some(Filter::Place))
 }
 
+pub fn added_words(_title: &str, _wanted: &[WantedTitle]) -> Option<usize> {
+    None
+}
+
 /// For each wanted title, whether a reading of a posting's title names a reading of it.
 pub fn named(title: &str, wanted: &[WantedTitle]) -> Vec<bool> {
     let title = fold(title);

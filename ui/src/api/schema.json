@@ -7756,6 +7756,15 @@
           "description": "Whether it goes on from before the app's last start.",
           "type": "boolean"
         },
+        "left": {
+          "description": "How many jobs have no score yet, when the app scores the new jobs by itself. Null for the run of a press.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "most_usd": {
           "description": "Once all of its calls cost this together, it starts no more. Null when a plan pays or nobody knows the price.",
           "type": [
@@ -7789,6 +7798,7 @@
       "required": [
         "scored",
         "total",
+        "left",
         "most_usd",
         "waits_for",
         "is_resumed"

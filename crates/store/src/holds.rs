@@ -136,6 +136,8 @@ pub struct Hold {
     pub probe_id: Option<String>,
     /// How many runs wait for its end.
     pub waiting: u32,
+    /// Whether runs wait for its end, and each of them is a score that the schedule asked for.
+    pub holds_only_unasked: bool,
 }
 
 impl Hold {
@@ -325,5 +327,6 @@ fn hold(row: &Row<'_>) -> rusqlite::Result<Hold> {
         is_probed: row.get("is_probed")?,
         probe_id: row.get("probe_id")?,
         waiting: row.get("waiting")?,
+        holds_only_unasked: false,
     })
 }

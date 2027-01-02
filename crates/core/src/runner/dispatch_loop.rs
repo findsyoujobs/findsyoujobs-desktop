@@ -201,7 +201,7 @@ impl Runner {
                         if lane.name == SCORING && running >= scores_at_once(db)? {
                             return Ok(None);
                         }
-                        let Some(id) = ops::next(db, lane.name, &priorities)? else {
+                        let Some(id) = ops::next(db, lane.name, &priorities, false)? else {
                             return Ok(None);
                         };
                         ops::claim(db, picked.get_or_init(|| id), clock.now()).map(Some)

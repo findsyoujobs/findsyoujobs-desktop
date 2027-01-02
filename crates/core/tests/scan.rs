@@ -1,6 +1,8 @@
 //! A scan from the click to the list: recorded job boards served over HTTPS, the real runner, and
 //! a real store on the disk.
 
+#[path = "scan/by_itself.rs"]
+mod by_itself;
 #[path = "scan/crash.rs"]
 mod crash;
 #[path = "scan/first.rs"]

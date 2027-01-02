@@ -257,6 +257,8 @@ pub struct ScoringRun {
     /// How many of its jobs got their score in it.
     pub scored: u32,
     pub total: u32,
+    /// How many jobs have no score yet, when the app scores the new jobs by itself. Null for the run of a press.
+    pub left: Option<u32>,
     /// Once all of its calls cost this together, it starts no more. Null when a plan pays or nobody knows the price.
     #[cfg_attr(feature = "schema", schemars(schema_with = "dollars"))]
     pub most_usd: Option<f64>,
@@ -399,6 +401,7 @@ pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
         scoring.run = Some(ScoringRun {
             scored: tally.scored,
             total: tally.total,
+            left: None,
             most_usd: tally.most_usd,
             waits_for: hold.map(Hold::of).transpose()?,
             is_resumed: batch.created_at < ctx.runner.started_at,
@@ -426,6 +429,8 @@ impl ScoringEnd {
         })
     }
 }
+
+pub async fn watch(_ctx: Ctx) {}
 
 /// Stops the run. The scores it has by then stay.
 pub async fn stop(ctx: Ctx, input: NoInput) -> Result<Scoring, CoreError> {
