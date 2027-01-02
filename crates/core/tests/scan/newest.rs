@@ -155,7 +155,7 @@ async fn r5_40_the_user_turns_an_open_board_off_and_its_jobs_stay_open() -> Outc
     let app = App::with_registry(boards, &[REMOTIVE]).await?;
     assert_eq!(app.job_boards().await?, [remotive(true, 0, &Value::Null)]);
     app.scan().await?;
-    let read = json!({ "at": NOW, "jobs": 1, "not_wanted": 0, "failure": null });
+    let read = json!({ "at": NOW, "jobs": 1, "not_wanted": 0, "left": 0, "failure": null });
     assert_eq!(app.job_boards().await?, [remotive(true, 1, &read)]);
 
     app.turn("remotive", false).await?;

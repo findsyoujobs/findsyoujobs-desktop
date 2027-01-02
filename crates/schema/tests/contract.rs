@@ -186,6 +186,7 @@ fn r1_6_the_contract_holds_the_error_codes_the_events_and_their_channel() -> Out
             "form_on_its_way",
             "application_rejected",
             "no_link",
+            "only_by_hand",
             "resume_not_written",
             "answers_unparseable",
             "mail_off",

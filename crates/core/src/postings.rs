@@ -27,7 +27,7 @@ pub async fn read(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         let posting = search::posting(job)?;
         let now = ctx.clock.now();
         let read = match InChrome::at(&ctx, &board) {
-            Some(mut board) => board.detail(posting, &ctx).await,
+            Some(mut board) => board.detail(posting, &ctx).await?,
             None => Board::find(&board)?.read_again(posting, &ctx.http).await,
         };
         let read = match read {

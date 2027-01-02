@@ -8,8 +8,8 @@ import { violations } from "../tests/axe";
 import { type FakeCore, fakeCore, fakeDisplay, hold, openPage, openSettings } from "../tests/fakes";
 
 const read = new Date(2026, 11, 31, 10, 48).getTime();
-const naukri: SearchedBoard = { source: "naukri", countries: ["IN"], is_enabled: true, in_list: 3, last_read: { at: read, jobs: 80, not_wanted: 0, failure: null } };
-const indeed: SearchedBoard = { source: "indeed", countries: ["IN"], is_enabled: true, in_list: 0, last_read: { at: read, jobs: 1, not_wanted: 0, failure: "board_refused" } };
+const naukri: SearchedBoard = { source: "naukri", countries: ["IN"], is_enabled: true, in_list: 3, last_read: { at: read, jobs: 80, not_wanted: 0, left: 0, failure: null } };
+const indeed: SearchedBoard = { source: "indeed", countries: ["IN"], is_enabled: true, in_list: 0, last_read: { at: read, jobs: 1, not_wanted: 0, left: 0, failure: "board_refused" } };
 const xing: SearchedBoard = { source: "xing", countries: ["AT", "CH", "DE"], is_enabled: false, in_list: 0, last_read: null };
 const hackerNews: SearchedBoard = { source: "hackernews", countries: [], is_enabled: true, in_list: 0, last_read: null };
 const feed: FollowedSource = { url: "https://jobicy.com/?feed=job_feed", source: "rss", company: null, last_read: null };
@@ -74,7 +74,7 @@ test("R5.40: with no feed and each job board off, the row names no feeds and cou
 });
 
 test("R5.40: the window says of each board that is on what the last scan read and how many of its jobs are in the list", async () => {
-  const arbeitnow: SearchedBoard = { ...hackerNews, source: "arbeitnow", in_list: 1_204, last_read: { at: read, jobs: 2_499, not_wanted: 0, failure: null } };
+  const arbeitnow: SearchedBoard = { ...hackerNews, source: "arbeitnow", in_list: 1_204, last_read: { at: read, jobs: 2_499, not_wanted: 0, left: 0, failure: null } };
   const { user } = await launch(sources([naukri, indeed, xing, hackerNews, arbeitnow], { sources: [feed] }));
   const { dialog } = await openBoards(user, "Change the 16");
   expect(dialog.getByText("Boards come from your countries. A change counts from the next scan.")).toBeTruthy();
@@ -92,6 +92,13 @@ test("R5.40: the window says of each board that is on what the last scan read an
   expect(dialog.getByText("Last scan: Dec 31, 10:48 AM")).toBeTruthy();
   expect(foot(dialog)).toEqual([["Each scan also reads", "Company board systems: 11 · RSS feeds: 1"]]);
   expect(await violations()).toEqual([]);
+});
+
+test("R12.4: a board that gives some pages an hour says how many of them wait for the next scan", async () => {
+  const linkedin: SearchedBoard = { ...hackerNews, source: "linkedin", in_list: 12, last_read: { at: read, jobs: 420, not_wanted: 0, left: 5, failure: null } };
+  const { user } = await launch(sources([linkedin]));
+  const { dialog } = await openBoards(user, "Change the 12");
+  expect(dialog.getByRole("switch", { name: "LinkedIn Every country 420 jobs read, 12 in your list Pages of results left for the next scan: 5" })).toBeTruthy();
 });
 
 test("R5.40: before the first scan the window names no time of a scan, and with no feed it counts none", async () => {

@@ -7,7 +7,7 @@ use std::sync::atomic::{self, AtomicBool, AtomicUsize};
 
 use findsyoujobs_core::browser::{Host, Screen, installed_at};
 use findsyoujobs_core::clock::Deadline;
-use findsyoujobs_sources::job_boards::{JobBoard, shipped};
+use findsyoujobs_sources::job_boards::{ApplyAt, JobBoard, shipped};
 use findsyoujobs_store::{MIGRATIONS, jobs, sources};
 use tokio::task::spawn_blocking;
 
@@ -789,7 +789,7 @@ async fn r5_40_a_scan_leaves_out_a_job_board_from_the_moment_the_user_turns_it_o
         searches.map(|(host, _)| host.starts_with("xing")).collect()
     };
     assert_eq!(hosts(&app), [false], "only Reed");
-    let read = json!({ "at": RECORDED, "jobs": 0, "not_wanted": 0, "failure": null });
+    let read = json!({ "at": RECORDED, "jobs": 0, "not_wanted": 0, "left": 0, "failure": null });
     let boards = app.job_boards().await?;
     assert_eq!(boards[0]["last_read"], read);
     assert_eq!(boards[1], unread("xing", &xing, false));
@@ -844,7 +844,7 @@ async fn r5_40_a_board_with_a_site_for_each_country_is_1_board_with_1_switch() -
         ]
     };
     assert_eq!(app.job_boards().await?, indeed(true, 0, Value::Null));
-    let read = |jobs, not_wanted, failure| json!({ "at": RECORDED, "jobs": jobs, "not_wanted": not_wanted, "failure": failure });
+    let read = |jobs, not_wanted, failure| json!({ "at": RECORDED, "jobs": jobs, "not_wanted": not_wanted, "left": 0, "failure": failure });
     for (jobs, site) in [(1, "de"), (0, "www")] {
         app.scan().await?;
         scans.fetch_add(1, atomic::Ordering::SeqCst);
@@ -870,11 +870,11 @@ async fn r5_40_a_board_with_a_site_for_each_country_is_1_board_with_1_switch() -
     app.close().await
 }
 
-/// `linkedin` is a board that the app can't read yet.
+/// The app can't read `seek` yet.
 #[tokio::test]
 async fn r5_40_only_a_job_board_that_the_app_reads_can_be_turned_off() -> Outcome {
     let app = App::in_chrome(&["naukri"], |_| reply(404, &[], b"")).await?;
-    for unknown in ["greenhouse", "rss", "linkedin", "monster", "Naukri", ""] {
+    for unknown in ["greenhouse", "rss", "seek", "monster", "Naukri", ""] {
         let refused = app.turn(unknown, false).await;
         assert!(
             refused.is_err_and(|error| error.code() == ErrorCode::BoardUnknown),
@@ -897,27 +897,25 @@ async fn r5_39_the_app_names_the_job_boards_of_each_wanted_country_that_it_cant_
     app.call("settings.update", json!({ "country": "AU" }))
         .await?;
     app.call("prefs.save", json!({ "places": [] })).await?;
-    let australia = json!({ "country": "AU", "boards": ["linkedin", "seek"] });
+    let australia = json!({ "country": "AU", "boards": ["seek"] });
     assert_eq!(missing().await?, json!([australia]), "where the user lives");
     app.call("settings.update", json!({ "country": "BG" }))
         .await?;
-    let bulgaria = json!({ "country": "BG", "boards": ["linkedin"] });
-    assert_eq!(missing().await?, json!([bulgaria]), "Indeed has no site");
+    assert_eq!(missing().await?, json!([]), "the app reads each one there");
+    app.call("settings.update", json!({ "country": "AU" }))
+        .await?;
     app.call("prefs.save", pune()).await?;
-    let india = json!({ "country": "IN", "boards": ["linkedin"] });
-    assert_eq!(missing().await?, json!([india]), "the places come first");
+    assert_eq!(missing().await?, json!([]), "the places come first");
     let new_york = place(5_128_581, "New York City", "city");
     let places = [pune(), london(), berlin(), new_york, bengaluru()];
     let places: Vec<_> = places.iter().map(|wanted| &wanted["places"][0]).collect();
     app.call("prefs.save", json!({ "places": places })).await?;
-    let britain = ["adzuna", "cvlibrary", "cwjobs", "linkedin", "totaljobs"];
+    let britain = ["adzuna", "cvlibrary", "cwjobs", "totaljobs"];
     assert_eq!(
         missing().await?,
         json!([
-            india,
             { "country": "GB", "boards": britain },
-            { "country": "DE", "boards": ["linkedin", "stepstone"] },
-            { "country": "US", "boards": ["linkedin"] },
+            { "country": "DE", "boards": ["stepstone"] },
         ]),
         "in the order of the places, each country once"
     );
@@ -1371,6 +1369,243 @@ async fn a_board_with_a_pace_gives_1_job_at_a_time_over_all_its_sites() -> Outco
     }
     assert_eq!(report.await?["failure"], Value::Null);
     assert_eq!(clicks(&app.server.seen()), 3);
+    app.close().await
+}
+
+/// Indeed, as a board that gives 2 pages of results an hour and can show a sign-in in place of any page.
+fn by_the_hour(port: u16) -> Result<&'static [JobBoard], Box<dyn Error>> {
+    let mut rows = rows(&["indeed"], port)?.to_vec();
+    for row in &mut rows {
+        row.pages_an_hour = Some(2);
+        row.walls = vec!["/authwall".to_owned()];
+    }
+    Ok(rows.leak())
+}
+
+/// The scan reads the searches that it left first, once the hour is over. A restart forgets no page.
+#[tokio::test]
+async fn r12_4_a_scan_loads_no_more_pages_of_a_board_than_it_gives_in_an_hour() -> Outcome {
+    let none = |request: &server::Request| recorded(request, &[("/jobs", "indeed-none.html")]);
+    let app = App::on_boards(TempDir::new()?, by_the_hour, none).await?;
+    let titles = json!({ "titles": ["Pilot", "Nurse", "Cook"] });
+    app.call("prefs.save", titles).await?;
+    app.call("prefs.save", bengaluru()).await?;
+    let search = |title| format!("/jobs?q={title}&l=Bengaluru&fromage=7");
+    let first = app.report().await?;
+    assert_eq!(first["left"], 1, "{first}");
+    assert_eq!(first["failure"], Value::Null);
+    assert_eq!(app.pages_asked(), ["Pilot", "Nurse"].map(search));
+    assert_eq!(app.job_boards().await?[0]["last_read"]["left"], 1);
+    app.close().await?;
+    app.ctx.store.close()?;
+
+    let app = App::on_boards(app.folder, by_the_hour, none).await?;
+    let second = app.report().await?;
+    assert_eq!(second["left"], 3, "{second}");
+    assert_eq!(second["failure"], Value::Null);
+    assert_eq!(app.pages_asked(), Vec::<String>::new());
+    app.seam.run(Duration::from_hours(1));
+    let third = app.report().await?;
+    assert_eq!(third["left"], 1, "{third}");
+    assert_eq!(app.pages_asked(), ["Cook", "Pilot"].map(search));
+    app.close().await
+}
+
+/// The app asks such a board nothing for an hour, and never as another browser.
+#[tokio::test]
+async fn r12_4_a_board_that_gives_pages_by_the_hour_gets_no_second_try() -> Outcome {
+    let refusals: [(fn() -> Answer, &str); 5] = [
+        (|| reply(429, &[], b"slow down"), "board_busy"),
+        (|| reply(999, &[], b"no"), "board_refused"),
+        (|| reply(403, &[], b"no"), "board_refused"),
+        (
+            || reply(302, &[("location", "/authwall?from=jobs")], b""),
+            "board_refused",
+        ),
+        (
+            || reply(200, &[("refresh", "0;url=/authwall")], b""),
+            "board_refused",
+        ),
+    ];
+    for (refusal, code) in refusals {
+        let board = move |request: &server::Request| match request.path.starts_with("/jobs") {
+            true => refusal(),
+            false => reply(200, &[], b""),
+        };
+        let app = App::on_boards(TempDir::new()?, by_the_hour, board).await?;
+        app.look_for("Pilot", bengaluru()).await?;
+        let searches = || {
+            let mut asked = app.server.seen();
+            asked.retain(|request| request.path.starts_with("/jobs"));
+            asked.iter().map(is_headless).collect::<Vec<_>>()
+        };
+        let report = app.report().await?;
+        assert_eq!(report["failure"]["code"], code, "{report}");
+        assert_eq!(report["left"], 1, "{report}");
+        assert_eq!(searches(), [true], "{code}");
+        let report = app.report().await?;
+        assert_eq!(report["failure"]["code"], "board_busy", "{report}");
+        assert_eq!(searches(), [true], "{code}");
+        app.seam.run(Duration::from_hours(1));
+        let report = app.report().await?;
+        assert_eq!(report["failure"]["code"], code, "{report}");
+        assert_eq!(searches(), [true, true], "{code}");
+        app.close().await?;
+    }
+    Ok(())
+}
+
+/// The board shows the first job, then a sign-in in place of the second one.
+#[tokio::test]
+async fn r12_4_a_sign_in_in_place_of_a_job_ends_the_read_and_keeps_the_jobs_that_the_list_names()
+-> Outcome {
+    let is_walled = Arc::new(AtomicBool::new(true));
+    let walled = Arc::clone(&is_walled);
+    let board = move |request: &server::Request| {
+        if request.path == "/authwall" {
+            return reply(200, &[], b"");
+        }
+        if request.path.starts_with(INDEED[2].0) && walled.load(atomic::Ordering::SeqCst) {
+            return reply(302, &[("location", "/authwall")], b"");
+        }
+        recorded(request, INDEED)
+    };
+    let app = App::on_boards(TempDir::new()?, by_the_hour, board).await?;
+    app.look_for("Software Engineer", bengaluru()).await?;
+    let report = app.report().await?;
+    assert_eq!(report["failure"]["code"], "board_refused", "{report}");
+    assert_eq!(report["waiting"], 1, "{report}");
+    let jobs = app.whole("all").await?;
+    let [lowes, cisco] = &jobs[..] else {
+        return Err(format!("{jobs:#?}").into());
+    };
+    assert!(says(lowes, "Lowe's offers an ultramodern"), "{lowes}");
+    assert_eq!(cisco["company"], "Cisco Systems");
+    assert_eq!(cisco["description"], "");
+    let asked = app.pages_asked();
+    let busy = app.call("jobs.read", json!({ "id": cisco["id"] })).await;
+    assert!(
+        busy.is_err_and(|error| error.code() == ErrorCode::BoardBusy),
+        "a job that the candidate opens"
+    );
+    assert_eq!(app.report().await?["failure"]["code"], "board_busy");
+    assert_eq!(app.pages_asked(), asked);
+    is_walled.store(false, atomic::Ordering::SeqCst);
+    app.seam.run(Duration::from_hours(1));
+    assert_eq!(app.report().await?["failure"], Value::Null);
+    let cisco = &app.whole("all").await?[1];
+    assert!(says(cisco, "Webex Developer Platform"), "{cisco}");
+    app.close().await
+}
+
+#[tokio::test]
+async fn r12_4_a_board_of_all_countries_gets_each_place_with_its_state_and_its_country() -> Outcome
+{
+    let everywhere = |port| {
+        let mut rows = rows(&["indeed"], port)?.to_vec();
+        for row in &mut rows {
+            row.countries.clear();
+            row.with_country = true;
+        }
+        Ok(&*rows.leak())
+    };
+    let none = |request: &server::Request| recorded(request, &[("/jobs", "indeed-none.html")]);
+    let app = App::on_boards(TempDir::new()?, everywhere, none).await?;
+    app.call("settings.update", json!({ "country": "IN" }))
+        .await?;
+    app.look_for("Pilot", json!({ "places": [] })).await?;
+    app.scan().await?;
+    let wanted = [
+        pune(),
+        bavaria(),
+        place(1_880_251, "Singapore", "country"),
+        place(5_128_581, "New York City, New York, United States", "city"),
+    ];
+    let places: Vec<_> = wanted.iter().map(|wanted| &wanted["places"][0]).collect();
+    app.look_for("Pilot", json!({ "places": places })).await?;
+    app.scan().await?;
+    let mut asked = app.pages_asked();
+    asked.sort();
+    let searches = [
+        "Bavaria%2C+Germany",
+        "India",
+        "New+York+City%2C+New+York%2C+United+States",
+        "Pune%2C+Maharashtra%2C+India",
+        "Singapore",
+    ];
+    assert_eq!(
+        asked,
+        searches.map(|place| format!("/jobs?q=Pilot&l={place}&fromage=7"))
+    );
+    app.close().await
+}
+
+/// The test's clock stands still. The first job of each board needs no wait, and the second one of India's does.
+#[tokio::test]
+async fn r12_4_the_pace_of_a_board_holds_up_no_other_one() -> Outcome {
+    let paced = |port| {
+        let mut rows = rows(&["indeed IN", "indeed US"], port)?.to_vec();
+        for row in &mut rows {
+            row.seconds_a_job = Some(7);
+        }
+        rows[1].name.push_str(" of another owner");
+        Ok(&*rows.leak())
+    };
+    let sites = |request: &server::Request| match request.host.starts_with("www") {
+        true => recorded(request, &[("/", "indeed-us.html")]),
+        false => recorded(request, INDEED),
+    };
+    let app = App::on_boards(TempDir::new()?, paced, sites).await?;
+    let chicago = place(4_887_398, "Chicago", "city");
+    let places = json!({ "places": [bengaluru()["places"][0], chicago["places"][0]] });
+    app.look_for("Software Engineer", places).await?;
+    let clicks = |seen: &Vec<server::Request>| {
+        let is_click = |request: &&server::Request| request.path.starts_with("/rc/clk");
+        seen.iter().filter(is_click).count()
+    };
+    let mut seen = app.server.seen.subscribe();
+    let mut scan = pin!(app.scan());
+    tokio::select! {
+        ended = &mut scan => return Err(format!("{ended:?}").into()),
+        asked = seen.wait_for(|seen| clicks(seen) == 2) => drop(asked?),
+    }
+    let early = Clock::start(0).within(A_WHILE, &mut scan).await;
+    assert!(early.is_err(), "it did not wait: {early:?}");
+    app.seam.run(Duration::from_secs(7));
+    assert_eq!(last(&scan.await?, "state"), "succeeded");
+    assert_eq!(clicks(&app.server.seen()), 3);
+    app.close().await
+}
+
+#[tokio::test]
+async fn r12_4_the_app_starts_no_application_where_only_the_candidate_can_apply() -> Outcome {
+    let by_hand = |port| {
+        let mut rows = rows(&["indeed", "reed"], port)?.to_vec();
+        rows[0].apply = ApplyAt::ByHand;
+        Ok(&*rows.leak())
+    };
+    let both = |request: &server::Request| match request.host.starts_with("reed") {
+        true => recorded(request, REED),
+        false => recorded(request, INDEED),
+    };
+    let app = App::on_boards(TempDir::new()?, by_hand, both).await?;
+    let places = json!({ "places": [bengaluru()["places"][0], london()["places"][0]] });
+    app.look_for("Software Engineer", places).await?;
+    app.scan().await?;
+    let jobs = app.whole("all").await?;
+    let apply = async |job: &Value| {
+        let refused = app.call("jobs.apply", json!({ "id": job["id"] })).await;
+        refused.err().map(|error| error.code())
+    };
+    for job in &jobs {
+        let (by_hand_on, refusal) = match job["source"].as_str() {
+            Some("indeed") => (json!("indeed"), ErrorCode::OnlyByHand),
+            _ => (Value::Null, ErrorCode::NoResume),
+        };
+        assert_eq!(job["by_hand_on"], by_hand_on, "{job}");
+        assert_eq!(apply(job).await, Some(refusal), "{job}");
+    }
+    assert_eq!(jobs.len(), 3);
     app.close().await
 }
 

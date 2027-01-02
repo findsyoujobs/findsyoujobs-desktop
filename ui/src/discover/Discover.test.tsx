@@ -17,8 +17,8 @@ import { application } from "../tests/tracker";
 const day = 86_400_000;
 const now = Date.now();
 const broke = { code: "store_failed", detail: "the disk is full" };
-const greenhouse = { url: "https://boards.greenhouse.io/halcyon", source: "greenhouse", company: "Halcyon Labs", last_read: { at: now, jobs: 3, not_wanted: 0, failure: null } };
-const lever = { url: "https://jobs.lever.co/kestrel", source: "lever", company: "Kestrel Data", last_read: { at: now, jobs: 0, not_wanted: 0, failure: "board_closed" } };
+const greenhouse = { url: "https://boards.greenhouse.io/halcyon", source: "greenhouse", company: "Halcyon Labs", last_read: { at: now, jobs: 3, not_wanted: 0, left: 0, failure: null } };
+const lever = { url: "https://jobs.lever.co/kestrel", source: "lever", company: "Kestrel Data", last_read: { at: now, jobs: 0, not_wanted: 0, left: 0, failure: "board_closed" } };
 
 const lastScan: LastScan = { read: 2, new_jobs: 3, unread: [], read_none: false, not_wanted: 0, is_search_old: false, empty_titles: [] };
 const daily = { job_boards: [], company_systems: 0, missing: [], scan_every: "day", next_scan_at: null } satisfies Partial<Sources>;
@@ -970,6 +970,32 @@ test("Open posting opens the job's own link, and a refusal shows with its reason
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("The posting did not open");
   expect(sent(core, "app.open_external")).toEqual([{ url: "https://boards.greenhouse.io/halcyon/jobs/1" }]);
+});
+
+test("R12.4: a job that only the candidate can apply to has a way to its board in place of every start of an application", async () => {
+  const core = full();
+  core.referrals.hold({});
+  const url = "https://in.linkedin.com/jobs/view/ai-engineer-at-halcyon-4251";
+  core.answers.set("jobs.get", job({ url, source: "linkedin", by_hand_on: "linkedin" }));
+  core.answers.set("app.open_external", {});
+  const { user } = await launch(core);
+  const button = await screen.findByRole("button", { name: "Open on LinkedIn" });
+  expect(hintOf(button)).toBe("LinkedIn does not show the app where the employer takes applications, so you apply there yourself");
+  for (const name of ["Start application", "Apply with referral", "Open posting"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+  expect(screen.queryByText(atOnce)).toBeNull();
+  expect(await violations()).toEqual([]);
+  await user.click(button);
+  expect(sent(core, "app.open_external")).toEqual([{ url }]);
+});
+
+test("R12.4: a closed job of that board still opens its posting", async () => {
+  const core = full();
+  core.answers.set("jobs.get", job({ url: "https://in.linkedin.com/jobs/view/4251", source: "linkedin", by_hand_on: "linkedin", closed_at: now }));
+  await launch(core);
+  expect(await screen.findByRole("button", { name: "Open posting" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Open on LinkedIn" })).toBeNull();
 });
 
 test("a trashed job stays open with the way back", async () => {

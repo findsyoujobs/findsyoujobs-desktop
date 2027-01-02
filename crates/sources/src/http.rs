@@ -73,6 +73,10 @@ pub enum SourceError {
     BoardClosed {
         url: String,
     },
+    /// The board wants a sign-in or a check at this address, in place of its own page.
+    Walled {
+        url: String,
+    },
     /// The board no longer has this posting.
     PostingGone {
         url: String,
@@ -124,6 +128,9 @@ impl fmt::Display for SourceError {
                 write!(out, "{url} could not be read: {reason}")
             }
             SourceError::TooLarge { url } => write!(out, "{url} sent more than 20 MB"),
+            SourceError::Walled { url } => {
+                write!(out, "the board wants a sign-in or a check at {url}")
+            }
             SourceError::NotText { url } => write!(out, "{url} sent bytes that are not UTF-8 text"),
             SourceError::RateLimited { host, retry_after } => {
                 write!(

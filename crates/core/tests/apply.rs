@@ -34,6 +34,7 @@ use findsyoujobs_core::event::Event;
 use findsyoujobs_core::runner::dispatch_loop;
 use findsyoujobs_core::secrets::Secrets;
 use findsyoujobs_fake_llm::{FakeLlm, Received, Reply};
+use findsyoujobs_sources::job_boards::{ApplyAt, shipped};
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
 use findsyoujobs_store::{Connection, Store};
@@ -1764,6 +1765,25 @@ async fn goes_on_after(command: &str) -> Outcome {
     let run = &app.ended(&id).await?["runs"][0];
     let ended = [&run["status"], &run["code"]];
     assert_eq!(ended, ["waiting_for_user", "needs_answer"], "{run:#}");
+    app.closed().await
+}
+
+/// The application is older than the rule, so the run itself looks where its link leads.
+#[tokio::test]
+async fn r12_4_a_run_opens_no_job_where_only_the_candidate_can_apply() -> Outcome {
+    let (mut app, employer, id) = posted(NICE).await?;
+    let mut board = shipped()?.rows.remove(0);
+    (board.url, board.apply) = (employer.url().to_owned(), ApplyAt::ByHand);
+    app.queue.abort();
+    app.queue = tokio::spawn(dispatch_loop(Ctx {
+        job_boards: vec![board].leak(),
+        ..app.ctx.clone()
+    }));
+    app.call("apply.start", json!({ "id": id })).await?;
+    let run = &app.ended(&id).await?["runs"][0];
+    let ended = [&run["status"], &run["code"]];
+    assert_eq!(ended, ["failed", "only_by_hand"], "{run:#}");
+    assert_eq!(employer.requests().len(), 0);
     app.closed().await
 }
 

@@ -51,6 +51,14 @@ pub struct Module {
     pub serve: Arc<dyn Fn(Request, ModuleEnd) -> BoxFuture<()> + Send + Sync>,
 }
 
+/// The row of the job board that the module's site has, for a visitor who is not signed in.
+#[cfg(feature = "linkedin")]
+pub const JOB_SEARCH: Option<&str> = Some(findsyoujobs_linkedin::JOB_SEARCH);
+
+/// This build has no module, so no such job board.
+#[cfg(not(feature = "linkedin"))]
+pub const JOB_SEARCH: Option<&str> = None;
+
 /// The module this build has.
 #[cfg(feature = "linkedin")]
 pub fn built_in() -> Option<Module> {

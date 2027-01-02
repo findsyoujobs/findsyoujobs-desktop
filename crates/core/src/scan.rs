@@ -36,7 +36,6 @@ pub const KIND: &str = "scan";
 const BOARDS_AT_ONCE: usize = 8;
 /// When a scan reaches none of this many boards, the network is gone and it asks no more of them.
 const BOARDS_TO_FIND_A_NETWORK: usize = 16;
-const TRIES_A_BOARD: u32 = 2;
 /// A scan waits at most this long in all for 1 board whose host asks for pauses.
 const LONGEST_WAIT: Duration = Duration::from_mins(5);
 const DESCRIPTIONS_A_BOARD: usize = 100;
@@ -97,6 +96,9 @@ pub struct BoardReport {
     pub dropped: Vec<DroppedJob>,
     /// The jobs the app had that the board no longer lists.
     pub closed: u32,
+    /// The pages of results that the scan did not read. A later scan reads them first.
+    #[serde(default)]
+    pub left: u32,
     /// Why the app did not read the whole board, or null when it did.
     pub failure: Option<BoardFailure>,
     /// How many of its postings name each wanted title.
@@ -315,6 +317,7 @@ struct Turn {
     silent: Option<String>,
     pages_read: usize,
     tries: u32,
+    most_tries: u32,
     waited: Duration,
 }
 
@@ -342,6 +345,7 @@ impl Turn {
             silent: None,
             pages_read: 0,
             tries: 0,
+            most_tries: 0,
             waited: Duration::ZERO,
         }
     }
@@ -355,7 +359,7 @@ impl Turn {
         }
         let pause = broken.pause();
         self.waited += pause;
-        if !broken.may_pass() || self.tries >= TRIES_A_BOARD || self.waited > LONGEST_WAIT {
+        if !broken.may_pass() || self.tries >= self.most_tries || self.waited > LONGEST_WAIT {
             Next::Over
         } else if pause.is_zero() {
             Next::Again
@@ -384,15 +388,20 @@ async fn read_board(
     mut turn: Turn,
     search: Arc<Search>,
 ) -> Result<(Turn, Next), CoreError> {
-    let known = turn.reader.take().map(Ok);
-    let mut reader = match known.unwrap_or_else(|| Reader::of(&ctx, &turn.report.url, &search)) {
+    let known = match turn.reader.take() {
+        Some(reader) => Ok(reader),
+        None => Reader::of(&ctx, &turn.report.url, &search).await?,
+    };
+    let mut reader = match known {
         Ok(reader) => reader,
         Err(unknown) => {
             let next = turn.stop(&unknown);
             return Ok((turn, next));
         }
     };
+    turn.most_tries = reader.tries();
     let next = take_turn(&ctx, &mut reader, &mut turn, &search).await?;
+    turn.report.left = reader.left() as u32;
     turn.reader = Some(reader);
     Ok((turn, next))
 }
@@ -407,10 +416,10 @@ async fn take_turn(
         if turn.pages.is_none() {
             let mut listing = match turn.listing.take() {
                 Some(mut listing) => {
-                    reader.go_on(&mut listing, ctx).await;
+                    reader.go_on(&mut listing, ctx).await?;
                     listing
                 }
-                None => match reader.list(ctx).await {
+                None => match reader.list(ctx).await? {
                     Ok(listing) => listing,
                     Err(unread) => return Ok(turn.stop(&unread)),
                 },
@@ -637,10 +646,10 @@ async fn describe(
     while turn.pages_read < DESCRIPTIONS_A_BOARD
         && let Some((_, listed)) = left.front()
     {
-        let (posting, error) = match reader.detail(listed.clone(), ctx).await {
+        let (posting, error) = match reader.detail(listed.clone(), ctx).await? {
             Ok(posting) if has_words(&posting) => (posting, None),
             Ok(posting) => (posting, Some(ErrorCode::PostingEmpty)),
-            Err(silent) if is_silent(&silent) => {
+            Err(silent) if is_silent(&silent) || reader.rests() => {
                 if turn.silent == listed.url && reader.has_more() {
                     break;
                 }

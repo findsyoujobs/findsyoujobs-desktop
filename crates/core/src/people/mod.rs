@@ -40,7 +40,7 @@ pub use referrals::{
     Standing, TheirReply, discover, list, never_ask, resolve_company, start, stop_ask,
 };
 pub(crate) use runs::{check, find, read, send, sign_in};
-pub use site::{Module, built_in};
+pub use site::{JOB_SEARCH, Module, built_in};
 
 /// The kinds of operation that work on the site.
 pub const CHECK: &str = "people_check";

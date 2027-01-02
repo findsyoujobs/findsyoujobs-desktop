@@ -232,7 +232,8 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; refer
   const board = boardName(job.source);
   const referral = useReferral(shell, referrals, known);
   const isOpen = job.closed_at === null && job.trashed_at === null;
-  const canApply = !starting && !job.is_tracked && !job.duplicates.some(({ is_tracked }) => is_tracked);
+  const applyOn = job.by_hand_on === null || url === null ? null : { board: boardName(job.by_hand_on), url };
+  const canApply = applyOn === null && !starting && !job.is_tracked && !job.duplicates.some(({ is_tracked }) => is_tracked);
   return (
     <article aria-label={job.title} className="flex max-w-[860px] flex-col gap-4">
       <div className="flex items-start gap-4">
@@ -253,7 +254,17 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; refer
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {isOpen && referral && (
+        {isOpen && applyOn !== null && (
+          <Hint words={t("discover.open_on_tip", { board: applyOn.board })}>
+            {(hint) => (
+              <button type="button" aria-describedby={hint} onClick={() => store.openPosting(applyOn.url)} className={main}>
+                <Icon name="external" size={16} />
+                {t("discover.open_on", { board: applyOn.board })}
+              </button>
+            )}
+          </Hint>
+        )}
+        {isOpen && applyOn === null && referral && (
           <Hint words={canApply ? referral.hint : ""}>
             {(hint) => (
               <button type="button" aria-describedby={hint} disabled={!canApply} onClick={() => void referrals.start(job.id)} className={main}>
@@ -263,7 +274,7 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; refer
             )}
           </Hint>
         )}
-        {isOpen && (
+        {isOpen && applyOn === null && (
           <Hint words={canApply ? joined(t("discover.apply_line"), t("models.few_calls"), eachCost(shell, known, "tailor")) : ""}>
             {(hint) => (
               <button type="button" aria-describedby={hint} disabled={!canApply} onClick={() => store.apply(job.id)} className={referral ? `${quiet} disabled:opacity-50` : main}>
@@ -272,7 +283,7 @@ export function JobDetail(props: Props & Tracking & { models: ModelsStore; refer
             )}
           </Hint>
         )}
-        {url !== null && (
+        {url !== null && !(isOpen && applyOn !== null) && (
           <button type="button" title={t("discover.open_tip")} onClick={() => store.openPosting(url)} className={quiet}>
             <Icon name="external" size={16} />
             {t("discover.open")}

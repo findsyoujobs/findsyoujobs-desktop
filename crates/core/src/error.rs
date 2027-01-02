@@ -123,6 +123,7 @@ pub enum ErrorCode {
     FormOnItsWay,
     ApplicationRejected,
     NoLink,
+    OnlyByHand,
     ResumeNotWritten,
     AnswersUnparseable,
     MailOff,
@@ -247,13 +248,15 @@ impl From<SourceError> for CoreError {
                 ErrorCode::BoardUnreachable
             }
             SourceError::Timeout { .. } => ErrorCode::BoardTimedOut,
-            SourceError::Status {
-                status: 401 | 403, ..
+            SourceError::Walled { .. }
+            | SourceError::Status {
+                status: 401 | 403 | 999,
+                ..
             } => ErrorCode::BoardRefused,
             SourceError::Incomplete { .. } => ErrorCode::BoardIncomplete,
-            SourceError::RateLimited { .. } | SourceError::CoolingDown { .. } => {
-                ErrorCode::BoardBusy
-            }
+            SourceError::RateLimited { .. }
+            | SourceError::CoolingDown { .. }
+            | SourceError::Status { status: 429, .. } => ErrorCode::BoardBusy,
             SourceError::NoChrome { why, .. } => match why {
                 NoChrome::Missing => ErrorCode::BrowserMissing,
                 NoChrome::TooOld => ErrorCode::BrowserTooOld,

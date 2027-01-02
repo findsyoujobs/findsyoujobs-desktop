@@ -20,6 +20,9 @@ pub const ORIGIN: &str = "https://www.linkedin.com";
 /// The path of the list of the invites that wait for an answer.
 pub const SENT: &str = "/mynetwork/invitation-manager/sent/";
 
+/// The row of the site's job search for a visitor who is not signed in, in the form of `crates/sources/data/boards.toml`.
+pub const JOB_SEARCH: &str = include_str!("../data/job_search.toml");
+
 /// Serves 1 request over its end of the channel. Its last message is a result or an error.
 pub async fn serve(request: Request, end: ModuleEnd) {
     let mut link = Link::new(end);

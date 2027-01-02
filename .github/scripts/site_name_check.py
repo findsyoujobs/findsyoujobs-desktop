@@ -5,8 +5,8 @@ With no argument it reads every file git tracks and fails on a line, or a file
 name, that holds "linkedin" in any case. _FREE names the files it skips: the
 crate itself, the docs, the agents' files, the tests, and the recorded forms of
 employers. ALLOWED names what is left: the switch that builds the crate in, the
-candidate's own profile link, which employers' forms ask for, the job boards
-that the app can't read yet, and the address whose mails the app reads. An entry
+candidate's own profile link, which employers' forms ask for, the name of its
+job board on a screen, and the address whose mails the app reads. An entry
 that no file uses fails, so the list stays as short as it can be.
 
 With the path of an app that was built without the crate, it fails if that file
@@ -37,7 +37,7 @@ ALLOWED = (
     ("the candidate's profile link on a resume", r"crates/docs/src/tailor/about\.rs", r"linkedin\.com/in/|\[LinkedIn\]\(\{link\}\)"),
     ("the candidate's profile link on a screen", r"ui/src/(applicant/(Details\.tsx|store\.ts)|api/(schema\.json|types\.ts))", _FIELD),
     ("the label of the candidate's profile link", r"ui/src/i18n/locales/\w+\.json", r'"linkedin": "LinkedIn"'),
-    ("a job board that the app can't read yet", r"crates/sources/data/boards\.toml|ui/src/discover/words\.ts", r'^linkedin = \[\]$|linkedin: "LinkedIn"'),
+    ("the name of its job board on a screen", r"ui/src/discover/words\.ts", r'linkedin: "LinkedIn"'),
     ("the address whose mails the app reads", r"crates/mail/src/senders\.rs", r'"linkedin\.com"'),
 )
 _IN_THE_CRATE = (b"https://www.linkedin.com", b"findsyoujobs_linkedin", b"findsyoujobs-linkedin")

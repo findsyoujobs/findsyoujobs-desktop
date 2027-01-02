@@ -25,6 +25,7 @@ use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
 use crate::applicant::{Facts, saved};
+use crate::boards;
 use crate::browser::{BrowserError, Node, PageError, Watched};
 use crate::clock::Deadline;
 use crate::countries::{COUNTRIES, Country};
@@ -204,6 +205,9 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         .read(read)
         .await?
         .map_err(|(code, detail)| CoreError::new(code, detail))?;
+    if boards::by_hand(ctx, Some(&link)).is_some() {
+        return Err(CoreError::new(ErrorCode::OnlyByHand, link));
+    }
     Ok(Found {
         job,
         link,

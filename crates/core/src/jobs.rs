@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::NoOutput;
 use crate::applicant::contact_problem;
+use crate::boards;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::CallPrice;
@@ -230,6 +231,8 @@ pub struct Job {
     pub is_place_unclear: bool,
     /// The board lists no place, and the app has not read the posting's page yet.
     pub is_place_unread: bool,
+    /// The job board where only the candidate can apply to it, or null when the app can.
+    pub by_hand_on: Option<String>,
     /// The jobs of other boards that may be the same role.
     pub duplicates: Vec<Duplicate>,
     /// Whether the user has an application for it, so the list leaves it out.
@@ -425,6 +428,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         found_at: twin.ingested_at,
         is_tracked: twin.is_tracked,
     });
+    let by_hand_on = boards::by_hand(&ctx, job.canonical_url.as_deref());
     let (is_current, has_changed) = (job.is_score_current, job.has_posting_changed);
     let fit = job
         .score
@@ -434,6 +438,7 @@ pub async fn get(ctx: Ctx, input: JobInput) -> Result<Job, CoreError> {
         .map(|code| known::<ErrorCode>("score_error", &code));
     Ok(Job {
         duplicates: duplicates.collect(),
+        by_hand_on: by_hand_on.map(|board| board.name.clone()),
         workplace: known("workplace", &job.workplace)?,
         id: job.id,
         url: job.canonical_url,

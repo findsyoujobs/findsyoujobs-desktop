@@ -1,5 +1,5 @@
 use std::any::Any;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::future::{Future, poll_fn};
 use std::io;
@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::task::Poll;
 
 use findsyoujobs_sources::http::Http;
-use findsyoujobs_sources::job_boards::{self, JobBoard};
+use findsyoujobs_sources::job_boards::{self, JobBoard, JobBoards};
 use findsyoujobs_store::chats::Level;
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{DueAt, Store, settings as switches};
@@ -1836,8 +1836,8 @@ pub struct Ctx {
     pub job_boards: &'static [JobBoard],
     /// The countries where the app can't read a job board yet, by the board's name.
     pub planned_boards: &'static BTreeMap<String, Vec<String>>,
-    /// When a job board with a pace gives its next job. All its sites, and all that read them, share it.
-    pub next_paced_job: Arc<Mutex<Option<DueAt>>>,
+    /// When each job board with a pace gives its next job. All its sites, and all that read them, share it.
+    pub next_paced_job: Arc<Mutex<HashMap<&'static str, Arc<Mutex<Option<DueAt>>>>>>,
     pub mail: Arc<mail::Postbox>,
     pub schedule: Arc<schedule::Signals>,
     /// The module that knows a site of people, when this build has one.
@@ -1857,8 +1857,14 @@ impl Ctx {
             events.clone(),
         );
         let browser = Host::new(installed_at(), &data_dir, Arc::clone(&clock));
-        let job_boards = job_boards::shipped()
-            .map_err(|broken| CoreError::new(ErrorCode::InvalidOutput, broken.to_string()))?;
+        let read = || {
+            let JobBoards { planned, mut rows } = job_boards::shipped()?;
+            rows.extend(people::JOB_SEARCH.map(job_boards::row).transpose()?);
+            Ok((planned, rows))
+        };
+        let (planned, rows) = read().map_err(|broken: job_boards::Unreadable| {
+            CoreError::new(ErrorCode::InvalidOutput, broken.to_string())
+        })?;
         Ok(Self {
             live: Arc::new(Live::new(Arc::clone(&clock), events.clone())),
             caller: Caller::User,
@@ -1877,8 +1883,8 @@ impl Ctx {
             codes: Arc::default(),
             waits: Arc::default(),
             settling: Arc::default(),
-            job_boards: job_boards.rows.leak(),
-            planned_boards: Box::leak(Box::new(job_boards.planned)),
+            job_boards: rows.leak(),
+            planned_boards: Box::leak(Box::new(planned)),
             next_paced_job: Arc::default(),
             mail: Arc::default(),
             schedule: Arc::default(),

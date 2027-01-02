@@ -2336,6 +2336,7 @@
         "form_on_its_way",
         "application_rejected",
         "no_link",
+        "only_by_hand",
         "resume_not_written",
         "answers_unparseable",
         "mail_off",
@@ -3624,6 +3625,13 @@
     "Job": {
       "description": "A whole job. A time is in milliseconds since 1970, UTC.",
       "properties": {
+        "by_hand_on": {
+          "description": "The job board where only the candidate can apply to it, or null when the app can.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "can_score": {
           "description": "Whether `scoring.rescore` takes it: it is open, out of the trash, has no application, and its\ntext is long enough to judge.",
           "type": "boolean"
@@ -3817,6 +3825,7 @@
         "misses",
         "is_place_unclear",
         "is_place_unread",
+        "by_hand_on",
         "duplicates",
         "is_tracked",
         "can_score",
@@ -4650,6 +4659,12 @@
           "minimum": 0,
           "type": "integer"
         },
+        "left": {
+          "description": "How many pages of results wait for a later scan, because the board gives only some in an hour.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
         "not_wanted": {
           "description": "How many new jobs the app left out, because they miss what the user looks for.",
           "format": "uint32",
@@ -4661,6 +4676,7 @@
         "at",
         "jobs",
         "not_wanted",
+        "left",
         "failure"
       ],
       "title": "LastRead",

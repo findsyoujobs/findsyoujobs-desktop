@@ -17,6 +17,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
+use crate::countries;
 use crate::error::{CoreError, ErrorCode};
 use crate::jobs::Workplace;
 use crate::places::{self, Index, Located, PlaceMatch, WantedPlace};
@@ -132,13 +133,25 @@ impl Search {
     pub fn places_on(&self, board: &JobBoard) -> Vec<String> {
         let located = self.located();
         if located.is_empty() {
-            let is_home = self.country.iter().any(|country| board.serves(country));
-            return is_home.then(String::new).into_iter().collect();
+            let home = self.country.as_deref();
+            let home = home.filter(|country| board.serves(country));
+            let whole = |country| match board.with_country {
+                true => countries::find(country).map(|country| country.name),
+                false => Ok(""),
+            };
+            return (home.into_iter().flat_map(whole))
+                .map(str::to_owned)
+                .collect();
         }
         let mut places: Vec<String> = Vec::new();
         for place in located {
             let code = place.country.code;
             let name = match (place.city, place.region) {
+                (city, region) if board.with_country => {
+                    let country = Some(place.country.name.to_owned());
+                    let parts = [city, region, country].into_iter().flatten();
+                    parts.collect::<Vec<_>>().join(", ")
+                }
                 (Some(city), Some(state)) if board.with_state.iter().any(|with| with == code) => {
                     format!("{city}, {state}")
                 }

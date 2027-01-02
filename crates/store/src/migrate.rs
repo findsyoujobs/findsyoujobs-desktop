@@ -53,6 +53,7 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0047_settled_rows.sql"),
     include_str!("../migrations/0048_one_gate.sql"),
     include_str!("../migrations/0049_mail_reads.sql"),
+    include_str!("../migrations/0050_board_pages.sql"),
 ];
 
 /// Commits each migration on its own, and waits for the disk only at the last commit, which [syncs the

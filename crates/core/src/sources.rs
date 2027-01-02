@@ -171,6 +171,7 @@ impl SearchedBoard {
             at: one.at,
             jobs: one.jobs + other.jobs,
             not_wanted: one.not_wanted + other.not_wanted,
+            left: one.left + other.left,
             failure: one.failure.or(other.failure),
         });
     }
@@ -190,6 +191,8 @@ pub struct LastRead {
     pub jobs: u32,
     /// How many new jobs the app left out, because they miss what the user looks for.
     pub not_wanted: u32,
+    /// How many pages of results wait for a later scan, because the board gives only some in an hour.
+    pub left: u32,
     /// Why the app did not read the whole board, or null when it did.
     pub failure: Option<ErrorCode>,
 }
@@ -349,6 +352,7 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Sources, CoreError> {
             at: *at,
             jobs: board.fetched,
             not_wanted: board.not_wanted(),
+            left: board.left,
             failure: board.failure.as_ref().map(|failure| failure.code),
         })
     };

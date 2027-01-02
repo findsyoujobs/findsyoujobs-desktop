@@ -12,7 +12,7 @@ use findsyoujobs_sources::http::{NoChrome, SourceError};
 use findsyoujobs_sources::job_boards::{Card, JobBoard, Opens, serves};
 use findsyoujobs_sources::posting::Posting;
 use findsyoujobs_sources::text::plain;
-use findsyoujobs_store::sources::pause_over;
+use findsyoujobs_store::sources::{self, pause_over};
 use serde_json::json;
 
 use crate::apply::mouse;
@@ -20,11 +20,14 @@ use crate::browser::{BrowserError, Identity, Jar, Node, Page, PageError, Tab};
 use crate::clock::{Clock, Deadline};
 use crate::countries;
 use crate::dispatch::Ctx;
+use crate::error::CoreError;
 use crate::search::Search;
 
 /// The pages of results a scan reads for 1 title in 1 place. On a board of 25 jobs a page they hold 100 jobs, as many
 /// as 1 scan reads the texts of.
 const PAGES_A_SEARCH: usize = 4;
+/// How often a scan tries a board that says nothing of its pace.
+const TRIES_A_BOARD: u32 = 2;
 
 /// How many jobs a page of results says there are, once it shows those it has. A heading such as "1 - 20 of 451" names
 /// its own ones first, and one with no number says there are none. A page that loads more results as it scrolls can hide
@@ -77,6 +80,12 @@ pub(crate) fn serving(ctx: &Ctx, search: &Search) -> impl Iterator<Item = &'stat
     boards.filter(|board| !search.places_on(board).is_empty())
 }
 
+/// The job board at this link where only the candidate can apply.
+pub(crate) fn by_hand(ctx: &Ctx, link: Option<&str>) -> Option<&'static JobBoard> {
+    let mut boards = ctx.job_boards.iter();
+    link.and_then(|link| boards.find(|board| board.applies_by_hand(link)))
+}
+
 /// The names of the job boards with jobs in this country that the app can't read there yet.
 pub(crate) fn missing(ctx: &Ctx, country: &str) -> Vec<String> {
     let planned = ctx.planned_boards.iter();
@@ -91,41 +100,69 @@ pub(crate) enum Reader {
 }
 
 impl Reader {
-    pub fn of(ctx: &Ctx, url: &str, search: &Search) -> Result<Self, SourceError> {
+    pub async fn of(
+        ctx: &Ctx,
+        url: &str,
+        search: &Search,
+    ) -> Result<Result<Self, SourceError>, CoreError> {
         match InChrome::at(ctx, url) {
             Some(mut board) => {
-                board.look_for(search);
-                Ok(Self::Chrome(Box::new(board)))
+                board.look_for(search, ctx).await?;
+                Ok(Ok(Self::Chrome(Box::new(board))))
             }
-            None => Board::find(url).map(Self::Api),
+            None => Ok(Board::find(url).map(Self::Api)),
         }
     }
 
     /// Every job that the board lists. In Chrome, those of the first page of results.
-    pub async fn list(&mut self, ctx: &Ctx) -> Result<Listing, SourceError> {
+    pub async fn list(&mut self, ctx: &Ctx) -> Result<Result<Listing, SourceError>, CoreError> {
         match self {
-            Self::Api(board) => board.list(&ctx.http).await,
+            Self::Api(board) => Ok(board.list(&ctx.http).await),
             Self::Chrome(board) => {
                 let mut listing = Listing::default();
-                board.go_on(&mut listing, ctx).await;
-                match &listing.stopped_by {
+                board.go_on(&mut listing, ctx).await?;
+                Ok(match &listing.stopped_by {
                     Some(unread) if listing.jobs() == 0 => Err(unread.clone()),
                     _ => Ok(listing),
-                }
+                })
             }
         }
     }
 
-    pub async fn go_on(&mut self, listing: &mut Listing, ctx: &Ctx) {
+    pub async fn go_on(&mut self, listing: &mut Listing, ctx: &Ctx) -> Result<(), CoreError> {
         match self {
-            Self::Api(board) => board.go_on(listing, &ctx.http).await,
+            Self::Api(board) => {
+                board.go_on(listing, &ctx.http).await;
+                Ok(())
+            }
             Self::Chrome(board) => board.go_on(listing, ctx).await,
         }
     }
 
-    /// Whether the board has pages of results that the app did not read yet.
+    /// Whether the board has pages of results that this scan still reads.
     pub fn has_more(&self) -> bool {
-        matches!(self, Self::Chrome(board) if !board.left.is_empty())
+        matches!(self, Self::Chrome(board) if !board.rests && !board.left.is_empty())
+    }
+
+    /// Whether the app asks nothing more of the board in this scan.
+    pub fn rests(&self) -> bool {
+        matches!(self, Self::Chrome(board) if board.rests)
+    }
+
+    /// How many pages of results the app did not read yet.
+    pub fn left(&self) -> usize {
+        match self {
+            Self::Api(_) => 0,
+            Self::Chrome(board) => board.left.len(),
+        }
+    }
+
+    /// How often a scan tries the board.
+    pub fn tries(&self) -> u32 {
+        match self {
+            Self::Chrome(board) if board.board.pages_an_hour.is_some() => 1,
+            _ => TRIES_A_BOARD,
+        }
     }
 
     pub async fn company(&self, ctx: &Ctx) -> Result<Option<String>, SourceError> {
@@ -135,9 +172,13 @@ impl Reader {
         }
     }
 
-    pub async fn detail(&mut self, posting: Posting, ctx: &Ctx) -> Result<Posting, SourceError> {
+    pub async fn detail(
+        &mut self,
+        posting: Posting,
+        ctx: &Ctx,
+    ) -> Result<Result<Posting, SourceError>, CoreError> {
         match self {
-            Self::Api(board) => board.detail(posting, &ctx.http).await,
+            Self::Api(board) => Ok(board.detail(posting, &ctx.http).await),
             Self::Chrome(board) => board.detail(posting, ctx).await,
         }
     }
@@ -177,6 +218,8 @@ pub(crate) struct InChrome {
     shown: Option<String>,
     /// The tab that shows it. A failed read ends its tab, because a job can still lie over the results there.
     tab: Option<Tab>,
+    /// Whether the hour has no page of the board left, or the board refused the app in it.
+    rests: bool,
 }
 
 impl InChrome {
@@ -188,10 +231,14 @@ impl InChrome {
             left: VecDeque::new(),
             shown: None,
             tab: None,
+            rests: false,
         })
     }
 
-    fn look_for(&mut self, search: &Search) {
+    /// Lines up the searches. On a board that gives a number of pages an hour, those come first that the app read the
+    /// longest ago, because a scan can read only some of them.
+    async fn look_for(&mut self, search: &Search, ctx: &Ctx) -> Result<(), CoreError> {
+        let board = self.board;
         let places = search.places_on(self.board);
         for WantedTitle { text, .. } in search.titles() {
             self.left.extend(places.iter().map(|place| Results {
@@ -201,20 +248,81 @@ impl InChrome {
                 listed: 0,
             }));
         }
+        if board.pages_an_hour.is_some() {
+            let reads = ctx.store.read(|db| sources::last_reads(db, &board.name));
+            let reads = reads.await?;
+            let last_read =
+                |Results {
+                     title, place, page, ..
+                 }: &Results| reads.get(&board.results(title, place, *page));
+            (self.left.make_contiguous()).sort_by_key(last_read);
+        }
+        Ok(())
     }
 
     /// Adds the jobs of the next page of results. The first page of each search comes before any second one.
-    async fn go_on(&mut self, listing: &mut Listing, ctx: &Ctx) {
+    async fn go_on(&mut self, listing: &mut Listing, ctx: &Ctx) -> Result<(), CoreError> {
         let Some(results) = self.left.front().cloned() else {
-            return;
+            return Ok(());
         };
-        listing.stopped_by = match self.next(&results, listing, ctx).await {
-            Ok(()) => {
-                self.left.pop_front();
-                listing.none_readable(&self.board.url)
+        let url = (self.board).results(&results.title, &results.place, results.page);
+        listing.stopped_by = match self.take_page(&url, ctx).await? {
+            sources::Page::Taken => {
+                self.shown = Some(url);
+                let read = self.next(&results, listing, ctx).await;
+                match self.rested(read, ctx).await? {
+                    Ok(()) => {
+                        self.left.pop_front();
+                        listing.none_readable(&self.board.url)
+                    }
+                    Err(broken) => Some(broken),
+                }
             }
-            Err(broken) => Some(broken),
+            sources::Page::NoneLeft(_) => None,
+            sources::Page::Refused(left) => Some(self.cooling_down(left)),
         };
+        Ok(())
+    }
+
+    /// Takes the page that the app loads next from those that the board gives in an hour.
+    async fn take_page(&mut self, url: &str, ctx: &Ctx) -> Result<sources::Page, CoreError> {
+        let Some(most) = self.board.pages_an_hour else {
+            return Ok(sources::Page::Taken);
+        };
+        let (board, url, now) = (self.board, url.to_owned(), ctx.clock.now());
+        let take = move |db: &_| sources::take_page(db, &board.name, &url, most, now);
+        let page = ctx.store.write(take).await?;
+        self.rests = page != sources::Page::Taken;
+        Ok(page)
+    }
+
+    /// Lets a board rest that gives a number of pages an hour, once it refused the app or gave no answer.
+    async fn rested<T>(
+        &mut self,
+        read: Result<T, SourceError>,
+        ctx: &Ctx,
+    ) -> Result<Result<T, SourceError>, CoreError> {
+        let is_refused = matches!(
+            read,
+            Err(SourceError::Status { .. }
+                | SourceError::Walled { .. }
+                | SourceError::Timeout { .. })
+        );
+        if is_refused && self.board.pages_an_hour.is_some() {
+            self.rests = true;
+            let url = self.shown.clone().unwrap_or_default();
+            let (board, now) = (self.board, ctx.clock.now());
+            let keep = move |db: &_| sources::page_refused(db, &board.name, &url, now);
+            ctx.store.write(keep).await?;
+        }
+        Ok(read)
+    }
+
+    fn cooling_down(&self, left: Duration) -> SourceError {
+        SourceError::CoolingDown {
+            host: self.board.url.clone(),
+            left,
+        }
     }
 
     async fn next(
@@ -223,10 +331,7 @@ impl InChrome {
         listing: &mut Listing,
         ctx: &Ctx,
     ) -> Result<(), SourceError> {
-        let Results {
-            title, place, page, ..
-        } = results;
-        self.shown = Some(self.board.results(title, place, *page));
+        let Results { page, .. } = results;
         self.show(ctx).await?;
         let read = self.run("read its results", |page, board| async move {
             cards(&page, board).await
@@ -252,20 +357,52 @@ impl InChrome {
 
     /// The job with the text that a click on its result opens. The app finds a job that no scan just listed by its
     /// title.
-    pub async fn detail(&mut self, posting: Posting, ctx: &Ctx) -> Result<Posting, SourceError> {
+    pub async fn detail(
+        &mut self,
+        posting: Posting,
+        ctx: &Ctx,
+    ) -> Result<Result<Posting, SourceError>, CoreError> {
         if let Some(seconds) = self.board.seconds_a_job {
-            let mut next = ctx.next_paced_job.lock().await;
+            let next = (ctx.next_paced_job.lock().await)
+                .entry(&self.board.name)
+                .or_default()
+                .clone();
+            let mut next = next.lock().await;
             if let Some(due) = *next {
                 ctx.clock.until(due).await;
             }
             *next = Some(pause_over(ctx.clock.now(), Duration::from_secs(seconds)));
         }
-        let link = posting.url.clone().unwrap_or_default();
-        let by_title = || self.board.results(&posting.title, "", 1);
+        let place = match self.board.with_country {
+            true => &*posting.location_text,
+            false => "",
+        };
+        let by_title = || self.board.results(&posting.title, place, 1);
         let url = self.shown.get_or_insert_with(by_title).clone();
         if self.tab.is_none() {
-            self.show(ctx).await?;
+            match self.take_page(&url, ctx).await? {
+                sources::Page::Taken => {}
+                sources::Page::NoneLeft(left) | sources::Page::Refused(left) => {
+                    return Ok(Err(self.cooling_down(left)));
+                }
+            }
+            let shown = self.show(ctx).await;
+            if let Err(unread) = self.rested(shown, ctx).await? {
+                return Ok(Err(unread));
+            }
         }
+        let read = self.text_at(url, posting, ctx).await;
+        self.rested(read, ctx).await
+    }
+
+    /// The job with the text that a click on its result opens in the page of results at `url`.
+    async fn text_at(
+        &mut self,
+        url: String,
+        posting: Posting,
+        ctx: &Ctx,
+    ) -> Result<Posting, SourceError> {
+        let link = posting.url.clone().unwrap_or_default();
         let results = url.clone();
         let clock = &ctx.clock;
         let open = |page, board| async move {
@@ -289,12 +426,13 @@ impl InChrome {
     }
 
     /// Shows the page of results. A board that refuses the headless Chrome gets the candidate's own from then on, and so
-    /// does every other site (`coding-agent/specs/09-browser.md`, R9.3).
+    /// does every other site (`coding-agent/specs/09-browser.md`, R9.3). One that gives a number of pages an hour gets
+    /// no second try.
     async fn show(&mut self, ctx: &Ctx) -> Result<(), SourceError> {
         let seen = self.open_tab(ctx).await?;
         let shown = self.load(ctx).await;
         let is_refused = matches!(shown, Err(SourceError::Status { status: 403, .. }));
-        if !is_refused || seen == Identity::Chrome {
+        if !is_refused || seen == Identity::Chrome || self.board.pages_an_hour.is_some() {
             return shown;
         }
         let changed = ctx.browser.set_identity(Identity::Chrome).await;
@@ -333,18 +471,25 @@ impl InChrome {
     where
         F: Future<Output = Result<T, PageError>>,
     {
-        let done = match &self.tab {
-            Some(tab) => {
-                tab.run(Deadline::PAGE_LOAD, |page| act(page, self.board))
-                    .await
+        let board = self.board;
+        let before_a_wall = |page: Page| {
+            let act = act(page.clone(), board);
+            async move {
+                tokio::select! {
+                    biased;
+                    done = act => done.map(Ok),
+                    url = wall(&page, board) => url.map(|url| Err(SourceError::Walled { url })),
+                }
             }
+        };
+        let done = match &self.tab {
+            Some(tab) => tab.run(Deadline::PAGE_LOAD, before_a_wall).await,
             None => Err(BrowserError::PageClosed),
         };
-        done.map_err(|broken| {
+        let done = done.unwrap_or_else(|broken| Err(self.unread(broken)));
+        done.inspect_err(|unread| {
             self.tab = None;
-            let unread = self.unread(broken);
-            eprintln!("{}: the app could not {step}: {unread}", self.board.name);
-            unread
+            eprintln!("{}: the app could not {step}: {unread}", board.name);
         })
     }
 
@@ -379,6 +524,15 @@ impl InChrome {
             }
         }
     }
+}
+
+/// Ends once the page stands where the board wants a sign-in or a check, and returns that address.
+async fn wall(page: &Page, board: &JobBoard) -> Result<String, PageError> {
+    let mut url = page.url();
+    while !board.is_wall(&url) {
+        url = page.moved_from(&url).await?;
+    }
+    Ok(url)
 }
 
 /// The script with the row's selectors, for a call that gives it the page's helpers.
@@ -438,7 +592,9 @@ async fn press(
         Err(broken) => Err(broken),
     };
     match pressed {
-        Err(PageError::ClickNotReceived) => results.load(page).await.map(|()| false),
+        Err(PageError::ClickNotReceived) if board.pages_an_hour.is_none() => {
+            results.load(page).await.map(|()| false)
+        }
         Err(
             PageError::NodeGone { .. } | PageError::TargetHidden | PageError::ClickBlocked { .. },
         ) => Ok(false),

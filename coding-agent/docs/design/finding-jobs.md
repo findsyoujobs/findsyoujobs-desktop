@@ -98,7 +98,7 @@ In [X27][x27], 664 of 904 jobs applied off LinkedIn. Every one of the 664 opened
 
 LinkedIn limits the signed-out tier by IP and request rate ([L9][l9]). [X27][x27] is the test at the product's volume ([section 15.9][s15.9]). Over 2 days, 8 of 1,048 answered requests drew HTTP 429 on day 1 (0.8%) and 18 of 756 on day 2 (2.4%), with 0 sign-in walls ([section 15.9][s15.9]). How many jobs a day the tier gives before 429s climb is still unmeasured. Signed-out discovery is v0.1's Decision ([section 18.1][s18.1]).
 
-**Job discovery on LinkedIn (Decision, maintainer).** v0.1 reads LinkedIn's signed-out search. v0.2 adds a cookieless Apify actor, a hosted scraper the candidate runs on their own Apify token. The session cookie and the password never leave the device (maintainer's rule).
+**Job discovery on LinkedIn (Decision, maintainer).** v0.1 reads LinkedIn's signed-out search, as 1 more job board of each scan at 7 pages of results an hour ([spec 12 R12.4][R12.4]). v0.2 adds a cookieless Apify actor, a hosted scraper the candidate runs on their own Apify token. The session cookie and the password never leave the device (maintainer's rule).
 
 ### 4.4 The large job boards
 
@@ -321,6 +321,7 @@ The Interviewing stage stays 1 stage (maintainer, 2026-12-22). The History tab n
 [R5.19]: ../../specs/05-discovery.md#r5-19
 [R5.26]: ../../specs/05-discovery.md#r5-26
 [R5.30]: ../../specs/05-discovery.md#r5-30
+[R12.4]: ../../specs/12-linkedin-plugin.md#r12-4
 [R10.12a]: ../../specs/10-mail.md#r10-12a
 [adr1]: ../../adr/0001-desktop-stack.md
 [s18.1]: README.md#181-decisions-the-maintainer-made

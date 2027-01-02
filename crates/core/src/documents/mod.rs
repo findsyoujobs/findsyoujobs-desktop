@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::applications::{self as tracker, Application, ApplicationInput};
+use crate::boards;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::an_operation_ended;
@@ -199,14 +200,19 @@ pub(crate) fn is_going(run: &Run) -> bool {
 pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> {
     let id = input.id.clone();
     let read = move |db: &_| {
-        let is_trashed = jobs::get(db, &id)?.is_some_and(|(job, _)| job.trashed_at.is_some());
+        let job = jobs::get(db, &id)?.map(|(job, _)| (job.trashed_at, job.canonical_url));
         let is_tracked = applications::of_job(db, &id)?.is_some();
-        Ok((is_trashed, is_tracked, Material::of_job(db, &id)?))
+        Ok((job, is_tracked, Material::of_job(db, &id)?))
     };
-    let (is_trashed, is_tracked, material) = ctx.store.read(read).await?;
+    let (job, is_tracked, material) = ctx.store.read(read).await?;
+    let (trashed_at, link) = job.unwrap_or_default();
     if !is_tracked {
+        if boards::by_hand(&ctx, link.as_deref()).is_some() {
+            let detail = "the posting names no page of the employer";
+            return Err(CoreError::new(ErrorCode::OnlyByHand, detail));
+        }
         material?;
-        if is_trashed {
+        if trashed_at.is_some() {
             let detail = "the job is in the trash";
             return Err(CoreError::new(ErrorCode::InvalidInput, detail));
         }

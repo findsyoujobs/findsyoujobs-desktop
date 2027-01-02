@@ -310,6 +310,56 @@ fn a_board_without_a_country_serves_every_country() -> Checked {
 }
 
 #[test]
+fn r12_4_only_a_page_that_starts_as_a_wall_does_is_one() -> Checked {
+    let mut reed = row("reed")?.clone();
+    reed.walls = ["/login", "/check/"].map(str::to_owned).to_vec();
+    let walls = ["/login", "/login-submit?next=/jobs", "/check/7", "/login#a"];
+    for path in walls {
+        assert!(
+            reed.is_wall(&format!("https://www.reed.co.uk{path}")),
+            "{path}"
+        );
+    }
+    for path in ["", "/jobs/login", "/jobs?next=/login", "/check", "/Login"] {
+        assert!(
+            !reed.is_wall(&format!("https://www.reed.co.uk{path}")),
+            "{path}"
+        );
+    }
+    assert!(!reed.is_wall("about:blank"));
+    reed.walls.clear();
+    assert!(!reed.is_wall("https://www.reed.co.uk/login"));
+    Ok(())
+}
+
+#[test]
+fn r12_4_the_candidate_applies_by_hand_on_every_site_of_the_board_that_says_so() -> Checked {
+    let mut reed = row("reed")?.clone();
+    let own = "https://www.reed.co.uk/jobs/pilot/7";
+    assert!(!reed.applies_by_hand(own), "its form is open to all");
+    reed.apply = ApplyAt::ByHand;
+    for link in [
+        own,
+        "https://reed.co.uk/jobs/7",
+        "http://de.reed.co.uk/7?a=b",
+    ] {
+        assert!(reed.applies_by_hand(link), "{link}");
+    }
+    for link in [
+        "https://notreed.co.uk/jobs/7",
+        "https://www.reed.co.uk.example/jobs/7",
+        "https://jobs.example/?from=www.reed.co.uk",
+        "https://reed.co/jobs/7",
+        "mailto:jobs@reed.co.uk",
+        "no link",
+        "",
+    ] {
+        assert!(!reed.applies_by_hand(link), "{link}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_search_goes_to_the_address_of_its_page_by_the_boards_own_place_names() -> Checked {
     let agency = row("arbeitsagentur")?;
     assert_eq!(agency.place("Bavaria"), "Bayern (Bundesland)");

@@ -64,6 +64,7 @@ export function job(more: Partial<Job> = {}): Job {
     misses: null,
     is_place_unclear: false,
     is_place_unread: false,
+    by_hand_on: null,
     duplicates: [],
     is_tracked: false,
     can_score: true,

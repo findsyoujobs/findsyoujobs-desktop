@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::time::Duration;
 
 use rusqlite::{Connection, Row};
@@ -20,6 +20,16 @@ const FOLLOWED: &str = "SELECT url, source, ifnull(company,
 const TURN_OFF: &str = "INSERT OR IGNORE INTO boards_off (source) VALUES (?1)";
 const TURN_ON: &str = "DELETE FROM boards_off WHERE source = ?1";
 const TURNED_OFF: &str = "SELECT source FROM boards_off";
+const PAGES: &str = "SELECT read_at, is_refusal FROM board_pages
+    WHERE source = ?1 AND read_at BETWEEN ?2 AND ?3 ORDER BY read_at DESC";
+const KEEP_PAGE: &str = "INSERT INTO board_pages (source, url, read_at, is_refusal)
+    VALUES (?1, ?2, ?3, ?4)";
+const FORGET_PAGES: &str = "DELETE FROM board_pages WHERE source = ?1 AND read_at < ?2";
+const LAST_READS: &str = "SELECT url, max(read_at) FROM board_pages WHERE source = ?1 GROUP BY url";
+
+const HOUR: i64 = 60 * 60 * 1_000;
+/// Longer than a scan takes to come back to any search of a candidate.
+const PAGES_KEPT: i64 = 30 * 24 * HOUR;
 
 pub(crate) const STATEMENTS: &[&str] = &[
     FOLLOW,
@@ -31,6 +41,10 @@ pub(crate) const STATEMENTS: &[&str] = &[
     TURN_OFF,
     TURN_ON,
     TURNED_OFF,
+    PAGES,
+    KEEP_PAGE,
+    FORGET_PAGES,
+    LAST_READS,
 ];
 
 /// 1 job board. The app ships with some, and the candidate follows others.
@@ -84,6 +98,53 @@ pub fn turned_off(db: &Connection) -> Result<BTreeSet<String>, StoreError> {
     let mut query = db.prepare(TURNED_OFF)?;
     let read = query.query_map([], |row| row.get(0))?;
     Ok(read.collect::<Result<_, _>>()?)
+}
+
+/// Whether the app may load another page of a job board that gives a number of them an hour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    Taken,
+    /// The hour has none left, and this is the time to the next one.
+    NoneLeft(Duration),
+    /// The board refused the app within the hour, and this is the rest of it.
+    Refused(Duration),
+}
+
+/// Takes 1 of the `most` pages that a job board gives in any hour, and keeps when.
+pub fn take_page(
+    db: &Connection,
+    source: &str,
+    url: &str,
+    most: u32,
+    now: i64,
+) -> Result<Page, StoreError> {
+    let mut query = db.prepare_cached(PAGES)?;
+    let page = |row: &Row<'_>| Ok((row.get(0)?, row.get(1)?));
+    let pages = query.query_map((source, now - HOUR + 1, now), page)?;
+    let pages: Vec<(i64, bool)> = pages.collect::<Result<_, _>>()?;
+    let left = |since: i64| Duration::from_millis((since + HOUR - now).unsigned_abs());
+    if let Some((since, _)) = pages.iter().find(|(_, is_refusal)| *is_refusal) {
+        return Ok(Page::Refused(left(*since)));
+    }
+    if let Some((since, _)) = pages.get((most as usize).saturating_sub(1)) {
+        return Ok(Page::NoneLeft(left(*since)));
+    }
+    db.execute(FORGET_PAGES, (source, now - PAGES_KEPT))?;
+    db.execute(KEEP_PAGE, (source, url, now, false))?;
+    Ok(Page::Taken)
+}
+
+/// Keeps that a job board refused the app at this page.
+pub fn page_refused(db: &Connection, source: &str, url: &str, now: i64) -> Result<(), StoreError> {
+    db.execute(KEEP_PAGE, (source, url, now, true))?;
+    Ok(())
+}
+
+/// When the app last loaded each page of a job board that gives a number of them an hour.
+pub fn last_reads(db: &Connection, source: &str) -> Result<HashMap<String, i64>, StoreError> {
+    let mut query = db.prepare(LAST_READS)?;
+    let reads = query.query_map([source], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(reads.collect::<Result<_, _>>()?)
 }
 
 /// When a pause that a board's host asked for at `now` is over.

@@ -1442,6 +1442,10 @@ fn a_board_failure_reads_as_a_sentence() {
             "https://jobs.lever.co/acme is closed or does not exist",
         ),
         (
+            SourceError::Walled { url: url.clone() },
+            "the board wants a sign-in or a check at https://jobs.lever.co/acme",
+        ),
+        (
             SourceError::BadReply {
                 url: url.clone(),
                 reason: "missing field `jobs`".to_string(),
