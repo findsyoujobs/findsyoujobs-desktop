@@ -175,7 +175,7 @@ export function RowView({ shell, live, applications, chats, models, wide, go, ca
   const isOpening = page === undefined && going?.state === "running" && isStarting(step);
   const isResumeShown = isReading || (page === undefined && !isOpening && state.last?.is === "paper");
   const newest = steps.map(({ isResume }) => isResume === true).lastIndexOf(true);
-  const says = steps.some(({ asks }) => asks === "questions") ? "row.ask_questions" : going ? "row.ask_change" : "row.ask_about";
+  const says = steps.some(({ asks }) => asks === "questions") ? "row.ask_questions" : "row.ask_about";
 
   function said({ asks, name = "", is }: Step): ReactNode {
     const [run] = form?.runs ?? [];

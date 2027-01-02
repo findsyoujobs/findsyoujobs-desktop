@@ -235,6 +235,9 @@ test("an old resume is written again from the step that sends the form, and the 
   await user.click(screen.getByRole("button", { name: "Applications" }));
   expect(await screen.findByText(/in progress/)).toBeTruthy();
   expect(screen.queryByRole("dialog"), "nothing of the step stands over the next screen").toBeNull();
+  await user.click(screen.getByRole("button", { name: new RegExp(`^${id}`) }));
+  await screen.findByRole("dialog", { name: "Application" });
+  expect(screen.queryByRole("dialog", { name: "Send this application?" })).toBeNull();
 });
 
 test("the resume opens in place of the live page, and the page comes back", async () => {
@@ -338,7 +341,7 @@ test("the field shows all of its words in each language in the narrow window", a
   const files = (await readdir(folder)).filter((name) => name.endsWith(".json"));
   const words = await Promise.all(files.map(async (name) => {
     const { row } = JSON.parse(await readFile(`${folder}/${name}`, "utf8"));
-    return [row.ask_questions, row.ask_change, row.ask_about] as string[];
+    return [row.ask_questions, row.ask_about] as string[];
   }));
   const html = `${pageNow()}<template data-words='${JSON.stringify(words.flat()).replaceAll("'", "&#39;")}'></template>`;
   const cut = await laidOut(new Map([["narrow", { width: 1024, height: 680, html }]]), (page) => {

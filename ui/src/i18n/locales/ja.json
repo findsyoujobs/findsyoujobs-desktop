@@ -1418,7 +1418,6 @@
     "full": "フォームの入力が終わりました。確認して指示すると、アプリが送信を押します。",
     "notes": "あなたのメモ",
     "ask_questions": "この質問について Casey に聞く",
-    "ask_change": "変更したいことを Casey に伝える",
     "ask_about": "この応募について Casey に聞く",
     "to_casey": "Casey に送る"
   },

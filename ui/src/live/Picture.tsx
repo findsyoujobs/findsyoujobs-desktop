@@ -57,12 +57,12 @@ export function Picture({ t, store, page: { id, is_taken }, isAtWork, canTake = 
   };
   return (
     <div ref={watch} className="relative flex min-h-0 flex-1 justify-center [container-type:size]">
-      <div className={`peer/page relative rounded-xl bg-panel shadow-flat ${cover ? "size-full" : "h-fit"} ${isAtWork ? "at-page" : ""}`}>
-        <canvas ref={canvas} {...(is_taken && hands)} className={`rounded-xl ${cover ? "absolute inset-0 size-full" : "max-h-[100cqh] max-w-[100cqw]"}`} />
+      <div className={`relative rounded-xl bg-panel shadow-flat ${cover ? "size-full" : "h-fit"} ${isAtWork ? "at-page" : ""}`}>
+        <canvas ref={canvas} {...(is_taken && hands)} className={`peer/page rounded-xl ${cover ? "absolute inset-0 size-full" : "max-h-[100cqh] max-w-[100cqw]"}`} />
+        {is_taken && <span className={pill}>{t("live.hands")}</span>}
+        {!is_taken && canTake && <span className={`${pill} invisible peer-hover/page:visible`}>{t("live.locked")}</span>}
         {cover && <div className="absolute inset-0 overflow-hidden rounded-xl">{cover}</div>}
       </div>
-      {is_taken && <span className={pill}>{t("live.hands")}</span>}
-      {!is_taken && canTake && <span className={`${pill} invisible peer-hover/page:visible`}>{t("live.locked")}</span>}
     </div>
   );
 }

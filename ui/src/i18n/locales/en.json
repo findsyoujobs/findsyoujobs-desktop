@@ -1418,7 +1418,6 @@
     "full": "The form is full. Check it, and the app presses Submit when you say so.",
     "notes": "Your notes",
     "ask_questions": "Ask Casey about these questions",
-    "ask_change": "Tell Casey what to change",
     "ask_about": "Ask Casey about this application",
     "to_casey": "Send to Casey"
   },

@@ -235,7 +235,7 @@ test("the page takes no click, no wheel, no key and no paste while the app works
   fireEvent.keyDown(canvas, { key: "a", code: "KeyA", keyCode: 65 });
   fireEvent.paste(canvas, { clipboardData: { getData: () => "60 days" } });
   expect([canvas.tabIndex, sent(core, "browser.input"), sent(core, "browser.take_control")]).toEqual([-1, [], []]);
-  expect(within(theFrame()).getByText("Take control to change something")).toBeTruthy();
+  expect(canvas.parentElement?.contains(screen.getByText("Take control to change something")), "the words stand on the page").toBe(true);
   await user.click(screen.getByRole("button", { name: "Take control" }));
   await user.click(await screen.findByRole("application", { name: "Your keys and clicks go to this page" }));
   await waitFor(() => expect(hands(core).length, "the same click goes to the page once the candidate has it").toBeGreaterThan(0));
