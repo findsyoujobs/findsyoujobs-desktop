@@ -46,6 +46,8 @@ const sameInEnglish = {
   "referrals.head.person": ["de"],
   "referrals.meter.messages": ["fr"],
   "referrals.settings.limit_in.week": ["nl"],
+  "row.live": ["de"],
+  "row.page": ["fr"],
   "settings.general": ["es"],
   "settings.mailbox": ["nl"],
   "wanted.boards.sources": ["fr"],

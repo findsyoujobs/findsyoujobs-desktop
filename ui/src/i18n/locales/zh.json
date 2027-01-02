@@ -7,7 +7,15 @@
     "settings": "设置",
     "usage": "用量",
     "spent": "7 天内 {{spend}}",
+    "needs": "需要你处理",
+    "needs_tip": "这些行在等你",
     "working": "进行中",
+    "working_tip": "蓝色圆环表示浏览器正在工作",
+    "settled": "已了结",
+    "settled_tip": "一行在最后一次变化 7 天后了结，或在你标记时了结",
+    "more": "更多",
+    "settle": "标记为已了结",
+    "settle_tip": "移到“已了结”。之后有变化时会回来。",
     "referrals": "内推",
     "activity": "活动"
   },
@@ -420,7 +428,8 @@
     "next": {
       "test": "编程测试，截止 {{date}}",
       "test_open": "编程测试",
-      "replied": "{{date}}回复"
+      "replied": "{{date}}回复",
+      "receipt": "已发送，已收到确认"
     },
     "mail": {
       "title": "来自你的邮件",
@@ -463,7 +472,8 @@
     "failed": {
       "remove": "申请没有移除",
       "archive": "申请没有归档",
-      "restore": "申请没有恢复"
+      "restore": "申请没有恢复",
+      "settle": "这一行没有标记为已了结"
     },
     "needs": {
       "count": "需要你处理：{{number}}",
@@ -1366,16 +1376,8 @@
     "open": "打开实时画面",
     "page": "应用正在处理的页面",
     "failed": "页面没有显示",
-    "watching": "正在观看",
-    "opening": "正在打开页面",
     "stop": "停止这份申请",
     "stop_tip": "关闭申请表，不发送",
-    "frame": "实时，每秒 {{number}} 帧",
-    "frames": "实时，每秒 {{number}} 帧",
-    "typing": "自动投递正在输入。",
-    "answer": "已填 {{number}} 项，本页还剩 {{left}} 项。",
-    "answers": "已填 {{number}} 项，本页还剩 {{left}} 项。",
-    "form": "正在打开申请表。",
     "queued": "正在等待自动投递。",
     "turn": "自动投递一次填写 1 份申请表。",
     "take": "接管",
@@ -1383,18 +1385,32 @@
     "hand_back": "交还",
     "hand_back_tip": "把页面交还给自动投递",
     "taken": "由你控制",
-    "taken_strip": "现在由你控制。\n自动投递填完当前字段后停下，并保留你输入的内容。",
     "by_hand": "你正在输入",
     "hands": "你的按键和点击会发送到此页面",
-    "asked": "Casey 需要你",
     "captcha_strip": "应用没能通过这项验证。\n请在此完成验证后交还。尚未发送任何内容。",
     "test_strip": "这是一次测试。\n你无法接管，因为你的点击可能会发送这份申请。",
-    "title": "实时申请",
-    "idle": "现在没有在填写任何内容。",
-    "none": "没有打开的申请表。",
-    "queue": "打开队列",
     "nothing": "没有可显示的内容。",
     "application": "打开这份申请"
+  },
+  "row": {
+    "resume_done": "已为这个职位写好简历",
+    "open": "打开表单",
+    "opened": "已打开表单",
+    "page": "第 {{number}} 页",
+    "filled": "表单中的回答：{{number}}",
+    "decided": "已备好的答案：{{number}}",
+    "see": "查看",
+    "pressed": "已按下提交",
+    "submit": "按下提交",
+    "stop": "在提交前停下",
+    "receipt": "已找到回执",
+    "writing": "正在写这个问题的回答：{{question}}",
+    "typing": "正在输入这个问题的回答：{{question}}",
+    "paused": "你控制页面时暂停",
+    "now": "现在",
+    "live": "实时",
+    "picture": "页面图片，{{when}}",
+    "reopen": "移回进行中"
   },
   "mailbox": {
     "line": "你整个求职过程使用的唯一地址。",
@@ -1498,6 +1514,7 @@
       "checkpoint": "{{site}} 想确认是你本人",
       "to_continue": "{{site}} 恢复正常",
       "paused": "{{site}} 暂停至 {{when}}",
+      "over": "{{site}} 暂停中，等应用能读取它",
       "for_good": "{{site}} 永久限制了你的账号",
       "read": "回复读取于 {{when}}",
       "never_read": "还没有读取回复",
@@ -1511,7 +1528,9 @@
     },
     "signal": {
       "throttled": "要求放慢速度",
-      "limit": "有 1 种请求不能再发",
+      "limit_invites": "不能再发邀请",
+      "limit_messages": "不能再发消息",
+      "limit_searches": "不能再搜索人员",
       "restricted": "邀请受限"
     },
     "meter": {
@@ -1527,6 +1546,7 @@
     "remaining": "剩 {{number}}",
     "none_remain": "已用完",
     "next_free": "下一个：{{when}}",
+    "next_search": "下次搜索：{{when}}",
     "limits": "这些限额从何而来",
     "no_notes": "{{when}} 之前没有邀请附言可用。",
     "no_notes_line": "你的账号每月有 {{number}} 个。在此之前，每个邀请都不带附言，对方接受后再发请求。",
@@ -1635,6 +1655,7 @@
       "to_continue": "暂停中，等你按“继续发送”。",
       "off": "暂停中，等你重新连接 {{site}}。",
       "until": "暂停至 {{when}}。",
+      "over": "暂停中，等应用能读取 {{site}}。",
       "for_good": "已暂停。{{site}} 永久限制了你的账号。",
       "asks_off": "已暂停。设置中关闭了请求内推。"
     },
@@ -1763,11 +1784,13 @@
       "continue": "继续发送",
       "not_now": "现在不，让请求保持暂停",
       "throttled": "{{site}} 要求应用放慢速度，{{when}}。",
-      "limit": "{{site}} 不再接受 1 种请求，发现于 {{when}}。",
+      "limit": "{{site}} 显示了上限，发现于 {{when}}。",
       "restricted": "{{site}} 限制了你的账号，发现于 {{when}}。",
       "until": "应用在 {{site}} 上的一切操作暂停至 {{when}}。",
+      "over": "这次暂停已结束。应用能读取 {{site}} 后就会继续。",
       "until_invites": "邀请暂停至 {{when}}。",
       "until_messages": "消息暂停至 {{when}}。",
+      "until_searches": "应用在 {{when}} 之前不再寻找新的人。",
       "for_good": "{{site}} 没有说明何时结束，所以应用不再在那里做任何事。申请继续发出。",
       "then": "之后应用每天最多发 {{number}} 个邀请。",
       "details": "查看详情"

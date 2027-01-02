@@ -41,8 +41,8 @@ afterEach(() => {
 });
 
 test.each([
-  [1280, "grid-cols-[216px_minmax(0,1fr)]", "grid-cols-[236px_minmax(0,1fr)]"],
-  [1024, "grid-cols-[68px_minmax(0,1fr)]", "grid-cols-[212px_minmax(0,1fr)]"],
+  [1280, "grid-cols-[224px_minmax(0,1fr)]", "grid-cols-[236px_minmax(0,1fr)]"],
+  [1024, "grid-cols-[64px_minmax(0,1fr)]", "grid-cols-[212px_minmax(0,1fr)]"],
 ])("ui.md section 4.1: at %s px the busy screen and Settings share the sidebar's column", async (width, sidebar, sections) => {
   const core = fakeCore();
   let open = (): void => undefined;

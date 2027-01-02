@@ -57,7 +57,7 @@ createRoot(root).render(
       referrals={startReferrals(() => {
         applications.refresh();
         discover.refresh();
-      }, live.open)}
+      })}
       chats={startChats()}
     />
   </StrictMode>,

@@ -167,12 +167,15 @@ async fn the_last_answer_sends_the_form_and_no_earlier_one_does() -> Outcome {
         (&card["form"], &card["open_questions"]),
         (&json!("questions"), &json!(2))
     );
+    app.stands_after_years(true).await?;
     assert_eq!(app.answer(&keys[0], "In 3 weeks").await?, json!([]));
     assert!(app.on_the_way().await?.is_empty());
     assert_eq!(app.application().await?["card"]["open_questions"], 1);
     assert_eq!(app.answer(&keys[1], "No").await?, json!(["Kelpie Pay"]));
     assert_eq!(app.on_the_way().await?, [app.id.as_str()]);
     assert_eq!(app.form().await?, "filling");
+    let card = app.application().await?["card"].clone();
+    assert_eq!([&card["needs_user"], &card["is_settled"]], [false, false]);
     assert_eq!(app.answer(&keys[1], "No").await?, json!(["Kelpie Pay"]));
     assert_eq!(app.on_the_way().await?.len(), 1, "it is on its way already");
     Ok(())

@@ -6,9 +6,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use findsyoujobs_core::clock::Clock;
+use findsyoujobs_core::clock::{Clock, Deadline};
 use findsyoujobs_core::dispatch::{ACTIONS, Ctx, Dispatcher};
 use findsyoujobs_core::error::ErrorCode;
+use findsyoujobs_core::event::Event;
 use findsyoujobs_store::{Store, StoreError};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -137,6 +138,9 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
                 "applied_at": SENT,
                 "is_sent": true,
                 "is_archived": false,
+                "needs_user": false,
+                "run_wants": null,
+                "is_settled": false,
                 "stage_since": at,
                 "score": null,
                 "resume": null,
@@ -145,6 +149,7 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
                 "open_questions": 0,
                 "news": null,
                 "has_new_mail": false,
+                "mail_to_answer": null,
             },
             "url": "https://careers.tideline.example/jobs/42",
             "location": "",
@@ -184,6 +189,58 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
         again.run("applications.list", json!({})).await,
         Ok(json!({ "applications": [noted["card"]] }))
     );
+    Ok(())
+}
+
+/// 1 row settles at the end of the 7 days of its last change, and the window hears of it at that moment.
+#[tokio::test]
+async fn r8_23_the_window_hears_of_each_row_that_settles_by_itself() -> Outcome {
+    let folder = TempDir::new()?;
+    let store = Arc::new(Store::open(folder.path())?);
+    let (clock, seam) = Clock::seam(SENT, 0);
+    let ctx = Ctx::new(PathBuf::new(), Arc::clone(&store), Arc::new(clock))?;
+    let mut events = ctx.events.subscribe();
+    let app = Opened::with(ctx, store)?;
+    let settled = async || {
+        let list = app.run("applications.list", json!({})).await;
+        let list = list.map_err(|code| code.to_string())?;
+        let cards = list["applications"].as_array().into_iter().flatten();
+        let settled = cards.filter(|card| card["is_settled"] == true);
+        Ok::<_, Box<dyn Error>>(settled.count())
+    };
+    let posting = |number: u8| {
+        let url = format!("https://careers.tideline.example/jobs/{number}");
+        let title = format!("Engineer {number}");
+        with(with(tideline(), "url", json!(url)), "title", json!(title))
+    };
+    let day = Duration::from_hours(24);
+    let id = app.log(posting(1)).await?;
+    assert_eq!(settled().await?, 0);
+    seam.run(day);
+    app.log(posting(2)).await?;
+    let moved = json!({ "id": id, "stage": "interviewing" });
+    app.run("applications.move", moved)
+        .await
+        .map_err(|code| code.to_string())?;
+    seam.run(day);
+    app.log(posting(3)).await?;
+    assert_eq!(settled().await?, 0);
+
+    for (wait, count) in [(day * 6, 2), (day, 3)] {
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
+        seam.run(wait - Duration::from_millis(1));
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
+        assert!(events.try_recv().is_err(), "a row settled too early");
+        seam.run(Duration::from_millis(1));
+        let clock = Clock::start(0);
+        let word = clock.within(Deadline::CANCEL_ABORT, events.recv()).await;
+        assert!(matches!(word, Ok(Ok(Event::ApplicationsChanged))));
+        assert_eq!(settled().await?, count);
+    }
     Ok(())
 }
 
@@ -614,5 +671,41 @@ async fn an_application_the_candidate_sent_and_logged_is_archived_and_never_remo
             "{action}"
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r8_23_the_mark_settles_a_row_in_the_list_and_a_later_change_brings_it_back() -> Outcome {
+    let folder = TempDir::new()?;
+    let app = Opened::at(&folder)?;
+    let id = app.log(tideline()).await?;
+    let listed = async || {
+        let list = app.run("applications.list", json!({})).await?;
+        Ok::<_, ErrorCode>(list["applications"][0]["is_settled"].clone())
+    };
+    let mark = |is_settled: bool| json!({ "id": id, "is_settled": is_settled });
+    assert_eq!(listed().await, Ok(json!(false)));
+    let marked = app.run("applications.set_settled", mark(true)).await;
+    let card = marked.map_err(|code| format!("{code:?}"))?["card"].clone();
+    assert_eq!(
+        (&card["is_settled"], &card["stage"]),
+        (&json!(true), &json!("applied"))
+    );
+    assert_eq!(listed().await, Ok(json!(true)));
+    app.sql("UPDATE applications SET settled_at = settled_at - 1")
+        .await?;
+    let moved = json!({ "id": id, "stage": "interviewing" });
+    let moved = app.dispatcher.dispatch("applications.move", moved).await?;
+    assert_eq!(moved["card"]["is_settled"], false);
+    app.sql("UPDATE application_events SET created_at = created_at - 7 * 86400000")
+        .await?;
+    assert_eq!(listed().await, Ok(json!(true)));
+    let back = app
+        .dispatcher
+        .dispatch("applications.set_settled", mark(false));
+    assert_eq!(back.await?["card"]["is_settled"], false);
+    let nobody = json!({ "id": NOBODY, "is_settled": true });
+    let refused = app.run("applications.set_settled", nobody).await;
+    assert_eq!(refused, Err(ErrorCode::UnknownApplication));
     Ok(())
 }

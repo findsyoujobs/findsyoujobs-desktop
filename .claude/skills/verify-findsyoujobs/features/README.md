@@ -51,7 +51,7 @@ Each file covers 1 part of the app, named as in [the test plan's list of parts](
 - [Applications](./applications.md) covers logging an application, the board, the search, the stage, the notes, the history and what a restart keeps.
 - [Referrals](./referrals.md) covers the sign-in to LinkedIn, the people at each company, the asks, the question which company an employer is, the wait, the pauses and what a restart keeps.
 - [Activity](./activity.md) covers everything that went out under the user's name, what proves each act, the filters, the pages and what a restart keeps.
-- [The live view](./live-view.md) covers the employer's form as the app fills it, the wait for its first picture, leaving it and coming back, and how a run ends. It also covers taking control, handing back and a CAPTCHA.
+- [A row beside its browser, the live view](./live-view.md) covers the steps of an application, the employer's form as the app fills it, the wait for its first picture, leaving it and coming back, and how a run ends. It also covers taking control, handing back and a CAPTCHA.
 - [Casey](./casey.md) covers the chat over every screen: a turn with its plan, the undo, the stop, and what a spend limit, a refused key and a missing model show.
 - [Mail](./mail.md) covers the consent, a sign-in with Google, a mailbox with an app password and what the app may read in it, the move of an application by a mail, a mail that fits none, and what a restart keeps.
 - [Usage and the spend limits](./usage.md) covers the spend, the calls and the tokens, the 2 limits, a run that waits for a limit or a busy provider, and what a restart keeps.

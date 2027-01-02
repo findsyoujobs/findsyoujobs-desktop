@@ -136,7 +136,7 @@ test.each([
 ] as const)("ui.md section 4.5: %s with a date of another year wraps on a narrow card, and its date stays whole", async (_what, stage, news, words) => {
   const { card, ...rest } = application("Forward Deployed Engineer");
   await launch(fakeCore({ applications: [{ ...rest, card: { ...card, stage, news } }] }));
-  const next = await screen.findByText(words);
+  const next = await within(screen.getByRole("main")).findByText(words);
   expect([...next.classList]).not.toContain("truncate");
 });
 

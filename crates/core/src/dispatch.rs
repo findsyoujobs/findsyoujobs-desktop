@@ -342,6 +342,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, documents::restore),
     },
     ActionSpec {
+        name: "applications.set_settled",
+        description: "Marks 1 application as settled, or as not settled. A settled row stands in the sidebar's group Settled. The application keeps its stage, the app still reads its mail, and a later change brings the row back",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::SettleApplication>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applications::Application>,
+        call: |ctx, input| json_call(ctx, input, applications::set_settled),
+    },
+    ActionSpec {
         name: "applications.update",
         description: "Replaces the notes of 1 application",
         cost: Cost::Free,
@@ -379,6 +392,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<apply::ApplicationForm>,
         call: |ctx, input| json_call(ctx, input, apply::get),
+    },
+    ActionSpec {
+        name: "apply.picture",
+        description: "The last picture that the app took of the form of 1 application, as a PNG file in base64, or none",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::Excluded("it is a picture for the window, and apply.get has the words"),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applications::ApplicationInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::LastPicture>,
+        call: |ctx, input| json_call(ctx, input, apply::picture),
     },
     ActionSpec {
         name: "apply.settle",
@@ -1816,6 +1842,10 @@ pub struct Ctx {
     pub live: Arc<Live>,
     /// The mailed codes that forms wait for.
     pub codes: Arc<apply::Codes>,
+    /// The runs that wait for the candidate with their page open.
+    pub waits: Arc<apply::Waits>,
+    /// What tells the window that a row settles by itself.
+    pub settling: Arc<applications::Settling>,
     /// The job boards that a scan reads in Chrome. The app sets those it ships with, and a test its own.
     pub job_boards: &'static [JobBoard],
     /// The countries where the app can't read a job board yet, by the board's name.
@@ -1859,6 +1889,8 @@ impl Ctx {
             http: Arc::new(Http::new()?),
             browser: Arc::new(browser),
             codes: Arc::default(),
+            waits: Arc::default(),
+            settling: Arc::default(),
             job_boards: job_boards.rows.leak(),
             planned_boards: Box::leak(Box::new(job_boards.planned)),
             next_paced_job: Arc::default(),

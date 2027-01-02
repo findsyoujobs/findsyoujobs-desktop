@@ -1,35 +1,135 @@
-import type { ApplicationCard } from "./api/types";
-import { line as lineOf, standing } from "./applications/needs";
-import { inProgress } from "./applications/tracker";
+import { useState, useSyncExternalStore } from "react";
+import type { ApplicationCard, LivePage } from "./api/types";
+import { line as lineOf, needsUser, rowLine, type Standing, standing } from "./applications/needs";
+import { type ApplicationsStore, inProgress } from "./applications/tracker";
+import { Avatar } from "./Avatar";
 import { Casey } from "./Casey";
 import { count } from "./discover/words";
 import { cents } from "./dollars";
+import { Failure } from "./Failure";
 import { Icon, type IconName } from "./icons";
+import type { LiveStore } from "./live/store";
+import { Dots, Menu, type Place, under } from "./Menu";
 import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
 
 export type Screen = "discover" | "applications" | "referrals" | "resume" | "activity" | "usage" | "settings";
-type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; cards: readonly ApplicationCard[]; waiting: number; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
+type Props = { shell: Ready; wide: boolean; open: Screen | undefined; row: string | undefined; jobs: number; applications: ApplicationsStore; live: LiveStore; waiting: number; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
 
 const looks = {
-  top: { row: "min-h-10 text-14", weight: "font-medium", icon: 18 },
-  foot: { row: "min-h-[38px] text-13.5", weight: "font-semibold", icon: 17 },
+  top: { row: "min-h-[38px] text-14", icon: 18 },
+  foot: { row: "min-h-9 text-13.5", icon: 17 },
 } as const;
 
-export function Sidebar({ shell, wide, open, jobs, cards, waiting, spent, go, track }: Props) {
-  const { t, settings } = shell;
-  const work = cards.flatMap((card) => {
+const groups = [
+  { is: "needs", tone: "text-warnInk", isOpen: true },
+  { is: "working", tone: "text-blueInk", isOpen: true },
+  { is: "settled", tone: "text-ink3", isOpen: false },
+] as const;
+
+type Row = { card: ApplicationCard; now: Standing | undefined; page: LivePage | undefined; is: (typeof groups)[number]["is"] };
+type More = Place & { id: string };
+
+/** Each application that the user did not archive, those that the app works on now first. */
+function rowsOf(shell: Ready, cards: readonly ApplicationCard[], pages: readonly LivePage[]): Row[] {
+  const rows = cards.filter(({ is_archived }) => !is_archived).map((card): Row => {
     const now = standing(shell, card);
-    return now === undefined || now.is === "stopped" ? [] : [{ card, now, waits: now.is === "needs_user" }];
+    const page = pages.find(({ application_id }) => application_id === card.id);
+    return { card, now, page, is: card.is_settled ? "settled" : card.needs_user ? "needs" : "working" };
   });
-  work.sort((one, other) => Number(other.waits) - Number(one.waits));
-  const needs = work.filter(({ waits }) => waits).length;
-  const needsLine = needs === 0 ? undefined : t("applications.needs.count", { number: count(settings.language, needs) });
-  const working = `${t("nav.working")}: ${count(settings.language, work.length)}`;
-  const runs = needsLine === undefined ? working : `${working}. ${needsLine}`;
+  const isAtWork = ({ now }: Row) => Number(now?.is === "going");
+  return rows.sort((one, other) => isAtWork(other) - isAtWork(one));
+}
+
+function RowMenu({ shell: { t }, store, more: { id, ...place }, company, close }: { shell: Ready; store: ApplicationsStore; more: More; company: string; close: () => void }) {
+  const { unsettled } = useSyncExternalStore(store.subscribe, store.read);
+  return (
+    <Menu name={`${t("nav.more")}: ${company}`} place={place} close={close} items={[{ name: t("nav.settle"), tip: t("nav.settle_tip"), go: () => store.settle(id, true) }]}>
+      {unsettled?.id === id && <Failure t={t} title={t("applications.failed.settle")} error={unsettled.error} />}
+    </Menu>
+  );
+}
+
+function RowButton({ shell, wide, row: { card, now, page, is }, isHere, open }: { shell: Ready; wide: boolean; row: Row; isHere: boolean; open: () => void }) {
+  const { t } = shell;
+  const says = page?.is_taken ? t("live.taken") : rowLine(shell, card, now);
+  const tip = `${card.company}: ${page?.is_taken || now === undefined ? says : lineOf(now)}`;
+  return (
+    <button type="button" aria-label={tip} title={tip} aria-current={isHere ? "page" : undefined} onClick={open} className={`flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2 py-[5px] text-start ${isHere ? "bg-rowSel" : ""} ${wide ? "" : "justify-center"}`}>
+      <span className={`relative shrink-0 ${page !== undefined && !page.is_taken && card.run_wants === null ? "at-work" : ""}`}>
+        <Avatar company={card.company} size="side" />
+        {is === "needs" && <span className="absolute -end-[3px] -top-[3px] size-[9px] rounded-full bg-active ring-2 ring-bg" />}
+      </span>
+      {wide && (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex text-13 font-semibold">
+            <bdi className="truncate">{card.company}</bdi>
+          </span>
+          <span className={`truncate text-11.5 ${is === "needs" ? "text-warnInk" : "text-ink3"}`}>{says}</span>
+        </span>
+      )}
+    </button>
+  );
+}
+
+function Rows({ shell, wide, row: shown, applications, live, track }: Pick<Props, "shell" | "wide" | "row" | "applications" | "live" | "track">) {
+  const { t, settings } = shell;
+  const { list } = useSyncExternalStore(applications.subscribe, applications.read);
+  const { pages } = useSyncExternalStore(live.subscribe, live.read);
+  const [more, setMore] = useState<More>();
+  const rows = rowsOf(shell, list.phase === "listed" ? list.cards : [], pages);
+  const held = rows.find(({ card, is }) => card.id === more?.id && is !== "settled");
+  if (more && !held) setMore(undefined);
+  return (
+    <div className="scroll-pane mt-2 -me-2.5 flex min-h-0 flex-1 flex-col gap-px border-t border-line pt-1">
+      {groups.map(({ is, tone, isOpen }) => {
+        const own = rows.filter((row) => row.is === is);
+        if (own.length === 0 || (!wide && is === "settled")) return null;
+        const isHere = own.some(({ card }) => card.id === shown);
+        const buttons = own.map((row) => (
+          <div key={row.card.id} className={`group/row relative flex shrink-0 ${wide ? "mt-px" : ""}`}>
+            <RowButton shell={shell} wide={wide} row={row} isHere={row.card.id === shown} open={() => track(row.card.id)} />
+            {wide && is !== "settled" && (
+              <button
+                type="button"
+                aria-label={`${t("nav.more")}: ${row.card.company}`}
+                title={t("nav.more")}
+                aria-haspopup="dialog"
+                onClick={({ currentTarget }) => setMore({ id: row.card.id, ...under(currentTarget) })}
+                className={`absolute end-1.5 top-[9px] grid size-7 place-items-center rounded-lg bg-panel text-ink2 shadow-flat group-focus-within/row:opacity-100 group-hover/row:opacity-100 ${held?.card.id === row.card.id ? "" : "opacity-0"}`}
+              >
+                <Dots />
+              </button>
+            )}
+          </div>
+        ));
+        if (!wide) return buttons;
+        return (
+          <details key={`${is} ${isHere}`} open={isOpen || isHere} className="group flex shrink-0 flex-col">
+            <summary title={t(`nav.${is}_tip`)} className={`flex min-h-8 cursor-pointer list-none items-center gap-[7px] px-2 pt-1 text-12 font-bold ${tone}`}>
+              {t(`nav.${is}`)}
+              <span className="font-semibold text-ink3">{count(settings.language, own.length)}</span>
+              <span className="ms-auto -rotate-90 text-ink3 group-open:rotate-0 rtl:rotate-90 rtl:group-open:rotate-0">
+                <Icon name="down" size={13} />
+              </span>
+            </summary>
+            {buttons}
+          </details>
+        );
+      })}
+      {more && held && <RowMenu shell={shell} store={applications} more={more} company={held.card.company} close={() => setMore(undefined)} />}
+    </div>
+  );
+}
+
+export function Sidebar({ shell, wide, open, row, jobs, applications, live, waiting, spent, go, track }: Props) {
+  const { t, settings } = shell;
+  const { list } = useSyncExternalStore(applications.subscribe, applications.read);
+  const cards = list.phase === "listed" ? list.cards : [];
+  const needs = needsUser(cards);
 
   function item(screen: Screen, icon: IconName, place: keyof typeof looks, holds = 0, line?: string) {
-    const { row, weight, icon: size } = looks[place];
+    const { row, icon: size } = looks[place];
     const words = t(`nav.${screen}`);
     const name = line === undefined ? words : `${words}: ${line}`;
     return (
@@ -40,17 +140,15 @@ export function Sidebar({ shell, wide, open, jobs, cards, waiting, spent, go, tr
         title={name}
         onClick={() => go(screen)}
         className={`flex w-full items-center gap-2.5 rounded-[10px] px-2.5 text-start ${row} ${
-          screen === open ? "bg-navSel font-bold text-accText shadow-navSh" : `${weight} text-ink2`
+          screen === open ? "bg-navSel font-bold text-accText shadow-navSh" : "font-semibold text-ink2"
         } ${wide ? "justify-start" : "justify-center"}`}
       >
-        <Icon name={icon} size={size} />
-        {wide && (
-          <span className={`flex flex-col ${place === "foot" ? "shrink-0" : ""}`}>
-            {words}
-            {place === "top" && line !== undefined && <span className="text-11.5 font-bold text-warnInk">{line}</span>}
-          </span>
-        )}
-        {wide && place === "foot" && line !== undefined && <span className="ms-auto min-w-0 text-end text-11.5 leading-1.3 font-medium text-ink3">{line}</span>}
+        <span className="relative">
+          <Icon name={icon} size={size} />
+          {!wide && place === "top" && line !== undefined && <span className="absolute -end-1.5 -top-1.5 size-2 rounded-full bg-active" />}
+        </span>
+        {wide && <span className="shrink-0">{words}</span>}
+        {wide && line !== undefined && <span className="ms-auto min-w-0 text-end text-11.5 leading-1.3 font-medium text-ink3">{line}</span>}
         {wide && holds > 0 && <span className="ms-auto text-12 font-medium text-ink3">{count(settings.language, holds)}</span>}
       </button>
     );
@@ -64,50 +162,13 @@ export function Sidebar({ shell, wide, open, jobs, cards, waiting, spent, go, tr
       </div>
       <div className="mt-3 flex flex-col gap-0.5">
         {item("discover", "search", "top", jobs)}
-        {item("applications", "briefcase", "top", inProgress(cards), needsLine)}
+        {item("applications", "briefcase", "top", inProgress(cards), wide || needs === 0 ? undefined : t("applications.needs.count", { number: count(settings.language, needs) }))}
         {item("referrals", "people", "top", waiting)}
         {item("resume", "doc", "top")}
         {item("activity", "activity", "top")}
       </div>
-      {wide && work.length > 0 && (
-        <details open className="scroll-pane mt-auto -me-2.5 min-h-0 pt-3">
-          <summary className="flex min-h-[30px] cursor-pointer list-none items-center gap-1.5 px-2.5 text-11 font-bold tracking-label text-accText uppercase">
-            {t("nav.working")}
-            <span className="text-ink3">{count(settings.language, work.length)}</span>
-            <span className="ms-auto">
-              <Icon name="down" size={13} />
-            </span>
-          </summary>
-          {work.map(({ card, now, waits }) => (
-            <button
-              key={card.id}
-              type="button"
-              aria-label={`${card.company}: ${lineOf(now)}`}
-              title={`${card.company}: ${lineOf(now)}`}
-              onClick={() => track(card.id)}
-              className="flex w-full items-start gap-2 rounded-[10px] px-2.5 py-1.5 text-start"
-            >
-              <span className={`mt-0.5 ${waits ? "text-warnInk" : "text-accText"}`}>
-                <Icon name={waits ? "alert" : "refresh"} size={15} />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col items-start">
-                <span dir="auto" className="w-full truncate text-13 font-semibold">
-                  {card.company}
-                </span>
-                <span className="text-11.5 leading-1.4 text-ink3">{now.says}</span>
-                {now.act !== undefined && <span className="mt-1 rounded-full bg-warnSoft px-2 py-0.5 text-10.5 font-bold text-warnInk">{now.act}</span>}
-              </span>
-            </button>
-          ))}
-        </details>
-      )}
-      {!wide && work.length > 0 && (
-        <button type="button" aria-label={runs} title={runs} onClick={() => go("applications")} className="relative mt-auto grid min-h-10 place-items-center rounded-[10px] text-ink2">
-          <Icon name="inbox" size={18} />
-          <span className={`absolute end-2.5 top-2 size-2 rounded-full ${needs > 0 ? "bg-active" : "bg-acc"}`} />
-        </button>
-      )}
-      <div className={`flex flex-col gap-0.5 border-t border-line pt-1 ${work.length > 0 ? "mt-1" : "mt-auto"}`}>
+      <Rows shell={shell} wide={wide} row={row} applications={applications} live={live} track={track} />
+      <div className="flex flex-col gap-0.5 border-t border-line pt-1.5">
         {item("usage", "chart", "foot", 0, spent === undefined ? undefined : t("nav.spent", { spend: cents(settings.language, spent) }))}
         {item("settings", "gear", "foot")}
       </div>
