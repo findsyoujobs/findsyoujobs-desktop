@@ -10,12 +10,19 @@ import type { Sends } from "./store";
 /** The name of a fact that forms ask for. */
 export const factName = "text-13.5 leading-1.4 font-semibold";
 
-type Asked = FormQuestion & Partial<Pick<AskedQuestion, "refused" | "is_open">>;
-type Props = { shell: Ready; keep: (key: string, answer: string) => void; sent?: Sends | undefined };
+type Asked = FormQuestion & Partial<Pick<AskedQuestion, "refused" | "is_open" | "draft">>;
+type Keep = (key: string, answer: string) => void;
+/** `draft` keeps what stands in a field before the user saves it. */
+type Props = { shell: Ready; keep: Keep; draft?: Keep; sent?: Sends | undefined };
 
-/** Answers to tick, of which at least 1 is. Each ticked one is in the form under `name`. */
-export function Ticks({ name, options, kept }: { name: string; options: readonly string[]; kept: readonly string[] }) {
-  const [ticked, tick] = useState(options.filter((option) => kept.includes(option)));
+/** What stands in the field of a question: the words that the user has not saved, or else their answer. */
+export function standing({ answer, refused, is_open, draft }: Asked): string {
+  return (is_open ? draft : undefined) ?? answer ?? refused?.answer ?? "";
+}
+
+/** Answers to tick, of which at least 1 is, 1 on each line of `kept`. Each ticked one is in the form under `name`. */
+export function Ticks({ name, options, kept, keep }: { name: string; options: readonly string[]; kept: string; keep: (kept: string) => void }) {
+  const ticked = options.filter((option) => kept.split("\n").includes(option));
   return options.map((option) => (
     <label key={option} className="flex items-start gap-2 text-13 leading-1.45">
       <span className="mt-px grid size-4 shrink-0 place-items-center text-white *:[grid-area:1/1]">
@@ -25,7 +32,7 @@ export function Ticks({ name, options, kept }: { name: string; options: readonly
           value={option}
           required={ticked.length === 0}
           checked={ticked.includes(option)}
-          onChange={({ target }) => tick(target.checked ? [...ticked, option] : ticked.filter((one) => one !== option))}
+          onChange={({ target }) => keep(options.filter((one) => (one === option ? target.checked : ticked.includes(one))).join("\n"))}
           className="size-4 appearance-none rounded-[5px] border-[1.5px] border-ringStrong bg-panel checked:border-acc checked:bg-acc"
         />
         {ticked.includes(option) && <Icon name="check" size={12} />}
@@ -37,7 +44,9 @@ export function Ticks({ name, options, kept }: { name: string; options: readonly
   ));
 }
 
-function Several({ t, keep, describedBy, labelledBy, question: { key, label, options, answer, refused } }: { t: Ready["t"]; keep: Props["keep"]; describedBy: string | undefined; labelledBy: string; question: Asked }) {
+function Several({ t, keep, draft, describedBy, labelledBy, question }: { t: Ready["t"]; keep: Keep; draft: Keep | undefined; describedBy: string | undefined; labelledBy: string; question: Asked }) {
+  const { key, label, options } = question;
+  const [kept, hold] = useState(standing(question));
   return (
     <form
       role="group"
@@ -45,11 +54,19 @@ function Several({ t, keep, describedBy, labelledBy, question: { key, label, opt
       aria-describedby={describedBy}
       onSubmit={(event) => {
         event.preventDefault();
-        keep(key, new FormData(event.currentTarget).getAll("answer").join("\n"));
+        keep(key, kept);
       }}
       className="flex flex-col items-start gap-2"
     >
-      <Ticks name="answer" options={options} kept={(answer ?? refused?.answer ?? "").split("\n")} />
+      <Ticks
+        name="answer"
+        options={options}
+        kept={kept}
+        keep={(next) => {
+          hold(next);
+          draft?.(key, next);
+        }}
+      />
       <button type="submit" aria-label={`${t("applicant.keep")}, ${label}`} className={strong}>
         {t("applicant.keep")}
       </button>
@@ -57,7 +74,7 @@ function Several({ t, keep, describedBy, labelledBy, question: { key, label, opt
   );
 }
 
-function Question({ shell: { t, settings }, keep, sent, question }: Props & { question: Asked }) {
+function Question({ shell: { t, settings }, keep, draft, sent, question }: Props & { question: Asked }) {
   const { key, label, kind, options, answer, refused, is_open = false, sends } = question;
   const id = useId();
   const why = refused && is_open ? `${id}-why` : undefined;
@@ -71,7 +88,8 @@ function Question({ shell: { t, settings }, keep, sent, question }: Props & { qu
     "aria-labelledby": id,
     "aria-describedby": about,
     "aria-invalid": why !== undefined,
-    defaultValue: answer ?? refused?.answer ?? "",
+    defaultValue: standing(question),
+    onChange: ({ target }: { target: HTMLInputElement | HTMLTextAreaElement }) => draft?.(key, target.value),
     className: "min-w-0 flex-1 resize-y rounded-[9px] bg-fill px-3 py-2 text-13 leading-1.5",
   };
   return (
@@ -86,7 +104,7 @@ function Question({ shell: { t, settings }, keep, sent, question }: Props & { qu
         </p>
       )}
       {kind === "choices" ? (
-        <Several key={answer} t={t} keep={keep} labelledBy={id} describedBy={about} question={question} />
+        <Several key={answer} t={t} keep={keep} draft={draft} labelledBy={id} describedBy={about} question={question} />
       ) : options.length > 0 ? (
         <Select labelledBy={id} describedBy={about} value={answer ?? ""} pick={(picked) => keep(key, picked)}>
           <option value="" disabled>
@@ -125,12 +143,12 @@ function Question({ shell: { t, settings }, keep, sent, question }: Props & { qu
 }
 
 /** Questions of forms that only the candidate can answer, in the order they come in. */
-export function Questions({ shell, keep, sent, questions }: Props & { questions: readonly Asked[] }) {
+export function Questions({ shell, keep, draft, sent, questions }: Props & { questions: readonly Asked[] }) {
   const { t } = shell;
   return (
     <ul aria-label={t("applicant.questions")} className="flex flex-col gap-4">
       {questions.map((question) => (
-        <Question key={question.key} shell={shell} keep={keep} sent={sent} question={question} />
+        <Question key={question.key} shell={shell} keep={keep} {...(draft && { draft })} sent={sent} question={question} />
       ))}
     </ul>
   );

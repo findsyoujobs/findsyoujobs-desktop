@@ -23,7 +23,7 @@ const written = {
 };
 
 function question(label: string, more: Partial<AskedQuestion> = {}): AskedQuestion {
-  return { key: label, label, kind: "text", options: [], answer: null, refused: null, is_open: true, sends: [], ...more };
+  return { key: label, label, kind: "text", options: [], answer: null, refused: null, is_open: true, draft: null, sends: [], ...more };
 }
 
 type Given = { card?: Partial<ApplicationCard>; form?: Partial<ApplicationForm>; steps?: RunStep[]; may_be_out?: boolean; pages?: LivePage[]; width?: number };
@@ -34,7 +34,7 @@ async function launch({ card, form, steps = [], may_be_out = false, pages = [], 
   const core = fakeCore({ applications: [{ ...made, history: [resume], card: { ...made.card, origin: "discovered", applied_at: null, is_sent: false, resume: "ready", ...card } }, application("Data Engineer", "Nexwave")] });
   core.answers.set("apply.get", formOf(id, form));
   core.answers.set("operations.get", runOf("op-1", null));
-  core.answers.set("apply.steps", { ended_at: form?.going ? null : 2, may_be_out, steps });
+  core.answers.set("apply.steps", { ended_at: form?.going ? null : 2, may_be_out, pause: null, steps });
   core.answers.set("documents.get", { application_id: id, writing: null, failed: null, refused: null, document: written });
   core.chats.know({ id, title: id, company: "Tideline" });
   core.live.hold(...pages);
@@ -183,7 +183,7 @@ test("the candidate asks for a pause before Submit, and takes it back", async ()
   expect(await screen.findByText("The app stops here and waits for you.")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Don't pause" }));
   await screen.findByRole("button", { name: "Pause here" });
-  expect(sent(core, "browser.pause")).toEqual([{ page: 7, is_on: true }, { page: 7, is_on: false }]);
+  expect(sent(core, "apply.pause")).toEqual([{ id, is_on: true }, { id, is_on: false }]);
 });
 
 test("at the pause the step waits for the candidate, who may leave the row and then lets the app press Submit", async () => {

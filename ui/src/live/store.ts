@@ -16,8 +16,8 @@ export type LiveStore = {
   watch: (page: number, canvas: HTMLCanvasElement, room: HTMLElement) => () => void;
   /** Shows the resume of the application in place of its page, or takes it away. */
   reading: (isReading: boolean) => void;
-  /** Makes the app stop before it presses Submit on a page, or takes that back. */
-  pause: (page: number, is_on: boolean) => void;
+  /** Makes the app stop before it presses Submit for an application, or takes that back. */
+  pause: (application: string, is_on: boolean) => void;
   /** Gives a page to the candidate, or back to the app. */
   drive: (page: number, is_taken: boolean) => void;
   /** Sends what the candidate does on the canvas to the page they have. */
@@ -218,7 +218,7 @@ export function startLive(): LiveStore {
       if (!isReading) show({ resume: undefined });
       else if (followed !== undefined) void open(followed);
     },
-    pause: (page, is_on) => inTurn(() => call("browser.pause", { page, is_on }).then(load, fail)),
+    pause: (id, is_on) => inTurn(() => call("apply.pause", { id, is_on }).then(load, fail)),
     drive,
     send(hand) {
       if (isMove(hand) && isMove(hands.at(-1))) hands.pop();

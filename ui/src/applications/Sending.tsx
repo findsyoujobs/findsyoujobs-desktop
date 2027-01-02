@@ -87,7 +87,7 @@ function Asked({ shell, store, form: { questions, is_taken_over }, card }: Shows
   return (
     <>
       {line !== "" && <p className="text-13 leading-1.45">{line}</p>}
-      <Questions shell={shell} keep={store.answer} questions={questions} />
+      <Questions shell={shell} keep={store.answer} draft={store.draft} questions={questions} />
     </>
   );
 }

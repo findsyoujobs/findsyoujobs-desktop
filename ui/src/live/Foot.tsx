@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import type { ApplicationCard } from "../api/types";
 import { Casey } from "../Casey";
 import type { ChatsStore } from "../casey/chats";
@@ -7,7 +7,9 @@ import type { Ready } from "../shell";
 
 /** Where the user writes to Casey about 1 application. */
 export function ToCasey({ shell: { t }, chats, card: { id, job_id }, asks }: { shell: Ready; chats: ChatsStore; card: ApplicationCard; asks: string }) {
-  const [text, setText] = useState("");
+  const row = `row ${id}`;
+  const text = useSyncExternalStore(chats.subscribe, chats.read).drafts.get(row) ?? "";
+  const setText = (words: string) => chats.write(row, words);
 
   async function send(): Promise<void> {
     if (await chats.ask(job_id, text, { screen: "applications", application_id: id, job_id: null })) setText("");

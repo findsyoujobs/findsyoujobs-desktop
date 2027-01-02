@@ -1432,6 +1432,7 @@
     "pause_off": "不暂停",
     "pauses": "应用会在这里停下来等你。",
     "full": "表单已填好。请检查，你确认后应用会按下提交。",
+    "had_page": "页面关闭时由你操作。请检查，然后按下提交。",
     "notes": "你的备注",
     "ask_questions": "就这些问题问 Casey",
     "ask_change": "告诉 Casey 要改什么",
