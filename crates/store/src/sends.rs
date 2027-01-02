@@ -23,7 +23,7 @@ macro_rules! sends {
                 ELSE 'user' END AS started_by,
             coalesce(run.submitted_at, did.last_at, run.started_at) AS sent_at, run.ended_at AS settled_at,
             CASE WHEN run.status IN ('submitted', 'already_applied') THEN 'sent'
-                WHEN run.submitted_at IS NULL OR run.evidence_from = 'user' THEN 'not_sent'
+                WHEN run.submitted_at IS NULL THEN 'not_sent'
                 ELSE 'not_confirmed' END AS settled,
             run.status, run.evidence_from, run.evidence AS words, run.code, NULL AS why, NULL AS accepted_at
         FROM apply_runs AS run LEFT JOIN operations AS operation ON operation.id = run.operation_id
