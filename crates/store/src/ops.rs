@@ -26,10 +26,10 @@ macro_rules! filtered {
     };
 }
 
-macro_rules! unfinished_parent {
+macro_rules! its_turn {
     () => {
-        "(SELECT id FROM operations AS parent
-            WHERE parent.id = operations.parent_id AND parent.finished_at IS NULL)"
+        "(SELECT id FROM operations AS turn WHERE turn.id = operations.parent_id
+            AND turn.finished_at IS NULL AND operations.requested_by = 'agent')"
     };
 }
 
@@ -50,7 +50,7 @@ const NEXT: &str =
 const CLAIM: &str = concat!(
     "UPDATE operations SET state = 'running', started_at = ?2
     WHERE id = ?1 AND state = 'queued' RETURNING id, kind, input, ",
-    unfinished_parent!()
+    its_turn!()
 );
 const END: &str = "UPDATE operations SET state = ?3, result = ?4, error_code = ?5,
     error_detail = ?6, finished_at = ?7, finished_running_ms = ?8, hold_id = NULL
@@ -63,11 +63,12 @@ const NOT_STARTED: &str = "SELECT id, state FROM operations
 const NOT_STARTED_OF: &str = concat!(
     "SELECT id, state FROM operations WHERE state IN ('queued', 'waiting')
         AND (id = ?1 OR parent_id = ?1 AND ?1 = ",
-    unfinished_parent!(),
+    its_turn!(),
     ") ORDER BY rowid"
 );
 const REQUESTED_BY: &str = "SELECT requested_by FROM operations WHERE id = ?1";
-const HURRY: &str = "UPDATE operations SET requested_by = ?2 WHERE id = ?1 AND finished_at IS NULL";
+const HURRY: &str = "UPDATE operations SET requested_by = ?2
+    WHERE id = ?1 AND finished_at IS NULL AND requested_by <> 'user'";
 const PASS_A_LIMIT: &str = "UPDATE operations SET state = 'queued', hold_id = NULL
     WHERE id = ?1 AND requested_by = 'user' AND state = 'waiting'
         AND hold_id IN (SELECT id FROM llm_holds WHERE provider IS NULL)";
@@ -437,8 +438,8 @@ pub fn requested_by(db: &Connection, id: &str) -> Result<RequestedBy, StoreError
     Ok(db.query_row(REQUESTED_BY, [id], |row| row.get(0))?)
 }
 
-/// Gives an unfinished operation to `requested_by`, so it goes on in their lane. One that waits on a
-/// spend limit is queued again for the user, whom no limit stops.
+/// Gives an unfinished operation to `requested_by`, so it goes on in their lane. The user's own stays
+/// theirs. One that waits on a spend limit is queued again for the user, whom no limit stops.
 pub fn hurry(db: &Connection, id: &str, requested_by: RequestedBy) -> Result<(), StoreError> {
     db.execute(HURRY, (id, requested_by.to_string()))?;
     db.execute(PASS_A_LIMIT, [id])?;
