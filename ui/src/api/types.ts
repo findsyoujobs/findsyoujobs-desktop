@@ -2116,6 +2116,7 @@ export interface Hold {
   model: string | null;
   /**
    * Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.
+   * A used-up plan or a spend limit does not need them while it stops only the scores that the app started by itself.
    */
   needs_user: boolean;
   /**
@@ -4448,7 +4449,7 @@ export interface ScoringEnd {
    */
   error: ErrorCode | null;
   /**
-   * How many of its jobs did not.
+   * How many of its jobs did not, or how many jobs have no score yet when the app started the run by itself.
    */
   left: number;
   /**

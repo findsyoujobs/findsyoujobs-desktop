@@ -96,13 +96,6 @@ impl Rig {
         self
     }
 
-    /// A rig whose scan is over, and whose scoring by itself starts now.
-    async fn scanned(jobs: &[Value]) -> Result<Self, Box<dyn Error>> {
-        let rig = Self::with(jobs).await?;
-        rig.scans().await?;
-        Ok(rig.watched())
-    }
-
     async fn scans(&self) -> Outcome {
         assert_eq!(last(&self.app.scan().await?, "state"), "succeeded");
         Ok(())
