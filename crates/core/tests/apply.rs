@@ -1324,6 +1324,25 @@ async fn r9_17_a_pause_outlasts_the_run_that_ends_to_ask_the_candidate() -> Outc
     app.closed().await
 }
 
+/// They ask on the first page, and the second one has Submit.
+#[tokio::test]
+async fn r9_17_a_pause_outlasts_a_new_page_of_the_form() -> Outcome {
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let (app, employer, id) = answering(NICE_IN_2_PAGES, &said, "Kafka").await?;
+    app.pauses(&id).await?;
+    app.ended(&id).await?;
+    app.candidate_says(&said, "Kafka").await?;
+    let page = app.page_with(Value::is_object).await?;
+    app.reaches_the_pause(&page).await?;
+    let steps = app.call("apply.steps", json!({ "id": id })).await?;
+    assert_eq!((pages_of(&steps).len(), presses(&employer)), (2, 0));
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    assert_eq!(presses(&employer), 1);
+    app.closed().await
+}
+
 /// Nobody pressed anything at the pause. Each end of the run there leaves the pause to the next run, which fills the
 /// form again and waits. Only the candidate's own stop ends it.
 #[tokio::test]

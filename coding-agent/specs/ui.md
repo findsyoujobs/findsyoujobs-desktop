@@ -746,7 +746,7 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 **Under the steps** stand 2 parts that do not scroll:
 
 - "Your notes" (30 px, a chevron) opens the notes of the application. The app saves them as the candidate types.
-- The field for Casey (46 px, radius 14) has Casey (wink, 26 px) at its start and "Send to Casey" (34 px, radius 10) at its end. It reads "Ask Casey about these questions" while the form asks something, "Tell Casey what to change" while the app works, and "Ask Casey about this application" at any other time. In the narrow window these words have 12 px, so all of them show. The message goes to the chat about this job, and Casey's window opens on it. A message that did not go stays in the field. A press on Casey opens his window with no message.
+- The field for Casey (46 px, radius 14) has Casey (wink, 26 px) at its start and "Send to Casey" (34 px, radius 10) at its end. It reads "Ask Casey about these questions" while the form asks something, "Tell Casey what to change" while the app works, and "Ask Casey about this application" at any other time. In the narrow window these words have 12 px, so all of them show. Half a message stays in the field of its own row while the candidate looks at another one. The message goes to the chat about this job, and Casey's window opens on it. A message that did not go stays in the field. A press on Casey opens his window with no message.
 
 **The live view** takes the rest of the width, with a padding of 14 and 16 px.
 
