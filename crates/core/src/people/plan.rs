@@ -31,6 +31,8 @@ pub(super) struct Desk {
     pub people: Vec<Person>,
     pub asks: Vec<Ask>,
     pub replies: Vec<Reply>,
+    pub signing_in: Option<String>,
+    pub is_reading: bool,
     employers: Vec<Employer>,
     finds: HashMap<String, Try>,
     pitches: HashMap<String, Try>,
@@ -85,6 +87,15 @@ pub enum WaitEnd {
     NoWait,
 }
 
+fn open_run(db: &Connection, kind: &str) -> Result<Option<String>, StoreError> {
+    let filter = ops::Filter {
+        kind: Some(kind.to_owned()),
+        states: Some(vec![State::Queued, State::Running, State::Waiting]),
+    };
+    let (_, open) = ops::list(db, &filter, 0, 1)?;
+    Ok(open.into_iter().next().map(|operation| operation.id))
+}
+
 impl Desk {
     pub fn read(db: &Connection, now: i64) -> Result<Self, StoreError> {
         let tries = |kind| -> Result<HashMap<_, _>, StoreError> {
@@ -104,6 +115,8 @@ impl Desk {
             people: store::people(db)?,
             asks: store::asks(db)?,
             replies: store::replies(db)?,
+            signing_in: open_run(db, SIGN_IN)?,
+            is_reading: ops::is_open(db, CHECK)? || ops::is_open(db, READ)?,
             employers: store::employers(db)?,
             finds: tries(FIND)?,
             pitches: tries(PITCH)?,

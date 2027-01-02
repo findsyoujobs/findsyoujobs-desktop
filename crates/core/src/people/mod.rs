@@ -433,15 +433,6 @@ fn settings(account: &Account) -> Result<PeopleSettings, CoreError> {
     })
 }
 
-fn open_run(db: &Connection, kind: &str) -> Result<Option<String>, StoreError> {
-    let filter = ops::Filter {
-        kind: Some(kind.to_owned()),
-        states: Some(vec![State::Queued, State::Running, State::Waiting]),
-    };
-    let (_, open) = ops::list(db, &filter, 0, 1)?;
-    Ok(open.into_iter().next().map(|operation| operation.id))
-}
-
 async fn account_of(ctx: &Ctx, desk: &Desk) -> Result<PeopleAccount, CoreError> {
     let now = ctx.clock.now();
     let module = ctx.people.as_ref();
@@ -457,11 +448,6 @@ async fn account_of(ctx: &Ctx, desk: &Desk) -> Result<PeopleAccount, CoreError> 
         }
         None => (Vec::new(), None),
     };
-    let read = |db: &Connection| {
-        let is_reading = ops::is_open(db, CHECK)? || ops::is_open(db, READ)?;
-        Ok((open_run(db, SIGN_IN)?, is_reading))
-    };
-    let (signing_in, is_reading) = ctx.store.read(read).await?;
     let account = &desk.account;
     Ok(PeopleAccount {
         site: module.map(|module| module.name.to_owned()),
@@ -475,8 +461,8 @@ async fn account_of(ctx: &Ctx, desk: &Desk) -> Result<PeopleAccount, CoreError> 
         next_search_at: next_search_at.filter(|at| *at > now),
         meters,
         settings: settings(account)?,
-        signing_in,
-        is_reading,
+        signing_in: desk.signing_in.clone(),
+        is_reading: desk.is_reading,
     })
 }
 
@@ -915,6 +901,20 @@ mod tests {
         };
         let named = ctx.store.write(both).await?;
         assert_eq!(named, [[Signal::Limit], [Signal::Throttled]]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn r12_3_an_account_from_before_the_end_of_a_sign_in_says_that_the_sign_in_is_open()
+    -> Result<(), Box<dyn Error>> {
+        let folder = TempDir::new()?;
+        let (ctx, _) = core(&folder)?;
+        let opened = connect(ctx.clone(), NoInput {}).await?.signing_in;
+        assert!(opened.is_some());
+        let before = desk(&ctx).await?;
+        ctx.runner.cancel_all(SIGN_IN).await?;
+        assert_eq!(account_of(&ctx, &before).await?.signing_in, opened);
+        assert_eq!(get(ctx, NoInput {}).await?.signing_in, None);
         Ok(())
     }
 
