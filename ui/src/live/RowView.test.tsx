@@ -9,6 +9,7 @@ import { eventChannel, type FormRun, type FormState, type Hand, type LivePage, t
 import { violations } from "../tests/axe";
 import { codeOf, formOf, runOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
+import { mail } from "../tests/fake-mail";
 import { type FakeCore, fakeCore, fakeDisplay, openPage } from "../tests/fakes";
 import { hintOf } from "../tests/hints";
 import { laidOut, pageNow } from "../tests/laid-out";
@@ -505,7 +506,7 @@ test("after the press on Submit nothing stops or takes the form any more", async
 test("a sent application keeps its steps and the last picture of its form", async () => {
   const { core, window } = await launch(page);
   const made = application(id, "Tideline");
-  const receipt = { id: "m-1", kind: "confirmation", sender: "no-reply@tideline.example", sender_name: "", subject: "We got it", received_at: at(9, 44), code: null, link: null, due_on: null, moved_to: null, beside: [], sorted_by: "rule" };
+  const receipt = mail({ id: "m-1", kind: "confirmation", sender: "no-reply@tideline.example", sender_name: "", subject: "We got it", received_at: at(9, 44), moved_to: null, beside: [] });
   core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_settled: true }, mails: [receipt, { ...receipt, id: "m-2", kind: "unknown" }, { ...receipt, id: "m-3", kind: "interview", subject: "Can we talk?", received_at: at(9, 46) }, { ...receipt, id: "m-4", kind: "assessment", subject: "Your test", due_on: "2027-01-09", received_at: at(9, 47) }], history: [
     { kind: "stage_change", from_stage: "queued", to_stage: "applied", made_by: "app", at: at(9, 42), mail: null, form: null, reply: null, answer: null },
     { kind: "stage_change", from_stage: "applied", to_stage: "interviewing", made_by: "user", at: at(9, 50), mail: { sender: receipt.sender, sender_name: "", subject: "Can we talk?", received_at: at(9, 46) }, form: null, reply: null, answer: null },
