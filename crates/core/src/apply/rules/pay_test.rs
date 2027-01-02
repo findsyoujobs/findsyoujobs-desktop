@@ -114,7 +114,7 @@ fn r11_4_an_amount_that_the_candidate_gave_in_a_currency_fills_every_later_form(
                 &RANGES,
                 "picks $40,000 - $60,000",
             ),
-            (text("Expected salary"), &[], "writes INR 5,000,000"),
+            (text("Expected salary"), &[], "writes INR 4,600,000"),
         ] {
             assert_eq!(
                 says(&me, &asked, options),
@@ -124,7 +124,7 @@ fn r11_4_an_amount_that_the_candidate_gave_in_a_currency_fills_every_later_form(
             );
         }
     }
-    for given in ["About 60 thousand", "60k to 70k", "INR 5,000,000"] {
+    for given in ["About 60 thousand", "60k to 70k", "INR 4,600,000"] {
         let me = said(&[(EXPECTED_IN_USD, given)]);
         let wanted = format!("asks once: {EXPECTED_IN_USD}");
         assert_eq!(says(&me, &text(monthly), &[]), wanted, "{given}");
@@ -157,13 +157,13 @@ fn r11_4_pay_that_is_not_on_file_is_asked_once_in_the_currency_of_the_field() {
 fn r11_4_an_amount_keeps_its_own_currency_where_the_field_asks_for_none() {
     let me = known_well();
     for (label, answer) in [
-        ("What are your salary expectations?", "writes INR 5,000,000"),
+        ("What are your salary expectations?", "writes INR 4,600,000"),
         (
             "What is the beginning of your desired annual base salary range? (please format with no commas, i.e. $50000, £50000)",
             "asks a model",
         ),
-        ("Current Annual CTC in INR", "writes INR 2,500,000"),
-        ("Expected CTC (In Lakhs - INR)", "writes 50"),
+        ("Current Annual CTC in INR", "writes INR 2,300,000"),
+        ("Expected CTC (In Lakhs - INR)", "writes 46"),
         (
             "PLEASE TRY TO STATE YOUR EXPECTED PAY, ALL PARTS OF IT",
             "asks a model",
@@ -183,9 +183,9 @@ fn r11_4_the_candidates_own_pay_and_notice_go_in_under_a_heading_of_jobs_too() {
             (
                 "CURRENT EMPLOYMENT INFORMATION",
                 "Current Compensation",
-                "writes INR 2,500,000",
+                "writes INR 2,300,000",
             ),
-            ("Employment details", "Expected CTC in LPA", "writes 50"),
+            ("Employment details", "Expected CTC in LPA", "writes 46"),
             (
                 "Employment details",
                 "What is your notice period?",
@@ -263,8 +263,8 @@ fn r11_4_a_choice_of_yes_or_no_gets_no_question_about_an_amount() {
 fn r11_4_an_amount_goes_in_by_the_month_or_by_the_year_and_a_model_reads_a_question_with_both() {
     for (label, answer) in [
         ("Expected Salary (Monthly/Annually)", "asks a model"),
-        ("Expected monthly salary", "writes INR 416,666"),
-        ("Expected annual salary", "writes INR 5,000,000"),
+        ("Expected monthly salary", "writes INR 383,333"),
+        ("Expected annual salary", "writes INR 4,600,000"),
     ] {
         assert_eq!(says(&known_well(), &text(label), &[]), answer, "{label}");
     }

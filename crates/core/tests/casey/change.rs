@@ -47,11 +47,11 @@ async fn r13_2_a_changed_setting_names_its_old_value_and_the_user_puts_it_back()
             json!({ "titles": ["Data engineer"], "pay_floor": null }),
             json!({
                 "titles": ["Data engineer", "Analyst"],
-                "pay_floor": { "amount": 2_500_000, "currency": "INR" },
+                "pay_floor": { "amount": 2_300_000, "currency": "INR" },
                 "freshness_days": 30,
             }),
             json!([
-                { "name": "pay_floor", "from": [], "to": ["2500000 INR"] },
+                { "name": "pay_floor", "from": [], "to": ["2300000 INR"] },
                 { "name": "titles", "from": ["Data engineer"], "to": ["Data engineer", "Analyst"] },
             ]),
         ),
