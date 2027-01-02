@@ -1421,6 +1421,20 @@
     "ask_about": "就这份申请问 Casey",
     "to_casey": "发送给 Casey"
   },
+  "scan": {
+    "title": "职位扫描",
+    "of": "已完成 {{done}} 个来源,共 {{total}} 个",
+    "so_far": "目前的新职位:{{number}}",
+    "new_jobs": "新职位:{{number}}",
+    "companies": "公司招聘网站",
+    "new": "新增:{{number}}",
+    "results": "正在读取搜索结果:{{title}}",
+    "job": "正在读取职位:{{title}}",
+    "not_read": "未能完整读取",
+    "ended": "扫描提前结束",
+    "no_browser": "公司招聘网站不需要浏览器。",
+    "ask": "告诉 Casey 要找什么"
+  },
   "mailbox": {
     "line": "你整个求职过程使用的唯一地址。",
     "unopened": "邮箱设置没有打开",
