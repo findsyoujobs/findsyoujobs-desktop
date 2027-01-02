@@ -151,7 +151,11 @@ export type RunWants =
   /**
    * The press on Submit, which the app leaves to a candidate who may have sent the form.
    */
-  | "submit";
+  | "submit"
+  /**
+   * Their look at the full form, where they asked for a pause before the press on Submit.
+   */
+  | "look";
 /**
  * A provider, whose rows of the error tables sort its replies.
  */
@@ -683,6 +687,19 @@ export type ElementKind =
    * `browser.upload`
    */
   | "file";
+/**
+ * Whether the app stops before it presses Submit on a page, because the candidate asked for that.
+ */
+export type Pause =
+  | "no"
+  /**
+   * The app goes on up to Submit and stops there.
+   */
+  | "asked"
+  /**
+   * The form is full, and the candidate has the page. The app presses Submit once they give it back.
+   */
+  | "reached";
 /**
  * What a chat lets Casey do on its own. A level only narrows what the autopilot switches allow.
  */
@@ -1472,6 +1489,10 @@ export interface Contract {
       input: NoInput;
       output: LivePages;
     };
+    "browser.pause": {
+      input: PausePage;
+      output: NoOutput;
+    };
     "browser.read_text": {
       input: NoInput;
       output: PageText;
@@ -2080,6 +2101,10 @@ export interface ApplicationCard {
    * How well its job fits the candidate, from 0 to 100.
    */
   score: number | null;
+  /**
+   * Since when it is settled, or null while it is not.
+   */
+  settled_at: number | null;
   stage: ApplicationStage;
   /**
    * When it came to its stage.
@@ -2652,6 +2677,7 @@ export interface LivePage {
    * Whether the candidate drives it now, and not the app.
    */
   is_taken: boolean;
+  pause: Pause;
   /**
    * Its address.
    */
@@ -2669,6 +2695,16 @@ export interface Answers {
    * On the page that the app fills now.
    */
   left: number;
+}
+/**
+ * The input of `browser.pause`.
+ */
+export interface PausePage {
+  /**
+   * Whether the app stops before it presses Submit there.
+   */
+  is_on: boolean;
+  page: number;
 }
 /**
  * The words of the page.
@@ -5027,7 +5063,7 @@ export function readApplication(value: unknown, at: string, fail: Fail): Applica
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "is_settled", "job_id", "mail_to_answer", "needs_user", "news", "open_questions", "origin", "resume", "run_wants", "score", "stage", "stage_since", "title", "waits_for"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "is_settled", "job_id", "mail_to_answer", "needs_user", "news", "open_questions", "origin", "resume", "run_wants", "score", "settled_at", "stage", "stage_since", "title", "waits_for"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
@@ -5046,6 +5082,7 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
     "resume": (fields["resume"] === null ? null : readResumeState(fields["resume"], child(at, "resume"), fail)),
     "run_wants": (fields["run_wants"] === null ? null : readRunWants(fields["run_wants"], child(at, "run_wants"), fail)),
     "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),
+    "settled_at": (fields["settled_at"] === null ? null : readInteger(fields["settled_at"], child(at, "settled_at"), fail, -9007199254740991, 9007199254740991)),
     "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
     "stage_since": readInteger(fields["stage_since"], child(at, "stage_since"), fail, -9007199254740991, 9007199254740991),
     "title": readString(fields["title"], child(at, "title"), fail),
@@ -6181,13 +6218,14 @@ export function readListedCountry(value: unknown, at: string, fail: Fail): Liste
 }
 
 export function readLivePage(value: unknown, at: string, fail: Fail): LivePage {
-  const fields = readFields(value, at, fail, ["answers", "application_id", "frames_a_second", "id", "is_taken", "url"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "frames_a_second", "id", "is_taken", "pause", "url"]);
   return {
     "answers": (fields["answers"] === null ? null : readAnswers(fields["answers"], child(at, "answers"), fail)),
     "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
     "frames_a_second": readInteger(fields["frames_a_second"], child(at, "frames_a_second"), fail, 0, 4294967295),
     "id": readInteger(fields["id"], child(at, "id"), fail, 0, 4294967295),
     "is_taken": readBoolean(fields["is_taken"], child(at, "is_taken"), fail),
+    "pause": readPause(fields["pause"], child(at, "pause"), fail),
     "url": readString(fields["url"], child(at, "url"), fail),
   };
 }
@@ -6560,6 +6598,18 @@ export function readPageText(value: unknown, at: string, fail: Fail): PageText {
   };
 }
 
+export function readPause(value: unknown, at: string, fail: Fail): Pause {
+  return readOneOf(value, at, fail, ["no", "asked", "reached"]);
+}
+
+export function readPausePage(value: unknown, at: string, fail: Fail): PausePage {
+  const fields = readFields(value, at, fail, ["is_on", "page"]);
+  return {
+    "is_on": readBoolean(fields["is_on"], child(at, "is_on"), fail),
+    "page": readInteger(fields["page"], child(at, "page"), fail, 0, 4294967295),
+  };
+}
+
 export function readPay(value: unknown, at: string, fail: Fail): Pay {
   const fields = readFields(value, at, fail, ["currency", "max", "min", "text"]);
   return {
@@ -6913,7 +6963,7 @@ export function readRunSteps(value: unknown, at: string, fail: Fail): RunSteps {
 }
 
 export function readRunWants(value: unknown, at: string, fail: Fail): RunWants {
-  return readOneOf(value, at, fail, ["captcha", "email_code", "submit"]);
+  return readOneOf(value, at, fail, ["captcha", "email_code", "submit", "look"]);
 }
 
 export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResume {
@@ -7475,6 +7525,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "browser.navigate": (value, fail) => readPageNow(value, "", fail),
   "browser.observe": (value, fail) => readPageElements(value, "", fail),
   "browser.pages": (value, fail) => readLivePages(value, "", fail),
+  "browser.pause": (value, fail) => readNoOutput(value, "", fail),
   "browser.read_text": (value, fail) => readPageText(value, "", fail),
   "browser.show": (value, fail) => readNoOutput(value, "", fail),
   "browser.status": (value, fail) => readBrowserStatus(value, "", fail),

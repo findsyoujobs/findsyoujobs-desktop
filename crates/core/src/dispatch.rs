@@ -594,6 +594,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, live::pages),
     },
     ActionSpec {
+        name: "browser.pause",
+        description: "Makes the app stop before it presses Submit on a live page and give the page to the user, or takes that back",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: USERS_HANDS,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<live::PausePage>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, live::pause),
+    },
+    ActionSpec {
         name: "browser.read_text",
         description: "The words that the page shows",
         cost: Cost::Free,

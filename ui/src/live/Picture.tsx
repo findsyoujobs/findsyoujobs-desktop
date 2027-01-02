@@ -1,4 +1,4 @@
-import { type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, useCallback, type WheelEvent } from "react";
+import { type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, useCallback, useRef, type WheelEvent } from "react";
 import type { LivePage, MouseAction } from "../api/types";
 import type { Translate } from "../i18n/i18n";
 import { Icon, type IconName } from "../icons";
@@ -19,16 +19,16 @@ export function Skeleton() {
 
 type OnCanvas<Event> = Event & { currentTarget: HTMLCanvasElement };
 
-/** A live page as it looks now. The candidate types and clicks on it while they have it. */
-export function Picture({ t, store, page: { id, is_taken } }: { t: Translate; store: LiveStore; page: LivePage }) {
-  const watch = useCallback((canvas: HTMLCanvasElement) => store.watch(id, canvas), [store, id]);
+/** A live page as it looks now, in a frame that has the page's own shape, or that takes the whole room under a `cover`. The candidate types and clicks on it while they have it. */
+export function Picture({ t, store, page: { id, is_taken }, isAtWork, cover }: { t: Translate; store: LiveStore; page: LivePage; isAtWork: boolean; cover: ReactNode }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const watch = useCallback((room: HTMLDivElement | null) => (canvas.current === null || room === null ? undefined : store.watch(id, canvas.current, room)), [store, id]);
 
   function mouse(action: MouseAction, { currentTarget, button, nativeEvent: { offsetX, offsetY, buttons } }: OnCanvas<MouseEvent>, wheel = 0): void {
     if (button > 0) return;
-    const { width, height, clientWidth, clientHeight } = currentTarget;
-    const scale = Math.min(clientWidth / width, clientHeight / height);
+    const { clientWidth, clientHeight } = currentTarget;
     const inside = (part: number) => Math.min(1, Math.max(0, part));
-    store.send({ type: "mouse", action, x: inside((offsetX - clientWidth / 2) / scale / width + 0.5), y: inside(offsetY / scale / height), held: buttons % 2 === 1, wheel });
+    store.send({ type: "mouse", action, x: inside(offsetX / clientWidth), y: inside(offsetY / clientHeight), held: buttons % 2 === 1, wheel });
   }
 
   function press(event: KeyboardEvent): void {
@@ -54,10 +54,13 @@ export function Picture({ t, store, page: { id, is_taken } }: { t: Translate; st
     },
   };
   return (
-    <>
-      <canvas ref={watch} {...(is_taken && hands)} className="size-full bg-fill object-contain object-top" />
+    <div ref={watch} className="relative flex min-h-0 flex-1 justify-center [container-type:size]">
+      <div className={`relative rounded-xl bg-panel shadow-flat ${cover ? "size-full" : "h-fit"} ${isAtWork ? "at-page" : ""}`}>
+        <canvas ref={canvas} {...(is_taken && hands)} className={`rounded-xl ${cover ? "absolute inset-0 size-full" : "max-h-[100cqh] max-w-[100cqw]"}`} />
+        {cover && <div className="absolute inset-0 overflow-hidden rounded-xl">{cover}</div>}
+      </div>
       {is_taken && <span className="pointer-events-none absolute start-3 bottom-3 flex h-7 items-center rounded-full bg-ink px-[11px] text-11.5 font-bold text-bg">{t("live.hands")}</span>}
-    </>
+    </div>
   );
 }
 

@@ -21,7 +21,7 @@ use tokio::sync::broadcast;
 use tokio::task::AbortHandle;
 
 use crate::app::{NoInput, NoOutput};
-use crate::apply::RunWants;
+use crate::apply::{RunWants, Wait};
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event as CoreEvent;
@@ -105,6 +105,12 @@ pub struct ApplicationCard {
     /// Whether nothing is expected of it: nothing changed about it since the candidate marked it as
     /// settled, or for 7 days in which it did not need them. A later change makes it false again.
     pub is_settled: bool,
+    /// Since when it is settled, or null while it is not.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = -9_007_199_254_740_991_i64, max = 9_007_199_254_740_991_i64))
+    )]
+    pub settled_at: Option<i64>,
     /// Where its tailored resume stands, or null when nobody asked for one.
     pub resume: Option<ResumeState>,
     /// Where its form stands and what that needs, or null when the form needs nothing.
@@ -410,17 +416,21 @@ fn needs_user(
 impl ApplicationCard {
     fn at(
         now: i64,
-        row: Row,
+        mut row: Row,
         hold: Option<holds::Hold>,
-        run_wants: Option<RunWants>,
+        wait: Wait,
     ) -> Result<Self, CoreError> {
+        let run_wants = wait.wants;
+        row.went_on_at = row.went_on_at.max(wait.ended_at);
         let (resume, form) = (ResumeState::of(&row), FormState::of(&row)?);
         let waits_for = hold.map(Hold::of).transpose()?;
         let needs_user = needs_user(&row, resume, form, waits_for.as_ref(), run_wants);
+        let settled_at = row.settled_since(now, needs_user);
         Ok(Self {
             needs_user,
             run_wants,
-            is_settled: row.is_settled(now, needs_user),
+            is_settled: settled_at.is_some(),
+            settled_at,
             resume,
             form,
             waits_for,
@@ -587,7 +597,7 @@ impl Found {
     /// The application, and what its run waits for now.
     pub(crate) fn told(self, ctx: &Ctx) -> Result<Application, CoreError> {
         let mut row = self.row;
-        let wants = ctx.waits.of(&row.id);
+        let wait = ctx.waits.of(&row.id);
         let events = self.events.into_iter().map(ApplicationEvent::from);
         let tries = self.runs.into_iter().map(tried);
         let tries: Vec<_> = tries.collect::<Result<_, _>>()?;
@@ -599,7 +609,7 @@ impl Found {
             url: row.url.take(),
             location: std::mem::take(&mut row.location),
             notes: std::mem::take(&mut row.notes),
-            card: ApplicationCard::at(self.now, row, self.hold, wants)?,
+            card: ApplicationCard::at(self.now, row, self.hold, wait)?,
             history: woven(woven(history, answered(self.sent)), replies.collect()),
         })
     }
@@ -615,8 +625,8 @@ pub async fn list(ctx: Ctx, _input: NoInput) -> Result<Applications, CoreError> 
     let mut next = None;
     let card = |(hold, row): (_, Row)| {
         let settles = row.settles_at(now);
-        let wants = ctx.waits.of(&row.id);
-        let card = ApplicationCard::at(now, row, hold, wants)?;
+        let wait = ctx.waits.of(&row.id);
+        let card = ApplicationCard::at(now, row, hold, wait)?;
         if !card.needs_user && !card.is_settled {
             next = [next, settles]
                 .into_iter()
@@ -714,11 +724,13 @@ pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
 pub async fn set_settled(ctx: Ctx, input: SettleApplication) -> Result<Application, CoreError> {
     let (id, now) = (input.id.clone(), ctx.clock.now());
     let found = ctx.store.read(move |db| find(db, &id, now)).await?;
-    let changed_at = found.as_ref().map_or(now, |found| found.row.changed_at);
+    let last = found
+        .as_ref()
+        .map_or(now, |found| found.row.changed_at.max(found.row.went_on_at));
     let needs_user = known(&ctx, found, input.id.clone())?.card.needs_user;
     let id = input.id.clone();
     let marked = ctx.store.write(move |db| {
-        let at = now.max(changed_at);
+        let at = now.max(last);
         applications::set_settled(db, &id, input.is_settled, needs_user, at)?;
         find(db, &id, now)
     });

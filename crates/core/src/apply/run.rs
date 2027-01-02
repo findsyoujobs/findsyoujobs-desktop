@@ -537,7 +537,11 @@ async fn through(
             filler.run.progress(0.3, step);
             found = Ok(None);
         }
-        let button = found?;
+        let mut button = found?;
+        let is_paused = button.is_some() && filler.pauses().await?;
+        if is_paused {
+            button = None;
+        }
         let is_by_hand = button.is_none();
         if is_by_hand {
             if tries.is_theirs {
@@ -557,9 +561,12 @@ async fn through(
             is_theirs: tries.is_theirs,
             wants: if is_puzzle {
                 RunWants::Captcha
+            } else if is_paused {
+                RunWants::Look
             } else {
                 RunWants::Submit
             },
+            is_paused,
             settling: Arc::clone(settling),
             folder: filler.folder.clone(),
             pictures: filler.pictures,

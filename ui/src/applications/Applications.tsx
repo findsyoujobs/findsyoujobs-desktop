@@ -31,6 +31,7 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
   const { title, company, origin, applied_at, resume, score, has_new_mail, is_archived } = card;
   const now = standing(shell, card);
   const isStopped = now?.of === "form" && now.is !== "going";
+  const hasNext = !isStopped || now.act !== undefined;
   const isResumeHeld = now?.of === "resume" && now.is === "needs_user";
   return (
     <button type="button" onClick={open} className="flex shrink-0 flex-col gap-[9px] rounded-[14px] bg-panel p-3 text-start shadow-cardSh @container">
@@ -82,12 +83,14 @@ function Card({ shell, card, open }: { shell: Ready; card: ApplicationCard; open
           {t("applications.mail.new")}
         </span>
       )}
-      <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-12">
-        <NextStep shell={shell} card={card} now={now} />
-        {applied_at !== null && (
-          <span className="ms-auto shrink-0 font-medium text-mute">{t("applications.sent", { date: shortDay(settings.language, applied_at) })}</span>
-        )}
-      </span>
+      {(hasNext || applied_at !== null) && (
+        <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-12">
+          {hasNext && <NextStep shell={shell} card={card} now={now} />}
+          {applied_at !== null && (
+            <span className="ms-auto shrink-0 font-medium text-mute">{t("applications.sent", { date: shortDay(settings.language, applied_at) })}</span>
+          )}
+        </span>
+      )}
     </button>
   );
 }

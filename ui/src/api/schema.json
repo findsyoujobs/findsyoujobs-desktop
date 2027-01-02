@@ -353,6 +353,16 @@
             "null"
           ]
         },
+        "settled_at": {
+          "description": "Since when it is settled, or null while it is not.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "stage": {
           "$ref": "#/$defs/ApplicationStage"
         },
@@ -392,6 +402,7 @@
         "is_archived",
         "needs_user",
         "is_settled",
+        "settled_at",
         "resume",
         "form",
         "run_wants",
@@ -4949,6 +4960,9 @@
           "description": "Whether the candidate drives it now, and not the app.",
           "type": "boolean"
         },
+        "pause": {
+          "$ref": "#/$defs/Pause"
+        },
         "url": {
           "description": "Its address.",
           "type": "string"
@@ -4960,7 +4974,8 @@
         "url",
         "frames_a_second",
         "answers",
-        "is_taken"
+        "is_taken",
+        "pause"
       ],
       "title": "LivePage",
       "type": "object"
@@ -6144,6 +6159,49 @@
         "text"
       ],
       "title": "PageText",
+      "type": "object"
+    },
+    "Pause": {
+      "description": "Whether the app stops before it presses Submit on a page, because the candidate asked for that.",
+      "oneOf": [
+        {
+          "enum": [
+            "no"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "asked",
+          "description": "The app goes on up to Submit and stops there.",
+          "type": "string"
+        },
+        {
+          "const": "reached",
+          "description": "The form is full, and the candidate has the page. The app presses Submit once they give it back.",
+          "type": "string"
+        }
+      ],
+      "title": "Pause"
+    },
+    "PausePage": {
+      "additionalProperties": false,
+      "description": "The input of `browser.pause`.",
+      "properties": {
+        "is_on": {
+          "description": "Whether the app stops before it presses Submit there.",
+          "type": "boolean"
+        },
+        "page": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page",
+        "is_on"
+      ],
+      "title": "PausePage",
       "type": "object"
     },
     "Pay": {
@@ -7549,6 +7607,11 @@
         {
           "const": "submit",
           "description": "The press on Submit, which the app leaves to a candidate who may have sent the form.",
+          "type": "string"
+        },
+        {
+          "const": "look",
+          "description": "Their look at the full form, where they asked for a pause before the press on Submit.",
           "type": "string"
         }
       ],
@@ -10050,6 +10113,22 @@
           ],
           "type": "object"
         },
+        "browser.pause": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/PausePage"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "browser.read_text": {
           "additionalProperties": false,
           "properties": {
@@ -11556,6 +11635,7 @@
         "browser.navigate",
         "browser.observe",
         "browser.pages",
+        "browser.pause",
         "browser.read_text",
         "browser.show",
         "browser.status",

@@ -17,7 +17,7 @@ import { application } from "../tests/tracker";
 
 const id = "Backend Engineer";
 const going = { operation_id: "op-1", state: "running", waits_for: null } as const;
-const page: LivePage = { id: 7, application_id: id, url: "https://boards.tideline.example/jobs/7", frames_a_second: 28, answers: { filled: 19, left: 2 }, is_taken: false };
+const page: LivePage = { id: 7, application_id: id, url: "https://boards.tideline.example/jobs/7", frames_a_second: 28, answers: { filled: 19, left: 2 }, is_taken: false, pause: "no" };
 const run: FormRun = { id: "run-1", status: "submitted", code: null, detail: "", final_url: "", evidence_from: "page", evidence: "Thank you.", folder: "/data/run-1", screenshots: 0, started_at: 1, submitted_at: 2 };
 
 async function launch(...pages: LivePage[]) {
@@ -69,7 +69,7 @@ async function launchAt(step: string | null, ...pages: LivePage[]) {
 
 /** What each step says, top to bottom: its title, its time and its line. */
 function shown(): string[] {
-  return [...screen.getByRole("list").children].map((row) => [...row.querySelectorAll(":scope > div > div > span, :scope > div > p")].map((part) => part.textContent).join(" | "));
+  return [...screen.getByRole("list").children].map((row) => [...row.querySelectorAll(":scope > div > div > span:not(.contents), :scope > div > p")].map((part) => part.textContent).join(" | "));
 }
 
 function theFrame(): HTMLElement {
@@ -268,7 +268,6 @@ test("what the candidate pastes on the page they have goes to that page, as text
 test("the candidate takes the page, their mouse and keys go to it, and they hand it back", async () => {
   const app = await launch(page);
   const { core, user } = app;
-  app.window.resize({ width: 956, height: 469 });
   const canvas = await takesControl(app);
   expect(sent(core, "browser.take_control")).toEqual([{ page: 7 }]);
   expect(screen.getByRole("button", { name: "Tideline: You have control" })).toBeTruthy();
@@ -277,13 +276,13 @@ test("the candidate takes the page, their mouse and keys go to it, and they hand
   expect(screen.getByRole("button", { name: "Stop this application" })).toBeTruthy();
   expect(await violations()).toEqual([]);
 
-  fireEvent.pointerDown(canvas, { button: 0, buttons: 1, clientX: 100, clientY: 0 });
+  fireEvent.pointerDown(canvas, { button: 0, buttons: 1, clientX: 0, clientY: 0 });
   fireEvent.pointerMove(canvas, { buttons: 1, clientX: 200, clientY: 100 });
-  fireEvent.pointerMove(canvas, { buttons: 1, clientX: 478, clientY: 234.5 });
-  fireEvent.pointerUp(canvas, { button: 0, buttons: 0, clientX: 2000, clientY: 469 });
+  fireEvent.pointerMove(canvas, { buttons: 1, clientX: 338, clientY: 270 });
+  fireEvent.pointerUp(canvas, { button: 0, buttons: 0, clientX: 2000, clientY: 540 });
   fireEvent.pointerDown(canvas, { button: 2, buttons: 2 });
   fireEvent.pointerUp(canvas, { button: 2, buttons: 0 });
-  fireEvent.wheel(canvas, { deltaY: 120, clientX: 478, clientY: 469 });
+  fireEvent.wheel(canvas, { deltaY: 120, clientX: 338, clientY: 540 });
   await waitFor(() => expect(hands(core)).toHaveLength(4));
   expect(hands(core)).toEqual([
     { type: "mouse", action: "mousePressed", x: 0, y: 0, held: true, wheel: 0 },
@@ -324,7 +323,8 @@ test("the steps grow as the run does: what it did, what it does now, and the pre
   says(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("page", "now", { page: 2, fields: [field("Notice period", "typing", "60 days")] }), step("submit", "planned")]);
   await pagesChange(core, page);
   await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Page 1 | 9:38 AM", "Page 2 | Now | Typing the answer to: Notice period", "Press Submit"]));
-  expect(rows[2]?.querySelector(".border-dotted")).toBeNull();
+  expect(rows[2]?.querySelector(".border-dotted")).toBeTruthy();
+  expect(rows[1]?.querySelector(".border-dotted")).toBeNull();
 });
 
 test("while the run goes on, the app asks for no last picture", async () => {
@@ -507,14 +507,14 @@ test("a sent application keeps its steps and the last picture of its form", asyn
   const { core, window } = await launch(page);
   const made = application(id, "Tideline");
   const receipt = mail({ id: "m-1", kind: "confirmation", sender: "no-reply@tideline.example", sender_name: "", subject: "We got it", received_at: at(9, 44), moved_to: null, beside: [] });
-  core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_settled: true }, mails: [receipt, { ...receipt, id: "m-2", kind: "unknown" }, { ...receipt, id: "m-3", kind: "interview", subject: "Can we talk?", received_at: at(9, 46) }, { ...receipt, id: "m-4", kind: "assessment", subject: "Your test", due_on: "2027-01-09", received_at: at(9, 47) }], history: [
+  core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_settled: true, settled_at: at(9, 55) }, mails: [receipt, { ...receipt, id: "m-2", kind: "unknown" }, { ...receipt, id: "m-3", kind: "interview", subject: "Can we talk?", received_at: at(9, 46) }, { ...receipt, id: "m-4", kind: "assessment", subject: "Your test", due_on: "2027-01-09", received_at: at(9, 47) }], history: [
     { kind: "stage_change", from_stage: "queued", to_stage: "applied", made_by: "app", at: at(9, 42), mail: null, form: null, reply: null, answer: null },
     { kind: "stage_change", from_stage: "applied", to_stage: "interviewing", made_by: "user", at: at(9, 50), mail: { sender: receipt.sender, sender_name: "", subject: "Can we talk?", received_at: at(9, 46) }, form: null, reply: null, answer: null },
     { kind: "resume_written", from_stage: null, to_stage: null, made_by: "app", at: at(9, 30), mail: null, form: null, reply: null, answer: null },
   ] });
   core.answers.set("apply.picture", { picture: { png: btoa("the form as the app left it"), at: at(9, 42) } });
   await runEnds(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("page", "done", { page: 2, fields: [field("Notice period", "filled", "60 days"), field("Fax", "empty")] }), step("pressed", "done", { at: at(9, 41) })], run);
-  await waitFor(() => expect(shown()).toEqual(["Wrote your resume for this job | 9:30 AM", "Opened the form | 9:38 AM", "Answers in the form: 2 | 9:38 AM", "Pressed Submit | 9:41 AM", "Found the receipt | 9:44 AM", "Interview | 9:46 AM | Can we talk?", "Coding test or task | 9:47 AM | Your test · Due Jan 9, 2027", "Settled"]));
+  await waitFor(() => expect(shown()).toEqual(["Wrote your resume for this job | 9:30 AM", "Opened the form | 9:38 AM", "Answers in the form: 2 | 9:38 AM", "Pressed Submit | 9:41 AM", "Found the receipt | 9:44 AM", "Interview | 9:46 AM | Can we talk?", "Coding test or task | 9:47 AM | Your test · Due Jan 9, 2027", "Settled | 9:55 AM"]));
   const picture = await screen.findByRole("img", { name: "Picture of the page, 9:42 AM" });
   await pagesChange(core);
   await waitFor(() => expect(sent(core, "apply.steps").length).toBeGreaterThan(2));
@@ -537,7 +537,7 @@ test("a run that stops to ask shows what it decided, and says of no answer that 
   const view = await launch(page);
   const fields = [field("Email", "planned", "asha@example.com"), field("Fax", "empty"), field("Notice period", "planned")].map((one) => ({ ...one, source: one.label === "Notice period" ? null : "applicant" }) as const);
   await leaves(view, "questions", "needs_answer", [step("opened"), step("page", "waiting", { page: 1, fields })], { status: "waiting_for_user" });
-  await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Answers ready: 1 | 9:38 AM", "It asks you something", "Press Submit"]));
+  await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Answers ready: 1 | 9:38 AM", "Only you know these: 2", "Press Submit"]));
   await view.user.click(screen.getByRole("button", { name: "See them" }));
   expect(screen.getAllByRole("term").map((one) => one.textContent)).toEqual(["Email"]);
   expect(await violations()).toEqual([]);
@@ -569,6 +569,60 @@ test("the app is at page 1 as soon as the form is open", async () => {
   says(core, [step("opened"), step("page", "now", { page: 1 }), step("next_page_or_submit", "planned")]);
   await pagesChange(core);
   await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Page 1 | Now | The app fills the form.", "Press Submit"]));
+});
+
+test.each([
+  ["a CAPTCHA after the press", "captcha", [step("pressed"), step("puzzle", "waiting")], false],
+  ["the read of the page after the press", null, [step("pressed", "now")], false],
+  ["a code that the form wants before it goes out", "code", [step("pressed"), step("code_asked", "waiting"), step("submit", "planned")], true],
+  ["a form that refused the press", "filling", [step("pressed"), step("refused"), step("page", "now", { page: 1 }), step("submit", "planned")], true],
+] as const)("a run can stop only while a stop leaves the form unsent: %s", async (_what, now, steps, canStop) => {
+  const { core } = await launchAt(now, page);
+  says(core, [step("opened"), ...steps]);
+  await pagesChange(core, page);
+  await waitFor(() => expect(shown().some((says) => says.startsWith("Pressed Submit"))).toBe(true));
+  expect(screen.queryByRole("button", { name: "Stop this application" }) !== null).toBe(canStop);
+});
+
+test("a run that ended opens no form again while the app still reads how it ended", async () => {
+  const { core } = await launchAt("code", page);
+  says(core, [step("opened"), step("pressed"), step("code_asked"), step("code_typed"), step("pressed")], at(9, 42));
+  await pagesChange(core);
+  await waitFor(() => expect(screen.queryByText("Live")).toBeNull());
+  await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Pressed Submit | 9:38 AM", "It wants an email code | 9:38 AM", "Pressed Submit | 9:38 AM"]));
+  expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
+  says(core, [step("opened"), step("page", "failed", { page: 1, fields: [email] })], at(9, 42));
+  await pagesChange(core);
+  await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Answers in the form: 1 | 9:38 AM"]));
+  expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
+});
+
+test("a form that the end of the app cut off says so", async () => {
+  const view = await launch(page);
+  await leaves(view, "not_sent", null, [step("opened"), step("page", "failed", { page: 1, fields: [email] })], { status: "interrupted" });
+  await waitFor(() => expect(shown()).toContain("Not sent | The app closed before it pressed submit."));
+});
+
+test("an application that went out before the app kept steps says when", async () => {
+  const view = await launch(page);
+  await leaves(view, "unconfirmed", "submit_unconfirmed", [], { status: "unconfirmed", submitted_at: at(9, 40) });
+  await waitFor(() => expect(shown()[0]).toBe("Pressed Submit | 9:40 AM"));
+});
+
+test("the picture of the row before never comes in the next row", async () => {
+  const { core, user } = await launch();
+  core.answers.set("apply.picture", { picture: { png: btoa("the form of Tideline"), at: at(9, 42) } });
+  const late = holdsBack(core, "apply.picture");
+  await runEnds(core, [step("opened"), step("pressed")], run);
+  await waitFor(() => expect(sent(core, "apply.picture")).toEqual([{ id }]));
+  await user.click(screen.getByRole("button", { name: /^Nexwave:/ }));
+  await screen.findByRole("heading", { name: "Data Engineer" });
+  const next = holdsBack(core, "apply.picture");
+  late();
+  await waitFor(() => expect(sent(core, "apply.picture").at(-1)).toEqual({ id: "Data Engineer" }));
+  expect(screen.queryByRole("img", { name: /^Picture of the page/ })).toBeNull();
+  next();
+  expect(await screen.findByRole("img", { name: /^Picture of the page/ })).toBeTruthy();
 });
 
 test("a CAPTCHA that ended the run is 1 step", async () => {
@@ -621,6 +675,44 @@ test("the header settles the application, brings it back, and holds the way to i
   await user.click(menu.getByRole("button", { name: "Remove" }));
   expect(await screen.findByRole("heading", { name: "Applications" })).toBeTruthy();
   expect(sent(core, "applications.remove")).toEqual([{ id }]);
+});
+
+test("the way out of Settled names the group that the row comes back to", async () => {
+  const view = await launch(page);
+  await leaves(view, "captcha", "captcha_shown", [step("opened"), step("puzzle", "failed")]);
+  const made = application(id, "Tideline", "queued");
+  view.core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_sent: false, form: "captcha", needs_user: true, is_settled: true, settled_at: Date.UTC(2026, 11, 25, 12) } });
+  await runGoes(null);
+  await waitFor(() => expect(shown().slice(-3)).toEqual([expect.stringMatching(/^Stopped at a CAPTCHA \| /), "Press Submit", "Settled | Dec 25"]));
+  expect(await screen.findByRole("button", { name: "Move back to Needs you" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Move back to Working" })).toBeNull();
+});
+
+test("the frame of the live page ends where the page ends, and it fills its room until the first picture", async () => {
+  const { core } = await launch(page);
+  await waitFor(() => expect(core.live.shown()).toBeDefined());
+  const before = pageNow();
+  core.live.send(7, "the form");
+  await screen.findByRole("button", { name: "Take control" });
+  const after = pageNow();
+  const frames = await laidOut(new Map([["empty", { width: 1280, height: 800, html: before }], ["1280", { width: 1280, height: 800, html: after }], ["1024", { width: 1024, height: 680, html: after }], ["flat", { width: 1500, height: 480, html: after }]]), (page) => {
+    const box = (one: Element | null | undefined) => {
+      const { x, y, width, height } = (one as Element).getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    const canvas = page.querySelector("main canvas");
+    return { canvas: box(canvas), frame: box(canvas?.parentElement), room: box(canvas?.parentElement?.parentElement) };
+  });
+  const { frame: whole, room: all } = frames.get("empty") ?? {};
+  expect(whole).toEqual(all);
+  for (const name of ["1280", "1024", "flat"]) {
+    const { canvas, frame, room } = frames.get(name) as { canvas: DOMRect; frame: DOMRect; room: DOMRect };
+    for (const side of ["x", "y", "width", "height"] as const) expect(frame[side]).toBeCloseTo(canvas[side], 1);
+    expect(frame.width / frame.height).toBeCloseTo(756 / 469, 1);
+    expect(frame.y).toBe(room.y);
+    expect(name === "flat" ? frame.height : frame.width).toBeCloseTo(name === "flat" ? room.height : room.width, 0);
+    expect(frame.x - room.x).toBeCloseTo((room.width - frame.width) / 2, 0);
+  }
 });
 
 test("in Arabic a Latin title and the company start beside the avatar", async () => {

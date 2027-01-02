@@ -21,7 +21,7 @@ const sent = row("Nexwave", { stage: "applied" });
 const gone = row("Northwind", { stage: "rejected", is_settled: true });
 
 function page(company: string, is_taken = false): LivePage {
-  return { id: 7, application_id: company, url: "https://boards.example/7", frames_a_second: 0, answers: null, is_taken };
+  return { id: 7, application_id: company, url: "https://boards.example/7", frames_a_second: 0, answers: null, is_taken, pause: "no" };
 }
 
 type Start = { applications?: Application[]; pages?: LivePage[]; width?: number; language?: "de" | "ar" };
@@ -151,6 +151,14 @@ test.each([["email_code", "It wants an email code"], ["captcha", "Stopped at a C
   expect(ringed(sidebar, "Brightloop")).toBe(true);
 });
 
+test("a form that the app stopped before Submit as asked needs the candidate, though they have its page", async () => {
+  const { sidebar } = await launch({ applications: [waits, { ...fills, card: { ...fills.card, run_wants: "look", needs_user: true } }], pages: [page("Brightloop", true)] });
+  const held = await sidebar.findByRole("button", { name: "Brightloop: Ready for Submit" });
+  expect(held.textContent).toContain("Ready for Submit");
+  expect(companies(group(sidebar, "Needs you"))).toContain("Brightloop");
+  expect(ringed(sidebar, "Brightloop")).toBe(false);
+});
+
 test("a press on a row opens its split view on the right, and the group that holds it unfolds", async () => {
   const { user, sidebar } = await launch();
   await user.click(sidebar.getByRole("button", { name: /^Nexwave:/ }));
@@ -253,6 +261,22 @@ test.each(["en", "ar"] as const)("in %s a long company name is cut at its end, a
       return { isCut: name.scrollWidth > name.clientWidth, startShows: left >= box.left - 1 && right <= box.right + 1 };
     }));
   expect(seen.get(language)).toEqual(names.map(() => ({ isCut: true, startShows: true })));
+});
+
+test("the focus ring of a row and of a group stays inside the column", async () => {
+  await launch();
+  const over = await laidOut(new Map([1280, 1024].map((width) => [String(width), { width, height: 800, html: pageNow() }])), (page) =>
+    [...page.querySelectorAll<HTMLElement>("nav .scroll-pane :is(button:not([aria-haspopup]), summary)")].filter((one) => one.checkVisibility()).map((one) => {
+      one.focus();
+      const { outlineOffset, outlineWidth, outlineStyle } = getComputedStyle(one);
+      const [own, pane] = [one, one.closest(".scroll-pane") as HTMLElement].map((part) => part.getBoundingClientRect()) as [DOMRect, DOMRect];
+      const reach = Number.parseFloat(outlineOffset) + Number.parseFloat(outlineWidth);
+      return { isShown: outlineStyle !== "none", isCut: own.left - reach < pane.left || own.right + reach > pane.right };
+    }));
+  for (const rows of over.values()) {
+    expect(rows.length).toBeGreaterThan(2);
+    for (const row of rows) expect(row).toEqual({ isShown: true, isCut: false });
+  }
 });
 
 test("More shows while the keyboard focus is on it, and not before", async () => {

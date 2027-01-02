@@ -95,6 +95,7 @@ impl Rig {
             before: Shown::before(&self.sheet).await?,
             is_theirs: false,
             wants: RunWants::Submit,
+            is_paused: false,
             settling: Settling::default(),
             folder: self.folder.path().to_owned(),
             pictures: 0,
