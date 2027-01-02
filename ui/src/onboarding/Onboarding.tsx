@@ -8,7 +8,7 @@ import { Failure } from "../Failure";
 import { languages, type Translate } from "../i18n/i18n";
 import { Icon, type IconName } from "../icons";
 import { sendReady } from "../ready";
-import type { ReferralsStore } from "../referrals/store";
+import type { ReferralsState, ReferralsStore } from "../referrals/store";
 import { fileKinds } from "../resume/MyResume";
 import type { ResumeState, ResumeStore } from "../resume/resume";
 import { fixWords, Providers, whyNot } from "../settings/Providers";
@@ -24,12 +24,13 @@ import type { UsageStore } from "../usage/store";
 import type { WantedState, WantedStore } from "../wanted/store";
 import { jobTypes, Wanted } from "../wanted/Wanted";
 import { Wordmark } from "../Wordmark";
+import { AutopilotBody } from "./AutopilotBody";
 import { ChromeBody } from "./ChromeBody";
 import type { ChromeStore } from "./chrome";
 import { MailboxBody, providerOf } from "./MailboxBody";
 import { PeopleBody } from "./PeopleBody";
 import { ResumeBody, wayOn } from "./ResumeBody";
-import { type Going, isPast, type OnboardingStore, type OpenStep, steps, stepsOf } from "./store";
+import { type Going, isPast, numberOf, type OnboardingStore, type OpenStep, stepsOf } from "./store";
 
 type Stores = { onboarding: OnboardingStore; chrome: ChromeStore; models: ModelsStore; resume: ResumeStore; wanted: WantedStore; mailbox: MailboxStore; applicant: ApplicantStore; usage: UsageStore; referrals: ReferralsStore };
 type Props = Stores & { shell: Ready; going: Going };
@@ -48,7 +49,7 @@ const marks: Readonly<Record<Mark, string>> = {
 };
 const optional: readonly OpenStep[] = ["mailbox", "people"];
 /** The steps whose body is too tall for what the other rows leave of the window. */
-const tall: readonly OpenStep[] = ["wanted", ...optional];
+const tall: readonly OpenStep[] = ["wanted", ...optional, "autopilot"];
 const names: Readonly<Record<Mark, string>> = { done: "font-semibold", skipped: "font-semibold text-ink2", failed: "font-semibold", todo: "font-medium text-ink3", here: "font-semibold", open: "", blocked: "" };
 
 const ways: Readonly<Record<Way, string>> = {
@@ -72,14 +73,14 @@ function show(title: HTMLElement | null): void {
   title?.focus();
 }
 
-function Circle({ shell: { settings }, step, mark }: { shell: Ready; step: OpenStep; mark: Mark }) {
+function Circle({ shell: { settings }, going, step, mark }: { shell: Ready; going: Going; step: OpenStep; mark: Mark }) {
   return (
     <span className={`grid size-6 shrink-0 place-items-center rounded-full text-12 font-bold ${marks[mark]}`}>
       {mark === "done" && <Icon name="check" size={14} />}
       {mark === "skipped" && <Icon name="minus" size={14} />}
       {mark === "failed" && <Icon name="alert" size={14} />}
       {mark === "blocked" && <Icon name="alert" size={13} />}
-      {!hasEnded(mark) && mark !== "blocked" && count(settings.language, steps.indexOf(step) + 1)}
+      {!hasEnded(mark) && mark !== "blocked" && count(settings.language, numberOf(step, going))}
     </span>
   );
 }
@@ -115,13 +116,13 @@ function OpenedStep({ shell, onboarding, going, step, go, words, icon, disabled 
   return (
     <section aria-labelledby={id} className="flex min-h-0 flex-col">
       <div className="flex items-center gap-3 ps-[18px] pe-4 pt-4 pb-2">
-        <Circle shell={shell} step={step} mark={way === "around" ? "blocked" : "open"} />
+        <Circle shell={shell} going={going} step={step} mark={way === "around" ? "blocked" : "open"} />
         <h2 ref={show} id={id} tabIndex={-1} className="text-17 font-extrabold outline-none">
           {t(`onboarding.step.${step}`, { site: going.site })}
         </h2>
         {optional.includes(step) && <Optional shell={shell} />}
         <span className="ms-auto shrink-0 text-12.5 text-mute">
-          {t("onboarding.number", { number: number(steps.indexOf(step) + 1), all: number(stepsOf(going).length) })}
+          {t("onboarding.number", { number: number(numberOf(step, going)), all: number(stepsOf(going).length) })}
         </span>
       </div>
       <div className={`flex min-h-0 flex-col gap-3.5 ps-[54px] py-1 *:shrink-0 ${tall.includes(step) ? "pe-[22px]" : "more-below scroll-pane pe-3"}`}>{children}</div>
@@ -159,7 +160,7 @@ function ClosedStep({ shell, onboarding, resume, going, row: { step, mark, line,
   const words = own ?? t(mark === "done" ? "models.change" : "models.set_up");
   return (
     <div className="flex min-h-[46px] items-center gap-3 ps-[18px] pe-3.5">
-      <Circle shell={shell} step={step} mark={mark} />
+      <Circle shell={shell} going={going} step={step} mark={mark} />
       <span className={`shrink-0 text-14 ${names[mark]}`}>{name}</span>
       {optional.includes(step) && <Optional shell={shell} />}
       <span className="min-w-0 flex-1 truncate text-13 text-mute">{line}</span>
@@ -387,6 +388,21 @@ function PeopleStep(props: Props) {
   );
 }
 
+function AutopilotStep(props: Props) {
+  const { shell, onboarding, going } = props;
+  const { t, save } = shell;
+
+  async function go(): Promise<void> {
+    if (await save({ autopilot_apply: going.applies })) onboarding.complete("autopilot");
+  }
+
+  return (
+    <OpenedStep {...props} step="autopilot" words={t("onboarding.finish")} go={() => void go()} failure={<NotSaved shell={shell} />}>
+      <AutopilotBody shell={shell} applies={going.applies} pick={onboarding.answer} />
+    </OpenedStep>
+  );
+}
+
 function body(props: Props): ReactNode {
   switch (props.going.view) {
     case "language":
@@ -403,6 +419,8 @@ function body(props: Props): ReactNode {
       return <MailboxStep {...props} />;
     case "people":
       return <PeopleStep {...props} />;
+    case "autopilot":
+      return <AutopilotStep {...props} />;
   }
 }
 
@@ -451,12 +469,21 @@ function mailboxRow(t: Translate, mailbox: MailboxState): Row {
   return { step, mark: "done", line: `${connected.address} · ${providerOf(connected)}` };
 }
 
+function peopleRow(t: Translate, { people }: ReferralsState): Row {
+  const step = "people";
+  if (people.phase === "loading") return { step, mark: "done" };
+  if (people.phase === "unopened") return { step, mark: "failed", line: t("referrals.unopened") };
+  const { state, name } = people.list.account;
+  if (state === "off") return { step, mark: "skipped", line: t("onboarding.people.skipped") };
+  return state === "connected" ? { step, mark: "done", line: t("referrals.settings.connected", { name }) } : { step, mark: "failed", line: t("referrals.standing.paused"), words: t("models.change") };
+}
+
 function chromeLine({ t, system }: Ready, { version }: InstalledChrome): string {
   return t(`onboarding.chrome.found.${system}`, { version: version.split(".")[0] });
 }
 
 /** How far the user is with each step, and the line of its row. */
-function rowsOf({ shell, going }: Props, models: ModelsState, resume: ResumeState, wanted: WantedState, chrome: InstalledChrome | undefined, mailbox: MailboxState): Row[] {
+function rowsOf({ shell, going }: Props, models: ModelsState, resume: ResumeState, wanted: WantedState, chrome: InstalledChrome | undefined, mailbox: MailboxState, referrals: ReferralsState): Row[] {
   const { t, settings } = shell;
   const { step: at } = going;
   const todo: Readonly<Record<OpenStep, string | undefined>> = {
@@ -467,8 +494,9 @@ function rowsOf({ shell, going }: Props, models: ModelsState, resume: ResumeStat
     chrome: undefined,
     mailbox: t("onboarding.mailbox.before"),
     people: t("onboarding.people.before"),
+    autopilot: t("onboarding.autopilot.before"),
   };
-  const done: Readonly<Record<Exclude<OpenStep, "model" | "mailbox" | "people">, string | undefined>> = {
+  const done: Readonly<Record<Exclude<OpenStep, "model" | "mailbox" | "people" | "autopilot">, string | undefined>> = {
     language: languageLine(settings),
     resume: resumeLine(t, resume),
     wanted: wantedLine(t, settings.language, wanted),
@@ -476,15 +504,16 @@ function rowsOf({ shell, going }: Props, models: ModelsState, resume: ResumeStat
   };
   return stepsOf(going).map((step): Row => {
     if (step === at) return { step, mark: "here", line: t("onboarding.here") };
-    if (step === "people" || (!isPast(step, at) && !(step === "chrome" && chrome))) return { step, mark: "todo", line: todo[step] };
+    if (step === "autopilot" || (!isPast(step, at) && !(step === "chrome" && chrome))) return { step, mark: "todo", line: todo[step] };
     if (step === "model") return modelRow(t, settings.language, models);
+    if (step === "people") return peopleRow(t, referrals);
     return step === "mailbox" ? mailboxRow(t, mailbox) : { step, mark: "done", line: done[step] };
   });
 }
 
 /** What a new user sees before the app: 1 card with a row for each step, and the open step inside it. */
 export function Onboarding(props: Props) {
-  const { shell, going, models, resume, wanted, chrome, mailbox } = props;
+  const { shell, going, models, resume, wanted, chrome, mailbox, referrals } = props;
   const { t, settings } = shell;
   const { answer } = useSyncExternalStore(chrome.subscribe, chrome.read);
   const rows = rowsOf(
@@ -494,6 +523,7 @@ export function Onboarding(props: Props) {
     useSyncExternalStore(wanted.subscribe, wanted.read),
     answer?.phase === "ready" ? answer.chrome : undefined,
     useSyncExternalStore(mailbox.subscribe, mailbox.read),
+    useSyncExternalStore(referrals.subscribe, referrals.read),
   );
   const marked = (mark: Mark): number => rows.filter((row) => row.mark === mark).length;
   const number = (value: number): string => count(settings.language, value);

@@ -1,6 +1,6 @@
 # Onboarding
 
-A new user meets onboarding on the first launch, before the rest of the app. It has 7 steps: the language and the country, the AI model, the resume, what the user wants, Google Chrome, the job-search mailbox, and LinkedIn. Every step is a row of 1 card, and the open step shows its body in the card. Discover opens after the last step, and onboarding never shows again.
+A new user meets onboarding on the first launch, before the rest of the app. It has 8 steps: the language and the country, the AI model, the resume, what the user wants, Google Chrome, the job-search mailbox, LinkedIn, and autopilot. Every step is a row of 1 card, and the open step shows its body in the card. Discover opens after the last step, and onboarding never shows again.
 
 ## Sub-features
 
@@ -23,6 +23,7 @@ A new user meets onboarding on the first launch, before the rest of the app. It 
 - `onboarding-mailbox-skip` goes on with no mailbox. The row then says "Skipped · you type sign-in codes yourself".
 - `onboarding-linkedin` says what the app does on LinkedIn, what it never does there and the risk, and opens the sign-in page inside the app.
 - `onboarding-linkedin-skip` goes on with no account.
+- `onboarding-autopilot` asks whether the app applies to jobs by itself, with Yes chosen beforehand. The switch stays off until "Finish setup".
 - `onboarding-quit` opens the app at the step the user left.
 - `onboarding-done` starts the first scan and opens Discover on it, and a later launch shows no onboarding.
 - `onboarding-scan` keeps only the new jobs that match. The places decide, and the user's country removes no job.
@@ -54,7 +55,7 @@ Preconditions:
 - "Click" means `qa.py click --run <run> --role button --name "<name>"`. "Wait for" means `qa.py wait --run <run> --line '<line>'`.
 
 1. **Pick the language and the country.** Wait for `heading "Language and country"`. The snapshot has no sidebar. Run `qa.py select --run <run> --role combobox --name "Your country" --option "India"` and `qa.py shot --run <run> 1-language`. Click "Continue".
-2. **Read the rows.** Wait for `heading "AI model"`, and for `button "Change, Google Chrome"`. The snapshot has `heading "Set up your job search. 2 of 7 ready."`, `text "English · India"`, `button "Change, Language and country"` and `button "Change, Google Chrome"`. Run `qa.py shot --run <run> 2-model`.
+2. **Read the rows.** Wait for `heading "AI model"`, and for `button "Change, Google Chrome"`. The snapshot has `heading "Set up your job search. 2 of 8 ready."`, `text "English · India"`, `button "Change, Language and country"` and `button "Change, Google Chrome"`. Run `qa.py shot --run <run> 2-model`.
 3. **Connect a model.** Wait for `button "Continue with Claude Code"`: the fake plan is signed in and picked. This recipe needs answers from `scores`, so click "Set up, A model on this computer", fill the textbox "Address" with `<fake>`, and click "Test". Wait for `text "anthropic/claude-haiku-5.5 answered`. The button reads "Continue with A model on this computer". Run `qa.py shot --run <run> 3-model`.
 4. **Quit half way.** Run `qa.py quit --run <run>` and `SHELL="$plans/shell" qa.py launch --run <run>`. The app opens on "AI model", with that model still ready. Click "Continue with A model on this computer".
 5. **Read what the resume costs.** Wait for `heading "Your resume"`. Run `qa.py upload --run <run> --role button --name "Choose a file" --file crates/docs/tests/fixtures/resumes/libreoffice/marguerite-oyelaran.pdf` and wait for `article "marguerite-oyelaran.pdf"`. The snapshot has a text that says "Continue saves it, and so does opening another step. After the save, anthropic/claude-haiku-5.5 reads your resume 1 time to suggest job titles. Costs nothing." Run `qa.py shot --run <run> 4-resume`.
@@ -63,7 +64,7 @@ Preconditions:
 8. **Read the default place.** The list "Places" has only India, and "Currency" shows INR.
 9. **Pick another country as the place.** Run `qa.py fill --run <run> --role combobox --name "Add a city, region or Remote" --value "Polen"`, wait for `option "Poland"`, and run `qa.py click --run <run> --role option --name "Poland"`. Wait for `button "Remove Poland"`, then click "Remove India".
 10. **Say the rest.** Run `qa.py fill --run <run> --role textbox --name "Lowest pay a year" --value "30,00,000"`. Run `qa.py click --run <run> --role switch --name "Internship"`. Run `qa.py shot --run <run> 6-wanted`. Click "Continue". Wait for `heading "Job-search mailbox"`.
-11. **Land on Discover.** Click "Skip this step", and wait for `heading "LinkedIn"`. Click "Skip this step" again, and wait for `heading "Discover"`. The status starts with "Scanning", and Casey says "I'm looking for your first jobs." or counts them. The snapshot never has `No jobs yet`. Run `qa.py shot --run <run> 7-discover`.
+11. **Land on Discover.** Click "Skip this step", and wait for `heading "LinkedIn"`. Click "Skip this step" again, and wait for `heading "Autopilot"`. Click "Finish setup", and wait for `heading "Discover"`. The status starts with "Scanning", and Casey says "I'm looking for your first jobs." or counts them. The snapshot never has `No jobs yet`. Run `qa.py shot --run <run> 7-discover`.
 12. **Scan a board.** Follow `https://job-boards.greenhouse.io/gitlab` as in [Discover](./discover.md), and wait up to 900 s for the end of the scan. The dialog has a text that starts with "Left out, because they do not match your job search". Click "Close". Every job in the list has 1 of the 4 titles' words in its title and Poland in its place, although the user lives in India. Run `qa.py shot --run <run> 8-discover`.
 13. **Confirm onboarding is over.** Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The first screen is Discover.
 14. **Confirm the picks and the 1 call.** Click "Settings", then "Job search". Every pick is there, and the line with the cost is the same. Run `qa.py shot --run <run> 9-settings`.
@@ -77,7 +78,7 @@ This part needs a new run. It uses no AI model.
 3. Click "Change, Your resume". The snapshot has a text that ends with `You are here`, and `button "Cancel"`. Run `qa.py shot --run <run> change-2-resume`.
 4. Upload `crates/docs/tests/fixtures/resumes/second/thaddeus-okonjo-pryce.docx` with "Replace file", and wait for `article "thaddeus-okonjo-pryce.docx"`. The snapshot has `Save keeps it, and so does opening another step.` Click "Change, Language and country".
 5. Wait for `heading "Language and country"`. The row "Your resume" has `text "thaddeus-okonjo-pryce.docx"`. Run `qa.py shot --run <run> change-3-saved`.
-6. Click "Cancel", and wait for `heading "What you want"`. Click "Continue", wait for `heading "Job-search mailbox"`, click "Skip this step", wait for `heading "LinkedIn"`, click "Skip this step", and wait for `heading "Discover"`.
+6. Click "Cancel", and wait for `heading "What you want"`. Click "Continue", wait for `heading "Job-search mailbox"`, click "Skip this step", wait for `heading "LinkedIn"`, click "Skip this step", wait for `heading "Autopilot"`, click "Finish setup", and wait for `heading "Discover"`.
 7. Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. Click "My resume". The snapshot has a text that ends with `thaddeus-okonjo-pryce.docx`. Run `qa.py shot --run <run> change-4-kept`.
 
 ### Google Chrome
@@ -86,7 +87,7 @@ This part needs 2 new runs. It uses no AI model. "Take the short way" means [the
 
 The first run reads the Chrome of this computer.
 
-1. Wait for `button "Change, Google Chrome"`, which shows once Chrome answered. Its row says `Found on this Mac · version` and a number. The title says `1 of 7 ready.`
+1. Wait for `button "Change, Google Chrome"`, which shows once Chrome answered. Its row says `Found on this Mac · version` and a number. The title says `1 of 8 ready.`
 2. Take the short way. Click "Change, Google Chrome". The snapshot has the full version, `/Applications/Google Chrome.app · found when the app started`, `Ready` and no `button "Cancel"`. Run `qa.py shot --run <run> chrome-1-found`.
 3. Click "Continue". The card goes back to `heading "What you want"`.
 
@@ -116,7 +117,7 @@ The first run signs in with Google. Start the stand-in for Google and launch as 
 1. Take the short way, and wait for `heading "Job-search mailbox"`. The row says "Optional". The snapshot has `Best: a new address only for your job search.` and a line with `marguerite.oyelaran@example.com`, and the buttons "Make a Gmail address", "Sign in with Google", "Sign in with Microsoft", "Other mailbox" and "Skip this step". Run `qa.py shot --run <run> mailbox-1-choose`.
 2. Click "Sign in with Google" and wait for `heading "Waiting for Google"`. Run `qa.py shot --run <run> mailbox-2-waiting`.
 3. Run `echo yes > "$box/say"`. Wait for `button "Continue"`. The step shows `asha.raman.jobs@gmail.com`, "Gmail", "Working" and "Sign out". Run `qa.py shot --run <run> mailbox-3-connected`.
-4. Click "Sign out". The buttons of step 1 are back. Sign in again, click "Continue", and wait for `heading "LinkedIn"`. The row "Job-search mailbox" has `text "asha.raman.jobs@gmail.com · Gmail"`. Click "Skip this step", and wait for `heading "Discover"`. The first scan runs.
+4. Click "Sign out". The buttons of step 1 are back. Sign in again, click "Continue", and wait for `heading "LinkedIn"`. The row "Job-search mailbox" has `text "asha.raman.jobs@gmail.com · Gmail"`. Click "Skip this step", wait for `heading "Autopilot"`, click "Finish setup", and wait for `heading "Discover"`. The first scan runs.
 5. Click "Settings", then "Mailbox". "All mail" is picked.
 
 The second run connects a mailbox with an app password. Start the fake mail server and launch as in [Mail](./mail.md#driving-it-with-qapy).
@@ -129,11 +130,20 @@ The second run connects a mailbox with an app password. Start the fake mail serv
 
 This part needs a new run and a computer that is online. It uses no AI model and signs in to no account. "Take the short way" means [the short way through](#the-short-way-through) up to step 6.
 
-1. Take the short way, click "Skip this step", and wait for `heading "LinkedIn"`. The title says `4 of 7 ready, 2 skipped.` The row "Job-search mailbox" has `text "Skipped · you type sign-in codes yourself"`. The step has 2 lists, `text "The risk to your account."`, `button "Connect LinkedIn"` and `button "Skip this step"`. Run `qa.py shot --run <run> linkedin-1-choose`.
+1. Take the short way, click "Skip this step", and wait for `heading "LinkedIn"`. The title says `4 of 8 ready, 2 skipped.` The row "Job-search mailbox" has `text "Skipped · you type sign-in codes yourself"`. The step has 2 lists, `text "The risk to your account."`, `button "Connect LinkedIn"` and `button "Skip this step"`. Run `qa.py shot --run <run> linkedin-1-choose`.
 2. Click "Connect LinkedIn". Wait up to 60 s for a line with `linkedin.com/login`. The site's own page stands in a dialog over the setup. Type nothing in it. Run `qa.py shot --run <run> linkedin-2-page`.
 3. Click "Cancel". The dialog goes away, and `button "Connect LinkedIn"` is back.
 4. Click "Set up, Job-search mailbox", and wait for `heading "Job-search mailbox"`. The row "LinkedIn" has `text "You are here"`. Click "Skip this step", and wait for `heading "LinkedIn"`.
-5. Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The app opens on `heading "LinkedIn"`. Click "Skip this step", and wait for `heading "Discover"`.
+5. Run `qa.py quit --run <run>` and `qa.py launch --run <run>`. The app opens on `heading "LinkedIn"`. Click "Skip this step", and wait for `heading "Autopilot"`.
+
+### Autopilot
+
+This part goes on from [LinkedIn](#linkedin). It uses no AI model, so no job gets a score and the app applies to nothing.
+
+1. The title says `4 of 8 ready, 3 skipped.` The row "LinkedIn" has `text "Skipped · no referral asks"`. The step has `radio "Yes, apply for me"`, picked, `radio "No, only when I press Apply now"`, and `button "Finish setup"`. Run `qa.py shot --run <run> autopilot-1-yes`.
+2. Run `qa.py click --run <run> --role radio --name "No, only when I press Apply now"`. Run `qa.py shot --run <run> autopilot-2-no`.
+3. Click "Change, Language and country", wait for `heading "Language and country"`, and click "Save". The card goes back to `heading "Autopilot"`, with No still picked.
+4. Click "Finish setup", and wait for `heading "Discover"`. Click "Settings", then "Applying". The switch "Submit on autopilot" is off.
 
 ### Connect a model later
 
@@ -155,7 +165,7 @@ Every other recipe starts here on a new data folder. It uses no AI model. It lea
 3. Wait for `heading "Your resume"`. Upload `crates/docs/tests/fixtures/resumes/libreoffice/marguerite-oyelaran.pdf` with "Choose a file". Wait for `article`, and click "Continue".
 4. Wait for `heading "What you want"`. Fill the combobox "Add a title" with `Engineer`, wait for a line that starts with `option`, and run `qa.py press --run <run> --key Enter`.
 5. Click the button that starts with "Remove" in the list "Places", such as "Remove United States". Wait for `text "With no place here, every place counts."`, and click "Continue". On a computer with no Google Chrome, step 5 opens first: click "Continue without Chrome for now".
-6. Wait for `heading "Job-search mailbox"`, and click "Skip this step". Wait for `heading "LinkedIn"`, and click "Skip this step". Wait for `heading "Discover"`. The first scan runs by then. A recipe that needs a quiet list waits for its end with `qa.py wait --run <run> --line 'text "Last scan: ' --seconds 900`.
+6. Wait for `heading "Job-search mailbox"`, and click "Skip this step". Wait for `heading "LinkedIn"`, and click "Skip this step". Wait for `heading "Autopilot"`, and click "Finish setup". Wait for `heading "Discover"`. The first scan runs by then. A recipe that needs a quiet list waits for its end with `qa.py wait --run <run> --line 'text "Last scan: ' --seconds 900`.
 
 ## Gotchas
 

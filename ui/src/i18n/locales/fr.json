@@ -25,6 +25,7 @@
     "saved": "Chaque étape terminée est enregistrée",
     "continue": "Continuer",
     "skip": "Passer cette étape",
+    "finish": "Terminer la configuration",
     "continue_with": "Continuer avec {{name}}",
     "number": "Étape {{number}} sur {{all}}",
     "here": "Vous êtes ici",
@@ -36,7 +37,8 @@
       "wanted": "Ce que vous cherchez",
       "chrome": "Google Chrome",
       "mailbox": "Boîte mail de recherche d'emploi",
-      "people": "{{site}}"
+      "people": "{{site}}",
+      "autopilot": "Pilote automatique"
     },
     "failed": "Cette étape n'est pas terminée",
     "needs_country": "Choisissez votre pays pour continuer.",
@@ -96,7 +98,16 @@
     "people": {
       "before": "Demandes de recommandation",
       "skip_line": "Sans elle, les candidatures partent sans demande de recommandation.",
-      "way_out": "Vous pouvez désactiver les recommandations à tout moment dans les Réglages."
+      "way_out": "Vous pouvez désactiver les recommandations à tout moment dans les Réglages.",
+      "skipped": "Ignorée · aucune demande de recommandation"
+    },
+    "autopilot": {
+      "before": "Candidatures que l'app envoie d'elle-même",
+      "question": "L'app doit-elle postuler d'elle-même ?",
+      "yes": "Oui, postuler pour moi",
+      "yes_line": "Dès qu'une offre obtient {{score}} ou plus, l'app rédige votre CV pour elle et envoie la candidature à votre nom. Vous pouvez arrêter chacune d'elles.",
+      "no": "Non, seulement quand je clique sur « {{button}} »",
+      "no_line": "Ce clic rédige votre CV pour l'offre et envoie la candidature d'un seul coup."
     }
   },
   "discover": {

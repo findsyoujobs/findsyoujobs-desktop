@@ -11,7 +11,7 @@ import type { Ready } from "../shell";
 import { because, goesOn, joined, waitsForReset } from "../usage/holds";
 import type { UsageStore } from "../usage/store";
 import { Group } from "./Card";
-import { foot, intoView, quiet, rowLine, rowName, stepQuiet, stepStrong, strong } from "./controls";
+import { dot, foot, intoView, quiet, rowLine, rowName, stepQuiet, stepStrong, strong } from "./controls";
 import { anyCost, checkCost, paidWords, readsResume } from "./cost";
 import { exampleAddress, isAllOff, isRefused, type Kept, type ModelsStore, pickOf, subscriptionOf } from "./models";
 import { Opened } from "./Opened";
@@ -51,9 +51,6 @@ const looks: Readonly<Record<Health, string>> = {
 };
 const payers = { per_call: "models.pays", plan: "models.plan_pays", free: "models.key_none" } as const satisfies Record<Billing, string>;
 const field = "h-10 w-full min-w-0 rounded-[10px] bg-fill px-3 font-mono text-13.5";
-/** A ring of 18 px with a dot of 10 px once it is picked, also in a window without the focus, where macOS greys its own. */
-const dot =
-  "size-[18px] shrink-0 appearance-none rounded-full border-[1.5px] border-ring bg-clip-content p-[2.5px] checked:border-acc checked:bg-acc forced-colors:appearance-auto";
 const inSettings = { name: rowName, line: rowLine, pill: "text-11.5", quiet, strong };
 const inStep: typeof inSettings = { name: "text-14 font-bold", line: "text-12.5 leading-1.45 text-mute", pill: "text-12", quiet: stepQuiet, strong: stepStrong };
 

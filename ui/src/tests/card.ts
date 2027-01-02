@@ -21,12 +21,14 @@ export async function press(user: UserEvent, name: string | RegExp): Promise<voi
   await user.click(await screen.findByRole("button", { name }));
 }
 
-/** Skips the 2 optional steps at the end of the setup, and waits for the app. */
+/** Skips the 2 optional steps, keeps the answer about autopilot, and waits for the app. */
 export async function skipToDiscover(user: UserEvent): Promise<void> {
   for (const step of ["Job-search mailbox", "LinkedIn"]) {
     await heading(step);
     await press(user, "Skip this step");
   }
+  await heading("Autopilot");
+  await press(user, "Finish setup");
   await heading("Discover", 1);
 }
 

@@ -25,6 +25,7 @@
     "saved": "Jeder fertige Schritt ist gespeichert",
     "continue": "Weiter",
     "skip": "Schritt überspringen",
+    "finish": "Einrichtung abschließen",
     "continue_with": "Weiter mit {{name}}",
     "number": "Schritt {{number}} von {{all}}",
     "here": "Du bist hier",
@@ -36,7 +37,8 @@
       "wanted": "Was du suchst",
       "chrome": "Google Chrome",
       "mailbox": "Postfach für die Jobsuche",
-      "people": "{{site}}"
+      "people": "{{site}}",
+      "autopilot": "Autopilot"
     },
     "failed": "Dieser Schritt wurde nicht abgeschlossen",
     "needs_country": "Wähle dein Land, um weiterzumachen.",
@@ -94,7 +96,16 @@
     "people": {
       "before": "Bitten um Empfehlungen",
       "skip_line": "Dann gehen Bewerbungen ohne Bitte um eine Empfehlung raus.",
-      "way_out": "Du kannst Empfehlungen jederzeit in den Einstellungen ausschalten."
+      "way_out": "Du kannst Empfehlungen jederzeit in den Einstellungen ausschalten.",
+      "skipped": "Übersprungen · keine Bitten um Empfehlungen"
+    },
+    "autopilot": {
+      "before": "Bewerbungen, die die App von selbst sendet",
+      "question": "Soll sich die App von selbst auf Jobs bewerben?",
+      "yes": "Ja, bewirb dich für mich",
+      "yes_line": "Ab einer Bewertung von {{score}} schreibt die App deinen Lebenslauf für den Job und sendet die Bewerbung unter deinem Namen. Du kannst jede stoppen.",
+      "no": "Nein, nur wenn ich „{{button}}“ drücke",
+      "no_line": "Dann schreibt die App deinen Lebenslauf für den Job und sendet die Bewerbung in einem Zug."
     }
   },
   "discover": {

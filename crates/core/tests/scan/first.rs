@@ -14,7 +14,7 @@ impl App {
         self.complete("resume").await?;
         self.call("prefs.save", json!({ "titles": ["Engineer"] }))
             .await?;
-        for step in ["wanted", "chrome", "mailbox"] {
+        for step in ["wanted", "chrome", "mailbox", "people"] {
             self.complete(step).await?;
         }
         Ok(())
@@ -83,13 +83,13 @@ async fn the_last_step_of_onboarding_starts_1_scan_for_what_the_user_wants() -> 
     assert_eq!(app.scans().await?.len(), 0);
 
     let done = json!({ "step": "done", "site": "Peoplesite" });
-    let (once, twice) = tokio::join!(app.complete("people"), app.complete("people"));
+    let (once, twice) = tokio::join!(app.complete("autopilot"), app.complete("autopilot"));
     assert_eq!((once?, twice?), (done.clone(), done));
     assert_eq!(app.settled().await?, ["succeeded"], "2 presses, 1 scan");
     assert_eq!(app.scans().await?[0]["requested_by"], "user");
     assert_eq!(app.titles(json!({})).await?, ["Engineer"]);
 
-    app.complete("people").await?;
+    app.complete("autopilot").await?;
     app.complete("language").await?;
     assert_eq!(app.scans().await?.len(), 1);
     Ok(())
@@ -118,7 +118,7 @@ async fn a_first_scan_that_a_quit_cut_short_goes_on_by_itself_at_the_next_start(
     app.follow(&[GREENHOUSE, LEVER]).await?;
     app.at_the_last_step().await?;
     let mut events = app.ctx.events.subscribe();
-    app.complete("people").await?;
+    app.complete("autopilot").await?;
     app.heard(&mut events, "1/2/1").await?;
     assert_eq!(app.titles(json!({})).await?, ["Engineer"]);
 

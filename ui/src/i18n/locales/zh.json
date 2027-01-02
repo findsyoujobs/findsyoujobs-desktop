@@ -25,6 +25,7 @@
     "saved": "完成的每一步都会保存",
     "continue": "继续",
     "skip": "跳过这一步",
+    "finish": "完成设置",
     "continue_with": "用 {{name}} 继续",
     "number": "第 {{number}} 步，共 {{all}} 步",
     "here": "你在这一步",
@@ -36,7 +37,8 @@
       "wanted": "你想要的工作",
       "chrome": "Google Chrome",
       "mailbox": "求职邮箱",
-      "people": "{{site}}"
+      "people": "{{site}}",
+      "autopilot": "自动驾驶"
     },
     "failed": "这一步没有完成",
     "needs_country": "选择你的国家后才能继续。",
@@ -94,7 +96,16 @@
     "people": {
       "before": "内推请求",
       "skip_line": "跳过后，申请会直接发出，不请求内推。",
-      "way_out": "你可以随时在设置中关闭内推。"
+      "way_out": "你可以随时在设置中关闭内推。",
+      "skipped": "已跳过 · 不请求内推"
+    },
+    "autopilot": {
+      "before": "应用自动发送的申请",
+      "question": "要让应用自动申请职位吗？",
+      "yes": "好，替我申请",
+      "yes_line": "职位评分达到 {{score}} 或以上时，应用会为它写好你的简历，并以你的名义发送申请。每份申请你都可以停止。",
+      "no": "不用，只在我点击“{{button}}”时申请",
+      "no_line": "点击后，应用会为该职位写好你的简历，并一次性发出申请。"
     }
   },
   "discover": {

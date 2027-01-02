@@ -339,7 +339,7 @@ test("a user who goes on with a refused key gets a row that says so, and not a f
   await press(user, "Start without AI");
   await heading("Your resume");
   expect(modelRow()).toEqual(["AI model", "OpenRouter refused this key.", "Paste a new key"]);
-  await screen.findByRole("heading", { level: 1, name: "Set up your job search. 2 of 7 ready." });
+  await screen.findByRole("heading", { level: 1, name: "Set up your job search. 2 of 8 ready." });
 });
 
 test("a key that the call for titles finds refused stops counting, and its message leads to the field for a new one", async () => {

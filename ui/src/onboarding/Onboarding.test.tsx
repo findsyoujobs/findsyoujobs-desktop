@@ -45,6 +45,7 @@ const wantedLine = "Titles, places, pay and job types";
 const chromeRow = "Google Chrome | Found on this Mac · version 143 | Change";
 const mailboxRow = "6 | Job-search mailbox | Optional | Sign-in codes, receipts and replies";
 const peopleRow = "7 | LinkedIn | Optional | Referral asks";
+const autopilotRow = "8 | Autopilot | Applications that the app sends by itself";
 
 function chips(name: string): string[] {
   return within(screen.getByRole("list", { name }))
@@ -72,23 +73,23 @@ test("a new user walks from the language to Discover in 1 card, and the app then
   await user.selectOptions(screen.getByRole("combobox", { name: "Sprache der App" }), "English");
   await heading("Language and country");
   await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "India");
-  await heading("Set up your job search. 1 of 7 ready.", 1);
-  expect(screen.getByText("Step 1 of 7")).toBeTruthy();
-  expect(card()).toEqual(["[Language and country]", "2 | AI model", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow, peopleRow]);
+  await heading("Set up your job search. 1 of 8 ready.", 1);
+  expect(screen.getByText("Step 1 of 8")).toBeTruthy();
+  expect(card()).toEqual(["[Language and country]", "2 | AI model", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow, peopleRow, autopilotRow]);
   await press(user, "Continue");
 
   await heading("AI model");
   expect(core.settings()).toMatchObject({ language: "en", country: "IN" });
-  await heading("Set up your job search. 2 of 7 ready.", 1);
-  expect(card()).toEqual(["Language and country | English · India | Change", "[AI model]", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow, peopleRow]);
+  await heading("Set up your job search. 2 of 8 ready.", 1);
+  expect(card()).toEqual(["Language and country | English · India | Change", "[AI model]", `3 | Your resume | ${resumeKinds}`, `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow, peopleRow, autopilotRow]);
   await press(user, "Add a key, OpenRouter");
   await user.type(screen.getByLabelText("API key"), "sk-test-key-WXYZ");
   await press(user, "Check key");
   await press(user, "Continue with OpenRouter");
 
   await heading("Your resume");
-  await heading("Set up your job search. 3 of 7 ready.", 1);
-  expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "[Your resume]", `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow, peopleRow]);
+  await heading("Set up your job search. 3 of 8 ready.", 1);
+  expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "[Your resume]", `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow, peopleRow, autopilotRow]);
   expect(button("Continue").disabled).toBe(true);
   await pick(user, "Choose a file", resume.markdown, "asha.md");
   await screen.findByRole("article", { name: "asha.md" });
@@ -100,8 +101,8 @@ test("a new user walks from the language to Discover in 1 card, and the app then
   await heading("What you want");
   expect(core.resume()).toMatchObject({ markdown: resume.markdown, source_format: "md", source_filename: "asha.md", version: 1 });
   expect(core.wanted.calls()).toBe(1);
-  await heading("Set up your job search. 4 of 7 ready.", 1);
-  expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "Your resume | asha.md | Change", "[What you want]", chromeRow, mailboxRow, peopleRow]);
+  await heading("Set up your job search. 4 of 8 ready.", 1);
+  expect(card()).toEqual(["Language and country | English · India | Change", "AI model | OpenRouter | Change", "Your resume | asha.md | Change", "[What you want]", chromeRow, mailboxRow, peopleRow, autopilotRow]);
   await vi.waitFor(() => expect(chips("Job titles")).toEqual(["Backend Engineer", "Site Reliability Engineer"]));
   expect(screen.getByText("open/small read your resume. The call cost $0.0042, as the provider reports it.")).toBeTruthy();
   expect(chips("Places")).toEqual(["India"]);
@@ -114,7 +115,7 @@ test("a new user walks from the language to Discover in 1 card, and the app then
 
   await openPage();
   await heading("Discover", 1);
-  expect(asked(core, "onboarding.complete")).toEqual(["language", "model", "resume", "wanted", "chrome", "mailbox", "people"].map((step) => ({ step })));
+  expect(asked(core, "onboarding.complete")).toEqual(["language", "model", "resume", "wanted", "chrome", "mailbox", "people", "autopilot"].map((step) => ({ step })));
   expect(core.reported).toEqual([]);
 });
 
@@ -137,6 +138,7 @@ test.each<[Step, string]>([
   ["chrome", "Google Chrome"],
   ["mailbox", "Job-search mailbox"],
   ["people", "LinkedIn"],
+  ["autopilot", "Autopilot"],
 ])("a user who quit at the step %s comes back to it", async (step, title) => {
   await launch(fakeCore({ step }));
   expect(await heading(title)).toBeTruthy();
@@ -160,8 +162,8 @@ test("Change on the first row at step 3 opens step 1, and Save there comes back 
   await heading("Your resume");
   await press(user, "Change, Language and country");
   await heading("Language and country");
-  await heading("Set up your job search. 3 of 7 ready.", 1);
-  expect(card()).toEqual(["[Language and country]", "AI model | OpenRouter | Change", "3 | Your resume | You are here", `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow, peopleRow]);
+  await heading("Set up your job search. 3 of 8 ready.", 1);
+  expect(card()).toEqual(["[Language and country]", "AI model | OpenRouter | Change", "3 | Your resume | You are here", `4 | What you want | ${wantedLine}`, chromeRow, mailboxRow, peopleRow, autopilotRow]);
   expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
   await user.selectOptions(screen.getByRole("combobox", { name: "Your country" }), "Germany");
   await press(user, "Save");
@@ -229,7 +231,7 @@ test.each(["Cancel", "Start without AI", "Change, Your resume"])("%s on the AI m
 test("an AI model the user went without is a skipped row, and Set up opens it again", async () => {
   const core = fakeCore({ settings: { country: "IN" }, step: "resume" });
   const user = await launch(core);
-  await heading("Set up your job search. 2 of 7 ready, 1 skipped.", 1);
+  await heading("Set up your job search. 2 of 8 ready, 1 skipped.", 1);
   expect(card()[1]).toBe("AI model | Skipped · jobs get no score | Set up");
   await press(user, "Set up, AI model");
   await heading("AI model");
@@ -238,7 +240,7 @@ test("an AI model the user went without is a skipped row, and Set up opens it ag
   await press(user, "Check key");
   await press(user, "Continue with OpenRouter");
   await heading("Your resume");
-  await heading("Set up your job search. 3 of 7 ready.", 1);
+  await heading("Set up your job search. 3 of 8 ready.", 1);
   expect(card()[1]).toBe("AI model | OpenRouter | Change");
 });
 

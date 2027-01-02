@@ -25,6 +25,7 @@
     "saved": "Each finished step is saved",
     "continue": "Continue",
     "skip": "Skip this step",
+    "finish": "Finish setup",
     "continue_with": "Continue with {{name}}",
     "number": "Step {{number}} of {{all}}",
     "here": "You are here",
@@ -36,7 +37,8 @@
       "wanted": "What you want",
       "chrome": "Google Chrome",
       "mailbox": "Job-search mailbox",
-      "people": "{{site}}"
+      "people": "{{site}}",
+      "autopilot": "Autopilot"
     },
     "failed": "This step did not finish",
     "needs_country": "Pick your country to go on.",
@@ -94,7 +96,16 @@
     "people": {
       "before": "Referral asks",
       "skip_line": "Skip, and applications go out without a referral ask.",
-      "way_out": "Turn referrals off any time in Settings."
+      "way_out": "Turn referrals off any time in Settings.",
+      "skipped": "Skipped · no referral asks"
+    },
+    "autopilot": {
+      "before": "Applications that the app sends by itself",
+      "question": "Should the app apply to jobs by itself?",
+      "yes": "Yes, apply for me",
+      "yes_line": "When a job scores {{score}} or more, the app writes your resume for it and sends the application under your name. You can stop each one.",
+      "no": "No, only when I press {{button}}",
+      "no_line": "That press writes your resume for the job and sends the application in 1 go."
     }
   },
   "discover": {

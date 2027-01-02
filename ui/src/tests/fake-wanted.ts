@@ -1,7 +1,7 @@
 import type { Input } from "../api/client";
 import type { ErrorCode, Prefs, Step, TitlesCall, WantedPlace } from "../api/types";
 
-const order: readonly Step[] = ["language", "model", "resume", "wanted", "chrome", "mailbox", "people", "done"];
+const order: readonly Step[] = ["language", "model", "resume", "wanted", "chrome", "mailbox", "people", "autopilot", "done"];
 const currencies: Readonly<Record<string, string>> = { DE: "EUR", FR: "EUR", IN: "INR", US: "USD" };
 const cities: readonly WantedPlace[] = [
   { geonames_id: 2950159, label: "Berlin, Germany", kind: "city" },
@@ -91,7 +91,7 @@ export function fakeWanted(first: Step, kept: Partial<Prefs>) {
           return { step, site };
         case "onboarding.complete":
           if ((input as Input<"onboarding.complete">).step === step) step = order[order.indexOf(step) + 1] ?? "done";
-          if (step === "people" && site === null) step = "done";
+          if (step === "people" && site === null) step = "autopilot";
           return { step, site };
         case "prefs.get":
           return answer(country);

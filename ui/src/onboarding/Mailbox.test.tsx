@@ -42,8 +42,8 @@ test("R4.23, R4.29: step 6 says what the mailbox is for, advises a new address, 
   const core = atMailbox();
   const user = await launch(core);
   await heading("Job-search mailbox");
-  await heading("Set up your job search. 4 of 7 ready, 1 skipped.", 1);
-  expect(screen.getByText("Step 6 of 7")).toBeTruthy();
+  await heading("Set up your job search. 4 of 8 ready, 1 skipped.", 1);
+  expect(screen.getByText("Step 6 of 8")).toBeTruthy();
   expect(screen.getAllByText("Optional")).toHaveLength(2);
   expect(await screen.findByText("The app types sign-in codes for you, confirms each application from its receipt, and moves an application when the employer replies. The app only reads. It opens a mail only when the sender or the subject looks like an answer to an application.")).toBeTruthy();
   expect(text("Best: a new address only for your job search.")).toBeTruthy();

@@ -51,8 +51,8 @@ test("R4.29, R12.3: step 7 says what the app does on LinkedIn, what it never doe
   const core = atPeople();
   const user = await launch(core);
   await heading("LinkedIn");
-  await heading("Set up your job search. 4 of 7 ready, 2 skipped.", 1);
-  expect(screen.getByText("Step 7 of 7")).toBeTruthy();
+  await heading("Set up your job search. 4 of 8 ready, 2 skipped.", 1);
+  expect(screen.getByText("Step 7 of 8")).toBeTruthy();
   expect(within(openStep()).getByText("Optional")).toBeTruthy();
   expect(lines("What the app does with it")).toEqual([
     "Finds 1 or 2 people at each company you apply to, such as engineers on the team.",
@@ -67,13 +67,13 @@ test("R4.29, R12.3: step 7 says what the app does on LinkedIn, what it never doe
   expect(foot(skip).textContent).toContain("Skip, and applications go out without a referral ask.");
 
   await press(user, skip);
-  await heading("Discover", 1);
+  await heading("Autopilot");
   expect(asked(core, "onboarding.complete")).toEqual([{ step: "people" }]);
   expect(asked(core, "people.connect")).toEqual([]);
   expect(core.reported).toEqual([]);
 });
 
-test("the candidate signs in on the site's own page inside the setup, sees the account, and Continue ends the setup", async () => {
+test("the candidate signs in on the site's own page inside the setup, sees the account, and Continue goes on", async () => {
   const core = atPeople();
   const user = await launch(core);
   await press(user, connect);
@@ -86,7 +86,7 @@ test("the candidate signs in on the site's own page inside the setup, sees the a
   expect(within(openStep()).queryByRole("button", { name: skip })).toBeNull();
   expect(asked(core, "onboarding.complete")).toEqual([]);
   await press(user, "Continue");
-  await heading("Discover", 1);
+  await heading("Autopilot");
 });
 
 test("Disconnect at step 7 brings the 2 ways on back", async () => {
@@ -98,7 +98,7 @@ test("Disconnect at step 7 brings the 2 ways on back", async () => {
   expect(foot(skip)).toBeTruthy();
 });
 
-test("a sign-in that the core refuses to open says so above the buttons, and a skip still ends the setup", async () => {
+test("a sign-in that the core refuses to open says so above the buttons, and a skip still goes on", async () => {
   const core = atPeople();
   core.refusals.set("people.connect", { code: "browser_missing", detail: "no Chrome" });
   const user = await launch(core);
@@ -106,7 +106,7 @@ test("a sign-in that the core refuses to open says so above the buttons, and a s
   const alert = await within(foot(connect)).findByRole("alert");
   expect(within(alert).getByRole("heading").textContent).toBe("The sign-in did not open");
   await press(user, skip);
-  await heading("Discover", 1);
+  await heading("Autopilot");
 });
 
 test("an account that did not load says why, and the user can try again or skip", async () => {
@@ -144,14 +144,15 @@ test("Set up on the skipped mailbox opens step 6, and the card comes back to ste
   await heading("LinkedIn");
 });
 
-test("a build that knows no site for referrals ends its setup at the mailbox", async () => {
+test("a build that knows no site for referrals goes from the mailbox to autopilot", async () => {
   const core = fakeCore({ settings: { country: "IN" }, prefs: { titles: ["Cook"] }, step: "mailbox" });
   core.wanted.knowsNoSite();
   const user = await launch(core);
-  await heading("Set up your job search. 4 of 6 ready, 1 skipped.", 1);
-  expect(card()).toHaveLength(6);
+  await heading("Set up your job search. 4 of 7 ready, 1 skipped.", 1);
+  expect(card().slice(5)).toEqual(["[Job-search mailbox]", "7 | Autopilot | Applications that the app sends by itself"]);
   await press(user, skip);
-  await heading("Discover", 1);
+  await heading("Autopilot");
+  expect(screen.getByText("Step 7 of 7")).toBeTruthy();
 });
 
 test.each(["en", "ar"] as const)("R1.18: axe finds no WCAG 2.2 AA violation in any state of step 7 in %s", async (language) => {

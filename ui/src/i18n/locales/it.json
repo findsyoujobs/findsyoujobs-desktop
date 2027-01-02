@@ -25,6 +25,7 @@
     "saved": "Ogni passaggio completato è salvato",
     "continue": "Continua",
     "skip": "Salta questo passaggio",
+    "finish": "Termina la configurazione",
     "continue_with": "Continua con {{name}}",
     "number": "Passo {{number}} di {{all}}",
     "here": "Sei qui",
@@ -36,7 +37,8 @@
       "wanted": "Cosa cerchi",
       "chrome": "Google Chrome",
       "mailbox": "Casella per la ricerca di lavoro",
-      "people": "{{site}}"
+      "people": "{{site}}",
+      "autopilot": "Pilota automatico"
     },
     "failed": "Questo passo non è finito",
     "needs_country": "Scegli il tuo paese per continuare.",
@@ -96,7 +98,16 @@
     "people": {
       "before": "Richieste di segnalazione",
       "skip_line": "Se lo salti, le candidature partono senza chiedere una segnalazione.",
-      "way_out": "Puoi disattivare le segnalazioni nelle Impostazioni quando vuoi."
+      "way_out": "Puoi disattivare le segnalazioni nelle Impostazioni quando vuoi.",
+      "skipped": "Saltato · nessuna richiesta di segnalazione"
+    },
+    "autopilot": {
+      "before": "Candidature che l'app invia da sola",
+      "question": "L'app deve candidarsi da sola?",
+      "yes": "Sì, candidati per me",
+      "yes_line": "Quando un'offerta ottiene {{score}} o più, l'app scrive il tuo curriculum per quell'offerta e invia la candidatura a tuo nome. Puoi fermarle una per una.",
+      "no": "No, solo quando premo «{{button}}»",
+      "no_line": "Quel pulsante scrive il tuo curriculum per l'offerta e invia la candidatura in un colpo solo."
     }
   },
   "discover": {

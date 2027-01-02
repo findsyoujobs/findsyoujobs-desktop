@@ -8,13 +8,13 @@ import type { ModelsStore } from "../settings/models";
 import type { WantedStore } from "../wanted/store";
 import type { ChromeStore } from "./chrome";
 
-export const steps = ["language", "model", "resume", "wanted", "chrome", "mailbox", "people"] as const satisfies readonly Step[];
+export const steps = ["language", "model", "resume", "wanted", "chrome", "mailbox", "people", "autopilot"] as const satisfies readonly Step[];
 export type OpenStep = (typeof steps)[number];
 
 type Loading = { phase: "loading" };
 type Unopened = { phase: "unopened"; error: unknown };
-/** The user is at `step`, and the card has `view` open: that step, or an earlier one the user changes. `site` is where the app asks for referrals, if this build knows one. */
-export type Going = { phase: "going"; step: OpenStep; view: OpenStep; site: string | null; saving: boolean; error: unknown };
+/** The user is at `step`, and the card has `view` open: that step, or an earlier one the user changes. `site` is where the app asks for referrals, if this build knows one. `applies` is the answer that the last step shows, which no setting holds before the user ends that step. */
+export type Going = { phase: "going"; step: OpenStep; view: OpenStep; site: string | null; applies: boolean; saving: boolean; error: unknown };
 type Finished = { phase: "finished" };
 export type OnboardingState = Loading | Unopened | Going | Finished;
 export type OnboardingStore = {
@@ -23,6 +23,8 @@ export type OnboardingStore = {
   open: () => void;
   /** Opens `view` in the card, once the core has kept the resume the user leaves. */
   look: (view: OpenStep) => void;
+  /** Picks whether the app applies to jobs by itself. */
+  answer: (applies: boolean) => void;
   /** Ends `step`. In the step of the AI model, `provider` gets all the work first. */
   complete: (step: OpenStep, provider?: Provider) => void;
 };
@@ -30,6 +32,11 @@ export type OnboardingStore = {
 /** The steps of the setup. A build that knows no site for referrals has no step for one. */
 export function stepsOf({ site }: Going): readonly OpenStep[] {
   return site === null ? steps.filter((step) => step !== "people") : steps;
+}
+
+/** The number of `step` on the card, which counts from 1. */
+export function numberOf(step: OpenStep, going: Going): number {
+  return stepsOf(going).indexOf(step) + 1;
 }
 
 /** Tells if the user is past `step` when they are at `at`. */
@@ -71,7 +78,8 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
       show({ phase: "finished" });
       return;
     }
-    show({ phase: "going", step, view: step, site, saving: false, error: undefined });
+    const applies = state.phase !== "going" || state.applies;
+    show({ phase: "going", step, view: step, site, applies, saving: false, error: undefined });
     load(step);
   }
 
@@ -132,6 +140,7 @@ export function startOnboarding(models: ModelsStore, resume: ResumeStore, wanted
     },
     open: () => void open(),
     look: (view) => void look(view),
+    answer: (applies) => change({ applies }),
     complete: (step, provider) => void complete(step, provider),
   };
 }

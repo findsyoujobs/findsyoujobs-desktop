@@ -25,6 +25,7 @@
     "saved": "Cada etapa concluída fica salva",
     "continue": "Continuar",
     "skip": "Pular esta etapa",
+    "finish": "Concluir a configuração",
     "continue_with": "Continuar com {{name}}",
     "number": "Etapa {{number}} de {{all}}",
     "here": "Você está aqui",
@@ -36,7 +37,8 @@
       "wanted": "O que você procura",
       "chrome": "Google Chrome",
       "mailbox": "Caixa de e-mail da busca de emprego",
-      "people": "{{site}}"
+      "people": "{{site}}",
+      "autopilot": "Piloto automático"
     },
     "failed": "Esta etapa não terminou",
     "needs_country": "Escolha seu país para continuar.",
@@ -96,7 +98,16 @@
     "people": {
       "before": "Pedidos de indicação",
       "skip_line": "Se pular, as candidaturas saem sem pedir uma indicação.",
-      "way_out": "Você pode desativar as indicações nas Configurações quando quiser."
+      "way_out": "Você pode desativar as indicações nas Configurações quando quiser.",
+      "skipped": "Pulada · sem pedidos de indicação"
+    },
+    "autopilot": {
+      "before": "Candidaturas que o app envia sozinho",
+      "question": "O app deve se candidatar às vagas sozinho?",
+      "yes": "Sim, candidate-se por mim",
+      "yes_line": "Quando uma vaga recebe {{score}} ou mais, o app escreve seu currículo para ela e envia a candidatura em seu nome. Você pode parar cada uma.",
+      "no": "Não, só quando eu clicar em “{{button}}”",
+      "no_line": "Esse botão escreve seu currículo para a vaga e envia a candidatura de uma vez."
     }
   },
   "discover": {

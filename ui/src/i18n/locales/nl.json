@@ -25,6 +25,7 @@
     "saved": "Elke afgeronde stap is bewaard",
     "continue": "Doorgaan",
     "skip": "Deze stap overslaan",
+    "finish": "Instellen afronden",
     "continue_with": "Doorgaan met {{name}}",
     "number": "Stap {{number}} van {{all}}",
     "here": "Je bent hier",
@@ -36,7 +37,8 @@
       "wanted": "Wat je zoekt",
       "chrome": "Google Chrome",
       "mailbox": "Mailbox voor je zoektocht naar werk",
-      "people": "{{site}}"
+      "people": "{{site}}",
+      "autopilot": "Automatische piloot"
     },
     "failed": "Deze stap is niet afgerond",
     "needs_country": "Kies je land om door te gaan.",
@@ -94,7 +96,16 @@
     "people": {
       "before": "Vragen om een aanbeveling",
       "skip_line": "Dan gaan sollicitaties uit zonder vraag om een aanbeveling.",
-      "way_out": "Je zet aanbevelingen op elk moment uit in Instellingen."
+      "way_out": "Je zet aanbevelingen op elk moment uit in Instellingen.",
+      "skipped": "Overgeslagen · geen vragen om een aanbeveling"
+    },
+    "autopilot": {
+      "before": "Sollicitaties die de app vanzelf verstuurt",
+      "question": "Moet de app vanzelf op vacatures solliciteren?",
+      "yes": "Ja, solliciteer voor mij",
+      "yes_line": "Bij een score van {{score}} of hoger schrijft de app je cv voor de vacature en verstuurt de sollicitatie onder jouw naam. Je kunt elke sollicitatie stoppen.",
+      "no": "Nee, alleen als ik op ‘{{button}}’ druk",
+      "no_line": "Die knop schrijft je cv voor de vacature en verstuurt de sollicitatie in één keer."
     }
   },
   "discover": {

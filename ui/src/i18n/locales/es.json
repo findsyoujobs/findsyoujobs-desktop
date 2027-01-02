@@ -25,6 +25,7 @@
     "saved": "Cada paso terminado queda guardado",
     "continue": "Continuar",
     "skip": "Omitir este paso",
+    "finish": "Terminar la configuración",
     "continue_with": "Continuar con {{name}}",
     "number": "Paso {{number}} de {{all}}",
     "here": "Estás aquí",
@@ -36,7 +37,8 @@
       "wanted": "Lo que buscas",
       "chrome": "Google Chrome",
       "mailbox": "Buzón para buscar empleo",
-      "people": "{{site}}"
+      "people": "{{site}}",
+      "autopilot": "Piloto automático"
     },
     "failed": "Este paso no terminó",
     "needs_country": "Elige tu país para seguir.",
@@ -96,7 +98,16 @@
     "people": {
       "before": "Peticiones de recomendación",
       "skip_line": "Si lo omites, las candidaturas salen sin pedir una recomendación.",
-      "way_out": "Puedes desactivar las recomendaciones en Ajustes cuando quieras."
+      "way_out": "Puedes desactivar las recomendaciones en Ajustes cuando quieras.",
+      "skipped": "Omitido · sin peticiones de recomendación"
+    },
+    "autopilot": {
+      "before": "Candidaturas que la app envía por sí sola",
+      "question": "¿Debe la app presentar candidaturas por sí sola?",
+      "yes": "Sí, hazlo por mí",
+      "yes_line": "Si un empleo obtiene {{score}} puntos o más, la app escribe tu currículum para él y envía la candidatura a tu nombre. Puedes detener cada una.",
+      "no": "No, solo cuando pulse «{{button}}»",
+      "no_line": "Ese botón escribe tu currículum para el empleo y envía la candidatura de una vez."
     }
   },
   "discover": {

@@ -419,8 +419,8 @@ The build shows `RefOff`'s second line in place of "Sends each a connection invi
 - "Connect LinkedIn" opens the sign-in sheet of Referrals over the setup ([step 12's list of differences][s12-differs]). The site's own page stands in it.
 - Once an account is connected, the step shows its row of Settings, Referrals, with "Check now" and "Disconnect", over "Continue". It waits for "Continue", so the candidate sees that the sign-in worked.
 - If the sign-in page does not open, the reason shows above the buttons.
-- Step 7 is the last step today, so the title counts 7 steps. The done line and the skipped line of row 7 need a step after it.
-- An app built without the module for LinkedIn has no step 7, and its title counts 6 steps ([R12.1][R12.1]).
+- At step 8, row 7 reads "Connected as Asha Raman" or "Skipped · no referral asks". A paused account reads "Paused" beside the mark of a failed step. The boards draw no paused account (Decision taken by the agent).
+- An app built without the module for LinkedIn has no such step. Its title counts 7 steps, and Autopilot is step 7 ([R12.1][R12.1]).
 
 **Step 8, "Autopilot and schedule".** Radio cards, each with its line.
 
@@ -430,6 +430,15 @@ The build shows `RefOff`'s second line in place of "Sends each a connection invi
 | "No, only when I press Apply now" | "The app applies to a job only when you press Apply now on it." |
 
 "Look for new jobs" is a segmented control with "Every hour", "Every 4 hours", "Every day" and "On app open", over "The first scan runs right after setup." "Minimum score" shows its badge and "Great fits only", "Good fits and better" or "Weak fits included" above a slider from "Targeted · 95" to "Broad · 50" in steps of 5, over "Jobs below this score still show in Discover." The button is "Finish setup".
+
+Built today, with the differences from the board:
+
+- The step is named "Autopilot", and it holds the 1 question "Should the app apply to jobs by itself?" over the 2 cards. "Yes, apply for me" is chosen beforehand ([R4.24][R4.24]). The cards have the same size and stand side by side.
+- "Look for new jobs" and "Minimum score" stay in Settings (the manager, 2027-01-02: "1 step, 1 question").
+- The line of "Yes, apply for me" reads "When a job scores 75 or more, the app writes your resume for it and sends the application under your name. You can stop each one." It shows the minimum score that Settings holds. It names no referral, because autopilot does not ask for one yet.
+- The line of "No, only when I press Apply now" reads "That press writes your resume for the job and sends the application in 1 go." The board's line repeats the title.
+- Before the step, its row reads "Applications that the app sends by itself" (Decision taken by the agent, the board draws no such row).
+- If the answer does not save, the reason shows over the button and the setup stays open.
 
 ### 4.3 Discover
 
@@ -1629,6 +1638,7 @@ The app also asks when the form refused every answer of its own, so a refused fi
 [R1.20]: 01-skeleton.md#r1-20
 [R4.5]: 04-onboarding.md#r4-5
 [R4.9]: 04-onboarding.md#r4-9
+[R4.24]: 04-onboarding.md#r4-24
 [R4.28]: 04-onboarding.md#r4-28
 [R4.19]: 04-onboarding.md#r4-19
 [R5.29]: 05-discovery.md#r5-29

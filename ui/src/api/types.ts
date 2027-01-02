@@ -1019,6 +1019,10 @@ export type Step =
    */
   | "people"
   /**
+   * Whether the app applies to jobs by itself.
+   */
+  | "autopilot"
+  /**
    * The user finished, and sees onboarding no more.
    */
   | "done";
@@ -7196,7 +7200,7 @@ export function readSources(value: unknown, at: string, fail: Fail): Sources {
 }
 
 export function readStep(value: unknown, at: string, fail: Fail): Step {
-  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "mailbox", "people", "done"]);
+  return readOneOf(value, at, fail, ["language", "model", "resume", "wanted", "chrome", "mailbox", "people", "autopilot", "done"]);
 }
 
 export function readStepField(value: unknown, at: string, fail: Fail): StepField {

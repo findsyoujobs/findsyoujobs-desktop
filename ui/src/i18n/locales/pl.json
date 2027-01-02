@@ -25,6 +25,7 @@
     "saved": "Każdy ukończony krok jest zapisany",
     "continue": "Dalej",
     "skip": "Pomiń ten krok",
+    "finish": "Zakończ konfigurację",
     "continue_with": "Dalej z {{name}}",
     "number": "Krok {{number}} z {{all}}",
     "here": "Jesteś tutaj",
@@ -36,7 +37,8 @@
       "wanted": "Czego szukasz",
       "chrome": "Google Chrome",
       "mailbox": "Skrzynka do szukania pracy",
-      "people": "{{site}}"
+      "people": "{{site}}",
+      "autopilot": "Autopilot"
     },
     "failed": "Ten krok nie został ukończony",
     "needs_country": "Wybierz swój kraj, aby przejść dalej.",
@@ -98,7 +100,16 @@
     "people": {
       "before": "Prośby o polecenie",
       "skip_line": "Wtedy zgłoszenia wychodzą bez prośby o polecenie.",
-      "way_out": "Polecenia wyłączysz w każdej chwili w Ustawieniach."
+      "way_out": "Polecenia wyłączysz w każdej chwili w Ustawieniach.",
+      "skipped": "Pominięto · bez próśb o polecenie"
+    },
+    "autopilot": {
+      "before": "Zgłoszenia, które aplikacja wysyła sama",
+      "question": "Czy aplikacja ma sama aplikować na oferty?",
+      "yes": "Tak, aplikuj za mnie",
+      "yes_line": "Gdy oferta dostanie {{score}} lub więcej punktów, aplikacja pisze pod nią Twoje CV i wysyła zgłoszenie w Twoim imieniu. Każde możesz zatrzymać.",
+      "no": "Nie, tylko gdy nacisnę „{{button}}”",
+      "no_line": "Ten przycisk pisze Twoje CV pod ofertę i od razu wysyła zgłoszenie."
     }
   },
   "discover": {

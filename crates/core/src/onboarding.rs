@@ -36,6 +36,8 @@ pub enum Step {
     /// The site where the app asks for referrals, which the user may skip. A build with no module
     /// for a site has no such step.
     People,
+    /// Whether the app applies to jobs by itself.
+    Autopilot,
     /// The user finished, and sees onboarding no more.
     Done,
 }
@@ -55,7 +57,8 @@ impl Step {
             Self::Wanted => Self::Chrome,
             Self::Chrome => Self::Mailbox,
             Self::Mailbox if has_site => Self::People,
-            Self::Mailbox | Self::People | Self::Done => Self::Done,
+            Self::Mailbox | Self::People => Self::Autopilot,
+            Self::Autopilot | Self::Done => Self::Done,
         }
     }
 }

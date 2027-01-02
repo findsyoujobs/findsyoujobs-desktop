@@ -158,7 +158,7 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
 | `places.suggest` | Free, Read | Up to 8 suggestions for a prefix |
 | `titles.suggest` | Free, Read | Up to 8 suggestions for a prefix |
 | `titles.from_resume` | Model spend, ReversibleWrite | It queues an operation of the kind `titles`, which makes 1 LLM call on the `extract` route: the titles the resume fits ([R4.21][R4.21]). `resume.save`, `llm.providers.connect`, `llm.routes.set` and `llm.routes.set_all` queue the same operation by themselves, 1 time for each resume. It keeps them as suggestions, and it fills the titles when the user has none. A reply of another shape is `titles_unparseable` |
-| `onboarding.state`, `onboarding.complete` | Free, Read / ReversibleWrite | The step the user is at: `language`, `model`, `resume`, `wanted`, `chrome`, `mailbox`, `people` or `done`, and the name of the site where the app asks for referrals. `people` is the step of that site. An app built without the module for it has no such step, and the name is null. `complete` takes the step the user finished and gives the next one. It refuses a step the user has not reached, a resume step with no resume (`no_resume`), and `wanted` with no title (`no_title`). The step before `done` ends onboarding |
+| `onboarding.state`, `onboarding.complete` | Free, Read / ReversibleWrite | The step the user is at: `language`, `model`, `resume`, `wanted`, `chrome`, `mailbox`, `people`, `autopilot` or `done`, and the name of the site where the app asks for referrals. `people` is the step of that site. An app built without the module for it has no such step, and the name is null. `complete` takes the step the user finished and gives the next one. It refuses a step the user has not reached, a resume step with no resume (`no_resume`), and `wanted` with no title (`no_title`). The step before `done` ends onboarding |
 
 ### 5.5 The UI
 
@@ -183,7 +183,8 @@ The lists are JSON because the core reads them whole and filters jobs in Rust; S
   - The row of a signed-in plan names the account and the plan. The sign-in method and the date the sign-in ends ([R4.31][R4.31]) are not built.
   - Build my profile, the profile card, the right to work question and the CAPTCHA solver key are not built.
 - **Built on 2026-12-30:** step 5 (`ui/src/onboarding/ChromeBody.tsx`, `crates/core/src/browser/installed.rs`). With Chrome found, "Continue" in step 4 completes step 5 too. While Chrome is missing, the app looks for it every 5 s, and the step shows it with no press. The words are in [`ui.md` section 4.2][ui-4.2].
-- **Built on 2026-12-30:** step 6 (`ui/src/onboarding/MailboxBody.tsx`, `ui/src/settings/ConnectMailbox.tsx`). It is the last step today, so it starts the first scan. The words, and what the boards do not draw, are in [`ui.md` section 4.2][ui-4.2].
+- **Built on 2026-12-30:** step 6 (`ui/src/onboarding/MailboxBody.tsx`, `ui/src/settings/ConnectMailbox.tsx`). The words, and what the boards do not draw, are in [`ui.md` section 4.2][ui-4.2].
+- **Built on 2027-01-02:** step 8 (`ui/src/onboarding/AutopilotBody.tsx`). It asks only whether the app applies on its own ([R4.24][R4.24]). The scan interval and the minimum score stay in Settings (the manager, 2027-01-02: "1 step, 1 question"). The app saves the answer before the setup ends, so a quit before "Finish setup" leaves the switch off and brings the question back. A candidate who finished an earlier setup does not get the question, and turns the switch on in Settings, Applying. The words are in [`ui.md` section 4.2][ui-4.2].
 - Filters and preferences are 2 things for now. Discover's Filters narrow the list on screen, and "Job search" decides what a scan keeps.
 
 ### 5.6 Country defaults

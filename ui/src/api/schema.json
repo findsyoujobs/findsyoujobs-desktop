@@ -8542,6 +8542,11 @@
           "type": "string"
         },
         {
+          "const": "autopilot",
+          "description": "Whether the app applies to jobs by itself.",
+          "type": "string"
+        },
+        {
           "const": "done",
           "description": "The user finished, and sees onboarding no more.",
           "type": "string"

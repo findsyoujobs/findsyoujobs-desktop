@@ -115,11 +115,12 @@ async fn r4_18_r4_29_a_new_user_goes_through_every_step_and_never_comes_back() -
         assert_eq!(complete(&app, "chrome").await?, "mailbox");
         if site.is_some() {
             assert_eq!(complete(&app, "mailbox").await?, "people");
-            assert_eq!(scans(&app).await?, 0, "a scan before the last step");
-            assert_eq!(complete(&app, "people").await?, "done");
+            assert_eq!(complete(&app, "people").await?, "autopilot");
         } else {
-            assert_eq!(complete(&app, "mailbox").await?, "done");
+            assert_eq!(complete(&app, "mailbox").await?, "autopilot");
         }
+        assert_eq!(scans(&app).await?, 0, "a scan before the last step");
+        assert_eq!(complete(&app, "autopilot").await?, "done");
         assert_eq!(scans(&app).await?, 1, "{site:?}");
         let again = app.dispatch("onboarding.complete", json!({ "step": "language" }));
         assert_eq!(again.await?, json!({ "step": "done", "site": site }));
@@ -132,7 +133,15 @@ async fn r4_18_r4_29_a_new_user_goes_through_every_step_and_never_comes_back() -
 async fn r4_18_a_step_out_of_order_is_refused_and_a_completed_one_changes_nothing() -> Outcome {
     let app = start(ACTIONS)?;
     for step in [
-        "model", "resume", "wanted", "chrome", "mailbox", "people", "done", "payment",
+        "model",
+        "resume",
+        "wanted",
+        "chrome",
+        "mailbox",
+        "people",
+        "autopilot",
+        "done",
+        "payment",
     ] {
         let refused = code(&app, "onboarding.complete", json!({ "step": step })).await;
         assert_eq!(refused, Ok(ErrorCode::InvalidInput), "{step}");
