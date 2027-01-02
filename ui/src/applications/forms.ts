@@ -1,7 +1,7 @@
 import { call } from "../api/client";
 import type { ApplicationForm } from "../api/types";
 
-type Act = "start" | "stop" | "settle" | "code";
+type Act = "start" | "stop" | "settle" | "code" | "pictures";
 type Form = { phase: "loading" } | { phase: "unopened"; error: unknown } | { phase: "shown"; form: ApplicationForm };
 /** How the app fills and sends the form of 1 application. `step` is what it does now, in the core's word. */
 export type SendingState = { id?: string; form: Form; step?: string; isReviewing?: boolean; failed?: { act: Act; error: unknown; retry: () => void } };
@@ -16,6 +16,8 @@ export type SendingStore = {
   start: () => void;
   stop: (operation: string) => void;
   settle: (run: string, sent: boolean) => void;
+  /** Opens the folder with the pictures of a run. */
+  pictures: (run: string) => void;
   /** Gives the form the code that the employer mailed. */
   code: (code: string) => void;
   /** Keeps the answer to a question of the form. After the last one the core fills and sends it. */
@@ -101,6 +103,12 @@ export function startSending(changed: () => void): SendingStore {
       });
     },
     settle: (run_id, sent) => act("settle", () => call("apply.settle", { run_id, sent })),
+    pictures(run_id) {
+      act("pictures", async (id) => {
+        await call("apply.show_pictures", { run_id });
+        return call("apply.get", { id });
+      });
+    },
     code: (code) => act("code", (id) => call("apply.code", { id, code })),
     answer(key, words) {
       act("settle", async (id) => {

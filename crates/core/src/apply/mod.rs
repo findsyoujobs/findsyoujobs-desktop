@@ -12,9 +12,12 @@ mod run;
 mod steps;
 mod submit;
 mod unsent;
+mod waits;
 mod whose;
 mod words;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use findsyoujobs_store::applications::{self, Stage};
 use findsyoujobs_store::apply::{self, AnswerState, EvidenceFrom, Form, Source, Status};
 use findsyoujobs_store::chats::Level;
@@ -27,11 +30,13 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::app::NoOutput;
 use crate::applicant::FormQuestion;
 use crate::applications::{ApplicationInput, ResumeState};
 use crate::dispatch::{Caller, Ctx};
 use crate::documents::{Writing, is_going};
 use crate::error::{CoreError, ErrorCode};
+use crate::link;
 use crate::llm::holds::Hold;
 use crate::settings::known;
 
@@ -41,6 +46,7 @@ pub(crate) use run::run;
 pub(crate) use steps::Ahead;
 pub use steps::{FieldState, RunStep, RunStepState, RunSteps, StepField, StepKind, steps};
 pub(crate) use unsent::may_send;
+pub use waits::{RunWants, Waits};
 
 /// The kind of operation that fills and sends 1 form.
 pub const KIND: &str = "apply";
@@ -63,6 +69,15 @@ pub struct Settle {
     pub run_id: String,
     /// Whether the employer has the application.
     pub sent: bool,
+}
+
+/// The input of `apply.show_pictures`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ShowPictures {
+    /// The run that filled the form.
+    pub run_id: String,
 }
 
 /// Where the sending of 1 application stands.
@@ -430,6 +445,49 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
     })
 }
 
+/// The output of `apply.picture`.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct LastPicture {
+    /// Null while no run took one.
+    pub picture: Option<FormPicture>,
+}
+
+/// The last picture of a form that the app filled.
+#[derive(Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+pub struct FormPicture {
+    /// The PNG file in base64.
+    pub png: String,
+    /// When its run ended, or when it began while it goes on.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = 0, max = 9_007_199_254_740_991_i64))
+    )]
+    pub at: i64,
+}
+
+/// Reads the last picture of the newest run that took one.
+pub async fn picture(ctx: Ctx, input: ApplicationInput) -> Result<LastPicture, CoreError> {
+    let read = move |db: &_| apply::of_application(db, &input.id);
+    let runs = ctx.store.read(read).await?;
+    let Some(run) = runs.into_iter().find(|run| run.screenshots > 0) else {
+        return Ok(LastPicture { picture: None });
+    };
+    let path = folder_of(&ctx, &run.id).join(format!("{}.png", run.screenshots));
+    let gone = |error: String| CoreError::new(ErrorCode::StoreFailed, error);
+    let bytes = tokio::task::spawn_blocking(move || std::fs::read(path))
+        .await
+        .map_err(|error| gone(error.to_string()))?
+        .map_err(|error| gone(error.to_string()))?;
+    Ok(LastPicture {
+        picture: Some(FormPicture {
+            png: STANDARD.encode(bytes),
+            at: run.ended_at.unwrap_or(run.started_at),
+        }),
+    })
+}
+
 /// Keeps what the candidate found out about a submit that the app could not confirm. Only this lets
 /// the app send that application again.
 pub async fn settle(ctx: Ctx, input: Settle) -> Result<ApplicationForm, CoreError> {
@@ -444,6 +502,22 @@ pub async fn settle(ctx: Ctx, input: Settle) -> Result<ApplicationForm, CoreErro
     };
     let id = run.application_id;
     get(ctx, ApplicationInput { id }).await
+}
+
+/// Opens the folder that holds the pictures of 1 run. Only a run that the app knows has one.
+pub async fn show_pictures(ctx: Ctx, input: ShowPictures) -> Result<NoOutput, CoreError> {
+    let id = input.run_id;
+    let Some(run) = ctx.store.read(move |db| apply::get(db, &id)).await? else {
+        return Err(CoreError::new(
+            ErrorCode::InvalidInput,
+            "the app knows no such run",
+        ));
+    };
+    let folder = folder_of(&ctx, &run.id);
+    link::opened(move || (ctx.open_folder)(&folder))
+        .await
+        .map(|()| NoOutput {})
+        .map_err(|reason| CoreError::new(ErrorCode::FolderNotOpened, reason))
 }
 
 /// Ends the runs that an earlier app left open, and starts those again that stopped before the click.

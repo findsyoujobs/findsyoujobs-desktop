@@ -198,6 +198,7 @@ pub fn start<R: Runtime>(
     #[cfg(feature = "test-seams")]
     let ctx = match std::env::var(seams::LINKS) {
         Ok(listener) => Ctx {
+            open_folder: seams::folders(listener.clone()),
             open_link: seams::links(listener),
             ..ctx
         },

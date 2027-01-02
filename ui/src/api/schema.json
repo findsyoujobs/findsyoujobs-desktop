@@ -279,8 +279,27 @@
           "description": "Whether the employer has it, or may have it. The app never removes such a one.",
           "type": "boolean"
         },
+        "is_settled": {
+          "description": "Whether nothing is expected of it: nothing changed about it since the candidate marked it as\nsettled, or for 7 days in which it did not need them. A later change makes it false again.",
+          "type": "boolean"
+        },
         "job_id": {
           "type": "string"
+        },
+        "mail_to_answer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MailKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the newest such mail wants that the candidate must answer: an interview, a test or an offer."
+        },
+        "needs_user": {
+          "description": "Whether it waits for the candidate: for an answer, a finish by hand, a word on what was sent, a\nresume, or a look at a mail to answer.",
+          "type": "boolean"
         },
         "news": {
           "anyOf": [
@@ -312,6 +331,17 @@
             }
           ],
           "description": "Where its tailored resume stands, or null when nobody asked for one."
+        },
+        "run_wants": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunWants"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What its run waits for the candidate to do on the open page of its form, or null when it waits for\nnothing from them."
         },
         "score": {
           "description": "How well its job fits the candidate, from 0 to 100.",
@@ -345,7 +375,7 @@
               "type": "null"
             }
           ],
-          "description": "What stops the model calls for its form now, or null when nothing does."
+          "description": "What stops the model calls for its form or its resume now, or null when nothing does."
         }
       },
       "required": [
@@ -360,12 +390,16 @@
         "score",
         "is_sent",
         "is_archived",
+        "needs_user",
+        "is_settled",
         "resume",
         "form",
+        "run_wants",
         "waits_for",
         "open_questions",
         "news",
-        "has_new_mail"
+        "has_new_mail",
+        "mail_to_answer"
       ],
       "title": "ApplicationCard",
       "type": "object"
@@ -2194,6 +2228,7 @@
         "action_panicked",
         "link_refused",
         "link_not_opened",
+        "folder_not_opened",
         "unknown_kind",
         "no_lane",
         "unknown_operation",
@@ -2419,6 +2454,19 @@
           "properties": {
             "type": {
               "const": "browser.status_changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The row of an application stands in another place: its run began to wait for the candidate or goes on,\nor its 7 days ended. `applications.list` has it.",
+          "properties": {
+            "type": {
+              "const": "applications.changed",
               "type": "string"
             }
           },
@@ -2973,6 +3021,28 @@
       "title": "FormAnswer",
       "type": "object"
     },
+    "FormPicture": {
+      "description": "The last picture of a form that the app filled.",
+      "properties": {
+        "at": {
+          "description": "When its run ended, or when it began while it goes on.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "png": {
+          "description": "The PNG file in base64.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "png",
+        "at"
+      ],
+      "title": "FormPicture",
+      "type": "object"
+    },
     "FormQuestion": {
       "properties": {
         "answer": {
@@ -3369,6 +3439,10 @@
             "null"
           ]
         },
+        "needs_user": {
+          "description": "Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.",
+          "type": "boolean"
+        },
         "provider": {
           "anyOf": [
             {
@@ -3406,6 +3480,7 @@
         "model",
         "detail",
         "until",
+        "needs_user",
         "waiting"
       ],
       "title": "Hold",
@@ -4526,6 +4601,27 @@
       "title": "Language",
       "type": "string"
     },
+    "LastPicture": {
+      "description": "The output of `apply.picture`.",
+      "properties": {
+        "picture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormPicture"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null while no run took one."
+        }
+      },
+      "required": [
+        "picture"
+      ],
+      "title": "LastPicture",
+      "type": "object"
+    },
     "LastRead": {
       "description": "What the last finished scan got from 1 job board.",
       "properties": {
@@ -4684,6 +4780,16 @@
         }
       ],
       "title": "Level"
+    },
+    "LimitOn": {
+      "description": "What the site takes no more of, when it names a limit.",
+      "enum": [
+        "invites",
+        "messages",
+        "searches"
+      ],
+      "title": "LimitOn",
+      "type": "string"
     },
     "LimitUse": {
       "description": "How far 1 spend limit is used.",
@@ -6119,16 +6225,22 @@
           "description": "The candidate's name there.",
           "type": "string"
         },
-        "pause": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SitePause"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "What stops the work there now."
+        "next_search_at": {
+          "description": "When the site takes the next people search, or null when it takes one now or names no time.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pauses": {
+          "description": "What stops work there now: 1 pause of all work, or 1 for each kind that met a limit.",
+          "items": {
+            "$ref": "#/$defs/SitePause"
+          },
+          "type": "array"
         },
         "read_at": {
           "description": "When it last read the replies.",
@@ -6182,7 +6294,8 @@
         "name",
         "checked_at",
         "read_at",
-        "pause",
+        "pauses",
+        "next_search_at",
         "meters",
         "settings",
         "signing_in",
@@ -7406,6 +7519,23 @@
       "title": "RunSteps",
       "type": "object"
     },
+    "RunWants": {
+      "description": "What a run wants from the candidate before it goes on.",
+      "oneOf": [
+        {
+          "enum": [
+            "captcha"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "email_code",
+          "description": "The code that the site mailed, when the app can't read it in a mailbox.",
+          "type": "string"
+        }
+      ],
+      "title": "RunWants"
+    },
     "SaveResume": {
       "additionalProperties": false,
       "description": "The input of `resume.save`. A typed resume has no file name.",
@@ -8022,6 +8152,24 @@
       "title": "Settle",
       "type": "object"
     },
+    "SettleApplication": {
+      "additionalProperties": false,
+      "description": "The input of `applications.set_settled`.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "is_settled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "is_settled"
+      ],
+      "title": "SettleApplication",
+      "type": "object"
+    },
     "Shortened": {
       "properties": {
         "after": {
@@ -8065,6 +8213,21 @@
         "height"
       ],
       "title": "ShowPage",
+      "type": "object"
+    },
+    "ShowPictures": {
+      "additionalProperties": false,
+      "description": "The input of `apply.show_pictures`.",
+      "properties": {
+        "run_id": {
+          "description": "The run that filled the form.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id"
+      ],
+      "title": "ShowPictures",
       "type": "object"
     },
     "SignInAt": {
@@ -8118,13 +8281,13 @@
         "meter": {
           "anyOf": [
             {
-              "$ref": "#/$defs/PeopleMeter"
+              "$ref": "#/$defs/LimitOn"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The meter that a limit stops. Any other signal stops all work."
+          "description": "What a limit stops. Any other signal stops all work."
         },
         "signal": {
           "$ref": "#/$defs/PeopleSignal"
@@ -9565,6 +9728,22 @@
           ],
           "type": "object"
         },
+        "applications.set_settled": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/SettleApplication"
+            },
+            "output": {
+              "$ref": "#/$defs/Application"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "applications.update": {
           "additionalProperties": false,
           "properties": {
@@ -9613,6 +9792,22 @@
           ],
           "type": "object"
         },
+        "apply.picture": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ApplicationInput"
+            },
+            "output": {
+              "$ref": "#/$defs/LastPicture"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "apply.settle": {
           "additionalProperties": false,
           "properties": {
@@ -9621,6 +9816,22 @@
             },
             "output": {
               "$ref": "#/$defs/ApplicationForm"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
+        "apply.show_pictures": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ShowPictures"
+            },
+            "output": {
+              "$ref": "#/$defs/NoOutput"
             }
           },
           "required": [
@@ -11308,10 +11519,13 @@
         "applications.move",
         "applications.remove",
         "applications.restore",
+        "applications.set_settled",
         "applications.update",
         "apply.code",
         "apply.get",
+        "apply.picture",
         "apply.settle",
+        "apply.show_pictures",
         "apply.start",
         "apply.steps",
         "apply.take_over",

@@ -305,7 +305,7 @@ A test never reads the database, never calls the app's code and never parses its
 | Seam | What the rig does with it |
 |---|---|
 | Data folder | Points the app at an empty folder per test, with `FINDSYOUJOBS_DATA_DIR` |
-| Outside services | Names the base address of each recording server or fake in 1 file, `test-world.json`. A service the file leaves out is the real one. `FINDSYOUJOBS_MAIL_AUTHORITY` names the certificate of a fake mail server, and the user types its address in Settings. `FINDSYOUJOBS_GOOGLE` names the address of a stand-in for Google that uses the same certificate, and `FINDSYOUJOBS_LINKS` the address that hears each link in place of the user's browser |
+| Outside services | Names the base address of each recording server or fake in 1 file, `test-world.json`. A service the file leaves out is the real one. `FINDSYOUJOBS_MAIL_AUTHORITY` names the certificate of a fake mail server, and the user types its address in Settings. `FINDSYOUJOBS_GOOGLE` names the address of a stand-in for Google that uses the same certificate, and `FINDSYOUJOBS_LINKS` the address that hears each link in place of the user's browser, and each folder in place of their file window |
 | Clock | Sets the app's time, moves it forward, and acts out a sleep and a wake, for schedules, ageing and retention ([spec 02 section 5.4][sp2-clock]) |
 | Accessible controls | Finds every control by role and name. A control with no name fails [I8][t-inv] |
 | Chrome path and profile | Points the app at a chosen Chrome, at a hanging fake one, or at none, and at a profile fixture ([section 6.3][t6.3]). `FINDSYOUJOBS_CHROME` names the program, and it is the only place the app then looks |
@@ -654,7 +654,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J5.29 | Import a resume whose latest job is marked "Currently working here" at Brightwave, then scan a fixture with a Brightwave job | Brightwave is in Companies to skip with the reason You work here. The Brightwave job does not show. Removing Brightwave from the list shows the job after the next scan | [R5.36][sp5-36] |
 | J5.30 | A candidate whose only place is Texas, and 3 remote fixture jobs: "Remote in TX, CA, NY", "Remote in CA only" and "Remote, US" | The first and third pass. The first job's Location row reads "Remote in TX, CA, NY. You want TX" | [R5.37][sp5-37] |
 | J5.31 | Set a home address with fake directions pages, then filter Discover by a 45-minute commute | The address field says it stays on this computer, encrypted in the system keychain. Each hybrid and on-site job in the home metro shows a car icon and a public transport icon, each with its time. A click on the car time opens the modal browser view on that route, and Esc closes it. A job over 45 minutes leaves the list. A remote job, a job in another city and a job with no office address stay. A second scan reads no page. A failed read shows in Activity and the job stays. Settings, Privacy names Google Maps | [R5.38][sp5-38] |
-| J5.32 | A candidate in India with the places Pune and Berlin, and a scan of fake boards. Then the places change to Pune alone | After the scan Discover says "Job boards the app can't read yet" 1 time, over the rows "India: LinkedIn" and "Germany: LinkedIn and StepStone". No board that the app reads in that country is on its row. After the change 1 line says "Job boards the app can't read yet (India): LinkedIn", and the window "Sources" of Settings, Job search names LinkedIn alone as a board that the app can't read yet | [R5.39][sp5-39] |
+| J5.32 | A candidate in India with the places Pune and Berlin, and a scan of fake boards. Then the places change to Pune alone | After the scan Discover says "Not fully read: 2". A press opens the rows "India: LinkedIn" and "Germany: LinkedIn and StepStone". No board that the app reads in that country is on its row. After the change the line says "Not fully read: 1", and the window "Sources" of Settings, Job search names LinkedIn alone as a board that the app can't read yet | [R5.39][sp5-39] |
 | J5.33 | A candidate in India scans fake boards, turns Naukri and Hacker News off in Settings, Job search, "Sources", and scans again. Then the app restarts, and the candidate turns both on and scans | The second scan sends no request to the 2 boards, and their jobs stay in the list. After the restart both switches are off. The third scan reads both | [R5.40][sp5-40] |
 
 ### 11.6 Step 6: scoring
@@ -914,7 +914,7 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J12.3 | Unbuilt. The app has no job search on LinkedIn yet. Search jobs logged out, press Next page, move the clock 12 hours | 10 a page, Next works, the cursor expires, and the meter allows 7 pages an hour | [R12.4][sp12-4] |
 | J12.4 | Set each membership, a risk percent and 1 limit by hand | The caps shown match, and sends stop at the cap. Another membership takes the limit set by hand away | [R12.5][sp12-5] |
 | J12.5 | A send that hits the limit dialog | The send is charged, then refunded | [R12.6][sp12-6] |
-| J12.6 | 429, 999, the limit dialog and "unusual activity", in turn | Each pauses every LinkedIn operation and shows when the pause ends, by the pause rules | [R12.7][sp12-7] |
+| J12.6 | 429, 999, "unusual activity", and a limit on invites, on messages and on people searches, in turn | The first 3 pause every LinkedIn operation. A limit pauses only what met it. The banner names what stopped and when the pause ends, by the pause rules | [R12.7][sp12-7] |
 | J12.7 | 503, 401, 403 and 404 | 3 retries, an expired session, then the person skipped | [R12.8][sp12-8] |
 | J12.8 | Kill the app after Connect, after the click in its form that sends the invite, and after the one that sends the message, then relaunch and click nothing | The fake shows 1 invite and 1 message. Both settle by reading, which the relaunched app starts by itself | [R12.10][sp12-10], [R2.41][sp2-41], [I5][t-inv] |
 | J12.9 | 20 sends | The gaps between them follow R12.11, and typing follows R12.12 | [R12.11][sp12-11], [R12.12][sp12-12] |
@@ -1034,7 +1034,8 @@ These requirements describe how the app is built, so no end-to-end test can see 
 - Step 2: [R2.1][sp2-1], [R2.3][sp2-3], [R2.4][sp2-4], [R2.14][sp2-14], [R2.22][sp2-22], [R2.23][sp2-23], [R2.40][sp2-40].
 - Step 3: [R3.1][sp3-1].
 - Step 4: [R4.4][sp4-4].
-- Steps 5 to 11 and 13: none.
+- Steps 5 to 7, 9 to 11 and 13: none.
+- Step 8: [R8.23][sp8-23].
 - Step 12: [R12.2][sp12-2], [R12.9][sp12-9].
 - Step 14: [R14.13][sp14-13].
 
@@ -1556,6 +1557,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp7-24]: ../specs/07-tailoring.md#r7-24
 [sp7-25]: ../specs/07-tailoring.md#r7-25
 [sp8-22]: ../specs/08-tracker.md#r8-22
+[sp8-23]: ../specs/08-tracker.md#r8-23
 [t1]: #1-the-method
 [t6]: #6-the-black-box
 [t1.3]: #13-formal-verification-of-the-shipped-code

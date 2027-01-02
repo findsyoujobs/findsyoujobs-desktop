@@ -62,6 +62,16 @@ test.each([
   expect(wrong).toEqual([]);
 }, 120_000);
 
+test("in a narrow window, a long word in a job's title breaks, so the title does not end in the middle of a letter", async () => {
+  const windows = new Map([["long", await discover("en", "narrow", { "jobs.list": jobList([row("1", "Data Engineer 4 (Python/Scala/AWS/Pyspark)")]) })]]);
+  const titles = await laidOut(windows, (page) => {
+    const { scrollWidth, clientWidth } = page.querySelector("main li button [dir=auto]") as Element;
+    return { scrollWidth, clientWidth };
+  });
+  const { scrollWidth, clientWidth } = titles.get("long") ?? { scrollWidth: 1, clientWidth: 0 };
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+}, 120_000);
+
 const at = (day: number, hour: number): number => new Date(2026, 11, day, hour).getTime();
 const scan = (finished_at: number, more: Partial<Operation> = {}): Operation => ({
   id: "scan-1",
@@ -99,6 +109,23 @@ test("R5.20: in each language, the line of the last and the next scan is 1 line 
     const line = page.createRange();
     line.selectNodeContents(page.querySelector("main p[role=status]") as Element);
     return new Set([...line.getClientRects()].map(({ bottom }) => Math.round(bottom))).size;
+  });
+  expect([...lines].filter(([, count]) => count !== 1)).toEqual([]);
+}, 120_000);
+
+test("R5.39: in each language, what the app did not read is 1 line in the narrow window", async () => {
+  const windows = new Map<string, Window>();
+  const unread = Array.from({ length: 1200 }, (_, at) => ({ url: `https://jobs.lever.co/acme${at}`, source: "lever", company: null, failure: "board_unreachable" }));
+  const missing = [{ country: "DE", boards: ["linkedin", "stepstone"] }];
+  const last_scan = { read: 2, new_jobs: 3, unread, read_none: false, not_wanted: 0, is_search_old: false, empty_titles: [] };
+  for (const language of languages) {
+    const sources = { sources: [], job_boards: [], company_systems: 0, missing, last_scan, scan_every: "day", next_scan_at: at(31, 22) };
+    windows.set(language, await discover(language, "narrow", { "operations.list": { operations: [scan(at(31, 10))], total: 1 }, "sources.list": sources }));
+  }
+  const lines = await laidOut(windows, (page) => {
+    const words = page.createRange();
+    words.selectNodeContents(page.querySelector("main button.bg-warnSoft > span") as Element);
+    return new Set([...words.getClientRects()].map(({ bottom }) => Math.round(bottom))).size;
   });
   expect([...lines].filter(([, count]) => count !== 1)).toEqual([]);
 }, 120_000);

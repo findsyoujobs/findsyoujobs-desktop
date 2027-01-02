@@ -99,6 +99,34 @@ test("SRI-176: a change from outside that does not read is reported, and the nex
   await vi.waitFor(() => expect(shell().settings).toMatchObject({ theme: "dark", language: "fr" }));
 });
 
+test("a change that did not save goes unsaid once the core holds it, and stays said while it holds another", async () => {
+  const core = fakeCore();
+  const { shell } = await ready(core);
+  core.refusals.set("settings.update", { code: "store_failed", detail: "the disk is full" });
+  expect(await shell().save({ theme: "dark" })).toBe(false);
+  expect(shell().unsaved?.change).toEqual({ theme: "dark" });
+  core.refusals.delete("settings.update");
+  await changeElsewhere(core, { theme: "light" });
+  await vi.waitFor(() => expect(shell().settings.theme).toBe("light"));
+  expect(shell().unsaved?.change).toEqual({ theme: "dark" });
+  await changeElsewhere(core, { theme: "dark" });
+  await vi.waitFor(() => expect(shell().settings.theme).toBe("dark"));
+  expect(shell().unsaved).toBeUndefined();
+});
+
+test("a change from outside while the app starts shows once it has started", async () => {
+  const core = fakeCore();
+  mockIPC(core.answer, { shouldMockEvents: true });
+  fakeDisplay();
+  const release = hold(core, "countries.list");
+  const store = startShell(() => undefined);
+  await vi.waitFor(() => expect(core.sent.at(-1)?.name).toBe("countries.list"));
+  await changeElsewhere(core, { theme: "dark" });
+  release();
+  await vi.waitFor(() => expect(store.read()).toMatchObject({ phase: "ready", settings: { theme: "dark" } }));
+  expect(document.documentElement.dataset["theme"]).toBe("dark");
+});
+
 test("a screen that leaves stops listening for the window's width", () => {
   const query = Object.assign(new EventTarget(), { matches: true });
   const added = vi.spyOn(query, "addEventListener");

@@ -14,7 +14,8 @@ const off: PeopleAccount = {
   name: "",
   checked_at: null,
   read_at: null,
-  pause: null,
+  pauses: [],
+  next_search_at: null,
   meters: [
     { meter: "notes", windows: [{ span: "month", used: 2, most: 3, own: null }], free_at: null },
     { meter: "invites", windows: [{ span: "day", used: 6, most: 13, own: null }, { span: "week", used: 21, most: 50, own: null }], free_at: null },

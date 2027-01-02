@@ -7,7 +7,15 @@
     "settings": "Ustawienia",
     "usage": "Zużycie",
     "spent": "{{spend}} w 7 dni",
+    "needs": "Potrzebuje cię",
+    "needs_tip": "Te wiersze czekają na ciebie",
     "working": "W toku",
+    "working_tip": "Niebieski pierścień to przeglądarka przy pracy",
+    "settled": "Zakończone",
+    "settled_tip": "Wiersz kończy się 7 dni po ostatniej zmianie albo gdy go oznaczysz",
+    "more": "Więcej",
+    "settle": "Oznacz jako zakończone",
+    "settle_tip": "Przenosi do Zakończonych. Późniejsza zmiana go przywróci.",
     "referrals": "Polecenia"
   },
   "onboarding": {
@@ -109,9 +117,19 @@
     "no_network": "Aplikacja nie mogła połączyć się z żadną tablicą ofert pracy. Sprawdź sieć.",
     "read_none": "Aplikacja nie mogła odczytać żadnej z {{number}} tablic ofert pracy.",
     "kept": "Oferty poniżej pochodzą z wyszukiwania z {{when}}.",
-    "unread": "Źródła nieodczytane w całości: {{number}}. Następne wyszukiwanie odczyta je ponownie.",
-    "unread_title": "Źródła nieodczytane w całości",
-    "missing": "Tablice ofert pracy, których aplikacja jeszcze nie potrafi odczytać ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "Nieodczytane w całości",
+      "line": "Nieodczytane w całości: {{number}}",
+      "again": "Następne wyszukiwanie odczyta te źródła ponownie",
+      "sources_one": "{{number}} źródło",
+      "sources_few": "{{number}} źródła",
+      "sources_many": "{{number}} źródeł",
+      "sources_other": "{{number}} źródła",
+      "boards_one": "{{number}} tablica ofert pracy",
+      "boards_few": "{{number}} tablice ofert pracy",
+      "boards_many": "{{number}} tablic ofert pracy",
+      "boards_other": "{{number}} tablicy ofert pracy"
+    },
     "missing_title": "Tablice ofert pracy, których aplikacja jeszcze nie potrafi odczytać",
     "missing_country": "{{country}}:",
     "search_old": "Po tym wyszukiwaniu zmieniło się to, czego szukasz. Następne znajdzie pasujące oferty.",
@@ -145,7 +163,6 @@
     "older": "Pokaż starsze oferty",
     "older_hide": "Ukryj starsze oferty",
     "older_tip": "Starsze oferty: dodane ponad 14 dni temu",
-    "folded": "Dodane ponad 14 dni temu: {{number}}",
     "empty": "Jeszcze nie ma ofert",
     "first_look": "Szukam Twoich pierwszych ofert.",
     "none": "Nie ma tu ofert",
@@ -418,7 +435,8 @@
     "next": {
       "test": "Test programistyczny, termin: {{date}}",
       "test_open": "Test programistyczny",
-      "replied": "Odpowiedź: {{date}}"
+      "replied": "Odpowiedź: {{date}}",
+      "receipt": "Wysłana, potwierdzona"
     },
     "mail": {
       "title": "Z Twojej poczty",
@@ -461,7 +479,8 @@
     "failed": {
       "remove": "Nie udało się usunąć",
       "archive": "Nie udało się zarchiwizować",
-      "restore": "Nie udało się przywrócić"
+      "restore": "Nie udało się przywrócić",
+      "settle": "Nie udało się oznaczyć wiersza"
     },
     "needs": {
       "count": "Potrzebuje cię: {{number}}",
@@ -937,6 +956,7 @@
     "action_panicked": "Coś zepsuło się w aplikacji.",
     "link_refused": "Aplikacja nie otwiera tego linku.",
     "link_not_opened": "Aplikacja nie mogła otworzyć tego linku.",
+    "folder_not_opened": "Aplikacja nie mogła otworzyć tego folderu.",
     "unknown_kind": "Ta wersja aplikacji nie zna tego rodzaju pracy.",
     "no_lane": "Aplikacja nie może wykonać tego rodzaju pracy.",
     "unknown_operation": "Aplikacja nie ma zapisu tej pracy.",
@@ -1332,13 +1352,13 @@
       "left_empty": "Puste",
       "referral": "Z poleceń do tej oferty"
     },
-    "pictures": "Obrazy wypełnionego formularza są w",
-    "pictures_after": "Obrazy wypełnionego formularza i strony po naciśnięciu Wyślij są w",
+    "pictures": "Pokaż obrazy",
     "failed": {
       "start": "Aplikacja nie zaczęła formularza",
       "stop": "Aplikacja się nie zatrzymała",
       "settle": "Twoja odpowiedź się nie zapisała",
-      "code": "Kod nie dotarł do formularza"
+      "code": "Kod nie dotarł do formularza",
+      "pictures": "Obrazy się nie otworzyły"
     },
     "review": {
       "title": "Wysłać to zgłoszenie?",
@@ -1371,16 +1391,8 @@
     "open": "Otwórz podgląd na żywo",
     "page": "Strona, nad którą pracuje aplikacja",
     "failed": "Strona się nie pokazała",
-    "watching": "Oglądasz",
-    "opening": "Otwieranie strony",
     "stop": "Zatrzymaj tę aplikację",
     "stop_tip": "Zamyka formularz bez wysyłania",
-    "frame": "Na żywo, klatki na sekundę: {{number}}",
-    "frames": "Na żywo, klatki na sekundę: {{number}}",
-    "typing": "Autopilot pisze.",
-    "answer": "Wpisane odpowiedzi: {{number}}, zostało na tej stronie: {{left}}.",
-    "answers": "Wpisane odpowiedzi: {{number}}, zostało na tej stronie: {{left}}.",
-    "form": "Otwieranie formularza.",
     "queued": "W kolejce do autopilota.",
     "turn": "Autopilot wypełnia 1 formularz naraz.",
     "take": "Przejmij stronę",
@@ -1388,18 +1400,32 @@
     "hand_back": "Oddaj stronę",
     "hand_back_tip": "Oddaje stronę autopilotowi",
     "taken": "Ty sterujesz",
-    "taken_strip": "Ty sterujesz.\nAutopilot zatrzymał się po bieżącym polu i zachowa to, co wpiszesz.",
     "by_hand": "Ty piszesz",
     "hands": "Twoje klawisze i kliknięcia trafiają na tę stronę",
-    "asked": "Casey prosi",
     "captcha_strip": "Aplikacja nie przeszła tej próby.\nRozwiąż ją tutaj i oddaj stronę. Nic nie zostało wysłane.",
     "test_strip": "To próba.\nNie możesz przejąć strony, bo Twoje kliknięcie mogłoby wysłać zgłoszenie.",
-    "title": "Aplikacja na żywo",
-    "idle": "Teraz nic nie jest wypełniane.",
-    "none": "Żaden formularz nie jest otwarty.",
-    "queue": "Otwórz kolejkę",
     "nothing": "Nie ma nic do pokazania.",
     "application": "Otwórz aplikację"
+  },
+  "row": {
+    "resume_done": "Napisano CV pod tę ofertę",
+    "open": "Otworzyć formularz",
+    "opened": "Otwarto formularz",
+    "page": "Strona {{number}}",
+    "filled": "Odpowiedzi w formularzu: {{number}}",
+    "decided": "Gotowe odpowiedzi: {{number}}",
+    "see": "Zobacz je",
+    "pressed": "Naciśnięto Wyślij",
+    "submit": "Nacisnąć Wyślij",
+    "stop": "Zatrzymać się przed wysłaniem",
+    "receipt": "Znaleziono potwierdzenie",
+    "writing": "Pisze odpowiedź na: {{question}}",
+    "typing": "Wpisuje odpowiedź na: {{question}}",
+    "paused": "Wstrzymane, dopóki ty sterujesz",
+    "now": "Teraz",
+    "live": "Na żywo",
+    "picture": "Obraz strony, {{when}}",
+    "reopen": "Przenieś z powrotem do W toku"
   },
   "mailbox": {
     "line": "Jeden adres do całego szukania pracy.",
@@ -1513,6 +1539,7 @@
       "checkpoint": "{{site}} chce sprawdzić, czy to Ty",
       "to_continue": "{{site}} znów działa",
       "paused": "{{site}} wstrzymany do: {{when}}",
+      "over": "{{site}} wstrzymany, aż aplikacja go odczyta",
       "for_good": "{{site}} ogranicza Twoje konto na stałe",
       "read": "odpowiedzi przeczytane: {{when}}",
       "never_read": "odpowiedzi jeszcze nieprzeczytane",
@@ -1526,7 +1553,9 @@
     },
     "signal": {
       "throttled": "poprosił o wolniejsze tempo",
-      "limit": "1 rodzaj próśb już nie wychodzi",
+      "limit_invites": "zaproszenia już nie wychodzą",
+      "limit_messages": "wiadomości już nie wychodzą",
+      "limit_searches": "wyszukiwanie osób już nie działa",
       "restricted": "zaproszenia ograniczone"
     },
     "meter": {
@@ -1542,6 +1571,7 @@
     "remaining": "zostało {{number}}",
     "none_remain": "nic nie zostało",
     "next_free": "następna: {{when}}",
+    "next_search": "Następne wyszukiwanie: {{when}}",
     "limits": "Skąd biorą się te limity",
     "no_notes": "Brak notatek w zaproszeniach do: {{when}}.",
     "no_notes_line": "Twoje konto ma ich {{number}} miesięcznie. Do tego czasu każde zaproszenie idzie bez notatki, a prośba po przyjęciu.",
@@ -1652,6 +1682,7 @@
       "to_continue": "Wstrzymane, aż naciśniesz „Wysyłaj dalej”.",
       "off": "Wstrzymane, aż ponownie połączysz {{site}}.",
       "until": "Wstrzymane do: {{when}}.",
+      "over": "Wstrzymane, aż aplikacja odczyta {{site}}.",
       "for_good": "Wstrzymane. {{site}} ogranicza Twoje konto na stałe.",
       "asks_off": "Wstrzymane. Proszenie o polecenia jest wyłączone w Ustawieniach."
     },
@@ -1790,11 +1821,13 @@
       "continue": "Wysyłaj dalej",
       "not_now": "Nie teraz, zostaw prośby wstrzymane",
       "throttled": "{{site}} poprosił aplikację o wolniejsze tempo: {{when}}.",
-      "limit": "{{site}} nie przyjmuje już 1 rodzaju próśb, zauważono: {{when}}.",
+      "limit": "{{site}} pokazał limit, zauważono: {{when}}.",
       "restricted": "{{site}} ograniczył Twoje konto, zauważono: {{when}}.",
       "until": "Wszystko, co aplikacja robi na {{site}}, jest wstrzymane do: {{when}}.",
+      "over": "Ta przerwa się skończyła. Aplikacja wznowi pracę, gdy odczyta {{site}}.",
       "until_invites": "Zaproszenia są wstrzymane do: {{when}}.",
       "until_messages": "Wiadomości są wstrzymane do: {{when}}.",
+      "until_searches": "Aplikacja nie szuka nowych osób do: {{when}}.",
       "for_good": "{{site}} nie podaje końca, więc aplikacja nic więcej tam nie robi. Zgłoszenia nadal wychodzą.",
       "then": "Potem aplikacja wysyła dziennie najwyżej tyle zaproszeń: {{number}}.",
       "details": "Pokaż szczegóły"

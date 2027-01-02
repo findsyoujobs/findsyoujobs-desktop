@@ -116,6 +116,19 @@ test("ui.md section 4.5: a card narrower than the board draws has its title belo
   expect([...score.classList]).toContain("ms-auto");
 });
 
+test("ui.md section 4.5: a company's name that the card cuts is whole in its tooltip", async () => {
+  const { card, ...rest } = application("Forward Deployed Engineer");
+  const company = "The Very Long Company of Northern Instruments";
+  await launch(fakeCore({ applications: [{ ...rest, card: { ...card, company } }] }));
+  expect((await screen.findByTitle(company)).textContent).toBe(company);
+});
+
+test("ui.md section 4.5: the badge of a job with no score stands where a score stands", async () => {
+  await launch(fakeCore({ applications: [application("Forward Deployed Engineer")] }));
+  const badge = within(await screen.findByRole("button", { name: /Forward Deployed Engineer/ })).getByTitle("Not scored. You logged this one yourself");
+  expect([...badge.classList]).toContain("ms-auto");
+});
+
 test.each([
   ["a stage", "offer", null, /^Offer · /],
   ["a coding test", "interviewing", { kind: "assessment", received_at: 0, due_on: "2026-12-23" }, /^Coding test, due /],
@@ -123,7 +136,7 @@ test.each([
 ] as const)("ui.md section 4.5: %s with a date of another year wraps on a narrow card, and its date stays whole", async (_what, stage, news, words) => {
   const { card, ...rest } = application("Forward Deployed Engineer");
   await launch(fakeCore({ applications: [{ ...rest, card: { ...card, stage, news } }] }));
-  const next = await screen.findByText(words);
+  const next = await within(screen.getByRole("main")).findByText(words);
   expect([...next.classList]).not.toContain("truncate");
 });
 

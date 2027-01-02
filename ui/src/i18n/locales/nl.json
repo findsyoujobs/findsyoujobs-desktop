@@ -7,7 +7,15 @@
     "settings": "Instellingen",
     "usage": "Verbruik",
     "spent": "{{spend}} in 7 dagen",
+    "needs": "Heeft je nodig",
+    "needs_tip": "Deze rijen wachten op jou",
     "working": "Bezig",
+    "working_tip": "Een blauwe ring is een browser aan het werk",
+    "settled": "Afgerond",
+    "settled_tip": "Een rij is afgerond 7 dagen na de laatste wijziging, of als jij haar markeert",
+    "more": "Meer",
+    "settle": "Markeren als afgerond",
+    "settle_tip": "Verplaatst haar naar Afgerond. Een latere wijziging haalt haar terug.",
     "referrals": "Aanbevelingen"
   },
   "onboarding": {
@@ -105,9 +113,15 @@
     "no_network": "De app kon geen enkele vacaturesite bereiken. Controleer je netwerk.",
     "read_none": "De app kon geen van de {{number}} vacaturesites lezen.",
     "kept": "De vacatures hieronder komen uit de zoekactie van {{when}}.",
-    "unread": "Niet volledig gelezen bronnen: {{number}}. De volgende zoekopdracht leest ze opnieuw.",
-    "unread_title": "Niet volledig gelezen bronnen",
-    "missing": "Vacaturesites die de app nog niet kan lezen ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "Niet volledig gelezen",
+      "line": "Niet volledig gelezen: {{number}}",
+      "again": "De volgende zoekopdracht leest deze bronnen opnieuw",
+      "sources_one": "{{number}} bron",
+      "sources_other": "{{number}} bronnen",
+      "boards_one": "{{number}} vacaturesite",
+      "boards_other": "{{number}} vacaturesites"
+    },
     "missing_title": "Vacaturesites die de app nog niet kan lezen",
     "missing_country": "{{country}}:",
     "search_old": "Wat je zoekt is na deze zoekactie gewijzigd. De volgende vindt de vacatures die erbij passen.",
@@ -141,7 +155,6 @@
     "older": "Oudere vacatures tonen",
     "older_hide": "Oudere vacatures verbergen",
     "older_tip": "Oudere vacatures: meer dan 14 dagen geleden geplaatst",
-    "folded": "Meer dan 14 dagen geleden geplaatst: {{number}}",
     "empty": "Nog geen vacatures",
     "first_look": "Ik zoek je eerste vacatures.",
     "none": "Geen vacatures hier",
@@ -414,7 +427,8 @@
     "next": {
       "test": "Programmeertest, uiterlijk {{date}}",
       "test_open": "Programmeertest",
-      "replied": "Antwoord op {{date}}"
+      "replied": "Antwoord op {{date}}",
+      "receipt": "Verstuurd, bevestigd"
     },
     "mail": {
       "title": "Uit je mail",
@@ -457,7 +471,8 @@
     "failed": {
       "remove": "De sollicitatie is niet verwijderd",
       "archive": "De sollicitatie is niet gearchiveerd",
-      "restore": "De sollicitatie kwam niet terug"
+      "restore": "De sollicitatie kwam niet terug",
+      "settle": "De rij is niet afgerond"
     },
     "needs": {
       "count": "Heeft je nodig: {{number}}",
@@ -925,6 +940,7 @@
     "action_panicked": "Er is iets stukgegaan in de app.",
     "link_refused": "De app opent deze link niet.",
     "link_not_opened": "De app kon deze link niet openen.",
+    "folder_not_opened": "De app kon deze map niet openen.",
     "unknown_kind": "Deze versie van de app kent dit soort werk niet.",
     "no_lane": "De app kan dit soort werk niet uitvoeren.",
     "unknown_operation": "De app heeft geen gegevens over dit werk.",
@@ -1320,13 +1336,13 @@
       "left_empty": "Leeg gelaten",
       "referral": "Uit de aanbevelingen voor deze vacature"
     },
-    "pictures": "Afbeeldingen van het ingevulde formulier staan in",
-    "pictures_after": "Afbeeldingen van het ingevulde formulier en van de pagina na het drukken op verzenden staan in",
+    "pictures": "Afbeeldingen tonen",
     "failed": {
       "start": "De app is niet aan het formulier begonnen",
       "stop": "De app is niet gestopt",
       "settle": "Je antwoord is niet opgeslagen",
-      "code": "De code kwam niet aan bij het formulier"
+      "code": "De code kwam niet aan bij het formulier",
+      "pictures": "De afbeeldingen gingen niet open"
     },
     "review": {
       "title": "Deze sollicitatie versturen?",
@@ -1359,16 +1375,8 @@
     "open": "Live weergave openen",
     "page": "De pagina waar de app aan werkt",
     "failed": "De pagina verscheen niet",
-    "watching": "Je kijkt mee",
-    "opening": "De pagina gaat open",
     "stop": "Deze sollicitatie stoppen",
     "stop_tip": "Sluit het formulier zonder het te versturen",
-    "frame": "Live, {{number}} beeld per seconde",
-    "frames": "Live, {{number}} beelden per seconde",
-    "typing": "De automatische piloot typt.",
-    "answer": "{{number}} antwoord ingevuld, nog {{left}} op deze pagina.",
-    "answers": "{{number}} antwoorden ingevuld, nog {{left}} op deze pagina.",
-    "form": "Het formulier gaat open.",
     "queued": "In de wachtrij voor de automatische piloot.",
     "turn": "De automatische piloot vult 1 formulier tegelijk in.",
     "take": "Overnemen",
@@ -1376,18 +1384,32 @@
     "hand_back": "Teruggeven",
     "hand_back_tip": "Geeft de pagina terug aan de automatische piloot",
     "taken": "Jij hebt de besturing",
-    "taken_strip": "Jij hebt de besturing.\nDe automatische piloot stopte na het veld waar hij was en bewaart wat je typt.",
     "by_hand": "Je bent aan het typen",
     "hands": "Je toetsen en klikken gaan naar deze pagina",
-    "asked": "Casey vraagt het je",
     "captcha_strip": "De app kwam hier niet voorbij.\nLos het hier op en geef de pagina terug. Er is niets verstuurd.",
     "test_strip": "Dit is een test.\nJe kunt niet overnemen, want een klik van jou kan de sollicitatie versturen.",
-    "title": "Live sollicitatie",
-    "idle": "Er wordt nu niets ingevuld.",
-    "none": "Er is geen formulier open.",
-    "queue": "De wachtrij openen",
     "nothing": "Niets te tonen.",
     "application": "De sollicitatie openen"
+  },
+  "row": {
+    "resume_done": "Je cv voor deze baan geschreven",
+    "open": "Het formulier openen",
+    "opened": "Het formulier geopend",
+    "page": "Pagina {{number}}",
+    "filled": "Antwoorden in het formulier: {{number}}",
+    "decided": "Antwoorden klaar: {{number}}",
+    "see": "Bekijken",
+    "pressed": "Op Verzenden gedrukt",
+    "submit": "Op Verzenden drukken",
+    "stop": "Stoppen voor het verzenden",
+    "receipt": "De ontvangstbevestiging gevonden",
+    "writing": "Schrijft het antwoord op: {{question}}",
+    "typing": "Vult het antwoord in op: {{question}}",
+    "paused": "Gepauzeerd zolang jij de besturing hebt",
+    "now": "Nu",
+    "live": "Rechtstreeks",
+    "picture": "Afbeelding van de pagina, {{when}}",
+    "reopen": "Terug naar Bezig"
   },
   "mailbox": {
     "line": "Het ene adres voor je hele zoektocht naar werk.",
@@ -1491,6 +1513,7 @@
       "checkpoint": "{{site}} wil controleren of jij het bent",
       "to_continue": "{{site}} werkt weer",
       "paused": "{{site}} gepauzeerd tot {{when}}",
+      "over": "{{site}} gepauzeerd tot de app het kan lezen",
       "for_good": "{{site}} beperkt je account voorgoed",
       "read": "antwoorden gelezen: {{when}}",
       "never_read": "antwoorden nog niet gelezen",
@@ -1504,7 +1527,9 @@
     },
     "signal": {
       "throttled": "vroeg om rustiger aan te doen",
-      "limit": "1 soort vraag gaat niet meer",
+      "limit_invites": "uitnodigingen gaan niet meer",
+      "limit_messages": "berichten gaan niet meer",
+      "limit_searches": "zoeken naar mensen gaat niet meer",
       "restricted": "uitnodigingen beperkt"
     },
     "meter": {
@@ -1520,6 +1545,7 @@
     "remaining": "nog {{number}}",
     "none_remain": "geen over",
     "next_free": "volgende: {{when}}",
+    "next_search": "Volgende zoekopdracht: {{when}}",
     "limits": "Waar deze limieten vandaan komen",
     "no_notes": "Geen notities over tot {{when}}.",
     "no_notes_line": "Je account krijgt er {{number}} per maand. Tot dan gaat elke uitnodiging zonder notitie uit en volgt de vraag na het accepteren.",
@@ -1628,6 +1654,7 @@
       "to_continue": "Gepauzeerd tot je op ‘Verder versturen’ drukt.",
       "off": "Gepauzeerd tot je {{site}} weer koppelt.",
       "until": "Gepauzeerd tot {{when}}.",
+      "over": "Gepauzeerd tot de app {{site}} kan lezen.",
       "for_good": "Gepauzeerd. {{site}} beperkt je account voorgoed.",
       "asks_off": "Gepauzeerd. Vragen om aanbevelingen staat uit in Instellingen."
     },
@@ -1756,11 +1783,13 @@
       "continue": "Verder versturen",
       "not_now": "Niet nu, laat de vragen gepauzeerd",
       "throttled": "{{site}} vroeg de app om rustiger aan te doen: {{when}}.",
-      "limit": "{{site}} neemt 1 soort vraag niet meer aan, gezien: {{when}}.",
+      "limit": "{{site}} toonde een limiet, gezien: {{when}}.",
       "restricted": "{{site}} heeft je account beperkt, gezien: {{when}}.",
       "until": "Alles wat de app op {{site}} doet, is gepauzeerd tot {{when}}.",
+      "over": "Die pauze is voorbij. De app gaat verder zodra die {{site}} kan lezen.",
       "until_invites": "Uitnodigingen zijn gepauzeerd tot {{when}}.",
       "until_messages": "Berichten zijn gepauzeerd tot {{when}}.",
+      "until_searches": "De app zoekt geen nieuwe mensen tot {{when}}.",
       "for_good": "{{site}} noemt geen einde, dus de app doet daar niets meer. Sollicitaties blijven uitgaan.",
       "then": "Daarna verstuurt de app hoogstens {{number}} uitnodigingen per dag.",
       "details": "Details tonen"

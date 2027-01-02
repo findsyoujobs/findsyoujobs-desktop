@@ -21,7 +21,7 @@ use std::fs;
 use std::path::Path;
 use std::pin::pin;
 use std::process::Command;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use chrome_clock::chrome_clock;
@@ -43,7 +43,7 @@ use program::write_program;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::select;
-use tokio::sync::{oneshot, watch};
+use tokio::sync::{mpsc::unbounded_channel, oneshot, watch};
 use tokio::task::JoinHandle;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
@@ -1830,6 +1830,28 @@ async fn listed(app: &App, id: &Value, is_it: impl Fn(&Value) -> bool) -> Outcom
     app.soon(true, is_there).await
 }
 
+/// Waits until the app tells the window that the run of `id` wants `wants` from the candidate. Its row needs
+/// them for that long and no longer.
+async fn wants(app: &App, id: &Value, wants: Value) -> Outcome {
+    let is_there = async {
+        loop {
+            let mut events = app.ctx.events.subscribe();
+            let application = app.call("applications.get", json!({ "id": id })).await?;
+            let card = &application["card"];
+            if card["run_wants"] == wants {
+                let stands = [&card["form"], &card["needs_user"], &card["is_settled"]];
+                assert_eq!(
+                    stands,
+                    [&json!("filling"), &json!(!wants.is_null()), &json!(false)]
+                );
+                return Ok(());
+            }
+            while !matches!(events.recv().await?, Event::ApplicationsChanged) {}
+        }
+    };
+    app.soon(true, is_there).await
+}
+
 /// The number of each page of a run and the labels of its fields.
 fn pages_of(steps: &Value) -> Vec<(u64, Vec<String>)> {
     let steps = steps["steps"].as_array().into_iter().flatten();
@@ -1942,6 +1964,7 @@ async fn r11_25_the_list_has_each_thing_that_a_form_wants_after_the_press() -> O
     ];
     let waits = [("code_asked", "waiting"), ("submit", "planned")];
     assert_eq!(said_of(&steps), [&wanted[..], &waits].concat());
+    wants(&app, &id, json!("email_code")).await?;
 
     let code = json!({ "id": id, "code": "hQ7rTz42" });
     app.call("apply.code", code).await?;
@@ -1951,11 +1974,13 @@ async fn r11_25_the_list_has_each_thing_that_a_form_wants_after_the_press() -> O
     let steps = listed(&app, &id, is_shown).await?;
     wanted.extend(["code_asked", "code_typed", "pressed"].map(|kind| (kind, "done")));
     assert_eq!(said_of(&steps), [&wanted[..], &[puzzle]].concat());
+    wants(&app, &id, json!("captcha")).await?;
 
     let live = app.call("browser.pages", json!({})).await?;
     let page = live["pages"][0]["id"].clone();
     let drive = json!({ "page": page });
     app.call("browser.take_control", drive.clone()).await?;
+    wants(&app, &id, Value::Null).await?;
     clicks(&app, &page, 0.5, 0.5).await?;
     app.call("browser.hand_back", drive).await?;
     let form = app.ended(&id).await?;
@@ -1963,6 +1988,43 @@ async fn r11_25_the_list_has_each_thing_that_a_form_wants_after_the_press() -> O
     let steps = app.call("apply.steps", json!({ "id": id })).await?;
     wanted.extend(["puzzle", "taken", "handed_back"].map(|kind| (kind, "done")));
     assert_eq!(said_of(&steps), wanted);
+    app.closed().await
+}
+
+/// NICE's form, a frame of ours in the place of a CAPTCHA from the first answer on, which goes at a click of the
+/// candidate, and a script of ours in the place of its server.
+const NICE_SHOWS_A_PUZZLE: &str = concat!(
+    include_str!("../../../fixtures/apply/greenhouse-zero-answer.html"),
+    r##"<script>
+const form = document.getElementById("application-form");
+form.addEventListener("input", () => {
+  const frame = Object.assign(document.createElement("iframe"), { title: "recaptcha", srcdoc: "<html onclick='parent.solved()'>A puzzle" });
+  frame.style.cssText = "position: fixed; right: 0; bottom: 0; width: 300px; height: 150px; background: white";
+  document.body.append(frame);
+  window.solved = () => frame.remove();
+}, { once: true });
+form.addEventListener("submit", (event) => { event.preventDefault(); document.body.innerHTML = "<h1>Thank you for applying.</h1>"; });
+</script>"##
+);
+
+#[tokio::test]
+async fn r8_23_a_captcha_before_the_press_needs_the_candidate_until_they_take_the_page() -> Outcome
+{
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let (app, _employer, id) = answering(NICE_SHOWS_A_PUZZLE, &said, "Kafka").await?;
+    wants(&app, &id, json!("captcha")).await?;
+    let live = app.call("browser.pages", json!({})).await?;
+    let drive = json!({ "page": live["pages"][0]["id"] });
+    app.call("browser.take_control", drive.clone()).await?;
+    wants(&app, &id, Value::Null).await?;
+    clicks(&app, &drive["page"], 0.95, 0.95).await?;
+    app.call("browser.hand_back", drive).await?;
+    let form = app.ended(&id).await?;
+    assert_eq!(
+        form["runs"][0]["status"], "submitted",
+        "{:#}",
+        form["runs"][0]
+    );
     app.closed().await
 }
 
@@ -2198,6 +2260,9 @@ async fn stopped_before_submit(app: &App, employer: &FakeLlm, id: &Value) -> Out
     let stopped = [json!("failed"), json!("stopped_before_submit"), Value::Null];
     assert_eq!(ended, stopped.each_ref(), "{run:#}");
     assert_eq!(run["screenshots"], 1, "no picture shows the filled form");
+    let last = app.call("apply.picture", json!({ "id": id })).await?;
+    let png = last["picture"]["png"].as_str().unwrap_or_default();
+    assert!(png.starts_with("iVBORw0KGgo"), "not a PNG file: {last:#}");
     let application = app.call("applications.get", json!({ "id": id })).await?;
     let card = &application["card"];
     assert_eq!(
@@ -2235,6 +2300,8 @@ async fn a_chrome_that_opens_no_tab_does_not_end_the_run() -> Outcome {
 async fn goes_on_after(command: &str) -> Outcome {
     let app = App::that_runs_before_chrome(command).await?;
     let (_employer, id) = application_on(&app, NICE, "").await?;
+    let none = app.call("apply.picture", json!({ "id": id })).await?;
+    assert_eq!(none, json!({ "picture": null }));
     app.call("apply.start", json!({ "id": id })).await?;
     let run = &app.ended(&id).await?["runs"][0];
     let ended = [&run["status"], &run["code"]];
@@ -2308,6 +2375,45 @@ async fn r11_46_each_run_stops_until_the_setting_is_off_and_then_the_form_goes_o
         self::held_back(run).is_err(),
         "a real run has the record of a test"
     );
+    app.closed().await
+}
+
+/// The candidate presses Remove while the store writes that the app is about to press Submit.
+#[tokio::test]
+async fn r8_10_an_application_whose_form_goes_out_during_its_removal_stays_on_the_board() -> Outcome
+{
+    let (app, employer, id) = a_test_run_at_nice(NICE_SAVES, "Kafka").await?;
+    stopped_before_submit(&app, &employer, &id).await?;
+    app.stops_before_submit(false).await?;
+    let (release, released) = mpsc::channel::<()>();
+    let (reached, mut submits) = unbounded_channel();
+    app.ctx.store.before_commit(move |db| {
+        let sends = "SELECT EXISTS (SELECT 1 FROM apply_runs WHERE status = 'submitting')";
+        if db.query_row(sends, [], |row| row.get(0)).unwrap_or(false) {
+            reached.send(()).unwrap_or_default();
+            released.recv().unwrap_or_default();
+        }
+    })?;
+    app.call("apply.start", json!({ "id": id })).await?;
+    let submits = async { Ok(submits.recv().await.ok_or("the app pressed nothing")?) };
+    app.soon(true, submits).await?;
+    let application = json!({ "id": id });
+    let (removed, read) = tokio::join!(
+        app.call("applications.remove", application.clone()),
+        async {
+            for _ in 0..3 {
+                app.call("applications.get", application.clone()).await?;
+            }
+            drop(release);
+            Ok::<_, CoreError>(())
+        }
+    );
+    read?;
+    let refused = removed.err().ok_or("it left the board")?;
+    assert_eq!(refused.code(), ErrorCode::AlreadySent);
+    app.ended(&id).await?;
+    let listed = app.call("applications.list", json!({})).await?;
+    assert_eq!(listed["applications"][0]["id"], id);
     app.closed().await
 }
 
@@ -2422,6 +2528,18 @@ async fn r11_46_the_candidate_gets_no_page_while_the_stop_is_on() -> Outcome {
     let code = told.err().map(|error| error.code().to_string());
     assert_eq!(code.as_deref(), Some("stopped_before_submit"));
     stopped_before_submit(&app, &employer, &id).await?;
+    app.closed().await
+}
+
+#[tokio::test]
+async fn a_picture_of_a_form_that_is_gone_from_the_disk_fails_loud() -> Outcome {
+    let (app, employer, id) = a_test_run_at_nice(NICE, "Kafka").await?;
+    let form = stopped_before_submit(&app, &employer, &id).await?;
+    let folder = form["runs"][0]["folder"].as_str().ok_or("no folder")?;
+    std::fs::remove_file(Path::new(folder).join("1.png"))?;
+    let told = app.call("apply.picture", json!({ "id": id })).await;
+    let code = told.err().map(|error| error.code().to_string());
+    assert_eq!(code.as_deref(), Some("store_failed"));
     app.closed().await
 }
 
