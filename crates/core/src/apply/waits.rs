@@ -19,6 +19,8 @@ pub enum RunWants {
     Captcha,
     /// The code that the site mailed, when the app can't read it in a mailbox.
     EmailCode,
+    /// Their look at the full form, where they asked for a pause before the press on Submit.
+    Submit,
 }
 
 /// What each run that waits for the candidate wants now, by application.

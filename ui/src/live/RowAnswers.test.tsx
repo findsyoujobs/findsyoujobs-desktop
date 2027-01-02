@@ -187,7 +187,8 @@ test("the candidate asks for a pause before Submit, and takes it back", async ()
 });
 
 test("at the pause the step waits for the candidate, who may leave the row and then lets the app press Submit", async () => {
-  const { core, user } = await launch(filling({ pause: "reached", is_taken: true, answers: { filled: 21, left: 0 } }));
+  const given = filling({ pause: "reached", is_taken: true, answers: { filled: 21, left: 0 } });
+  const { core, user } = await launch({ ...given, card: { ...given.card, run_wants: "submit", needs_user: true } });
   expect(screen.getByRole("button", { name: "Tideline: Ready for Submit" }).closest("details")?.textContent).toContain("Needs you");
   expect(await screen.findByText("The form is full. Check it, and the app presses Submit when you say so.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Hand back" })).toBeNull();

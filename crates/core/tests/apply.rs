@@ -1132,9 +1132,12 @@ async fn r9_17_a_pause_before_submit_gives_the_full_form_to_the_candidate_once()
         "reached",
         "the candidate still has the page"
     );
+    wants(&app, &id, json!("submit")).await?;
     app.call("browser.hand_back", json!({ "page": page }))
         .await?;
     app.ended(&id).await?;
+    let sent = app.call("applications.get", json!({ "id": id })).await?;
+    assert_eq!(sent["card"]["run_wants"], Value::Null);
     assert_eq!(presses(&employer), 1);
     app.closed().await
 }
