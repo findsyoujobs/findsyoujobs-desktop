@@ -54,6 +54,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+test.each([["email_code", "It wants an email code"], ["captcha", "Stopped at a CAPTCHA"]] as const)("a form whose run waits for the user at the open page needs them for that long: %s", async (run_wants, says) => {
+  const fills = queued("Brightloop", "filling");
+  const { core, sidebar } = await launch([fills]);
+  await sidebar.findByRole("button", { name: "Brightloop: Applying…" });
+  core.answers.set("applications.list", { applications: [{ ...fills.card, run_wants }] });
+  await emit(eventChannel, { type: "applications.changed" } satisfies Event);
+  expect(await sidebar.findByRole("button", { name: `Brightloop: ${says}` })).toBeTruthy();
+  await sidebar.findByRole("button", { name: "Applications: Needs you: 1" });
+  core.answers.set("applications.list", { applications: [fills.card] });
+  await emit(eventChannel, { type: "applications.changed" } satisfies Event);
+  expect(await sidebar.findByRole("button", { name: "Brightloop: Applying…" })).toBeTruthy();
+});
+
 const stops: [FormState, string, string, number?][] = [
   ["questions", "It asks you something", "Questions to answer: 8", 8],
   ["captcha", "Stopped at a CAPTCHA", "Finish it yourself"],

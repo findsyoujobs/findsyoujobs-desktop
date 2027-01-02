@@ -661,6 +661,7 @@ An application the candidate logged (`AppDetailManual`) reads "Tideline Systems 
 | "It asks you something" | "Questions to answer: 8" | The form asked what only the candidate knows, or it refused an answer. The last answer sends the form ([section 8.5][s-flow-question]) |
 | "All answered, not sent yet" | "Send it now". It asks no second question, but it opens "Review and send" when the resume is old | Every question has an answer, and the app did not go on by itself: the resume was not ready or is old, or the candidate finishes the form themselves |
 | "Stopped at a CAPTCHA", "It wants an email code", "It wants an account", "It wants another file" | "Finish it yourself" opens the form in the candidate's browser. "I sent it myself" moves the card to Applied | The page wants what the app does not do yet |
+| "Stopped at a CAPTCHA", "It wants an email code", while the run waits with the page open | No action on the card. The opened application has the field for the code and "Open live view" | The run goes on once the candidate typed the code, or took the page and handed it back |
 | "The posting closed" | "Remove" | The form or the job board says so, and nothing was sent |
 | "Was it sent?" | "Tell the app" | The app pressed submit and could not read what became of it |
 | What the form waits for, such as "The AI provider got too many requests at once." | No action. The header counts it only when the wait needs the candidate, such as after a refused key | A model call of the form waits |
