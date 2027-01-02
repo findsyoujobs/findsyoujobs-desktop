@@ -389,28 +389,28 @@
         }
       },
       "required": [
-        "applied_at",
-        "company",
-        "form",
-        "has_new_mail",
         "id",
-        "is_archived",
-        "is_sent",
-        "is_settled",
         "job_id",
-        "mail_to_answer",
-        "needs_user",
-        "news",
-        "open_questions",
-        "origin",
-        "resume",
-        "run_wants",
-        "score",
-        "settled_at",
-        "stage",
-        "stage_since",
         "title",
-        "waits_for"
+        "company",
+        "stage",
+        "origin",
+        "applied_at",
+        "stage_since",
+        "score",
+        "is_sent",
+        "is_archived",
+        "needs_user",
+        "is_settled",
+        "settled_at",
+        "resume",
+        "form",
+        "run_wants",
+        "waits_for",
+        "open_questions",
+        "news",
+        "has_new_mail",
+        "mail_to_answer"
       ],
       "title": "ApplicationCard",
       "type": "object"
@@ -1051,6 +1051,24 @@
         }
       ],
       "title": "Billing"
+    },
+    "BoardState": {
+      "oneOf": [
+        {
+          "enum": [
+            "now",
+            "done",
+            "failed"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "waiting",
+          "description": "Its turn comes, or its host asked for a pause.",
+          "type": "string"
+        }
+      ],
+      "title": "BoardState"
     },
     "BrowserStatus": {
       "description": "The output of `browser.status`.",
@@ -1790,6 +1808,53 @@
       ],
       "title": "Company"
     },
+    "CompanyBoards": {
+      "properties": {
+        "at": {
+          "description": "When the newest of them had its last turn.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "failed": {
+          "description": "How many of those the app could not read whole.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kinds": {
+          "description": "The kinds of board that had new jobs, the most first.",
+          "items": {
+            "$ref": "#/$defs/KindOfBoard"
+          },
+          "type": "array"
+        },
+        "over": {
+          "description": "How many had their last turn, with those that failed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "over",
+        "failed",
+        "at",
+        "kinds"
+      ],
+      "title": "CompanyBoards",
+      "type": "object"
+    },
     "CompanyInput": {
       "additionalProperties": false,
       "description": "The input of `referrals.resolve_company`.",
@@ -2498,6 +2563,7 @@
           "type": "object"
         },
         {
+          "description": "The newest scan went on, and `scan.steps` has a new answer.",
           "properties": {
             "type": {
               "const": "scan.changed",
@@ -4506,6 +4572,25 @@
       "title": "Kind",
       "type": "string"
     },
+    "KindOfBoard": {
+      "properties": {
+        "new_jobs": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "description": "Such as `greenhouse`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "new_jobs"
+      ],
+      "title": "KindOfBoard",
+      "type": "object"
+    },
     "KindUsage": {
       "properties": {
         "kind": {
@@ -4938,7 +5023,14 @@
           "description": "How far the form is, or null while the app has not read it yet."
         },
         "application_id": {
-          "description": "The application whose form it holds, or null for a page that the candidate signs in on.",
+          "description": "The application whose form it holds, or null for any other page.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "board": {
+          "description": "The address of the job board that a scan reads there, as `scan.steps` has it. The candidate can only watch such a\npage.",
           "type": [
             "string",
             "null"
@@ -4965,12 +5057,6 @@
         "url": {
           "description": "Its address.",
           "type": "string"
-        },
-        "board": {
-          "type": [
-            "string",
-            "null"
-          ]
         }
       },
       "required": [
@@ -6965,6 +7051,39 @@
       "title": "Providers",
       "type": "object"
     },
+    "Reading": {
+      "properties": {
+        "title": {
+          "description": "The title that the app looks for, or the title of the job.",
+          "type": "string"
+        },
+        "what": {
+          "$ref": "#/$defs/ReadingOf"
+        }
+      },
+      "required": [
+        "what",
+        "title"
+      ],
+      "title": "Reading",
+      "type": "object"
+    },
+    "ReadingOf": {
+      "oneOf": [
+        {
+          "enum": [
+            "job"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "results",
+          "description": "A page of results for a title.",
+          "type": "string"
+        }
+      ],
+      "title": "ReadingOf"
+    },
     "Reason": {
       "description": "1 fact behind a score.",
       "properties": {
@@ -7627,6 +7746,33 @@
       "title": "SaveResume",
       "type": "object"
     },
+    "ScanEnd": {
+      "properties": {
+        "at": {
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why it ended early, or null when it read every board it could."
+        }
+      },
+      "required": [
+        "at",
+        "error"
+      ],
+      "title": "ScanEnd",
+      "type": "object"
+    },
     "ScanEvery": {
       "description": "How often the app scans by itself.",
       "oneOf": [
@@ -7650,6 +7796,130 @@
         }
       ],
       "title": "ScanEvery"
+    },
+    "ScanRun": {
+      "properties": {
+        "boards": {
+          "description": "The job boards that it reads in Chrome, in the order of their turns.",
+          "items": {
+            "$ref": "#/$defs/ScannedBoard"
+          },
+          "type": "array"
+        },
+        "companies": {
+          "$ref": "#/$defs/CompanyBoards",
+          "description": "The boards that the app reads with no browser."
+        },
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScanEnd"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How it ended, or null while it goes on."
+        }
+      },
+      "required": [
+        "end",
+        "companies",
+        "boards"
+      ],
+      "title": "ScanRun",
+      "type": "object"
+    },
+    "ScanSteps": {
+      "description": "The steps of the newest scan, or nothing when none started since the app did.",
+      "properties": {
+        "scan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScanRun"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "scan"
+      ],
+      "title": "ScanSteps",
+      "type": "object"
+    },
+    "ScannedBoard": {
+      "properties": {
+        "at": {
+          "description": "When it had its last turn.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "country": {
+          "description": "The only country that it serves, or null when it serves more.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app could not read it whole."
+        },
+        "new_jobs": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reading": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reading"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the app reads there now."
+        },
+        "source": {
+          "description": "Such as `indeed`.",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/BoardState"
+        },
+        "url": {
+          "description": "The board's address. The live page that holds it has the same one.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "source",
+        "country",
+        "state",
+        "at",
+        "new_jobs",
+        "reading",
+        "failure"
+      ],
+      "title": "ScannedBoard",
+      "type": "object"
     },
     "ScoreAgain": {
       "additionalProperties": false,
@@ -9559,241 +9829,6 @@
       ],
       "title": "Writing",
       "type": "object"
-    },
-    "ScanSteps": {
-      "properties": {
-        "scan": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ScanRun"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "scan"
-      ],
-      "title": "ScanSteps",
-      "type": "object"
-    },
-    "ScanRun": {
-      "properties": {
-        "end": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ScanEnd"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "companies": {
-          "$ref": "#/$defs/CompanyBoards"
-        },
-        "boards": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/ScannedBoard"
-          }
-        }
-      },
-      "required": [
-        "end",
-        "companies",
-        "boards"
-      ],
-      "title": "ScanRun",
-      "type": "object"
-    },
-    "ScanEnd": {
-      "properties": {
-        "at": {
-          "format": "int64",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "error": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ErrorCode"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "at",
-        "error"
-      ],
-      "title": "ScanEnd",
-      "type": "object"
-    },
-    "CompanyBoards": {
-      "properties": {
-        "total": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "over": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "failed": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "at": {
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "kinds": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/KindOfBoard"
-          }
-        }
-      },
-      "required": [
-        "total",
-        "over",
-        "failed",
-        "at",
-        "kinds"
-      ],
-      "title": "CompanyBoards",
-      "type": "object"
-    },
-    "KindOfBoard": {
-      "properties": {
-        "source": {
-          "type": "string"
-        },
-        "new_jobs": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "source",
-        "new_jobs"
-      ],
-      "title": "KindOfBoard",
-      "type": "object"
-    },
-    "ScannedBoard": {
-      "properties": {
-        "url": {
-          "type": "string"
-        },
-        "source": {
-          "type": "string"
-        },
-        "country": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "state": {
-          "$ref": "#/$defs/BoardState"
-        },
-        "at": {
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ],
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "new_jobs": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "reading": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Reading"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "failure": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/ErrorCode"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "url",
-        "source",
-        "country",
-        "state",
-        "at",
-        "new_jobs",
-        "reading",
-        "failure"
-      ],
-      "title": "ScannedBoard",
-      "type": "object"
-    },
-    "BoardState": {
-      "enum": [
-        "waiting",
-        "now",
-        "done",
-        "failed"
-      ],
-      "title": "BoardState",
-      "type": "string"
-    },
-    "Reading": {
-      "properties": {
-        "what": {
-          "$ref": "#/$defs/ReadingOf"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "what",
-        "title"
-      ],
-      "title": "Reading",
-      "type": "object"
-    },
-    "ReadingOf": {
-      "enum": [
-        "results",
-        "job"
-      ],
-      "title": "ReadingOf",
-      "type": "string"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11563,6 +11598,22 @@
           ],
           "type": "object"
         },
+        "scan.steps": {
+          "additionalProperties": false,
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/NoInput"
+            },
+            "output": {
+              "$ref": "#/$defs/ScanSteps"
+            }
+          },
+          "required": [
+            "input",
+            "output"
+          ],
+          "type": "object"
+        },
         "scoring.rescore": {
           "additionalProperties": false,
           "properties": {
@@ -11786,22 +11837,6 @@
             "output"
           ],
           "type": "object"
-        },
-        "scan.steps": {
-          "additionalProperties": false,
-          "properties": {
-            "input": {
-              "$ref": "#/$defs/NoInput"
-            },
-            "output": {
-              "$ref": "#/$defs/ScanSteps"
-            }
-          },
-          "required": [
-            "input",
-            "output"
-          ],
-          "type": "object"
         }
       },
       "required": [
@@ -11915,6 +11950,7 @@
         "resume.import",
         "resume.save",
         "scan.run",
+        "scan.steps",
         "scoring.rescore",
         "scoring.run",
         "scoring.score",
@@ -11928,8 +11964,7 @@
         "sources.unfollow",
         "titles.from_resume",
         "titles.suggest",
-        "usage.summary",
-        "scan.steps"
+        "usage.summary"
       ],
       "type": "object"
     },
