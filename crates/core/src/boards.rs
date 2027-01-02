@@ -16,10 +16,11 @@ use findsyoujobs_store::sources::pause_over;
 use serde_json::json;
 
 use crate::apply::mouse;
-use crate::browser::{BrowserError, Identity, Jar, Node, Page, PageError, Tab};
+use crate::browser::{BrowserError, Identity, Jar, Node, Page, PageError, Tab, Watched};
 use crate::clock::{Clock, Deadline};
 use crate::countries;
 use crate::dispatch::Ctx;
+use crate::scan::steps::ReadingOf;
 use crate::search::Search;
 
 /// The pages of results a scan reads for 1 title in 1 place. On a board of 25 jobs a page they hold 100 jobs, as many
@@ -177,6 +178,9 @@ pub(crate) struct InChrome {
     shown: Option<String>,
     /// The tab that shows it. A failed read ends its tab, because a job can still lie over the results there.
     tab: Option<Tab>,
+    /// Whether a scan reads the board, which the candidate can watch. Then `live` shows the tab from its first results on.
+    is_scan: bool,
+    live: Option<Watched>,
 }
 
 impl InChrome {
@@ -188,10 +192,13 @@ impl InChrome {
             left: VecDeque::new(),
             shown: None,
             tab: None,
+            is_scan: false,
+            live: None,
         })
     }
 
     fn look_for(&mut self, search: &Search) {
+        self.is_scan = true;
         let places = search.places_on(self.board);
         for WantedTitle { text, .. } in search.titles() {
             self.left.extend(places.iter().map(|place| Results {
@@ -226,6 +233,7 @@ impl InChrome {
         let Results {
             title, place, page, ..
         } = results;
+        self.is_reading(ctx, ReadingOf::Results, title);
         self.shown = Some(self.board.results(title, place, *page));
         self.show(ctx).await?;
         let read = self.run("read its results", |page, board| async move {
@@ -260,6 +268,7 @@ impl InChrome {
             }
             *next = Some(pause_over(ctx.clock.now(), Duration::from_secs(seconds)));
         }
+        self.is_reading(ctx, ReadingOf::Job, &posting.title);
         let link = posting.url.clone().unwrap_or_default();
         let by_title = || self.board.results(&posting.title, "", 1);
         let url = self.shown.get_or_insert_with(by_title).clone();
@@ -317,12 +326,22 @@ impl InChrome {
         Ok(self.tab.insert(opened).identity())
     }
 
+    fn is_reading(&self, ctx: &Ctx, what: ReadingOf, title: &str) {
+        if self.is_scan {
+            ctx.scanned.is_reading(&self.board.url, what, title);
+        }
+    }
+
     async fn load(&mut self, ctx: &Ctx) -> Result<(), SourceError> {
         ctx.http.page_pause().await;
         let url = self.shown.clone().unwrap_or_default();
         let clock = &ctx.clock;
         let load = |page: Page, _| async move { Shown { url: &url, clock }.load(&page).await };
-        self.run("load its results", load).await
+        self.run("load its results", load).await?;
+        if let (true, None, Some(tab)) = (self.is_scan, &self.live, &self.tab) {
+            self.live = Some(ctx.live.watch_board(&self.board.url, tab.page()));
+        }
+        Ok(())
     }
 
     async fn run<T, F>(
@@ -341,7 +360,7 @@ impl InChrome {
             None => Err(BrowserError::PageClosed),
         };
         done.map_err(|broken| {
-            self.tab = None;
+            (self.tab, self.live) = (None, None);
             let unread = self.unread(broken);
             eprintln!("{}: the app could not {step}: {unread}", self.board.name);
             unread
