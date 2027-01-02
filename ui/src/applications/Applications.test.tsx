@@ -185,6 +185,29 @@ test("SRI-81: an application started by mistake goes with 1 press, and Undo brin
   expect(screen.queryByText("Backend Engineer at Tideline is back in Discover. Nothing was sent.")).toBeNull();
 });
 
+test("SRI-218: an Undo says that the application comes back while the core works on it, and a refused one says so", async () => {
+  const core = unsent();
+  const { user } = await launch(core);
+  const detail = await openCard(user, "Backend Engineer");
+  await user.click(await detail.findByRole("button", { name: "Remove" }));
+  const undo = await screen.findByRole("button", { name: "Undo" });
+  const answer = hold(core, "applications.restore");
+  core.refusals.set("applications.restore", { code: "store_failed", detail: "" });
+  await user.click(undo);
+  const line = screen.getByText("Coming back.").closest<HTMLElement>("[role=status]");
+  expect(line?.textContent).toBe("Coming back. Backend Engineer at Tideline.");
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  expect(await violations()).toEqual([]);
+  answer();
+  const alert = within(await screen.findByRole("alert"));
+  expect(alert.getByRole("heading", { name: "The application did not come back" })).toBeTruthy();
+  expect(screen.queryByText("Coming back.")).toBeNull();
+  core.refusals.clear();
+  await user.click(alert.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(cards("Queued")).toEqual(["Backend Engineer"]));
+  expect(screen.queryByText("Coming back.")).toBeNull();
+});
+
 test("a removal the core refuses says so, and the card stays", async () => {
   const core = unsent();
   core.refusals.set("applications.remove", { code: "already_sent", detail: "" });

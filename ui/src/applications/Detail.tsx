@@ -52,7 +52,7 @@ export function StagePicker({ t, stage, move }: { t: Translate; stage: Applicati
   );
 }
 
-const awayIcons = { remove: "trash", archive: "inbox", restore: "undo" } as const;
+export const awayIcons = { remove: "trash", archive: "inbox", restore: "undo" } as const;
 
 /** The way off the board: an application that nothing was sent for goes, and one that went out is only put away. */
 function AwayButton({ t, card, put }: { t: Translate; card: ApplicationCard; put: ApplicationsStore["put"] }) {

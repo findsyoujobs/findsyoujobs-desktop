@@ -9,7 +9,7 @@ import type { Ready } from "../shell";
 import { Avatar } from "../Avatar";
 import { CloseButton } from "./CloseButton";
 import type { Go } from "./CodeCard";
-import { Detail } from "./Detail";
+import { awayIcons, Detail } from "./Detail";
 import { shortDay } from "./dates";
 import { LogForm } from "./LogForm";
 import { needsUser, type Standing, standing, stands } from "./needs";
@@ -173,22 +173,25 @@ function Board({ shell, store, cards }: Props & { cards: readonly ApplicationCar
   );
 }
 
-/** What became of the card the user took off the board, with the way back. */
+/** What became of the card the user took off the board, with the way back, or that it is on that way. */
 function MovedLine({ shell: { t }, store, moved: { card, act, error } }: Props & { moved: Moved }) {
   if (error !== undefined) {
     return <Failure t={t} title={t(`applications.failed.${act}`)} error={error} again={t("failed.retry")} retry={() => store.put(act, card)} />;
   }
-  if (act === "restore") return null;
   return (
     <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-fill py-1.5 ps-4 pe-1.5">
-      <Icon name={act === "remove" ? "trash" : "inbox"} size={17} />
+      <Icon name={awayIcons[act]} size={17} />
       <p className="min-w-0 flex-[1_1_240px] text-13.5 leading-1.45">
         <strong className="font-bold">{t(`applications.moved.${act}`)}</strong> {t(`applications.moved.${act}_line`, { title: card.title, company: card.company })}
       </p>
-      <button type="button" onClick={() => store.put("restore", card)} className="min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat">
-        {t("applications.undo")}
-      </button>
-      <CloseButton words={t("applications.detail.close")} close={store.forget} />
+      {act !== "restore" && (
+        <>
+          <button type="button" onClick={() => store.put("restore", card)} className="min-h-[34px] shrink-0 rounded-[9px] bg-panel px-3 text-13 font-semibold shadow-flat">
+            {t("applications.undo")}
+          </button>
+          <CloseButton words={t("applications.detail.close")} close={store.forget} />
+        </>
+      )}
     </div>
   );
 }

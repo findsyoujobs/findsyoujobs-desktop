@@ -471,7 +471,9 @@
       "remove": "Rimossa.",
       "remove_line": "{{title}} presso {{company}} è di nuovo in Scopri. Non è stato inviato nulla.",
       "archive": "Archiviata.",
-      "archive_line": "{{title}} presso {{company}} non è più sulla bacheca. Mostra archiviate la ritrova."
+      "archive_line": "{{title}} presso {{company}} non è più sulla bacheca. Mostra archiviate la ritrova.",
+      "restore": "Ripristino in corso.",
+      "restore_line": "{{title}} presso {{company}}."
     },
     "failed": {
       "remove": "La candidatura non è stata rimossa",

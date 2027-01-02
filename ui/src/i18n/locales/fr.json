@@ -471,7 +471,9 @@
       "remove": "Retirée.",
       "remove_line": "{{title}} chez {{company}} est de retour dans Découvrir. Rien n'a été envoyé.",
       "archive": "Archivée.",
-      "archive_line": "{{title}} chez {{company}} n'est plus sur le tableau. Afficher les archives la retrouve."
+      "archive_line": "{{title}} chez {{company}} n'est plus sur le tableau. Afficher les archives la retrouve.",
+      "restore": "Retour en cours.",
+      "restore_line": "{{title}} chez {{company}}."
     },
     "failed": {
       "remove": "La candidature n'a pas été retirée",

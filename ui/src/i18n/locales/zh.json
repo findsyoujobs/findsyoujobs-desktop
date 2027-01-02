@@ -467,7 +467,9 @@
       "remove": "已移除。",
       "remove_line": "{{company}} 的 {{title}} 已回到“发现”。没有发送过任何内容。",
       "archive": "已归档。",
-      "archive_line": "{{company}} 的 {{title}} 已不在看板上。用“显示已归档”可以再找到它。"
+      "archive_line": "{{company}} 的 {{title}} 已不在看板上。用“显示已归档”可以再找到它。",
+      "restore": "正在恢复。",
+      "restore_line": "{{company}} 的 {{title}}。"
     },
     "failed": {
       "remove": "申请没有移除",

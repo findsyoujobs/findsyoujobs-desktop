@@ -252,7 +252,7 @@ export function startApplications(putAway: () => void): ApplicationsStore {
     hideRejected: (hideRejected) => show({ hideRejected }),
     showArchived: (showArchived) => show({ showArchived }),
     put(act, card) {
-      show({ moved: undefined, ...(act !== "restore" && { opened: undefined }) });
+      show(act === "restore" ? { moved: { card, act } } : { moved: undefined, opened: undefined });
       inTurn(() => put(act, card));
     },
     settle: (id, is_settled) => inTurn(() => settle(id, is_settled)),

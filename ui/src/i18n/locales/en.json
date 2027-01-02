@@ -467,7 +467,9 @@
       "remove": "Removed.",
       "remove_line": "{{title}} at {{company}} is back in Discover. Nothing was sent.",
       "archive": "Archived.",
-      "archive_line": "{{title}} at {{company}} is off the board. Show archived finds it again."
+      "archive_line": "{{title}} at {{company}} is off the board. Show archived finds it again.",
+      "restore": "Coming back.",
+      "restore_line": "{{title}} at {{company}}."
     },
     "failed": {
       "remove": "The application did not go away",

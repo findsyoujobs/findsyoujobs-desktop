@@ -475,7 +475,9 @@
       "remove": "Usunięto.",
       "remove_line": "{{title}} w {{company}} jest znów w Odkrywaj. Nic nie zostało wysłane.",
       "archive": "Zarchiwizowano.",
-      "archive_line": "{{title}} w {{company}} nie jest już na tablicy. Znajdziesz ją przez Pokaż archiwum."
+      "archive_line": "{{title}} w {{company}} nie jest już na tablicy. Znajdziesz ją przez Pokaż archiwum.",
+      "restore": "Przywracanie.",
+      "restore_line": "{{title}} w {{company}}."
     },
     "failed": {
       "remove": "Nie udało się usunąć",

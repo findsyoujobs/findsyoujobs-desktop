@@ -467,7 +467,9 @@
       "remove": "Verwijderd.",
       "remove_line": "{{title}} bij {{company}} staat weer in Ontdekken. Er is niets verstuurd.",
       "archive": "Gearchiveerd.",
-      "archive_line": "{{title}} bij {{company}} staat niet meer op het bord. Archief tonen vindt haar terug."
+      "archive_line": "{{title}} bij {{company}} staat niet meer op het bord. Archief tonen vindt haar terug.",
+      "restore": "Wordt teruggehaald.",
+      "restore_line": "{{title}} bij {{company}}."
     },
     "failed": {
       "remove": "De sollicitatie is niet verwijderd",

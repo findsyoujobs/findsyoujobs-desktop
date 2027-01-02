@@ -467,7 +467,9 @@
       "remove": "Entfernt.",
       "remove_line": "{{title}} bei {{company}} ist wieder in Entdecken. Es wurde nichts gesendet.",
       "archive": "Archiviert.",
-      "archive_line": "{{title}} bei {{company}} ist nicht mehr auf der Tafel. Archivierte zeigen findet sie wieder."
+      "archive_line": "{{title}} bei {{company}} ist nicht mehr auf der Tafel. Archivierte zeigen findet sie wieder.",
+      "restore": "Wird zurückgeholt.",
+      "restore_line": "{{title}} bei {{company}}."
     },
     "failed": {
       "remove": "Die Bewerbung wurde nicht entfernt",

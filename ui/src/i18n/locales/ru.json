@@ -475,7 +475,9 @@
       "remove": "Убрано.",
       "remove_line": "{{title}} в {{company}} снова в разделе «Поиск». Ничего не отправлено.",
       "archive": "В архиве.",
-      "archive_line": "{{title}} в {{company}} больше не на доске. Его найдёт «Показать архив»."
+      "archive_line": "{{title}} в {{company}} больше не на доске. Его найдёт «Показать архив».",
+      "restore": "Возвращается.",
+      "restore_line": "{{title}} в {{company}}."
     },
     "failed": {
       "remove": "Отклик не убран",

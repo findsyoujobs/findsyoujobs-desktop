@@ -467,7 +467,9 @@
       "remove": "取り除きました。",
       "remove_line": "{{company}}の{{title}}は「見つける」に戻りました。何も送信していません。",
       "archive": "アーカイブしました。",
-      "archive_line": "{{company}}の{{title}}をボードから外しました。「アーカイブを表示」でまた見つかります。"
+      "archive_line": "{{company}}の{{title}}をボードから外しました。「アーカイブを表示」でまた見つかります。",
+      "restore": "戻しています。",
+      "restore_line": "{{company}}の{{title}}。"
     },
     "failed": {
       "remove": "応募を取り除けませんでした",

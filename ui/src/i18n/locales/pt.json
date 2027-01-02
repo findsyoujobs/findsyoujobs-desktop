@@ -471,7 +471,9 @@
       "remove": "Removida.",
       "remove_line": "{{title}} na {{company}} está de volta em Descobrir. Nada foi enviado.",
       "archive": "Arquivada.",
-      "archive_line": "{{title}} na {{company}} saiu do quadro. Mostrar arquivadas a encontra de novo."
+      "archive_line": "{{title}} na {{company}} saiu do quadro. Mostrar arquivadas a encontra de novo.",
+      "restore": "Trazendo de volta.",
+      "restore_line": "{{title}} na {{company}}."
     },
     "failed": {
       "remove": "A candidatura não foi removida",

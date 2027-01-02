@@ -483,7 +483,9 @@
       "remove": "أُزيل.",
       "remove_line": "عادت وظيفة {{title}} لدى {{company}} إلى اكتشف. لم يُرسل شيء.",
       "archive": "أُرشف.",
-      "archive_line": "لم تعد وظيفة {{title}} لدى {{company}} على اللوحة. تجدها عبر إظهار المؤرشفة."
+      "archive_line": "لم تعد وظيفة {{title}} لدى {{company}} على اللوحة. تجدها عبر إظهار المؤرشفة.",
+      "restore": "جارٍ الاسترجاع.",
+      "restore_line": "{{title}} لدى {{company}}."
     },
     "failed": {
       "remove": "لم يُزَل الطلب",
