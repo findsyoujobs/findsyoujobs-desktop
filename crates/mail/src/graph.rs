@@ -248,8 +248,8 @@ impl Mailbox {
         let Some(place) = self.place(folder).await? else {
             return Ok(None);
         };
-        let now = self.get(&["messages", id], "$select=parentFolderId");
-        let now: Option<Placed> = now.await?;
+        let mail = ["messages", id];
+        let now: Option<Placed> = self.get(&mail, "$select=parentFolderId").await?;
         if now.is_none_or(|now| now.parent_folder_id != place) {
             return Ok(None);
         }
