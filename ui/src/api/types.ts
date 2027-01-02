@@ -1229,6 +1229,20 @@ export type ResumeWarningCode =
  * markdown from plain text.
  */
 export type ResumeFormat = "pdf" | "docx" | "odt" | "rtf" | "pages" | "md" | "txt";
+export type ReadingOf =
+  | "job"
+  /**
+   * A page of results for a title.
+   */
+  | "results";
+export type BoardState =
+  | "now"
+  | "done"
+  | "failed"
+  /**
+   * Its turn comes, or its host asked for a pause.
+   */
+  | "waiting";
 export type Missing = "resume" | "model";
 /**
  * How a score was made.
@@ -1324,6 +1338,12 @@ export type Event =
        * A live page came, went or moved to another address. `browser.pages` names those that are left.
        */
       type: "browser.pages_changed";
+    }
+  | {
+      /**
+       * The newest scan went on, and `scan.steps` has a new answer.
+       */
+      type: "scan.changed";
     }
   | {
       id: string;
@@ -1790,6 +1810,10 @@ export interface Contract {
     "scan.run": {
       input: NoInput;
       output: Operation;
+    };
+    "scan.steps": {
+      input: NoInput;
+      output: ScanSteps;
     };
     "scoring.rescore": {
       input: ScoreAgain;
@@ -2638,9 +2662,14 @@ export interface LivePage {
    */
   answers: Answers | null;
   /**
-   * The application whose form it holds, or null for a page that the candidate signs in on.
+   * The application whose form it holds, or null for any other page.
    */
   application_id: string | null;
+  /**
+   * The address of the job board that a scan reads there, as `scan.steps` has it. The candidate can only watch such a
+   * page.
+   */
+  board: string | null;
   /**
    * How many pictures of it the window got in the last second. A page that stands still sends none.
    */
@@ -4407,6 +4436,94 @@ export interface SaveResume {
   source_format: SourceFormat;
 }
 /**
+ * The steps of the newest scan, or nothing when none started since the app did.
+ */
+export interface ScanSteps {
+  scan: ScanRun | null;
+}
+export interface ScanRun {
+  /**
+   * The job boards that it reads in Chrome, in the order of their turns.
+   */
+  boards: ScannedBoard[];
+  /**
+   * The boards that the app reads with no browser.
+   */
+  companies: CompanyBoards;
+  /**
+   * How it ended, or null while it goes on.
+   */
+  end: ScanEnd | null;
+}
+export interface ScannedBoard {
+  /**
+   * When it had its last turn.
+   */
+  at: number | null;
+  /**
+   * The only country that it serves, or null when it serves more.
+   */
+  country: string | null;
+  /**
+   * Why the app could not read it whole.
+   */
+  failure: ErrorCode | null;
+  new_jobs: number;
+  /**
+   * What the app reads there now.
+   */
+  reading: Reading | null;
+  /**
+   * Such as `indeed`.
+   */
+  source: string;
+  state: BoardState;
+  /**
+   * The board's address. The live page that holds it has the same one.
+   */
+  url: string;
+}
+export interface Reading {
+  /**
+   * The title that the app looks for, or the title of the job.
+   */
+  title: string;
+  what: ReadingOf;
+}
+export interface CompanyBoards {
+  /**
+   * When the newest of them had its last turn.
+   */
+  at: number | null;
+  /**
+   * How many of those the app could not read whole.
+   */
+  failed: number;
+  /**
+   * The kinds of board that had new jobs, the most first.
+   */
+  kinds: KindOfBoard[];
+  /**
+   * How many had their last turn, with those that failed.
+   */
+  over: number;
+  total: number;
+}
+export interface KindOfBoard {
+  new_jobs: number;
+  /**
+   * Such as `greenhouse`.
+   */
+  source: string;
+}
+export interface ScanEnd {
+  at: number;
+  /**
+   * Why it ended early, or null when it read every board it could.
+   */
+  error: ErrorCode | null;
+}
+/**
  * The input of `scoring.rescore`.
  */
 export interface ScoreAgain {
@@ -5206,6 +5323,10 @@ export function readBilling(value: unknown, at: string, fail: Fail): Billing {
   return readOneOf(value, at, fail, ["per_call", "plan", "free"]);
 }
 
+export function readBoardState(value: unknown, at: string, fail: Fail): BoardState {
+  return readOneOf(value, at, fail, ["now", "done", "failed", "waiting"]);
+}
+
 export function readBrowserStatus(value: unknown, at: string, fail: Fail): BrowserStatus {
   const fields = readFields(value, at, fail, ["chrome"]);
   return {
@@ -5418,6 +5539,17 @@ export function readCompany(value: unknown, at: string, fail: Fail): Company {
   return readOneOf(value, at, fail, ["anthropic", "openai", "google", "xai", "zai", "openrouter", "opencode", "local"]);
 }
 
+export function readCompanyBoards(value: unknown, at: string, fail: Fail): CompanyBoards {
+  const fields = readFields(value, at, fail, ["at", "failed", "kinds", "over", "total"]);
+  return {
+    "at": (fields["at"] === null ? null : readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991)),
+    "failed": readInteger(fields["failed"], child(at, "failed"), fail, 0, 4294967295),
+    "kinds": readList(fields["kinds"], child(at, "kinds"), fail, (item, at) => readKindOfBoard(item, at, fail)),
+    "over": readInteger(fields["over"], child(at, "over"), fail, 0, 4294967295),
+    "total": readInteger(fields["total"], child(at, "total"), fail, 0, 4294967295),
+  };
+}
+
 export function readCompanyInput(value: unknown, at: string, fail: Fail): CompanyInput {
   const fields = readFields(value, at, fail, ["handle", "id"]);
   return {
@@ -5595,6 +5727,12 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
       "type": "browser.pages_changed",
     };
     }
+    case "scan.changed": {
+  const fields = readFields(value, at, fail, ["type"]);
+    return {
+      "type": "scan.changed",
+    };
+    }
     case "chat.changed": {
   const fields = readFields(value, at, fail, ["id", "type"]);
     return {
@@ -5615,7 +5753,7 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
     };
     }
     default:
-      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"applications.changed\", \"browser.pages_changed\", \"chat.changed\", \"people.changed\", \"settings.changed\"");
+      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"applications.changed\", \"browser.pages_changed\", \"scan.changed\", \"chat.changed\", \"people.changed\", \"settings.changed\"");
   }
 }
 
@@ -6073,6 +6211,14 @@ export function readKind(value: unknown, at: string, fail: Fail): Kind {
   return readOneOf(value, at, fail, ["score", "tailor", "cover", "research", "extract", "draft", "apply", "chat", "mail"]);
 }
 
+export function readKindOfBoard(value: unknown, at: string, fail: Fail): KindOfBoard {
+  const fields = readFields(value, at, fail, ["new_jobs", "source"]);
+  return {
+    "new_jobs": readInteger(fields["new_jobs"], child(at, "new_jobs"), fail, 0, 4294967295),
+    "source": readString(fields["source"], child(at, "source"), fail),
+  };
+}
+
 export function readKindUsage(value: unknown, at: string, fail: Fail): KindUsage {
   const fields = readFields(value, at, fail, ["kind", "models", "runs", "used"]);
   return {
@@ -6183,10 +6329,11 @@ export function readListedCountry(value: unknown, at: string, fail: Fail): Liste
 }
 
 export function readLivePage(value: unknown, at: string, fail: Fail): LivePage {
-  const fields = readFields(value, at, fail, ["answers", "application_id", "frames_a_second", "id", "is_taken", "pause", "url"]);
+  const fields = readFields(value, at, fail, ["answers", "application_id", "board", "frames_a_second", "id", "is_taken", "pause", "url"]);
   return {
     "answers": (fields["answers"] === null ? null : readAnswers(fields["answers"], child(at, "answers"), fail)),
     "application_id": (fields["application_id"] === null ? null : readString(fields["application_id"], child(at, "application_id"), fail)),
+    "board": (fields["board"] === null ? null : readString(fields["board"], child(at, "board"), fail)),
     "frames_a_second": readInteger(fields["frames_a_second"], child(at, "frames_a_second"), fail, 0, 4294967295),
     "id": readInteger(fields["id"], child(at, "id"), fail, 0, 4294967295),
     "is_taken": readBoolean(fields["is_taken"], child(at, "is_taken"), fail),
@@ -6757,6 +6904,18 @@ export function readProviders(value: unknown, at: string, fail: Fail): Providers
   };
 }
 
+export function readReading(value: unknown, at: string, fail: Fail): Reading {
+  const fields = readFields(value, at, fail, ["title", "what"]);
+  return {
+    "title": readString(fields["title"], child(at, "title"), fail),
+    "what": readReadingOf(fields["what"], child(at, "what"), fail),
+  };
+}
+
+export function readReadingOf(value: unknown, at: string, fail: Fail): ReadingOf {
+  return readOneOf(value, at, fail, ["job", "results"]);
+}
+
 export function readReason(value: unknown, at: string, fail: Fail): Reason {
   const fields = readFields(value, at, fail, ["kind", "quote", "text"]);
   return {
@@ -6939,8 +7098,46 @@ export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResu
   };
 }
 
+export function readScanEnd(value: unknown, at: string, fail: Fail): ScanEnd {
+  const fields = readFields(value, at, fail, ["at", "error"]);
+  return {
+    "at": readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991),
+    "error": (fields["error"] === null ? null : readErrorCode(fields["error"], child(at, "error"), fail)),
+  };
+}
+
 export function readScanEvery(value: unknown, at: string, fail: Fail): ScanEvery {
   return readOneOf(value, at, fail, ["hour", "four_hours", "day", "app_open", "off"]);
+}
+
+export function readScanRun(value: unknown, at: string, fail: Fail): ScanRun {
+  const fields = readFields(value, at, fail, ["boards", "companies", "end"]);
+  return {
+    "boards": readList(fields["boards"], child(at, "boards"), fail, (item, at) => readScannedBoard(item, at, fail)),
+    "companies": readCompanyBoards(fields["companies"], child(at, "companies"), fail),
+    "end": (fields["end"] === null ? null : readScanEnd(fields["end"], child(at, "end"), fail)),
+  };
+}
+
+export function readScanSteps(value: unknown, at: string, fail: Fail): ScanSteps {
+  const fields = readFields(value, at, fail, ["scan"]);
+  return {
+    "scan": (fields["scan"] === null ? null : readScanRun(fields["scan"], child(at, "scan"), fail)),
+  };
+}
+
+export function readScannedBoard(value: unknown, at: string, fail: Fail): ScannedBoard {
+  const fields = readFields(value, at, fail, ["at", "country", "failure", "new_jobs", "reading", "source", "state", "url"]);
+  return {
+    "at": (fields["at"] === null ? null : readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991)),
+    "country": (fields["country"] === null ? null : readString(fields["country"], child(at, "country"), fail)),
+    "failure": (fields["failure"] === null ? null : readErrorCode(fields["failure"], child(at, "failure"), fail)),
+    "new_jobs": readInteger(fields["new_jobs"], child(at, "new_jobs"), fail, 0, 4294967295),
+    "reading": (fields["reading"] === null ? null : readReading(fields["reading"], child(at, "reading"), fail)),
+    "source": readString(fields["source"], child(at, "source"), fail),
+    "state": readBoardState(fields["state"], child(at, "state"), fail),
+    "url": readString(fields["url"], child(at, "url"), fail),
+  };
 }
 
 export function readScoreAgain(value: unknown, at: string, fail: Fail): ScoreAgain {
@@ -7559,6 +7756,7 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "resume.import": (value, fail) => readImportedResume(value, "", fail),
   "resume.save": (value, fail) => readResume(value, "", fail),
   "scan.run": (value, fail) => readOperation(value, "", fail),
+  "scan.steps": (value, fail) => readScanSteps(value, "", fail),
   "scoring.rescore": (value, fail) => readJob(value, "", fail),
   "scoring.run": (value, fail) => readScoring(value, "", fail),
   "scoring.score": (value, fail) => readJobScore(value, "", fail),

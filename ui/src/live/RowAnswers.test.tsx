@@ -15,7 +15,7 @@ import { application } from "../tests/tracker";
 
 const id = "Backend Engineer";
 const going = { operation_id: "op-1", state: "running", waits_for: null } as const;
-const page: LivePage = { id: 7, application_id: id, url: "https://boards.tideline.example/jobs/7", frames_a_second: 28, answers: { filled: 19, left: 2 }, is_taken: false, pause: "no" };
+const page: LivePage = { id: 7, application_id: id, board: null, url: "https://boards.tideline.example/jobs/7", frames_a_second: 28, answers: { filled: 19, left: 2 }, is_taken: false, pause: "no" };
 const run: FormRun = { id: "run-1", status: "waiting_for_user", code: "needs_answer", detail: "", final_url: "", evidence_from: null, evidence: "", folder: "/data/run-1", screenshots: 0, started_at: 1, submitted_at: null };
 const written = {
   id: "doc-1", markdown: "# Asha Verma", html: "<h1>Asha Verma</h1>", changes: { added: [], moved_up: [], shortened: [], left_out: [] }, notes: [], guidance: "", model: "claude-haiku-5.5",

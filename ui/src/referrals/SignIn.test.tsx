@@ -10,7 +10,7 @@ import { fakeScreen } from "../tests/fake-live";
 import { ask, job, person } from "../tests/fake-referrals";
 import { type FakeCore, fakeCore, fakeDisplay, hold, openPage } from "../tests/fakes";
 
-const page: LivePage = { id: 4, application_id: null, url: "https://www.linkedin.com/login", frames_a_second: 2, answers: null, is_taken: true, pause: "no" };
+const page: LivePage = { id: 4, application_id: null, board: null, url: "https://www.linkedin.com/login", frames_a_second: 2, answers: null, is_taken: true, pause: "no" };
 
 async function launch() {
   const core = fakeCore();
@@ -56,7 +56,9 @@ test("the candidate signs in on the site's own page inside the app, and the shee
   expect(frame.getAttribute("aria-busy")).toBe("true");
   expect(sheet.getByRole("status").textContent).toBe("Waiting for LinkedIn");
 
-  await shows(core, page);
+  await shows(core, { ...page, id: 3, board: "Lever", is_taken: false });
+  expect(frame.getAttribute("aria-busy"), "the page of a job scan is no sign-in page").toBe("true");
+  await shows(core, { ...page, id: 3, board: "Lever", is_taken: false }, page);
   const hands = await sheet.findByRole("application", { name: "Your keys and clicks go to this page" });
   await waitFor(() => expect(core.live.shown()).toEqual({ page: 4, width: 1600, height: 1000 }));
   core.live.send(4, "the sign-in page");

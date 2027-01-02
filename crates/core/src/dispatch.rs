@@ -1606,6 +1606,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, scan::run),
     },
     ActionSpec {
+        name: "scan.steps",
+        description: "The steps of the newest scan since the app started: what it read and how many new jobs that gave, what it reads now on each job board, and which boards come next. It is null before the first scan",
+        cost: Cost::Free,
+        reversibility: Reversibility::Read,
+        autonomy: None,
+        agent: Agent::AtEveryLevel,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<app::NoInput>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<scan::steps::ScanSteps>,
+        call: |ctx, input| json_call(ctx, input, scan::steps::steps),
+    },
+    ActionSpec {
         name: "scoring.rescore",
         description: "Scores 1 job against the user's resume with the connected AI model, before the jobs of a run and at the named price at most, and returns the job. A job whose score still stands costs nothing",
         cost: Cost::LlmSpend(Some(Kind::Score)),
@@ -1814,6 +1827,8 @@ pub struct Ctx {
     pub browser: Arc<Host>,
     /// The pages that runs work on, for the candidate to watch.
     pub live: Arc<Live>,
+    /// What the newest scan did and does.
+    pub scanned: Arc<scan::steps::Scanned>,
     /// The mailed codes that forms wait for.
     pub codes: Arc<apply::Codes>,
     /// The runs that wait for the candidate with their page open.
@@ -1849,6 +1864,10 @@ impl Ctx {
             .map_err(|broken| CoreError::new(ErrorCode::InvalidOutput, broken.to_string()))?;
         Ok(Self {
             live: Arc::new(Live::new(Arc::clone(&clock), events.clone())),
+            scanned: Arc::new(scan::steps::Scanned::new(
+                Arc::clone(&clock),
+                events.clone(),
+            )),
             caller: Caller::User,
             events,
             llm: Arc::new(llm::Client::new(Arc::clone(&clock))?),

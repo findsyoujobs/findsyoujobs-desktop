@@ -1,12 +1,13 @@
 import { vi } from "vitest";
 import type { Input } from "../api/client";
-import type { LivePage } from "../api/types";
+import type { LivePage, ScanRun } from "../api/types";
 
 type Channel = { onmessage: (message: ArrayBuffer) => void };
 
 /** The live pages of a fake core, and the channel their pictures come through. */
 export function fakeLive() {
   let pages: LivePage[] = [];
+  let scan: ScanRun | null = null;
   let shown: Input<"browser.show"> | undefined;
   let channel: Channel | undefined;
 
@@ -20,6 +21,9 @@ export function fakeLive() {
     shown: () => shown,
     hold(...open: LivePage[]): void {
       pages = open;
+    },
+    scans(run: ScanRun): void {
+      scan = run;
     },
     connect(to: Channel): void {
       if (channel !== undefined) throw new Error("the window asked for the pictures twice");
@@ -37,6 +41,8 @@ export function fakeLive() {
       switch (name) {
         case "browser.pages":
           return { pages };
+        case "scan.steps":
+          return { scan };
         case "apply.steps":
           return { ended_at: null, steps: [] };
         case "apply.picture":

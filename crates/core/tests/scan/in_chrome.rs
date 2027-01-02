@@ -1389,3 +1389,152 @@ async fn a_job_board_with_no_result_for_a_title_is_read() -> Outcome {
     assert_eq!(app.jobs(json!({})).await?, Vec::<Value>::new());
     app.close().await
 }
+
+/// The first page that a test holds back until it rings the bell.
+#[derive(Clone, Default)]
+struct Hold(Arc<Notify>, Arc<AtomicBool>);
+
+impl Hold {
+    fn back(&self, page: Answer) -> Answer {
+        match page {
+            Answer::Whole(page) if !self.1.swap(true, atomic::Ordering::Relaxed) => {
+                Answer::After(Arc::clone(&self.0), page)
+            }
+            page => page,
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_candidate_can_watch_the_page_that_a_scan_reads_and_not_control_it() -> Outcome {
+    let (results, job) = (Hold::default(), Hold::default());
+    let (held_results, held_job) = (results.clone(), job.clone());
+    let app = App::in_chrome(&["reed"], move |request| {
+        let page = recorded(request, REED);
+        match request.path.starts_with(REED[0].0) {
+            true => held_job.back(page),
+            false if request.path.starts_with("/jobs?") => held_results.back(page),
+            false => page,
+        }
+    })
+    .await?;
+    app.look_for("AI Software Engineer", london()).await?;
+    let mut events = app.ctx.events.subscribe();
+    let mut ends = app.ctx.events.subscribe();
+    let asked = app.call("scan.run", json!({})).await?;
+
+    let reads =
+        |what: &'static str| move |steps: &Value| steps["boards"][0]["reading"]["what"] == what;
+    let steps = app.steps_at(&mut events, reads("results")).await?;
+    let board = &steps["boards"][0];
+    assert_eq!(
+        (&board["source"], &board["state"]),
+        (&json!("reed"), &json!("now"))
+    );
+    assert_eq!(board["reading"]["title"], "AI Software Engineer");
+    assert_eq!(board["country"], "GB");
+    assert_eq!(steps["companies"]["total"], 0);
+    let asks_for = |path: &'static str| {
+        let mut seen = app.server.seen.subscribe();
+        async move {
+            let is_there = |request: &server::Request| request.path.starts_with(path);
+            seen.wait_for(|seen| seen.iter().any(is_there))
+                .await
+                .map(drop)
+        }
+    };
+    Clock::start(0).within(HANGS, asks_for("/jobs?")).await??;
+    let live = app.call("browser.pages", json!({})).await?["pages"].take();
+    assert_eq!(live.as_array().map(Vec::len), Some(1), "{live}");
+    assert_eq!(live[0]["board"], board["url"]);
+    assert_eq!(live[0]["application_id"], Value::Null);
+    let page = &live[0]["id"];
+    for (action, input) in [
+        ("browser.take_control", json!({ "page": page })),
+        ("browser.pause", json!({ "page": page, "is_on": true })),
+    ] {
+        let refused = app.call(action, input).await.map_err(|error| error.code());
+        assert_eq!(refused, Err(ErrorCode::InvalidInput), "{action}");
+    }
+    let click = json!({ "type": "text", "text": "a" });
+    let typed = app.call("browser.input", json!({ "page": page, "events": [click] }));
+    assert!(typed.await.is_err());
+    let after = app.call("browser.pages", json!({})).await?["pages"].take();
+    assert_eq!(
+        after, live,
+        "nothing that the candidate asked for reached it"
+    );
+    assert!(app.dispatcher.frames().borrow().is_none(), "nobody watches");
+
+    results.0.notify_one();
+    Clock::start(0).within(HANGS, asks_for(REED[0].0)).await??;
+    let steps = app.steps_at(&mut events, reads("job")).await?;
+    let title = steps["boards"][0]["reading"]["title"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(title.contains("AI Software Engineer"), "{title}");
+    job.0.notify_one();
+    let report = app
+        .report_of(&ended(&mut ends, &asked["id"]).await?)
+        .await?;
+    let board = app.steps().await?["boards"][0].take();
+    assert_eq!(board["state"], "done");
+    assert_eq!(board["new_jobs"], report["inserted"]);
+    assert_ne!(board["new_jobs"], 0);
+    assert_eq!(
+        (&board["reading"], &board["at"]),
+        (&Value::Null, &json!(RECORDED))
+    );
+    let live = app.call("browser.pages", json!({})).await?;
+    assert_eq!(live["pages"], json!([]), "the page goes with its scan");
+    app.close().await
+}
+
+/// The scan reads 8 boards at once. The first one fails, and waits for its second turn while the other 8 hang.
+#[tokio::test]
+async fn the_page_of_a_read_that_failed_is_not_live_while_its_board_waits() -> Outcome {
+    let names = [&["xing"][..], &["reed"; 8]].concat();
+    let app = App::in_chrome(&names, |request| match request.host.starts_with("xing") {
+        true => reply(503, &[], b"later"),
+        false => Answer::After(Arc::default(), Vec::new()),
+    })
+    .await?;
+    let places = json!({ "places": [berlin()["places"][0], london()["places"][0]] });
+    app.look_for("Software Engineer", places).await?;
+    let mut events = app.ctx.events.subscribe();
+    let mut ends = app.ctx.events.subscribe();
+    let asked = app.call("scan.run", json!({})).await?;
+    let xing_is = |state: &'static str| {
+        move |steps: &Value| {
+            let mut boards = steps["boards"].as_array().into_iter().flatten();
+            boards.any(|board| board["source"] == "xing" && board["state"] == state)
+        }
+    };
+    app.steps_at(&mut events, xing_is("now")).await?;
+    app.steps_at(&mut events, xing_is("waiting")).await?;
+    let live = app.call("browser.pages", json!({})).await?;
+    let mut pages = live["pages"].as_array().into_iter().flatten();
+    assert!(
+        pages.all(|page| !page["board"].to_string().contains("xing")),
+        "{live}"
+    );
+    app.call("operations.cancel", json!({ "id": asked["id"] }))
+        .await?;
+    ended(&mut ends, &asked["id"]).await?;
+    app.close().await
+}
+
+#[tokio::test]
+async fn a_job_board_that_refuses_the_app_is_never_done() -> Outcome {
+    let refuses = |_: &server::Request| reply(403, &[], b"no");
+    let app = App::in_chrome(&["indeed DE", "indeed US"], refuses).await?;
+    app.look_for("Engineer", berlin()).await?;
+    let report = app.report().await?;
+    let boards = app.steps().await?["boards"].take();
+    assert_eq!(boards.as_array().map(Vec::len), Some(1), "{boards}");
+    assert_eq!(boards[0]["country"], "DE");
+    assert_eq!(boards[0]["state"], "failed");
+    assert_eq!(boards[0]["failure"], report["failure"]["code"]);
+    assert_eq!(boards[0]["new_jobs"], 0);
+    app.close().await
+}
