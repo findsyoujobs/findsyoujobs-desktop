@@ -1436,7 +1436,7 @@
     "new": "Nuevos: {{number}}",
     "results": "Leyendo los resultados de: {{title}}",
     "job": "Leyendo el empleo: {{title}}",
-    "not_read": "No leído",
+    "not_read": "No leído del todo",
     "ended": "La búsqueda terminó antes de tiempo",
     "no_browser": "Los portales de las empresas no necesitan navegador.",
     "ask": "Dile a Casey qué buscar"

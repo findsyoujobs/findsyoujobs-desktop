@@ -1430,7 +1430,7 @@
     "new": "Nieuw: {{number}}",
     "results": "Leest de resultaten voor: {{title}}",
     "job": "Leest de vacature: {{title}}",
-    "not_read": "Niet gelezen",
+    "not_read": "Niet volledig gelezen",
     "ended": "Het zoeken stopte te vroeg",
     "no_browser": "Vacaturesites van bedrijven hebben geen browser nodig.",
     "ask": "Vertel Casey wat hij moet zoeken"

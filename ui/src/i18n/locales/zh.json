@@ -1430,7 +1430,7 @@
     "new": "新增:{{number}}",
     "results": "正在读取搜索结果:{{title}}",
     "job": "正在读取职位:{{title}}",
-    "not_read": "未读取",
+    "not_read": "未能完整读取",
     "ended": "扫描提前结束",
     "no_browser": "公司招聘网站不需要浏览器。",
     "ask": "告诉 Casey 要找什么"

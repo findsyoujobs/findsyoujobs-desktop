@@ -33,16 +33,17 @@ function boardOf({ t, settings: { language } }: Ready, { source, country, state,
   const name = boardName(source);
   const says = isOne || country === null ? name : `${name}, ${countryName(language, country)}`;
   const cross = t("scan.not_read");
+  const gave = new_jobs > 0 ? t("scan.new", { number: count(language, new_jobs) }) : undefined;
   switch (state) {
     case "waiting":
       return end === null ? [{ says, is: "next" }] : [];
     case "now":
-      if (end !== null) return [{ says, is: "stopped", at: end.at, cross }];
+      if (end !== null) return [{ says, is: "stopped", at: end.at, cross, line: gave }];
       return [{ says, is: "now", line: reading ? t(`scan.${reading.what}`, { title: reading.title }) : undefined }];
     case "done":
-      return [{ says, is: "done", at, line: new_jobs > 0 ? t("scan.new", { number: count(language, new_jobs) }) : undefined }];
+      return [{ says, is: "done", at, line: gave }];
     case "failed":
-      return [{ says, is: "failed", at, cross, line: failure ? t(`error.${failure}`) : undefined }];
+      return [{ says, is: "failed", at, cross, line: [gave, failure && t(`error.${failure}`)].filter(Boolean).join("\n") }];
   }
 }
 

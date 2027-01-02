@@ -1442,7 +1442,7 @@
     "new": "Nowe: {{number}}",
     "results": "Czyta wyniki dla: {{title}}",
     "job": "Czyta ofertę: {{title}}",
-    "not_read": "Nie przeczytano",
+    "not_read": "Nie odczytano w całości",
     "ended": "Wyszukiwanie zakończyło się przed czasem",
     "no_browser": "Strony z ofertami firm nie wymagają przeglądarki.",
     "ask": "Powiedz Casey, czego szukać"

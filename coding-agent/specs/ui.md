@@ -768,9 +768,9 @@ These parts differ from the boards, or are not built yet (Decisions taken by the
 - "Company job boards" is the first step. It holds every source that the app reads with no browser. While the app reads them, the line says "38 of 356 sources". A card under it has each kind of board with its new jobs, such as "Greenhouse" and "New: 6", the most first.
 - Each job board in Chrome is a step, such as "Indeed". If 2 of them have 1 name, the country follows, such as "Indeed, Germany". The app reads several at once, so more than 1 step can read "Now". The page on the right is the first of them.
 - Under a board that the app reads stands "Reading the AI Engineer results", or "Reading the job: Data Engineer" while the app opens the jobs that it found. Under a board that is done stands "New: 5", if it had new jobs.
-- A board that the app could not read has the cross of a step that failed, with the reason. If some company boards failed, their step says how many, in the words of Discover.
+- A board that the app could not read to its end has the cross of a step that failed, named "Not fully read". Under it stand the new jobs that it gave, such as "New: 27", and the reason. If some company boards failed, their step says how many, in the words of Discover.
 - A scan that ends early keeps the boards that it read. The last step reads "The scan ended early", with the reason, and the boards to come go away.
-- With no board open in Chrome, the live view says "Company job boards need no browser."
+- With no board open in Chrome, the live view says "Company job boards need no browser." while the app reads those, and "Nothing to show." after that.
 - There is no "Take control", no notes and no "More". The field for Casey reads "Tell Casey what to look for", and a message starts a new chat.
 - The board has a last step "Score the new jobs". The app leaves it out, because no scan starts a paid call ([R6.26][R6.26]). The candidate starts the scoring in Discover.
 

@@ -1436,7 +1436,7 @@
     "new": "Nouvelles : {{number}}",
     "results": "Lecture des résultats pour : {{title}}",
     "job": "Lecture de l'offre : {{title}}",
-    "not_read": "Non lu",
+    "not_read": "Non lu en entier",
     "ended": "La recherche s'est arrêtée avant la fin",
     "no_browser": "Les sites d'emploi des entreprises n'ont pas besoin du navigateur.",
     "ask": "Dire à Casey quoi chercher"

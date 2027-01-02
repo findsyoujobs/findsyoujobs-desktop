@@ -1430,7 +1430,7 @@
     "new": "New: {{number}}",
     "results": "Reading the {{title}} results",
     "job": "Reading the job: {{title}}",
-    "not_read": "Not read",
+    "not_read": "Not fully read",
     "ended": "The scan ended early",
     "no_browser": "Company job boards need no browser.",
     "ask": "Tell Casey what to look for"

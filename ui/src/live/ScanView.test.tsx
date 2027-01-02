@@ -126,12 +126,17 @@ test("a board that failed is never done, and says why", async () => {
   expect(steps().slice(0, 2)).toEqual(["Company job boards | Sources not fully read: 3. The next scan reads them again.", "XING | This job board took too long to answer."]);
   const [first, second] = document.querySelectorAll("main ol > li");
   expect(first?.querySelector(".bg-goodSoft")).not.toBeNull();
-  expect(within(second as HTMLElement).getByRole("img", { name: "Not read" })).toBeTruthy();
+  expect(within(second as HTMLElement).getByRole("img", { name: "Not fully read" })).toBeTruthy();
+});
+
+test("a board that failed keeps the new jobs that it gave", async () => {
+  await opened({ scan: { ...going, boards: [board("indeed", { state: "failed", at: at + 1, new_jobs: 27, failure: "board_timed_out" })] }, pages: [] });
+  expect(steps()[1]).toBe("Indeed | New: 27\nThis job board took too long to answer.");
 });
 
 test("company boards that all failed are not done", async () => {
   await opened({ scan: { ...going, companies: { total: 2, over: 2, failed: 2, at, kinds: [] } } });
-  expect(document.querySelector("main ol > li:first-child [aria-label='Not read']")).not.toBeNull();
+  expect(document.querySelector("main ol > li:first-child [aria-label='Not fully read']")).not.toBeNull();
 });
 
 test("2 boards with 1 name say their country", async () => {
@@ -144,6 +149,12 @@ test("while the app reads company boards, the view says why it has no page", asy
   await opened({ scan: { ...going, companies: { ...companies, over: 38 }, boards: [board("naukri")] }, pages: [] });
   expect(steps()).toEqual(["Company job boards | 38 of 356 sources", "Naukri"]);
   expect(screen.getByText("Company job boards need no browser.")).toBeTruthy();
+});
+
+test("once the company boards are read, the view says no more that they need no browser", async () => {
+  await opened({ pages: [] });
+  expect(screen.queryByText("Company job boards need no browser.")).toBeNull();
+  expect(screen.getByText("Nothing to show.")).toBeTruthy();
 });
 
 test("the row of a scan that ended stands in Settled, and its open view stays", async () => {
@@ -161,7 +172,7 @@ test("the row of a scan that ended stands in Settled, and its open view stays", 
 test("a scan that ended early keeps what it read and says why, and the boards to come go away", async () => {
   await opened({ scan: { ...going, end: { at: at + 2, error: "network" } }, pages: [] });
   expect(screen.getByRole("button", { name: "Job scan: Scan failed." })).toBeTruthy();
-  expect(steps()).toEqual(["Company job boards", "Indeed", "The scan ended early | The app could not connect to the network."]);
+  expect(steps()).toEqual(["Company job boards", "Indeed | New: 3", "The scan ended early | The app could not connect to the network."]);
   expect(document.querySelectorAll("main ol .pulse")).toHaveLength(0);
 });
 
