@@ -135,6 +135,7 @@ pub enum ErrorCode {
     MailUnreadable,
     MailTimeout,
     MailUnparseable,
+    MailGone,
     MailMoved,
     UnknownMail,
     EmailInvalid,

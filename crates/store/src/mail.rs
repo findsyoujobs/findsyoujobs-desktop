@@ -20,6 +20,28 @@ const LOOK_EVERY: Duration = Duration::from_secs(10);
 /// A code or a link that nobody used goes after this many milliseconds.
 const KEPT_FOR: i64 = 7 * 24 * 60 * 60 * 1_000;
 
+/// Neither a rule nor a model could say what the mail is. A model that answers `unknown` did say it.
+macro_rules! is_unsorted {
+    () => {
+        "m.kind = 'unknown' AND m.sorted_by = 'rule'"
+    };
+}
+
+/// The app may read the mail: `?1` is the folder that the candidate picked, or null for all mail.
+macro_rules! is_picked {
+    () => {
+        "(?1 IS NULL OR m.folder = ?1)"
+    };
+}
+
+/// The mail may be about an application that the candidate did not remove.
+macro_rules! is_tracked {
+    () => {
+        "EXISTS (SELECT 1 FROM mail_applications AS t JOIN applications AS a ON a.id = t.application_id
+            WHERE t.mail_id = m.id AND a.removed_at IS NULL)"
+    };
+}
+
 const SETTINGS: &str = "SELECT mail_agreed_at, mail_is_on, mail_uses_model FROM settings";
 const TURN_ON: &str =
     "UPDATE settings SET mail_is_on = 1, mail_agreed_at = ?1 WHERE mail_is_on = 0";
@@ -66,8 +88,38 @@ const TIES: &str = "SELECT t.mail_id, t.application_id, job.title, job.company
     FROM mail_applications AS t JOIN applications AS a ON a.id = t.application_id
     JOIN jobs AS job ON job.id = a.job_id
     WHERE t.mail_id = ?1 AND a.removed_at IS NULL ORDER BY t.application_id";
-const RESORT: &str = "UPDATE mails SET kind = ?2, due_on = ?3, sorted_by = 'model'
+const RESORT: &str =
+    "UPDATE mails SET kind = ?2, due_on = ?3, sorted_by = 'model', sort_error = NULL
     WHERE id = ?1 AND kind = 'unknown'";
+const SORT_FAILED: &str = "UPDATE mails
+    SET sort_error = ?2, sort_attempts = sort_attempts + 1, sort_again = 0 WHERE id = ?1";
+const IS_OUTSIDE: &str = "UPDATE mails
+    SET sort_error = 'mail_gone', sort_attempts = 3, sort_again = 0 WHERE id = ?1";
+const IS_BACK: &str = "UPDATE mails SET sort_error = NULL, sort_attempts = 0
+    WHERE folder = ?1 AND server_id = ?2 AND sort_error = 'mail_gone'";
+const TRY_AGAIN: &str = concat!(
+    "UPDATE mails AS m SET sort_again = 1 WHERE ",
+    is_unsorted!(),
+    " AND m.sort_attempts >= 3 AND ",
+    is_picked!(),
+    " AND ",
+    is_tracked!()
+);
+const UNSORTED: &str = concat!(
+    "SELECT m.id FROM mails AS m WHERE ",
+    is_unsorted!(),
+    " AND (m.sort_attempts < 3 OR m.sort_again) AND ",
+    is_picked!(),
+    " AND ",
+    is_tracked!(),
+    " AND m.id NOT IN (SELECT input ->> 'id' FROM operations WHERE kind = 'mail'
+        AND state IN ('queued', 'running', 'waiting'))
+    ORDER BY m.received_at, m.rowid"
+);
+const PLACE: &str = "UPDATE mails SET folder = ?1, server_id = ?2
+    WHERE sender = ?4 AND subject = ?5 AND message_id IS ?3
+      AND (?3 IS NOT NULL OR received_at = ?6)
+      AND NOT EXISTS (SELECT 1 FROM mails WHERE folder = ?1 AND server_id = ?2)";
 const SEE: &str =
     "UPDATE mail_applications SET seen_at = ?2 WHERE application_id = ?1 AND seen_at IS NULL";
 const USE: &str = "UPDATE mails SET code = NULL, link = NULL, used_at = ?2 WHERE id = ?1";
@@ -84,10 +136,13 @@ const VERIFICATION: &str = "SELECT m.id, m.code, m.link FROM mails AS m
 
 macro_rules! mails {
     () => {
-        "SELECT m.id, m.sender, m.sender_name, m.subject, m.received_at, m.kind, m.sorted_by, m.code,
-            m.link, m.due_on, m.used_at, m.folder, m.server_id,
-            (SELECT to_stage FROM application_events WHERE mail_id = m.id) AS moved_to
-        FROM mails AS m"
+        concat!(
+            "SELECT m.id, m.sender, m.sender_name, m.subject, m.received_at, m.kind, m.sorted_by, m.code,
+                m.link, m.due_on, m.used_at, m.folder, m.server_id,
+                (SELECT to_stage FROM application_events WHERE mail_id = m.id) AS moved_to,
+                iif(m.sort_attempts >= 3, m.sort_error, NULL) AS gave_up_by
+            FROM mails AS m"
+        )
     };
 }
 
@@ -126,6 +181,12 @@ pub(crate) const STATEMENTS: &[&str] = &[
     UNTIE,
     TIES,
     RESORT,
+    SORT_FAILED,
+    IS_OUTSIDE,
+    IS_BACK,
+    TRY_AGAIN,
+    UNSORTED,
+    PLACE,
     SEE,
     USE,
     PURGE,
@@ -283,6 +344,20 @@ pub enum Reads {
     Folder(String),
 }
 
+impl Reads {
+    fn folder(&self) -> Option<&str> {
+        match self {
+            Self::All => None,
+            Self::Folder(name) => Some(name),
+        }
+    }
+
+    /// Whether the app may read the mail of this folder.
+    pub fn holds(&self, folder: &str) -> bool {
+        self.folder().is_none_or(|picked| picked == folder)
+    }
+}
+
 pub fn account(db: &Connection) -> Result<Option<Account>, StoreError> {
     let account = db.query_row(ACCOUNT, [], |row| {
         let host: Option<String> = row.get(2)?;
@@ -348,13 +423,11 @@ pub fn disconnect(db: &Connection) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Keeps what the app may read.
+/// Keeps what the app may read. The next check reads it from the start, so each mail in it has its place
+/// there.
 pub fn pick(db: &Connection, reads: &Reads) -> Result<(), StoreError> {
-    let folder = match reads {
-        Reads::All => None,
-        Reads::Folder(name) => Some(name),
-    };
-    db.execute(PICK, [folder])?;
+    db.execute(PICK, [reads.folder()])?;
+    db.execute(FORGET_FOLDERS, [])?;
     Ok(())
 }
 
@@ -463,21 +536,20 @@ pub struct New {
 }
 
 /// Keeps a mail and moves its application: both or nothing.
-/// Returns whether the mail is new to the app, which may have it from another folder.
+/// Returns whether the mail is new to the app. Of a mail that it has, the app keeps the new place, and a
+/// model may read it again if its folder did not hold it for a while.
 pub fn take(db: &Connection, new: &New, now: i64) -> Result<bool, StoreError> {
-    let is_kept: bool = db.query_row(
-        HAS,
-        (
-            &new.folder,
-            &new.server_id,
-            &new.message_id,
-            &new.sender,
-            &new.subject,
-            new.received_at,
-        ),
-        |row| row.get(0),
-    )?;
-    if is_kept {
+    let known_by = (
+        &new.folder,
+        &new.server_id,
+        &new.message_id,
+        &new.sender,
+        &new.subject,
+        new.received_at,
+    );
+    if db.query_row(HAS, known_by, |row| row.get(0))? {
+        db.execute(PLACE, known_by)?;
+        db.execute(IS_BACK, (&new.folder, &new.server_id))?;
         return Ok(false);
     }
     let id = &new.id;
@@ -541,6 +613,32 @@ pub fn resort(
         [only] => follow(db, &only.id, id, kind, mail.received_at, now),
         _ => Ok(()),
     }
+}
+
+/// Keeps why a model's read of a mail failed. It is 1 of 3 tries.
+pub fn sort_failed(db: &Connection, id: &str, error_code: &str) -> Result<(), StoreError> {
+    db.execute(SORT_FAILED, (id, error_code))?;
+    Ok(())
+}
+
+/// Keeps that its folder no longer holds a mail. No model reads it until a check finds it again.
+pub fn is_outside(db: &Connection, id: &str) -> Result<(), StoreError> {
+    db.execute(IS_OUTSIDE, [id])?;
+    Ok(())
+}
+
+/// Gives each mail of `reads` whose tries ended 1 more. The reason stays until this try has a result.
+pub fn try_again(db: &Connection, reads: &Reads) -> Result<(), StoreError> {
+    db.execute(TRY_AGAIN, [reads.folder()])?;
+    Ok(())
+}
+
+/// The mails that a model can still read: the app may read each one, it belongs to an application, nothing
+/// sorted it, no read of it is open, and fewer than 3 failed or the candidate asked for 1 more.
+pub fn unsorted(db: &Connection, reads: &Reads) -> Result<Vec<String>, StoreError> {
+    let mut query = db.prepare(UNSORTED)?;
+    let ids = query.query_map([reads.folder()], |row| row.get(0))?;
+    Ok(ids.collect::<Result<_, _>>()?)
 }
 
 /// How an attach ended.
@@ -633,6 +731,8 @@ pub struct Mail {
     pub received_at: i64,
     pub kind: Kind,
     pub sorted_by: SortedBy,
+    /// Why no model reads it again.
+    pub gave_up_by: Option<String>,
     pub code: Option<String>,
     pub link: Option<String>,
     pub due_on: Option<String>,
@@ -691,6 +791,7 @@ fn mail(row: &Row<'_>) -> rusqlite::Result<Mail> {
         received_at: row.get("received_at")?,
         kind: row.get("kind")?,
         sorted_by: row.get("sorted_by")?,
+        gave_up_by: row.get("gave_up_by")?,
         code: row.get("code")?,
         link: row.get("link")?,
         due_on: row.get("due_on")?,

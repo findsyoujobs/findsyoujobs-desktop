@@ -215,17 +215,18 @@ impl State {
 
     fn message(&self, id: &str, asked: &Request) -> Option<Value> {
         let mail = self.mails.iter().find(|mail| mail.id == id)?;
+        let raw = String::from_utf8_lossy(&mail.raw).replace("\r\n", "\n");
+        let (head, text) = raw.split_once("\n\n").unwrap_or_default();
         let mut answer = json!({
             "id": mail.id,
             "threadId": mail.id,
             "labelIds": mail.labels,
+            "snippet": text.chars().take(100).collect::<String>(),
             "internalDate": mail.received_at.to_string(),
         });
         match asked.value("format").as_deref() {
             Some("raw") => answer["raw"] = json!(BASE64_URL_SAFE.encode(&mail.raw)),
             Some("metadata") => {
-                let raw = String::from_utf8_lossy(&mail.raw).replace("\r\n", "\n");
-                let head = raw.split("\n\n").next().unwrap_or_default();
                 let lines = head.lines().filter_map(|line| line.split_once(": "));
                 let wanted = asked.all("metadataHeaders");
                 let is_wanted =
@@ -234,7 +235,11 @@ impl State {
                 let lines = lines.map(|(name, value)| json!({ "name": name, "value": value }));
                 answer["payload"] = json!({ "headers": lines.collect::<Vec<_>>() });
             }
+            Some("minimal") => {}
             _ => return None,
+        }
+        if let (Some(fields), Some(answer)) = (asked.value("fields"), answer.as_object_mut()) {
+            answer.retain(|name, _| fields.split(',').any(|field| field == name));
         }
         Some(answer)
     }
@@ -451,6 +456,23 @@ impl FakeGoogle {
         mail.labels.push(label.to_owned());
         let labels = mail.labels.clone();
         state.log(id, labels, false);
+    }
+
+    /// Takes a label off a mail. The app does not ask for this kind of change.
+    pub fn unlabel(&self, id: &str, label: &str) {
+        let mut state = self.state();
+        if let Some(mail) = state.mails.iter_mut().find(|mail| mail.id == id) {
+            mail.labels.retain(|one| one != label);
+        }
+    }
+
+    /// Deletes a label, which takes it off every mail.
+    pub fn drop_label(&self, label: &str) {
+        let mut state = self.state();
+        state.labels.retain(|(id, _)| id != label);
+        for mail in &mut state.mails {
+            mail.labels.retain(|one| one != label);
+        }
     }
 
     pub fn delete(&self, id: &str) {

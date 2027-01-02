@@ -2348,6 +2348,7 @@
         "mail_unreadable",
         "mail_timeout",
         "mail_unparseable",
+        "mail_gone",
         "mail_moved",
         "unknown_mail",
         "email_invalid",
@@ -4781,6 +4782,16 @@
       ],
       "title": "Level"
     },
+    "LimitOn": {
+      "description": "What the site takes no more of, when it names a limit.",
+      "enum": [
+        "invites",
+        "messages",
+        "searches"
+      ],
+      "title": "LimitOn",
+      "type": "string"
+    },
     "LimitUse": {
       "description": "How far 1 spend limit is used.",
       "properties": {
@@ -5179,6 +5190,17 @@
             "null"
           ]
         },
+        "gave_up_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorCode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the app stopped its tries to sort it, or null."
+        },
         "id": {
           "type": "string"
         },
@@ -5230,6 +5252,7 @@
         "received_at",
         "kind",
         "sorted_by",
+        "gave_up_by",
         "code",
         "link",
         "due_on",
@@ -6215,16 +6238,22 @@
           "description": "The candidate's name there.",
           "type": "string"
         },
-        "pause": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SitePause"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "What stops the work there now."
+        "next_search_at": {
+          "description": "When the site takes the next people search, or null when it takes one now or names no time.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pauses": {
+          "description": "What stops work there now: 1 pause of all work, or 1 for each kind that met a limit.",
+          "items": {
+            "$ref": "#/$defs/SitePause"
+          },
+          "type": "array"
         },
         "read_at": {
           "description": "When it last read the replies.",
@@ -6278,7 +6307,8 @@
         "name",
         "checked_at",
         "read_at",
-        "pause",
+        "pauses",
+        "next_search_at",
         "meters",
         "settings",
         "signing_in",
@@ -8282,13 +8312,13 @@
         "meter": {
           "anyOf": [
             {
-              "$ref": "#/$defs/PeopleMeter"
+              "$ref": "#/$defs/LimitOn"
             },
             {
               "type": "null"
             }
           ],
-          "description": "The meter that a limit stops. Any other signal stops all work."
+          "description": "What a limit stops. Any other signal stops all work."
         },
         "signal": {
           "$ref": "#/$defs/PeopleSignal"

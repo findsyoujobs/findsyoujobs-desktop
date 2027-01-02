@@ -91,13 +91,95 @@ async fn r10_1_the_app_asks_only_to_read_and_opens_no_text_before_it_wants_it() 
             .iter()
             .any(|asked| asked.contains("format=raw") || asked.contains("full"))
     );
-    let mail = mailbox.mail(&read.listed[0].id).await?.ok_or("no mail")?;
+    let mail = mailbox.mail(ALL, &read.listed[0].id).await?;
+    let mail = mail.ok_or("no mail")?;
     assert_eq!(
         (mail.text.trim(), mail.headers.subject.as_str()),
         ("Hi hello", "hello")
     );
     fake.delete(&id);
-    assert_eq!(mailbox.mail(&id).await?, None);
+    assert_eq!(mailbox.mail(ALL, &id).await?, None);
+    Ok(())
+}
+
+/// Gmail finds a mail by its id wherever it is, so the app asks for the labels first. The answer to that
+/// question names no subject and holds no text.
+#[tokio::test]
+async fn r10_4b_a_mail_is_fetched_only_while_its_folder_holds_it() -> Outcome {
+    let fake = FakeGoogle::start().await?;
+    fake.add_label("Label_7", "Jobs");
+    fake.add_label("Label_8", "Jobs/Old");
+    let mut mailbox = mailbox(&fake)?;
+    let cases: [(&str, &[&str], usize); 14] = [
+        ("Jobs", &["Label_7", "INBOX"], 2),
+        ("Jobs", &["Label_7"], 2),
+        ("Jobs", &["INBOX"], 1),
+        ("Jobs", &["Label_8"], 1),
+        ("Jobs", &["Label_7", "TRASH"], 1),
+        ("Jobs", &["Label_7", "SPAM"], 1),
+        ("SPAM", &["SPAM"], 2),
+        ("SPAM", &["SPAM", "TRASH"], 1),
+        ("SPAM", &["INBOX"], 1),
+        (ALL, &["INBOX"], 2),
+        (ALL, &[], 2),
+        (ALL, &["INBOX", "TRASH"], 1),
+        (ALL, &["SPAM"], 1),
+        ("No such label", &["INBOX"], 0),
+    ];
+    for (folder, labels, questions) in cases {
+        let id = fake.deliver(labels, NOW, &written("a@b.example", "hello"));
+        fake.asked();
+        let mail = mailbox.mail(folder, &id).await?;
+        assert_eq!(mail.is_some(), questions == 2, "{folder} {labels:?}");
+        let asked = fake.asked();
+        let before = format!("/messages/{id}?");
+        let asked = asked.iter().filter_map(|asked| asked.split_once(&before));
+        let asked: Vec<_> = asked.map(|(_, query)| query).collect();
+        let expected = ["format=minimal&fields=labelIds", "format=raw"];
+        assert_eq!(asked, expected[..questions], "{folder} {labels:?}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4b_a_mail_that_left_the_folder_before_the_check_is_not_listed() -> Outcome {
+    let fake = FakeGoogle::start().await?;
+    fake.add_label("Label_7", "Jobs");
+    let mut mailbox = mailbox(&fake)?;
+    let jobs = part(&mut mailbox, "Jobs", None).await?;
+    let all = part(&mut mailbox, ALL, None).await?;
+    let deliver = |subject: &str| {
+        let raw = written("a@b.example", subject);
+        fake.deliver(&["INBOX", "Label_7"], NOW, &raw)
+    };
+    deliver("stays");
+    fake.unlabel(&deliver("unlabelled"), "Label_7");
+    fake.label(&deliver("trashed"), "TRASH");
+    let jobs = part(&mut mailbox, "Jobs", jobs.cursor.as_deref()).await?;
+    assert_eq!(subjects(&jobs), ["stays"]);
+    let all = part(&mut mailbox, ALL, all.cursor.as_deref()).await?;
+    assert_eq!(subjects(&all), ["stays", "unlabelled"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_5_a_mail_that_comes_back_from_spam_or_the_trash_is_listed_again() -> Outcome {
+    let fake = FakeGoogle::start().await?;
+    fake.add_label("Label_7", "Jobs");
+    let mut mailbox = mailbox(&fake)?;
+    for folder in [ALL, "Jobs"] {
+        for place in ["SPAM", "TRASH"] {
+            let subject = format!("{place} of {folder}");
+            let raw = written("a@b.example", &subject);
+            let id = fake.deliver(&["Label_7", place], NOW, &raw);
+            let before = part(&mut mailbox, folder, None).await?;
+            assert!(!subjects(&before).contains(&subject.as_str()));
+            fake.unlabel(&id, place);
+            fake.label(&id, "INBOX");
+            let after = part(&mut mailbox, folder, before.cursor.as_deref()).await?;
+            assert_eq!(subjects(&after), [subject]);
+        }
+    }
     Ok(())
 }
 

@@ -5,9 +5,9 @@ pub(super) const MOST_NOTE: usize = 200;
 const OPENERS: [&str; 6] = [
     "I would like to get a referral for the role of {role} at {company}.",
     "I am applying for the role of {role} at {company} and would like to get a referral.",
-    "Would you be open to referring me for the role of {role} at {company}?",
+    "I would be glad if you could refer me for the role of {role} at {company}.",
     "I am looking for a referral for the role of {role} at {company}.",
-    "Could I ask you for a referral for the role of {role} at {company}?",
+    "I want to ask you for a referral for the role of {role} at {company}.",
     "I hope to get a referral for the role of {role} at {company}.",
 ];
 
@@ -245,6 +245,17 @@ mod tests {
             title,
             company,
             pitch,
+        }
+    }
+
+    #[test]
+    fn no_capital_but_i_follows_the_comma_of_the_greeting() {
+        let pitch = pitch();
+        let about = about("Mira Kapoor", "Backend Engineer", "Lumen Health", &pitch);
+        for draw in 0..OPENERS.len() {
+            for text in [note(about, draw), message(about, draw, false)] {
+                assert!(text.starts_with("Hi Mira, I "), "{text}");
+            }
         }
     }
 

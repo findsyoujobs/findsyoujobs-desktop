@@ -97,7 +97,7 @@ pub static KINDS: &[KindSpec] = &[
         name: mail::SORT,
         priority: 7,
         network: true,
-        retry: Retry::Generic,
+        retry: Retry::FromSurface("settings.mailbox"),
         run: |ctx, input| json_call(ctx, input, mail::run_sort),
     },
     KindSpec {
