@@ -1,6 +1,8 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::client::SessionId;
+use crate::commands::runtime::FrameId;
 
 const FORM: &str = "https://jobs.example.com/apply";
 
@@ -21,6 +23,16 @@ fn begins(traffic: &mut Traffic, id: &str, request: Value) -> Heard {
 fn posts(traffic: &mut Traffic, id: &str, to: &str) -> Heard {
     let request = json!({ "url": to, "method": "POST", "hasPostData": true, "postData": "{}" });
     begins(traffic, id, request)
+}
+
+/// The document that sent them.
+fn page() -> [Document; 1] {
+    [Document {
+        session: SessionId("session".to_owned()),
+        frame: FrameId("frame".to_owned()),
+        parent: None,
+        loader: LoaderId("page".to_owned()),
+    }]
 }
 
 fn listening() -> Traffic {
@@ -87,7 +99,8 @@ fn r11_32_a_file_that_goes_up_again_is_no_poll() -> Heard {
     let mut traffic = listening();
     for id in ["first", "second"] {
         uploads(&mut traffic, id, FORM)?;
-        assert!(traffic.uploads(&[]) && traffic.sent(&[]).is_none(), "{id}");
+        assert!(traffic.uploads(&page()), "{id}");
+        assert!(traffic.sent(&page()).is_none(), "{id}");
         traffic.answer(&RequestId(id.to_owned()), 200);
     }
     assert_eq!(traffic.requests(), 2);
@@ -100,10 +113,10 @@ fn r11_32_a_file_that_the_server_sends_on_is_1_request() -> Heard {
     let mut traffic = listening();
     for to in [FORM, "https://files.example.com/resumes"] {
         uploads(&mut traffic, "file", to)?;
-        assert!(traffic.sent(&[]).is_none(), "{to}");
+        assert!(traffic.sent(&page()).is_none(), "{to}");
     }
     traffic.answer(&RequestId("file".to_owned()), 200);
-    assert_eq!(traffic.sent(&[]).map(|sent| sent.requests), Some(1));
+    assert_eq!(traffic.sent(&page()).map(|sent| sent.requests), Some(1));
     Ok(())
 }
 
