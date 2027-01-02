@@ -22,7 +22,7 @@ import { Rail, type Side } from "./Rail";
 import type { View } from "./view";
 import { Working } from "./Working";
 
-type Props = { shell: Ready; store: ChatsStore; models: ModelsStore; view: View; wide: boolean; open: (place: Place) => void; follow: (nudge: Nudge) => void };
+type Props = { shell: Ready; store: ChatsStore; models: ModelsStore; view: View; wide: boolean; hasField: boolean; open: (place: Place) => void; follow: (nudge: Nudge) => void };
 
 type HeaderProps = { t: Translate; card: ChatCard | undefined; chat: Chat | undefined; stopped: ReturnType<typeof stoppedBy>; isBig: boolean; resize: (() => void) | undefined; close: () => void };
 
@@ -96,8 +96,8 @@ type Size = "rail" | "list" | "big";
 
 const widths = { rail: "w-[452px] [--mine-most:316px] [--casey-most:326px]", list: "w-[600px] [--mine-most:316px] [--casey-most:326px]", big: "w-[916px] [--mine-most:346px] [--casey-most:366px]" };
 
-/** Casey's bubble on every screen, and its window over the screen behind it. */
-export function CaseyWindow({ shell, store, models, view, wide, open, follow }: Props) {
+/** Casey's bubble, and its window over the screen behind it. A screen that has a field for Casey shows no bubble. */
+export function CaseyWindow({ shell, store, models, view, wide, hasField, open, follow }: Props) {
   const { t } = shell;
   const state = useSyncExternalStore(store.subscribe, store.read);
   const known = useSyncExternalStore(models.subscribe, models.read);
@@ -136,7 +136,7 @@ export function CaseyWindow({ shell, store, models, view, wide, open, follow }: 
   const side: Side = { shell, store, state, showsOlder, showOlder };
   return (
     <>
-      <Bubble shell={shell} store={store} state={state} follow={follow} />
+      {!hasField && <Bubble shell={shell} store={store} state={state} follow={follow} />}
       {isOpen && (
         <Dialog name={t("applications.by.agent")} popover panel={`absolute inset-y-3 end-3 flex overflow-hidden rounded-[22px] ${widths[size]}`} close={close}>
           {size === "rail" ? <Rail {...side} /> : <List {...side} job={view.sees.job_id ?? null} collapse={() => setSize("rail")} />}

@@ -26,6 +26,8 @@ export type ChatsStore = {
   start: () => void;
   /** Opens the window on the chat about a job. */
   about: (job: string) => void;
+  /** Sends a message to the chat about a job and opens the window on it. It answers whether the message went. */
+  ask: (job: string, text: string, sees: Sees) => Promise<boolean>;
   /** Asks once more for the chat that did not open: the one about the job, or a new one. */
   again: () => void;
   /** Asks for the next page of older chats. */
@@ -174,6 +176,16 @@ export function startChats(): ChatsStore {
     about(job) {
       show({ isOpen: true, opened: undefined, failed: undefined });
       inTurn(() => start(job));
+    },
+    async ask(job, text, sees) {
+      show({ isOpen: true, opened: undefined, failed: undefined });
+      inTurn(async () => {
+        await start(job);
+        const id = state.opened?.id;
+        if (id !== undefined) await act(() => call("chats.send", { id, text, sees }));
+      });
+      await turn;
+      return state.failed === undefined;
     },
     again: () => inTurn(() => start(wanted)),
     more() {

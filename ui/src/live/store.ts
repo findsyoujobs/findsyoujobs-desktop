@@ -6,14 +6,18 @@ type Failed = { error: unknown; retry: () => void };
 /** What the app last had on the screen for an application whose browser rests: the picture of its form, or its resume. */
 type Last = { is: "picture"; picture: ImageBitmap; at: number } | { is: "paper"; html: string };
 /** The pages that runs work on, and what the app knows of the application on the screen. `drawn` is the page whose picture is on the canvas, and `withheld` the page of a test run that the candidate asked for. */
-export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; withheld?: number; failed?: Failed | undefined; steps?: RunSteps | undefined; last?: Last | undefined; unread?: Failed | undefined };
+export type LiveState = { pages: readonly LivePage[]; drawn?: number | undefined; withheld?: number; failed?: Failed | undefined; steps?: RunSteps | undefined; last?: Last | undefined; resume?: string | undefined; unread?: Failed | undefined };
 export type LiveStore = {
   read: () => LiveState;
   subscribe: (changed: () => void) => () => void;
   /** Keeps the steps of an application as they are now, until the function it returns runs. */
   follow: (application: string) => () => void;
-  /** Draws a page on `canvas` until the function it returns runs. */
-  watch: (page: number, canvas: HTMLCanvasElement) => () => void;
+  /** Draws a page on `canvas`, no larger than `room`, until the function it returns runs. */
+  watch: (page: number, canvas: HTMLCanvasElement, room: HTMLElement) => () => void;
+  /** Shows the resume of the application in place of its page, or takes it away. */
+  reading: (isReading: boolean) => void;
+  /** Makes the app stop before it presses Submit on a page, or takes that back. */
+  pause: (page: number, is_on: boolean) => void;
   /** Gives a page to the candidate, or back to the app. */
   drive: (page: number, is_taken: boolean) => void;
   /** Sends what the candidate does on the canvas to the page they have. */
@@ -133,6 +137,16 @@ export function startLive(): LiveStore {
     }));
   }
 
+  async function open(id: string): Promise<void> {
+    try {
+      const { document } = await call("documents.get", { id });
+      if (id === followed && document !== null) show({ resume: document.html, unread: undefined });
+    } catch (error: unknown) {
+      reportError(error);
+      if (id === followed) show({ unread: { error, retry: () => void open(id) } });
+    }
+  }
+
   async function push(): Promise<void> {
     const events = hands;
     hands = [];
@@ -194,30 +208,35 @@ export function startLive(): LiveStore {
     follow(application) {
       followed = application;
       held = undefined;
-      show({ steps: undefined, last: undefined, unread: undefined });
+      show({ steps: undefined, last: undefined, resume: undefined, unread: undefined });
       void read();
       return () => {
         if (followed === application) followed = undefined;
       };
     },
+    reading(isReading) {
+      if (!isReading) show({ resume: undefined });
+      else if (followed !== undefined) void open(followed);
+    },
+    pause: (page, is_on) => inTurn(() => call("browser.pause", { page, is_on }).then(load, fail)),
     drive,
     send(hand) {
       if (isMove(hand) && isMove(hands.at(-1))) hands.pop();
       else if (hands.length === 0) inTurn(push);
       hands.push(hand);
     },
-    watch(page, onto) {
+    watch(page, onto, room) {
       canvas = onto;
-      const room = new ResizeObserver(([entry]) => {
+      const sizes = new ResizeObserver(([entry]) => {
         if (entry === undefined) return;
         const { width, height } = entry.contentRect;
         wanted = { page, width: Math.round(width * devicePixelRatio), height: Math.round(height * devicePixelRatio) };
         inTurn(bring);
       });
-      room.observe(onto);
+      sizes.observe(room);
       return () => {
-        room.disconnect();
-        if (state.pages.some(({ id, application_id, is_taken }) => is_taken && application_id !== null && id === page)) drive(page, false);
+        sizes.disconnect();
+        if (state.pages.some(({ id, application_id, is_taken, pause }) => is_taken && pause !== "reached" && application_id !== null && id === page)) drive(page, false);
         if (canvas !== onto) return;
         canvas = undefined;
         wanted = undefined;

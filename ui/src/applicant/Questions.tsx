@@ -13,9 +13,31 @@ export const factName = "text-13.5 leading-1.4 font-semibold";
 type Asked = FormQuestion & Partial<Pick<AskedQuestion, "refused" | "is_open">>;
 type Props = { shell: Ready; keep: (key: string, answer: string) => void; sent?: Sends | undefined };
 
+/** Answers to tick, of which at least 1 is. Each ticked one is in the form under `name`. */
+export function Ticks({ name, options, kept }: { name: string; options: readonly string[]; kept: readonly string[] }) {
+  const [ticked, tick] = useState(options.filter((option) => kept.includes(option)));
+  return options.map((option) => (
+    <label key={option} className="flex items-start gap-2 text-13 leading-1.45">
+      <span className="mt-px grid size-4 shrink-0 place-items-center text-white *:[grid-area:1/1]">
+        <input
+          type="checkbox"
+          name={name}
+          value={option}
+          required={ticked.length === 0}
+          checked={ticked.includes(option)}
+          onChange={({ target }) => tick(target.checked ? [...ticked, option] : ticked.filter((one) => one !== option))}
+          className="size-4 appearance-none rounded-[5px] border-[1.5px] border-ringStrong bg-panel checked:border-acc checked:bg-acc"
+        />
+        {ticked.includes(option) && <Icon name="check" size={12} />}
+      </span>
+      <span dir="auto" className="wrap-anywhere">
+        {option}
+      </span>
+    </label>
+  ));
+}
+
 function Several({ t, keep, describedBy, labelledBy, question: { key, label, options, answer, refused } }: { t: Ready["t"]; keep: Props["keep"]; describedBy: string | undefined; labelledBy: string; question: Asked }) {
-  const kept = (answer ?? refused?.answer)?.split("\n");
-  const [ticked, tick] = useState(options.filter((option) => kept?.includes(option)));
   return (
     <form
       role="group"
@@ -23,27 +45,11 @@ function Several({ t, keep, describedBy, labelledBy, question: { key, label, opt
       aria-describedby={describedBy}
       onSubmit={(event) => {
         event.preventDefault();
-        keep(key, options.filter((option) => ticked.includes(option)).join("\n"));
+        keep(key, new FormData(event.currentTarget).getAll("answer").join("\n"));
       }}
       className="flex flex-col items-start gap-2"
     >
-      {options.map((option) => (
-        <label key={option} className="flex items-start gap-2 text-13 leading-1.45">
-          <span className="mt-px grid size-4 shrink-0 place-items-center text-white *:[grid-area:1/1]">
-            <input
-              type="checkbox"
-              required={ticked.length === 0}
-              checked={ticked.includes(option)}
-              onChange={({ target }) => tick(target.checked ? [...ticked, option] : ticked.filter((one) => one !== option))}
-              className="size-4 appearance-none rounded-[5px] border-[1.5px] border-ringStrong bg-panel checked:border-acc checked:bg-acc"
-            />
-            {ticked.includes(option) && <Icon name="check" size={12} />}
-          </span>
-          <span dir="auto" className="wrap-anywhere">
-            {option}
-          </span>
-        </label>
-      ))}
+      <Ticks name="answer" options={options} kept={(answer ?? refused?.answer ?? "").split("\n")} />
       <button type="submit" aria-label={`${t("applicant.keep")}, ${label}`} className={strong}>
         {t("applicant.keep")}
       </button>

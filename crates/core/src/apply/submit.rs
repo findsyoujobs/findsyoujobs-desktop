@@ -193,7 +193,7 @@ pub(super) struct Submit {
     pub before: Shown,
     /// The candidate may have sent the form before, so only they press its submit.
     pub is_theirs: bool,
-    /// What the candidate takes the page for, if they do not have it yet.
+    /// What the candidate takes the page for, or has it for at a pause.
     pub wants: RunWants,
     /// Locked until the database says how the form settled.
     pub settling: Settling,
@@ -898,7 +898,11 @@ async fn clicked(form: &Submit, press: &Press) -> Result<Clicked, CoreError> {
     }
     let (failed, sign) = match press {
         Press::Click(button) => (form.sheet.click(button).await.err(), Sign::Nothing),
-        Press::Hands => (None, handed_back(form, &form.before).await?.sign),
+        Press::Hands => {
+            let _waits = (form.wants == RunWants::Look)
+                .then(|| Waiting::begin(ctx, &form.application_id, RunWants::Look));
+            (None, handed_back(form, &form.before).await?.sign)
+        }
         Press::Code(code) => {
             let failed = code::type_in(&form.sheet, code).await.err();
             if failed.is_none() {

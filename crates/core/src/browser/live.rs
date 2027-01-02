@@ -45,6 +45,20 @@ pub struct LivePage {
     pub answers: Option<Answers>,
     /// Whether the candidate drives it now, and not the app.
     pub is_taken: bool,
+    pub pause: Pause,
+}
+
+/// Whether the app stops before it presses Submit on a page, because the candidate asked for that.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Pause {
+    #[default]
+    No,
+    /// The app goes on up to Submit and stops there.
+    Asked,
+    /// The form is full, and the candidate has the page. The app presses Submit once they give it back.
+    Reached,
 }
 
 /// How many answers a form has got and still wants.
@@ -76,6 +90,16 @@ pub struct DrivePage {
     pub page: u32,
 }
 
+/// The input of `browser.pause`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct PausePage {
+    pub page: u32,
+    /// Whether the app stops before it presses Submit there.
+    pub is_on: bool,
+}
+
 /// The input of `browser.input`.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -100,6 +124,7 @@ struct Open {
     frames_a_second: u32,
     answers: Option<Answers>,
     ahead: Option<Ahead>,
+    pause: Pause,
 }
 
 fn is_same_site(one: &str, other: &str) -> bool {
@@ -175,6 +200,22 @@ impl Watched {
         }
     }
 
+    /// Comes before the press on Submit. If the candidate asked for a pause there, they get the page now.
+    pub(crate) async fn pauses(&self) -> Result<bool, PageError> {
+        let page = {
+            let mut open = self.live.open();
+            let own = open.iter_mut().find(|open| open.id == self.id);
+            let Some(own) = own.filter(|own| own.pause == Pause::Asked) else {
+                return Ok(false);
+            };
+            own.pause = Pause::Reached;
+            own.page.clone()
+        };
+        page.take_control().await?;
+        self.live.changed();
+        Ok(true)
+    }
+
     /// The run goes on in another tab.
     pub async fn moved_to(&self, page: &Page) {
         self.live.keep(self.id, |open| {
@@ -235,6 +276,7 @@ impl Live {
             frames_a_second: 0,
             answers: None,
             ahead: None,
+            pause: Pause::No,
         });
         self.changed();
         Watched {
@@ -389,6 +431,7 @@ pub async fn pages(ctx: Ctx, _input: NoInput) -> Result<LivePages, CoreError> {
         frames_a_second: open.frames_a_second,
         answers: open.answers,
         is_taken: open.page.driver() == Driver::Candidate,
+        pause: open.pause,
     });
     Ok(LivePages {
         pages: pages.collect(),
@@ -426,7 +469,25 @@ pub async fn take_control(ctx: Ctx, input: DrivePage) -> Result<NoOutput, CoreEr
 pub async fn hand_back(ctx: Ctx, input: DrivePage) -> Result<NoOutput, CoreError> {
     let (page, _) = ctx.live.found(input.page)?;
     ctx.live.acted(page.hand_back()).await?;
-    ctx.live.changed();
+    ctx.live.keep(input.page, |open| {
+        if open.pause == Pause::Reached {
+            open.pause = Pause::No;
+        }
+        true
+    });
+    Ok(NoOutput {})
+}
+
+/// Asks the app to stop before it presses Submit on a page, or takes that back while the app is not there yet.
+pub async fn pause(ctx: Ctx, input: PausePage) -> Result<NoOutput, CoreError> {
+    ctx.live.found(input.page)?;
+    ctx.live.keep(input.page, |open| {
+        let asked = match input.is_on {
+            true => Pause::Asked,
+            false => Pause::No,
+        };
+        open.pause != Pause::Reached && std::mem::replace(&mut open.pause, asked) != asked
+    });
     Ok(NoOutput {})
 }
 

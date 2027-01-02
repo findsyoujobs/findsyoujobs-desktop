@@ -213,9 +213,9 @@ async fn r2_9_a_cancel_that_meets_the_claim_stops_the_run() -> Outcome {
 }
 
 impl Lab {
-    async fn turn_with_work(&self) -> Result<[String; 2], Box<dyn Error>> {
-        let turn = self.submit("test.stops", RequestedBy::User).await?;
-        let work = self.submit("test.stops", RequestedBy::Agent).await?;
+    async fn turn_with_work(&self, kind: &str) -> Result<[String; 2], Box<dyn Error>> {
+        let turn = self.submit(kind, RequestedBy::User).await?;
+        let work = self.submit(kind, RequestedBy::Agent).await?;
         let of_turn = (work.clone(), turn.clone());
         let sql = "UPDATE operations SET parent_id = ?2 WHERE id = ?1";
         let store = &self.ctx.store;
@@ -252,7 +252,7 @@ impl Lab {
 #[tokio::test]
 async fn r2_9_a_stop_of_a_turn_reaches_its_running_work_before_the_store_writes() -> Outcome {
     let lab = Lab::open(&[("test.stops", "two")]).await?;
-    let [turn, _] = lab.turn_with_work().await?;
+    let [turn, _] = lab.turn_with_work("test.stops").await?;
     let _loop = lab.run_loop();
     lab.started(2).await?;
     let release = lab.hold_the_writer().await?;
@@ -263,10 +263,48 @@ async fn r2_9_a_stop_of_a_turn_reaches_its_running_work_before_the_store_writes(
 }
 
 #[tokio::test]
+async fn r2_9_a_stop_ends_a_turn_and_the_work_that_it_queued_in_1_write() -> Outcome {
+    let lab = Lab::open(&[("test.stops", "one")]).await?;
+    let [turn, _] = lab.turn_with_work("test.stops").await?;
+    let _loop = lab.run_loop();
+    lab.started(1).await?;
+    let (writes, stopped) = mpsc::channel();
+    lab.ctx.store.before_commit(move |db| {
+        let sql = "SELECT count(*) FROM operations WHERE state = 'cancelled'";
+        let count: Result<u8, _> = db.query_row(sql, [], |row| row.get(0));
+        assert!(writes.send(count).is_ok());
+    })?;
+    lab.cancel(&turn).await?;
+    lab.until(&["cancelled"], 2).await?;
+    assert_eq!(
+        stopped.try_iter().find(|count| *count != Ok(0)),
+        Some(Ok(2))
+    );
+    assert_eq!(lab.probe.started(), [turn]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r2_9_a_turn_that_the_runner_dropped_ends_with_the_work_that_it_queued() -> Outcome {
+    let lab = Lab::open(&[("test.gate", "one")]).await?;
+    let [turn, work] = lab.turn_with_work("test.gate").await?;
+    let _loop = lab.run_loop();
+    lab.started(1).await?;
+    lab.cancel(&turn).await?;
+    tokio::task::yield_now().await;
+    lab.seam.run(Duration::from_secs(2));
+    lab.until(&["cancelled"], 2).await?;
+    assert_eq!(lab.get(&turn).await?["error_code"], json!("cancel_forced"));
+    assert_eq!(lab.get(&work).await?["error_code"], Value::Null);
+    assert_eq!(lab.probe.started(), [turn]);
+    Ok(())
+}
+
+#[tokio::test]
 async fn r2_9_a_stop_of_a_turn_that_waits_reaches_its_running_work_before_the_store_writes()
 -> Outcome {
     let lab = Lab::open(&[("test.stops", "two")]).await?;
-    let [turn, _] = lab.turn_with_work().await?;
+    let [turn, _] = lab.turn_with_work("test.stops").await?;
     lab.sql(
         "INSERT INTO llm_holds (id, provider, reason, detail, until_at, wait_ms, created_at)
         VALUES ('lost', 'local', 'network', 'no route', ?1 + 3600000, 3600000, ?1)",
@@ -292,7 +330,7 @@ async fn r2_9_a_stop_of_a_turn_that_waits_reaches_its_running_work_before_the_st
 
 async fn stopped_in_a_claim(stopped: usize, claimed: usize, runs: usize) -> Outcome {
     let lab = Lab::open(&[("test.stops", "two")]).await?;
-    let both = lab.turn_with_work().await?;
+    let both = lab.turn_with_work("test.stops").await?;
     let release = lab.hold_the_claim_of(&both[claimed]).await?;
     let (told, ()) = tokio::join!(lab.ctx.runner.cancel(&both[stopped]), async {
         tokio::task::yield_now().await;

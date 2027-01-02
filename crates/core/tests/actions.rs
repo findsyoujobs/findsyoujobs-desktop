@@ -196,6 +196,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             ("browser.observe", Cost::Free, Reversibility::Read, true),
             ("browser.pages", Cost::Free, Reversibility::Read, true),
+            (
+                "browser.pause",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("browser.read_text", Cost::Free, Reversibility::Read, true),
             ("browser.show", Cost::Free, Reversibility::Read, true),
             ("browser.status", Cost::Free, Reversibility::Read, true),
@@ -753,6 +759,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             "browser.show" => json!({ "page": 1, "width": 756, "height": 469 }),
             "browser.input" => json!({ "page": 1, "events": [] }),
             "browser.hand_back" | "browser.take_control" => json!({ "page": 1 }),
+            "browser.pause" => json!({ "page": 1, "is_on": true }),
             "browser.type" => json!({ "id": "a-1", "text": "a text" }),
             "browser.upload" => json!({ "id": "a-1", "document_id": "resume" }),
             "chats.delete" => json!({ "id": "chat-1" }),
@@ -821,6 +828,7 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
         let on_a_page = [
             "browser.hand_back",
             "browser.input",
+            "browser.pause",
             "browser.show",
             "browser.take_control",
         ];

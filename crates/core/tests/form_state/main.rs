@@ -2,9 +2,9 @@
 //! answers do.
 
 mod answers;
+mod picture;
 
 use std::error::Error;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use findsyoujobs_core::clock::Clock;
@@ -96,7 +96,7 @@ impl Opened {
         let folder = TempDir::new()?;
         let store = Arc::new(Store::open(folder.path())?);
         let ctx = Ctx::new(
-            PathBuf::new(),
+            folder.path().to_owned(),
             Arc::clone(&store),
             Arc::new(Clock::start(0)),
         )?;
