@@ -11,7 +11,7 @@ Applications is a board with 1 column per stage. A user logs an application they
 - `applications-filter` narrows the board by the words in the search, and "Hide rejected" hides the Rejected column and says how many cards it hides.
 - `applications-move` moves an application to the stage picked in its detail.
 - `applications-remove` takes an application that nothing was sent for off the board, puts its job back in Discover, and offers "Undo".
-- `applications-archive` takes an application that was sent off the board. "Show archived" finds it, and "Bring back" puts it back.
+- `applications-archive` takes an application that was sent off the board, and ends what the app still does for it. "Show archived" finds it, and "Bring back" puts it back.
 - `applications-review` names what goes out and to whom before the app starts on the employer's form.
 - `applications-needs` says on the card, in the sidebar and in the history what a stopped application needs, with the 1 action that moves it on. The sidebar counts those that need the user.
 - `applications-questions` keeps the questions of a form in the form's order, sends the form by itself after the last answer, and shows on its question an answer that the form refused. A question is its words, its kind of answer, its list and its place in the form, so a text field and a number field with the same words are 2 questions. A question says which applications its answer sends, before the save and after it. A box about the right to work is a question too, unless the candidate's facts answer it. A form that the user took over, or whose resume is old, is never sent by itself, and the application says so. An archived one is not sent either.

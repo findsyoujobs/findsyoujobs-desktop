@@ -233,8 +233,8 @@ pub async fn apply(ctx: Ctx, input: JobInput) -> Result<Application, CoreError> 
         .try_into()
 }
 
-/// Brings back an application that was removed or archived. If the removal stopped the writing of
-/// its resume, that starts again.
+/// Brings back an application that was removed or archived. If the app stopped the writing of its resume
+/// for that, it starts again.
 pub async fn restore(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
     the_stopped_writing_ended(&ctx, &input.id).await?;
     let id = input.id.clone();
@@ -256,8 +256,8 @@ async fn the_stopped_writing_ended(ctx: &Ctx, id: &str) -> Result<(), CoreError>
     let mut events = ctx.events.subscribe();
     loop {
         let id = id.to_owned();
-        let after_the_removal = move |db: &_| applications::is_stopping(db, &id);
-        if !ctx.store.write(after_the_removal).await? {
+        let once_it_left = move |db: &_| applications::is_stopping(db, &id);
+        if !ctx.store.write(once_it_left).await? {
             return Ok(());
         }
         an_operation_ended(&mut events).await?;

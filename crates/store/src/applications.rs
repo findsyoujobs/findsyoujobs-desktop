@@ -69,13 +69,15 @@ const RESTORE: &str = "UPDATE applications SET removed_at = NULL, archived_at = 
             AND applications.removed_at IS NOT NULL)";
 const STOPPED: &str = "SELECT job_id FROM applications AS a WHERE id = ?1
     AND NOT EXISTS (SELECT 1 FROM documents WHERE application_id = a.id)
-    AND (SELECT state = 'cancelled' AND finished_at >= a.removed_at FROM operations
+    AND (SELECT state = 'cancelled' AND (finished_at >= a.removed_at
+            OR a.archived_at BETWEEN created_at AND finished_at) FROM operations
         WHERE application_id = a.id AND kind = 'tailor' ORDER BY rowid DESC LIMIT 1)";
 const IS_STOPPING: &str = "SELECT EXISTS (SELECT 1 FROM applications AS a
     JOIN operations AS o ON o.application_id = a.id AND o.kind = 'tailor'
         AND o.state IN ('queued', 'running', 'waiting')
-    WHERE (a.id = ?1 OR a.job_id = ?1) AND a.removed_at IS NOT NULL)";
-const GOING: &str = "SELECT id FROM operations
+    WHERE (a.id = ?1 OR a.job_id = ?1)
+        AND (a.removed_at IS NOT NULL OR o.created_at <= a.archived_at))";
+const GOING: &str = "SELECT id, kind FROM operations
     WHERE application_id = ?1 AND state IN ('queued', 'running', 'waiting')";
 const IS_REMOVED: &str = "SELECT removed_at IS NOT NULL FROM applications WHERE id = ?1";
 const EVENT: &str = "INSERT INTO application_events
@@ -401,10 +403,10 @@ pub fn remove(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// The operations of an application that are queued, run or wait.
-pub fn going(db: &Connection, id: &str) -> Result<Vec<String>, StoreError> {
+/// The operations of an application that are queued, run or wait, and the kind of each.
+pub fn going(db: &Connection, id: &str) -> Result<Vec<(String, String)>, StoreError> {
     let mut going = db.prepare(GOING)?;
-    let rows = going.query_map([id], |row| row.get(0))?;
+    let rows = going.query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -415,16 +417,16 @@ pub fn archive(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
 }
 
 /// Brings back an application that was removed or archived. A removed one stays gone when another
-/// posting of the same role has an application since. It returns the job whose resume the removal
-/// stopped, once that writing has ended.
+/// posting of the same role has an application since. It returns the job whose resume the app stopped
+/// writing for that, once that writing has ended.
 pub fn restore(db: &Connection, id: &str) -> Result<Option<String>, StoreError> {
     let stopped = db.query_row(STOPPED, [id], |row| row.get(0)).optional()?;
     let is_back = db.execute(RESTORE, [id])? == 1;
     Ok(stopped.filter(|_| is_back))
 }
 
-/// Whether the app removed the application that `id` or its job names, and the writing of its resume
-/// has yet to end.
+/// Whether the app removed or archived the application that `id` or its job names, and the writing that
+/// it stopped for that has yet to end.
 pub fn is_stopping(db: &Connection, id: &str) -> Result<bool, StoreError> {
     Ok(db.query_row(IS_STOPPING, [id], |row| row.get(0))?)
 }

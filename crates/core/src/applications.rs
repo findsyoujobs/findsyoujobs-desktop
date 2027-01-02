@@ -18,6 +18,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::app::{NoInput, NoOutput};
+use crate::apply::KIND as FORM;
 use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
 use crate::llm::holds::Hold;
@@ -537,11 +538,13 @@ pub async fn add_manual(ctx: Ctx, input: LogApplication) -> Result<Application, 
 
 pub async fn change_stage(ctx: Ctx, input: MoveApplication) -> Result<Application, CoreError> {
     let (id, by, now) = (input.id.clone(), ctx.caller.requested_by(), ctx.clock.now());
-    let moved = ctx.store.write(move |db| {
-        applications::change_stage(db, &id, input.stage, by, now)?;
+    let (to, ends) = (input.stage, Ends::at(input.stage));
+    let moves = move |db: &_| {
+        applications::change_stage(db, &id, to, by, now)?;
         find(db, &id)
-    });
-    known(&ctx.caller, moved.await?, input.id)
+    };
+    let moved = ending(&ctx, &input.id, move |_| Ok(ends), moves).await?;
+    known(&ctx.caller, moved, input.id)
 }
 
 pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, CoreError> {
@@ -553,31 +556,83 @@ pub async fn update(ctx: Ctx, input: ApplicationNotes) -> Result<Application, Co
     known(&ctx.caller, written.await?, input.id)
 }
 
-/// Stops the work on an application and takes it off the board. Its job is back in Discover.
+/// Takes an application off the board. Its job is back in Discover.
 pub async fn remove(ctx: Ctx, input: ApplicationInput) -> Result<NoOutput, CoreError> {
-    let refused = |code| CoreError::new(code, &input.id);
     let (id, now) = (input.id.clone(), ctx.clock.now());
-    let going = ctx.store.read(move |db| work_to_stop(db, &id)).await?;
-    stop(&ctx, going.map_err(refused)?).await?;
-    let id = input.id.clone();
-    let started_since = ctx.store.write(move |db| {
-        let going = work_to_stop(db, &id)?;
-        if going.is_ok() {
-            applications::remove(db, &id, now)?;
-        }
-        Ok(going)
-    });
-    stop(&ctx, started_since.await?.map_err(refused)?).await?;
+    let ends = |row: &Row| match row.is_sent {
+        true => Err(ErrorCode::AlreadySent),
+        false => Ok(Ends::All),
+    };
+    let removes = move |db: &_| applications::remove(db, &id, now);
+    ending(&ctx, &input.id, ends, removes).await?;
     Ok(NoOutput {})
 }
 
-/// The operations of an application that go on, or why it stays on the board.
-fn work_to_stop(db: &Connection, id: &str) -> Result<Result<Vec<String>, ErrorCode>, StoreError> {
-    match applications::get(db, id)? {
-        None => Ok(Err(ErrorCode::UnknownApplication)),
-        Some((row, _)) if row.is_sent => Ok(Err(ErrorCode::AlreadySent)),
-        Some(_) => applications::going(db, id).map(Ok),
+/// What ends of the work on an application.
+#[derive(Clone, Copy)]
+enum Ends {
+    Nothing,
+    Form,
+    All,
+}
+
+impl Ends {
+    /// From Applied on the employer has the application, so the app sends no form of it.
+    fn at(stage: Stage) -> Self {
+        match stage {
+            Stage::Queued | Stage::SeekingReferral => Self::Nothing,
+            Stage::Applied | Stage::Interviewing | Stage::Offer => Self::Form,
+            Stage::Rejected => Self::All,
+        }
     }
+
+    fn has(self, kind: &str) -> bool {
+        match self {
+            Self::Nothing => false,
+            Self::Form => kind == FORM,
+            Self::All => true,
+        }
+    }
+}
+
+/// Stops the work on an application that `change` ends, and then makes the change, so that a busy store
+/// keeps no paid call alive. Work that was queued meanwhile stops after the change. If `ends` refuses, no
+/// work stops and nothing changes.
+async fn ending<T: Send + 'static>(
+    ctx: &Ctx,
+    id: &str,
+    ends: impl Fn(&Row) -> Result<Ends, ErrorCode> + Copy + Send + 'static,
+    change: impl FnOnce(&Connection) -> Result<T, StoreError> + Send + 'static,
+) -> Result<T, CoreError> {
+    let refused = |code| CoreError::new(code, id);
+    let (before, after) = (id.to_owned(), id.to_owned());
+    let going = ctx.store.read(move |db| work(db, &before, ends)).await?;
+    stop(ctx, going.map_err(refused)?).await?;
+    let changed = ctx.store.write(move |db| match work(db, &after, ends)? {
+        Ok(queued_since) => Ok(Ok((queued_since, change(db)?))),
+        Err(code) => Ok(Err(code)),
+    });
+    let (queued_since, changed) = changed.await?.map_err(refused)?;
+    stop(ctx, queued_since).await?;
+    Ok(changed)
+}
+
+/// The operations of an application that end, or why they go on.
+fn work(
+    db: &Connection,
+    id: &str,
+    ends: impl Fn(&Row) -> Result<Ends, ErrorCode>,
+) -> Result<Result<Vec<String>, ErrorCode>, StoreError> {
+    let Some((row, _)) = applications::get(db, id)? else {
+        return Ok(Err(ErrorCode::UnknownApplication));
+    };
+    let ends = match ends(&row) {
+        Ok(ends) => ends,
+        Err(code) => return Ok(Err(code)),
+    };
+    let going = applications::going(db, id)?.into_iter();
+    let ended = going.filter(|(_, kind)| ends.has(kind));
+    Ok(Ok(ended.map(|(operation, _)| operation).collect()))
 }
 
 async fn stop(ctx: &Ctx, operations: Vec<String>) -> Result<(), CoreError> {
@@ -585,13 +640,15 @@ async fn stop(ctx: &Ctx, operations: Vec<String>) -> Result<(), CoreError> {
     try_join_all(stops).await.map(drop)
 }
 
+/// Puts an application away. It keeps its stage.
 pub async fn archive(ctx: Ctx, input: ApplicationInput) -> Result<Application, CoreError> {
     let (id, now) = (input.id.clone(), ctx.clock.now());
-    let archived = ctx.store.write(move |db| {
+    let archives = move |db: &_| {
         applications::archive(db, &id, now)?;
         find(db, &id)
-    });
-    known(&ctx.caller, archived.await?, input.id)
+    };
+    let archived = ending(&ctx, &input.id, |_| Ok(Ends::All), archives).await?;
+    known(&ctx.caller, archived, input.id)
 }
 
 pub(crate) fn known(

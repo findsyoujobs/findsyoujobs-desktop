@@ -2843,6 +2843,32 @@ async fn r11_16_a_form_that_shows_a_captcha_after_the_press_never_goes_out_again
     app.closed().await
 }
 
+/// A run at a CAPTCHA has no limit, and the next form waits for its end. The card of an application that left the
+/// queue shows no form, so nobody would see why the others stand still.
+#[tokio::test]
+async fn r11_16_an_application_that_leaves_ends_its_run_at_a_captcha_and_the_next_form_goes_out()
+-> Outcome {
+    let app = App::ready().await?;
+    let upload = r#"await post("/storage", file());"#;
+    let (puzzle, plain) = (rillet(upload, SHOWS_A_CAPTCHA), rillet(upload, THANKS));
+    let moves = |stage: &str| ("applications.move", json!({ "stage": stage }));
+    let archives = ("applications.archive", json!({}));
+    for (action, mut input) in [archives, moves("rejected"), moves("applied")] {
+        let (_shows, first) = application_on(&app, puzzle, "").await?;
+        let (_thanks, next) = application_on(&app, plain, "").await?;
+        app.start(&first).await?;
+        app.at_the_captcha().await?;
+        app.call("apply.start", json!({ "id": next })).await?;
+        input["id"] = first.clone();
+        app.call(action, input.clone()).await?;
+        let (left, out) = (app.ended(&first).await?, app.ended(&next).await?);
+        let status = |form: &Value| form["runs"][0]["status"].clone();
+        assert_eq!(status(&left), "unconfirmed", "{input}: {left:#}");
+        assert_eq!(status(&out), "submitted", "{input}: {out:#}");
+    }
+    app.closed().await
+}
+
 /// The page has the answer to its own request and still marks the phone. Then it loses the resume, so the
 /// app stops before a second press.
 #[tokio::test]

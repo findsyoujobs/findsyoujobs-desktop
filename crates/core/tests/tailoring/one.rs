@@ -158,7 +158,7 @@ async fn sri_81_a_removal_stops_the_writing_and_an_undo_starts_it_again() -> Out
 }
 
 /// Holds each write of the store before its commit until the answer drops.
-fn keeps_the_store_busy(app: &App) -> Result<mpsc::Sender<()>, StoreError> {
+pub(super) fn keeps_the_store_busy(app: &App) -> Result<mpsc::Sender<()>, StoreError> {
     let (release, released) = mpsc::channel::<()>();
     app.ctx
         .store
@@ -254,40 +254,46 @@ async fn r8_10_an_undo_starts_a_writing_that_the_removal_stopped_before_it_began
 /// The store is busy, so the stopped writing has not ended when "Undo" comes.
 #[tokio::test]
 async fn r8_10_an_undo_at_once_starts_the_writing_again() -> Outcome {
-    let app = App::with(RESUME).await?;
-    let (reply, reached, _let_go) = Reply::stream().hold();
-    app.fake.script(streamed_after(reply, GOOD));
-    let id = app.applied().await?;
-    reached.await?;
-    let stopped = app.resume(&id).await?["writing"]["operation_id"].clone();
-    app.fake.script(streamed(GOOD));
-    let release = keeps_the_store_busy(&app)?;
-    let reads = async || {
-        for _ in 0..3 {
-            app.does("applications.get", &id).await?;
-        }
-        Ok::<_, CoreError>(())
-    };
-    let (removed, undone, read) = tokio::join!(
-        app.does("applications.remove", &id),
-        async {
-            reads().await?;
-            app.does("applications.restore", &id).await
-        },
-        async {
-            reads().await?;
-            reads().await?;
-            drop(release);
+    for away in ["applications.remove", "applications.archive"] {
+        let app = App::with(RESUME).await?;
+        let (reply, reached, _let_go) = Reply::stream().hold();
+        app.fake.script(streamed_after(reply, GOOD));
+        let id = app.applied().await?;
+        reached.await?;
+        let stopped = app.resume(&id).await?["writing"]["operation_id"].clone();
+        app.fake.script(streamed(GOOD));
+        let release = keeps_the_store_busy(&app)?;
+        let reads = async || {
+            for _ in 0..3 {
+                app.does("applications.get", &id).await?;
+            }
             Ok::<_, CoreError>(())
-        }
-    );
-    read?;
-    removed?;
-    undone?;
-    let resume = app.settled(&id).await?;
-    assert!(resume["document"]["markdown"].is_string(), "{resume:#}");
-    app.until_it_is(&stopped, "cancelled").await?;
-    assert_eq!(app.fake.requests().len(), 2);
+        };
+        let (left, undone, read) = tokio::join!(
+            app.does(away, &id),
+            async {
+                reads().await?;
+                let limit = Deadline::lasting(Duration::from_secs(30));
+                let undone = app.does("applications.restore", &id);
+                let late =
+                    |_| CoreError::new(ErrorCode::Cancelled, "the undo waits for more than 30 s");
+                Clock::start(0).within(limit, undone).await.map_err(late)?
+            },
+            async {
+                reads().await?;
+                reads().await?;
+                drop(release);
+                Ok::<_, CoreError>(())
+            }
+        );
+        read?;
+        left?;
+        undone?;
+        let resume = app.settled(&id).await?;
+        assert!(resume["document"]["markdown"].is_string(), "{resume:#}");
+        app.until_it_is(&stopped, "cancelled").await?;
+        assert_eq!(app.fake.requests().len(), 2);
+    }
     Ok(())
 }
 
@@ -328,7 +334,6 @@ async fn r8_10_an_undo_of_no_removal_starts_no_second_writing() -> Outcome {
     app.fake.script(streamed_after(reply, GOOD));
     let id = app.applied().await?;
     reached.await?;
-    app.does("applications.archive", &id).await?;
     let limit = Deadline::lasting(Duration::from_secs(5));
     let undone = app.does("applications.restore", &id);
     Clock::start(0).within(limit, undone).await??;
