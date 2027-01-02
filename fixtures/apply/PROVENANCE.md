@@ -32,11 +32,11 @@ The 2 resume files are [InMobi's posting 8410783](https://job-boards.greenhouse.
 |---|---|---|---|
 | `greenhouse-last-menu.html` | 01:25:05 | The picture of the whole page took the scroll bar away. The bar came back at the next mouse press, and Submit moved 24 px | `670f435a7f31202920c84fb50c125d9dc1d59e1d473a62e04c7f322e4169a134` |
 
-`greenhouse-zero-answer.html` is [NICE's posting 5089523101](https://job-boards.eu.greenhouse.io/nice/jobs/5089523101) on Greenhouse, "Specialist Software Engineer, CX", recorded on 2026-12-31. The app filled it with a made-up person's answers and stopped where Submit comes. The person's answer to "Notice Period (days)" was 0. Each text that an input held is in its `value`.
+`greenhouse-zero-answer.html` is [NICE's posting 5089523101](https://job-boards.eu.greenhouse.io/nice/jobs/5089523101) on Greenhouse, "Specialist Software Engineer, CX", recorded on 2026-12-31. The app filled it with a made-up person's answers and stopped where Submit comes. The person's answer to "Notice Period (days)" was 0. Each text that an input held is in its `value`. Its 2 amounts are invented, and the sum below is of the file as it stands.
 
 | File | Recorded at, IST | What the page did | SHA-256 |
 |---|---|---|---|
-| `greenhouse-zero-answer.html` | 05:44:55 | It showed "Notice Period (days)" empty, and every other required field with its answer | `5cccc90556ddf1b9a7e2d4d9565c2e70824038a9bf28c8b6d245dea939b25fcf` |
+| `greenhouse-zero-answer.html` | 05:44:55 | It showed "Notice Period (days)" empty, and every other required field with its answer | `b074e7d82aa4f8285dbecfd724d6102ad98243b969dbe21ed598a499bea9a601` |
 
 `greenhouse-school-dates.html` is [Together AI's posting 5309323007](https://job-boards.greenhouse.io/togetherai/jobs/5309323007) on Greenhouse, "Senior Software Engineer - AI Compute, Together Cloud", recorded on 2026-12-31. The app filled it with a made-up person's answers and stopped where Submit comes. The person's notice was 30 days.
 
