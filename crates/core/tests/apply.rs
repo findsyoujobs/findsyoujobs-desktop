@@ -3379,8 +3379,8 @@ async fn r11_27_the_app_never_types_in_2_forms_at_the_same_moment() -> Outcome {
         assert_eq!(run["status"], "submitted", "{run:#}");
     }
     let spans = |employer: &FakeLlm, path: &str| -> Outcome<Vec<[f64; 2]>> {
-        let sent = employer.requests().into_iter();
-        let sent = sent.filter(|one| one.path == path).next_back();
+        let mut sent = employer.requests().into_iter();
+        let sent = sent.rfind(|one| one.path == path);
         Ok(serde_json::from_slice(&sent.ok_or("no form")?.body)?)
     };
     let first = spans(&first_employer, "/with-code")?;
