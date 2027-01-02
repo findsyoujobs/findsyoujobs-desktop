@@ -1199,7 +1199,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "mail.disconnect",
-        description: "Signs out of the mailbox: deletes its password or token, and everything the app kept of its mail, and tells Google that the access ends. The applications stay where the mail moved them",
+        description: "Signs out of the mailbox: deletes its password or token, and everything the app kept of its mail. It tells Google that the access ends, and Microsoft offers no way to tell it. The applications stay where the mail moved them",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
@@ -1264,7 +1264,7 @@ pub static ACTIONS: &[ActionSpec] = &[
     },
     ActionSpec {
         name: "mail.sign_in",
-        description: "Opens Google's page in the user's own browser, waits at most 10 minutes for their yes there, and connects their mailbox read-only. The token goes to the keychain. Needs mail to be on. No build signs in at Microsoft yet",
+        description: "Opens the page of Google or Microsoft in the user's own browser, waits at most 10 minutes for their yes there, and connects their mailbox read-only. The token goes to the keychain. Needs mail to be on",
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,

@@ -56,4 +56,5 @@ pub mod seams {
     pub const GOOGLE: &str = "FINDSYOUJOBS_GOOGLE";
     pub const LINKS: &str = "FINDSYOUJOBS_LINKS";
     pub const MAIL_AUTHORITY: &str = "FINDSYOUJOBS_MAIL_AUTHORITY";
+    pub const MICROSOFT: &str = "FINDSYOUJOBS_MICROSOFT";
 }

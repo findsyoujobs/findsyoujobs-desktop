@@ -190,7 +190,11 @@ pub fn start<R: Runtime>(
     #[cfg(feature = "test-seams")]
     let ctx = match std::env::var_os(seams::MAIL_AUTHORITY) {
         Some(file) => Ctx {
-            mail: Arc::new(seams::postbox(&file, std::env::var(seams::GOOGLE).ok())?),
+            mail: Arc::new(seams::postbox(
+                &file,
+                std::env::var(seams::GOOGLE).ok(),
+                std::env::var(seams::MICROSOFT).ok(),
+            )?),
             ..ctx
         },
         None => ctx,

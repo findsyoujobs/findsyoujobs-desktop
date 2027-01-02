@@ -130,6 +130,8 @@ pub enum ErrorCode {
     MailRefused,
     MailDenied,
     MailAppRefused,
+    MailNeedsApproval,
+    MailNoInbox,
     MailUnregistered,
     MailUnreachable,
     MailUnreadable,

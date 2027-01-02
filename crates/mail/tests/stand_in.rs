@@ -1,18 +1,20 @@
-//! Stands in for Google, and for the user's browser, while an agent drives the app by hand as the
-//! recipe `mail.md` of the project skill `verify-findsyoujobs` does.
+//! Stands in for Google or Microsoft, and for the user's browser, while an agent drives the app by hand as
+//! the recipe `mail.md` of the project skill `verify-findsyoujobs` does.
 //!
-//! With `FINDSYOUJOBS_QA_GOOGLE` set to a file, it writes its certificate there and prints the 2
-//! addresses that the app takes from `FINDSYOUJOBS_GOOGLE` and `FINDSYOUJOBS_LINKS`. It then prints each
-//! link that the app opens, and follows each line of its input: `yes` and `no` answer Google's page for
-//! the user, `deliver <name>` puts the mail `fixtures/mail/<name>.eml` in the inbox, `end` ends the
-//! sign-in as Google does when the user takes the access back, and `refuse` makes Google refuse the app
-//! itself from then on. It shows no page.
+//! With `FINDSYOUJOBS_QA_GOOGLE` or `FINDSYOUJOBS_QA_MICROSOFT` set to a file, it writes its certificate
+//! there and prints the 2 addresses that the app takes from `FINDSYOUJOBS_GOOGLE` or
+//! `FINDSYOUJOBS_MICROSOFT`, and from `FINDSYOUJOBS_LINKS`. It then prints each link that the app opens, and
+//! follows each line of its input: `yes` and `no` answer the provider's page for the user, `deliver <name>`
+//! puts the mail `fixtures/mail/<name>.eml` in the inbox, `end` ends the sign-in as the provider does when
+//! the user takes the access back, and `refuse` makes the provider refuse the app itself from then on. At
+//! Microsoft, `approval` answers that an administrator has to allow the app, and `empty` takes the mailbox
+//! of the account away. It shows no page.
 //!
-//! With the variable unset, it is the test of that.
+//! With both variables unset, it is the test of that.
 
 #[path = "../../app/tests/listed/mod.rs"]
 mod listed;
-#[expect(dead_code, reason = "the stand-in uses a part of the fake Google")]
+#[expect(dead_code, reason = "the stand-in uses a part of each fake provider")]
 mod web;
 
 use std::error::Error;
@@ -30,10 +32,16 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use url::{Position, Url};
 use web::google::FakeGoogle;
+use web::microsoft::FakeMicrosoft;
 
 type Outcome<T = ()> = Result<T, Box<dyn Error>>;
 
-const FILE: &str = "FINDSYOUJOBS_QA_GOOGLE";
+enum Provider {
+    Google(FakeGoogle),
+    Microsoft(FakeMicrosoft),
+}
+use Provider::{Google, Microsoft};
+
 const TEST: &str = "a_yes_signs_the_app_in_and_a_no_does_not";
 
 #[tokio::main(flavor = "current_thread")]
@@ -41,13 +49,25 @@ async fn main() -> Outcome {
     if has_listed(TEST) {
         return Ok(());
     }
-    let google = FakeGoogle::start().await?;
     let links = TcpListener::bind("127.0.0.1:0").await?;
-    let Some(file) = env::var_os(FILE) else {
-        return a_yes_signs_the_app_in_and_a_no_does_not(google, links).await;
+    let google = Google(FakeGoogle::start().await?);
+    let microsoft = Microsoft(FakeMicrosoft::start().await?);
+    let (provider, file) = if let Some(file) = env::var_os("FINDSYOUJOBS_QA_GOOGLE") {
+        (google, file)
+    } else if let Some(file) = env::var_os("FINDSYOUJOBS_QA_MICROSOFT") {
+        (microsoft, file)
+    } else {
+        a_yes_signs_the_app_in_and_a_no_does_not(google, &links).await?;
+        a_yes_signs_the_app_in_and_a_no_does_not(microsoft, &links).await?;
+        println!("test {TEST} ... ok");
+        return Ok(());
     };
-    fs::write(file, google.authority())?;
-    println!("google {}", google.address()?);
+    let (authority, name, address) = match &provider {
+        Google(google) => (google.authority(), "google", google.address()?),
+        Microsoft(microsoft) => (microsoft.authority(), "microsoft", microsoft.address()?),
+    };
+    fs::write(file, authority)?;
+    println!("{name} {address}");
     println!("links {}", links.local_addr()?);
     let (tell, lines) = unbounded_channel();
     thread::spawn(move || {
@@ -57,13 +77,13 @@ async fn main() -> Outcome {
             }
         }
     });
-    stand_in(&google, links, lines, |said| println!("{said}")).await
+    stand_in(&provider, &links, lines, |said| println!("{said}")).await
 }
 
 /// Follows `lines` until they end, and says what the app opened and what its own page answered.
 async fn stand_in(
-    google: &FakeGoogle,
-    links: TcpListener,
+    provider: &Provider,
+    links: &TcpListener,
     mut lines: UnboundedReceiver<String>,
     say: impl Fn(String),
 ) -> Outcome {
@@ -78,7 +98,7 @@ async fn stand_in(
             }
             line = lines.recv() => {
                 let Some(line) = line else { return Ok(()) };
-                match follow(google, page.as_ref(), line.trim()).await {
+                match follow(provider, page.as_ref(), line.trim()).await {
                     Ok(done) => say(done),
                     Err(error) => say(format!("{line:?} failed: {error}")),
                 }
@@ -87,30 +107,49 @@ async fn stand_in(
     }
 }
 
-async fn follow(google: &FakeGoogle, page: Option<&Url>, line: &str) -> Outcome<String> {
+async fn follow(provider: &Provider, page: Option<&Url>, line: &str) -> Outcome<String> {
     let asked = || page.ok_or("the app opened no page yet");
-    match line.split_once(' ') {
-        Some(("deliver", name)) => {
+    match (line.split_once(' ').unwrap_or((line, "")), provider) {
+        (("deliver", name), _) => {
             let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/mail");
             let raw = fs::read(folder.join(format!("{name}.eml")))?;
             let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
-            Ok(google.deliver(&["INBOX"], i64::try_from(now)?, &raw))
+            let now = i64::try_from(now)?;
+            Ok(match provider {
+                Google(google) => google.deliver(&["INBOX"], now, &raw),
+                Microsoft(microsoft) => microsoft.deliver(&microsoft.id_of("Inbox"), now, &raw),
+            })
         }
-        _ if line == "yes" => visit(&google.says_yes(asked()?)?).await,
-        _ if line == "no" => visit(&google.says_no(asked()?)?).await,
-        _ if line == "end" => {
-            google.sign_out();
+        (("yes", ""), Google(google)) => visit(&google.says_yes(asked()?)?).await,
+        (("yes", ""), Microsoft(microsoft)) => visit(&microsoft.says_yes(asked()?)?).await,
+        (("no", ""), Google(google)) => visit(&google.says_no(asked()?)?).await,
+        (("no", ""), Microsoft(microsoft)) => visit(&microsoft.says_no(asked()?)?).await,
+        (("approval", ""), Microsoft(microsoft)) => {
+            visit(&microsoft.asks_an_administrator(asked()?)?).await
+        }
+        (("empty", ""), Microsoft(microsoft)) => {
+            microsoft.has_no_mailbox();
+            Ok("the account has no mailbox".to_owned())
+        }
+        (("end", ""), _) => {
+            match provider {
+                Google(google) => google.sign_out(),
+                Microsoft(microsoft) => microsoft.sign_out(),
+            }
             Ok("the sign-in ended".to_owned())
         }
-        _ if line == "refuse" => {
-            google.refuse_app();
-            Ok("Google refuses the app".to_owned())
+        (("refuse", ""), _) => {
+            match provider {
+                Google(google) => google.refuse_app(),
+                Microsoft(microsoft) => microsoft.refuse_app(),
+            }
+            Ok("the provider refuses the app".to_owned())
         }
-        _ => Err("it is none of yes, no, deliver <name>, end and refuse".into()),
+        _ => Err("it is no line that this stand-in knows".into()),
     }
 }
 
-/// Opens an address of this computer, as a browser does after Google sent it there.
+/// Opens an address of this computer, as a browser does after the provider sent it there.
 async fn visit(url: &Url) -> Outcome<String> {
     let port = url.port().ok_or("the address has no port")?;
     let mut stream = TcpStream::connect(("127.0.0.1", port)).await?;
@@ -153,11 +192,14 @@ async fn signs_in(
 }
 
 async fn a_yes_signs_the_app_in_and_a_no_does_not(
-    google: FakeGoogle,
-    links: TcpListener,
+    provider: Provider,
+    links: &TcpListener,
 ) -> Outcome {
-    let trust = Trust::only(google.authority())?;
-    let (app, address) = (google.app()?, links.local_addr()?);
+    let (authority, app) = match &provider {
+        Google(google) => (google.authority(), google.app()?),
+        Microsoft(microsoft) => (microsoft.authority(), microsoft.app()?),
+    };
+    let (trust, address) = (Trust::only(authority)?, links.local_addr()?);
     let (tell, lines) = unbounded_channel();
     let (say, mut said) = unbounded_channel();
     let user = async {
@@ -172,13 +214,11 @@ async fn a_yes_signs_the_app_in_and_a_no_does_not(
         drop(tell);
         Outcome::Ok(())
     };
-    let serve = stand_in(&google, links, lines, |line| {
+    let serve = stand_in(&provider, links, lines, |line| {
         if say.send(line).is_err() {
             eprintln!("the test left before the stand-in");
         }
     });
     let (user, serve) = tokio::join!(user, serve);
-    user.and(serve)?;
-    println!("test {TEST} ... ok");
-    Ok(())
+    user.and(serve)
 }

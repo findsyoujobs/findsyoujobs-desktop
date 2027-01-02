@@ -3,6 +3,7 @@
 
 mod api;
 pub mod gmail;
+pub mod graph;
 pub mod imap;
 pub mod mailbox;
 pub mod message;

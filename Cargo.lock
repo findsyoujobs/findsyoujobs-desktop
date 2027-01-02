@@ -1383,6 +1383,7 @@ dependencies = [
  "futures-util",
  "httpdate",
  "keyring-core",
+ "mail-parser",
  "nix",
  "open",
  "percent-encoding",

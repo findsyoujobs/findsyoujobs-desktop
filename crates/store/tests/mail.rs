@@ -1,6 +1,7 @@
 use std::error::Error;
 
 use findsyoujobs_store::jobs::{self, ManualJob};
+use findsyoujobs_store::mail::Provider;
 use findsyoujobs_store::ops::RequestedBy;
 use findsyoujobs_store::{
     Connection, MIGRATIONS, STATEMENTS, Store, StoreError, add_functions, applications, mail,
@@ -103,5 +104,37 @@ async fn r10_5_an_update_keeps_each_mail_its_application_its_move_and_how_far_a_
     let broken = "SELECT count(*) FROM pragma_foreign_key_check";
     let broken = store.read(move |db| Ok(db.query_row(broken, [], |row| row.get::<_, i64>(0))?));
     assert_eq!(broken.await?, 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r10_4_an_update_keeps_the_connected_mailbox_and_then_takes_one_at_microsoft() -> Outcome {
+    let folder = TempDir::new()?;
+    let old = Store::open_with(folder.path(), &MIGRATIONS[..49])?;
+    let whole = |db: &Connection| {
+        let row = |row: &rusqlite::Row| {
+            let values = (0..12).map(|at| Ok(format!("{:?}", row.get_ref(at)?)));
+            values.collect::<Result<Vec<_>, _>>()
+        };
+        Ok(db.query_row("SELECT * FROM mail_account", [], row)?)
+    };
+    let fill = "INSERT INTO mail_account VALUES
+        (1, 'imap', 'asha@mail.example', 'imap.mail.example', 993, 1, 'Jobs', 4, 5, 6, 'mail_refused', 3)";
+    let before = old.write(move |db| {
+        db.execute_batch(fill)?;
+        whole(db)
+    });
+    let before = before.await?;
+    old.close()?;
+
+    let store = Store::open(folder.path())?;
+    assert_eq!(store.read(whole).await?, before);
+    let connect = |db: &Connection| {
+        mail::disconnect(db)?;
+        mail::connect(db, Provider::Microsoft, "asha@outlook.com", None, 7)?;
+        mail::account(db)
+    };
+    let account = store.write(connect).await?.ok_or("no mailbox")?;
+    assert_eq!(account.provider, Provider::Microsoft);
     Ok(())
 }

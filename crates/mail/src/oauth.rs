@@ -1,6 +1,6 @@
-//! The sign-in at Google. The candidate says yes in their own browser, and Google sends that browser
-//! back to a port of this computer with a code for the app's tokens (RFC 8252, with the proof of
-//! RFC 7636).
+//! The sign-in at Google or Microsoft. The candidate says yes in their own browser, and the provider sends
+//! that browser back to a port of this computer with a code for the app's tokens (RFC 8252, with the proof
+//! of RFC 7636).
 
 use std::io;
 use std::net::Ipv4Addr;
@@ -23,42 +23,57 @@ use crate::trust::{Trust, ring};
 
 /// The longest head of a browser's request that the app reads.
 const LONGEST_HEAD: u64 = 16 * 1024;
-/// The only right that the app asks for: to read mail.
-const SCOPE: &str = "https://www.googleapis.com/auth/gmail.readonly";
 
-/// The app as Google knows it, once it is registered there.
+/// The app as a provider knows it, once it is registered there.
 #[derive(Clone)]
 pub struct App {
     pub id: String,
     /// What Google calls a client secret, and wants with each question for tokens. It ships inside the
     /// app, so it keeps nothing secret
-    /// (<https://developers.google.com/identity/protocols/oauth2/native-app>).
-    pub secret: String,
+    /// (<https://developers.google.com/identity/protocols/oauth2/native-app>). Microsoft wants none.
+    pub secret: Option<String>,
+    /// What the app asks the candidate for. The last one is the right to read mail.
+    pub scope: &'static str,
+    /// The name of this computer in the address that the provider sends the browser back to. Microsoft
+    /// takes any port only after `localhost`
+    /// (<https://learn.microsoft.com/en-us/entra/identity-platform/reply-url#localhost-exceptions>).
+    pub computer: &'static str,
     /// The page where the candidate says yes.
     pub consent: Url,
     /// The server that gives the tokens.
     pub tokens: Url,
-    /// The server that ends a sign-in.
-    pub revoke: Url,
+    /// The server that ends a sign-in. Microsoft has none.
+    pub revoke: Option<Url>,
     /// The server that reads the mail.
     pub api: Url,
 }
 
-/// What Google gives for a yes.
+/// What a provider gives for a yes.
 pub struct Tokens {
     /// It reads the mail for about 1 hour.
     pub access: String,
-    /// It gets the next access token, until the candidate signs out.
+    /// It gets the next access token, until the candidate signs out. Microsoft gives a new one each time,
+    /// and each one ends after 90 days
+    /// (<https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens>).
     pub refresh: Option<String>,
+    /// The address that the candidate signed in with, where the provider tells it here.
+    pub address: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct Said {
     access_token: Option<String>,
     refresh_token: Option<String>,
+    id_token: Option<String>,
     scope: Option<String>,
     error: Option<String>,
     error_description: Option<String>,
+}
+
+/// Who signed in, in an id token.
+#[derive(Deserialize)]
+struct Person {
+    email: Option<String>,
 }
 
 impl App {
@@ -66,17 +81,39 @@ impl App {
         let url = |url| Url::parse(url).map_err(unreadable);
         Ok(Self {
             id: id.to_owned(),
-            secret: secret.to_owned(),
+            secret: Some(secret.to_owned()),
+            scope: "https://www.googleapis.com/auth/gmail.readonly",
+            computer: "127.0.0.1",
             consent: url("https://accounts.google.com/o/oauth2/v2/auth")?,
             tokens: url("https://oauth2.googleapis.com/token")?,
-            revoke: url("https://oauth2.googleapis.com/revoke")?,
+            revoke: Some(url("https://oauth2.googleapis.com/revoke")?),
             api: url("https://gmail.googleapis.com/gmail/v1/users/me/")?,
         })
     }
 
-    /// Ends the sign-in at Google, so the token reads nothing more.
+    /// For a personal account and for one of an employer or a school, which is what `common` says. The page
+    /// asks which account, because the one that the browser is signed in with may not be the one for jobs.
+    pub fn microsoft(id: &str) -> Result<Self, Failure> {
+        let url = |url| Url::parse(url).map_err(unreadable);
+        let at = "https://login.microsoftonline.com/common/oauth2/v2.0";
+        Ok(Self {
+            id: id.to_owned(),
+            secret: None,
+            scope: "openid email offline_access https://graph.microsoft.com/Mail.Read",
+            computer: "localhost",
+            consent: url(&format!("{at}/authorize?prompt=select_account"))?,
+            tokens: url(&format!("{at}/token"))?,
+            revoke: None,
+            api: url("https://graph.microsoft.com/v1.0/me/")?,
+        })
+    }
+
+    /// Ends the sign-in at the provider, so the token reads nothing more.
     pub async fn revoke(&self, trust: &Trust, token: &str) -> Result<(), Failure> {
-        let answer = post(trust, &self.revoke, &[("token", token)]).await?;
+        let Some(revoke) = &self.revoke else {
+            return Ok(());
+        };
+        let answer = post(trust, revoke, &[("token", token)]).await?;
         match answer.status() {
             StatusCode::OK | StatusCode::BAD_REQUEST => Ok(()),
             status => Err(unreadable(status)),
@@ -89,32 +126,64 @@ impl App {
         self.ask(trust, &grant).await
     }
 
+    /// Whether the candidate gave the right to read mail. Microsoft writes the name of a right with or
+    /// without its server, and in letters of either size.
+    fn may_read(&self, given: &str) -> bool {
+        let wanted = self.scope.rsplit('/').next().unwrap_or_default();
+        let wanted = wanted.to_lowercase();
+        let mut given = given.split(' ');
+        given.any(|right| right.to_lowercase().ends_with(&wanted))
+    }
+
     async fn ask(&self, trust: &Trust, grant: &[(&str, &str)]) -> Result<Tokens, Failure> {
-        let app = [
-            ("client_id", self.id.as_str()),
-            ("client_secret", self.secret.as_str()),
-        ];
-        let fields = [&app, grant].concat();
+        let mut fields = vec![("client_id", self.id.as_str())];
+        fields.extend(self.secret.iter().map(|it| ("client_secret", it.as_str())));
+        fields.extend(grant);
         let answer = post(trust, &self.tokens, &fields).await?;
         let said: Said = json(answer).await?;
         match (said.access_token, said.error.as_deref()) {
-            (Some(_), _) if said.scope.is_some_and(|scope| !scope.contains(SCOPE)) => {
+            (Some(_), _) if said.scope.is_some_and(|given| !self.may_read(&given)) => {
                 Err(Failure::Denied)
             }
             (Some(access), _) => Ok(Tokens {
                 access,
                 refresh: said.refresh_token,
+                address: said.id_token.as_deref().map(address).transpose()?.flatten(),
             }),
-            (None, Some("invalid_grant")) => Err(Failure::Refused),
-            (None, Some(error)) => Err(refused(error, said.error_description)),
+            (None, Some("invalid_grant" | "interaction_required")) => Err(Failure::Refused),
+            (None, Some(error)) => Err(refused(error, said.error_description.as_deref())),
             (None, None) => Err(unreadable("it gave no token")),
         }
     }
 }
 
-/// Google refused the app, with an error code and maybe a sentence.
-fn refused(error: &str, description: Option<String>) -> Failure {
-    let words = [Some(error.to_owned()), description];
+/// The address in an id token. The token came straight from the provider over TLS, so the app reads it without
+/// a look at its signature (<https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation>).
+fn address(id_token: &str) -> Result<Option<String>, Failure> {
+    let broken = || unreadable("its id token has another form than the app knows");
+    let person = id_token.split('.').nth(1).ok_or_else(broken)?;
+    let person = BASE64_URL_SAFE_NO_PAD.decode(person);
+    let person = person.map_err(|_| broken())?;
+    let person: Person = serde_json::from_slice(&person).map_err(|_| broken())?;
+    Ok(person.email)
+}
+
+/// What Microsoft says when an employer or a school has to allow the app first
+/// (<https://learn.microsoft.com/en-us/entra/identity-platform/reference-error-codes>).
+const NEEDS_APPROVAL: [&str; 2] = ["AADSTS90094", "AADSTS90095"];
+
+/// Why a provider gave nothing, from its error code and maybe a sentence. Microsoft puts the numbers of the
+/// question after its sentence.
+fn refused(error: &str, description: Option<&str>) -> Failure {
+    let says = |code: &&str| description.is_some_and(|words| words.contains(code));
+    if NEEDS_APPROVAL.iter().any(says) {
+        return Failure::NeedsApproval;
+    }
+    if error == "access_denied" {
+        return Failure::Denied;
+    }
+    let sentence = description.and_then(|words| words.split("Trace ID:").next());
+    let words = [Some(error), sentence.map(str::trim)];
     Failure::AppRefused(words.into_iter().flatten().collect::<Vec<_>>().join(": "))
 }
 
@@ -141,7 +210,7 @@ pub struct SignIn<'a> {
     back: String,
     /// It shows that an answer belongs to this sign-in.
     state: String,
-    /// It shows Google that the app that asks for the tokens is the one that began.
+    /// It shows the provider that the app that asks for the tokens is the one that began.
     verifier: String,
 }
 
@@ -155,13 +224,13 @@ impl<'a> SignIn<'a> {
         Ok(Self {
             app,
             listener,
-            back: format!("http://127.0.0.1:{port}"),
+            back: format!("http://{}:{port}", app.computer),
             state: random()?,
             verifier: random()?,
         })
     }
 
-    /// Google's page for this sign-in. `address` is the mailbox it names there, if the app knows it.
+    /// The provider's page for this sign-in. `address` is the mailbox it names there, if the app knows it.
     pub fn page(&self, address: Option<&str>) -> Url {
         let challenge = BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(&self.verifier));
         let mut page = self.app.consent.clone();
@@ -170,7 +239,7 @@ impl<'a> SignIn<'a> {
                 ("client_id", self.app.id.as_str()),
                 ("redirect_uri", &self.back),
                 ("response_type", "code"),
-                ("scope", SCOPE),
+                ("scope", self.app.scope),
                 ("state", &self.state),
                 ("code_challenge", &challenge),
                 ("code_challenge_method", "S256"),
@@ -227,8 +296,7 @@ impl<'a> SignIn<'a> {
         }
         Some(match (value("code"), value("error").as_deref()) {
             (Some(code), _) => Ok(code),
-            (None, Some("access_denied")) => Err(Failure::Denied),
-            (None, Some(error)) => Err(refused(error, value("error_description"))),
+            (None, Some(error)) => Err(refused(error, value("error_description").as_deref())),
             (None, None) => Err(unreadable("it gave no code")),
         })
     }

@@ -14,7 +14,7 @@ const DONE: &str =
     "SELECT count(*) FROM operations WHERE kind = 'mail_check' AND state = 'succeeded'";
 
 /// What the UI wants the browser to show, for each end of a sign-in.
-fn goodbye() -> Value {
+pub(super) fn goodbye() -> Value {
     json!({
         "connected": "Connected <here>",
         "failed": "Not connected",
@@ -22,6 +22,8 @@ fn goodbye() -> Value {
             { "code": "mail_denied", "words": "You said no." },
             { "code": "mail_app_refused", "words": "It refused the app." },
             { "code": "mail_unreachable", "words": "It is out of reach." },
+            { "code": "mail_needs_approval", "words": "It needs an approval." },
+            { "code": "mail_no_inbox", "words": "It has no mailbox." },
             { "code": "cancelled", "words": "You stopped it." },
         ],
         "back": "Close this & go back.",
@@ -29,7 +31,7 @@ fn goodbye() -> Value {
 }
 
 /// Checks that the browser showed these words, in this order, and none of the others.
-fn assert_shows(page: &str, words: &[&str]) {
+pub(super) fn assert_shows(page: &str, words: &[&str]) {
     let (_, shown) = page.split_once("<body>").unwrap_or_default();
     let lines = shown.split('<').filter_map(|part| part.split_once('>'));
     let lines: Vec<_> = lines
@@ -39,11 +41,43 @@ fn assert_shows(page: &str, words: &[&str]) {
     assert_eq!(lines, words, "{page}");
 }
 
-/// 1 run of the app, beside a Google that knows it. `opened` gets each page that the app opens.
+/// The pages that the app opens in the candidate's browser.
+pub(super) struct Opened(tokio::sync::Mutex<UnboundedReceiver<Url>>);
+
+impl Opened {
+    pub(super) async fn next(&self) -> Outcome<Url> {
+        let page = self.0.lock().await.recv().await;
+        Ok(page.ok_or("the app opened no page")?)
+    }
+}
+
+/// 1 run of the app with mail on, beside the providers of `mail`. The command that opens a page returns once the
+/// other end of `opening` is gone.
+pub(super) async fn beside(mail: Postbox, opening: Receiver<()>) -> Outcome<(App, Opened)> {
+    let (tell, opened) = unbounded_channel();
+    let opener = Mutex::new((tell, opening));
+    let app = App::with(|ctx| Ctx {
+        mail: Arc::new(mail),
+        open_link: Arc::new(move |link| {
+            let url = Url::parse(link.as_str()).map_err(std::io::Error::other)?;
+            let opener = opener.lock();
+            let (tell, opening) = &*opener.map_err(|_| std::io::Error::other("poisoned"))?;
+            tell.send(url).map_err(std::io::Error::other)?;
+            while opening.recv().is_ok() {}
+            Ok(())
+        }),
+        ..ctx
+    })
+    .await?;
+    app.call("mail.enable", json!({})).await?;
+    Ok((app, Opened(opened.into())))
+}
+
+/// 1 run of the app, beside a Google that knows it.
 pub(super) struct AtGoogle {
     pub(super) app: App,
     pub(super) google: FakeGoogle,
-    opened: tokio::sync::Mutex<UnboundedReceiver<Url>>,
+    opened: Opened,
 }
 
 impl AtGoogle {
@@ -52,7 +86,7 @@ impl AtGoogle {
         Self::start(opening, |registered| registered).await
     }
 
-    /// Its command that opens a page returns once the other end of `opening` is gone.
+    /// See `beside`.
     async fn opening_until(opening: Receiver<()>) -> Outcome<Self> {
         Self::start(opening, |registered| registered).await
     }
@@ -70,32 +104,16 @@ impl AtGoogle {
         let google = FakeGoogle::start().await?;
         let registered = change(google.app()?);
         let mail = Postbox::trusting(Trust::only(google.authority())?).at_google(registered);
-        let (tell, opened) = unbounded_channel();
-        let opener = Mutex::new((tell, opening));
-        let app = App::with(|ctx| Ctx {
-            mail: Arc::new(mail),
-            open_link: Arc::new(move |link| {
-                let url = Url::parse(link.as_str()).map_err(std::io::Error::other)?;
-                let opener = opener.lock();
-                let (tell, opening) = &*opener.map_err(|_| std::io::Error::other("poisoned"))?;
-                tell.send(url).map_err(std::io::Error::other)?;
-                while opening.recv().is_ok() {}
-                Ok(())
-            }),
-            ..ctx
-        })
-        .await?;
-        app.call("mail.enable", json!({})).await?;
+        let (app, opened) = beside(mail, opening).await?;
         Ok(Self {
             app,
             google,
-            opened: opened.into(),
+            opened,
         })
     }
 
     async fn page(&self) -> Outcome<Url> {
-        let page = self.opened.lock().await.recv().await;
-        Ok(page.ok_or("the app opened no page")?)
+        self.opened.next().await
     }
 
     async fn asks(&self, address: Option<&str>) -> Result<Value, CoreError> {
@@ -123,9 +141,10 @@ impl AtGoogle {
 }
 
 /// Opens an address of this computer, as a browser does, and returns the whole answer.
-async fn visit(url: &Url) -> Outcome<String> {
+pub(super) async fn visit(url: &Url) -> Outcome<String> {
     let port = url.port().ok_or("the address has no port")?;
-    assert_eq!(url.host_str(), Some("127.0.0.1"));
+    let computer = url.host_str().unwrap_or_default();
+    assert!(["127.0.0.1", "localhost"].contains(&computer), "{url}");
     let mut stream = TcpStream::connect(("127.0.0.1", port)).await?;
     let path = &url[url::Position::BeforePath..];
     let head = format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: text/html\r\n\r\n");
@@ -239,7 +258,7 @@ async fn r10_4_a_google_that_refuses_the_app_says_why_in_its_own_words() -> Outc
             "invalid_client: The provided client secret is invalid.",
         ),
     ] {
-        let secret = secret.to_owned();
+        let secret = Some(secret.to_owned());
         let at = AtGoogle::with(|app| Registered { secret, ..app }).await?;
         let yes = async { visit(&at.google.says_yes(&at.page().await?)?).await };
         let (refused, shown) = tokio::join!(at.asks(None), yes);
@@ -400,7 +419,7 @@ async fn r10_3_no_page_opens_with_mail_off_and_none_for_a_provider_the_app_is_no
     assert_eq!(code(refused), Some(ErrorCode::MailUnregistered));
     at.app.call("mail.disable", json!({})).await?;
     assert_eq!(code(at.asks(None).await), Some(ErrorCode::MailOff));
-    assert!(at.opened.lock().await.try_recv().is_err());
+    assert!(at.opened.0.lock().await.try_recv().is_err());
     Ok(())
 }
 
