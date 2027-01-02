@@ -71,6 +71,16 @@ pub struct Settle {
     pub sent: bool,
 }
 
+/// The input of `apply.pause`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct PauseForm {
+    pub id: String,
+    /// Whether the app stops before it presses Submit.
+    pub is_on: bool,
+}
+
 /// The input of `apply.show_pictures`.
 #[derive(Deserialize)]
 #[cfg_attr(feature = "schema", derive(JsonSchema))]
@@ -111,6 +121,8 @@ pub struct AskedQuestion {
     pub refused: Option<RefusedAnswer>,
     /// Whether the form still waits for an answer that it did not refuse.
     pub is_open: bool,
+    /// What the candidate typed and has not saved, or null. Casey gets null.
+    pub draft: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -381,6 +393,7 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
     };
     let (refused, (going, hold, is_taken_over), runs, questions, answers) =
         ctx.store.read(read).await?;
+    let is_candidate = matches!(ctx.caller, Caller::User);
     let refused = refused.map(|(code, _)| code);
     if refused == Some(ErrorCode::UnknownApplication) {
         return Err(CoreError::new(ErrorCode::UnknownApplication, input.id));
@@ -426,6 +439,7 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
                         error: refused.error,
                     }),
                     is_open: ask.is_open,
+                    draft: ask.draft.filter(|_| is_candidate),
                 })
             })
             .collect::<Result<_, CoreError>>()?,
@@ -502,8 +516,21 @@ pub async fn settle(ctx: Ctx, input: Settle) -> Result<ApplicationForm, CoreErro
         return Err(CoreError::new(ErrorCode::InvalidInput, detail));
     };
     ctx.told.notify_waiters();
+    ctx.live.changed();
     let id = run.application_id;
     get(ctx, ApplicationInput { id }).await
+}
+
+/// Asks the app to stop before it presses Submit on the form of an application, or takes that back while the app is
+/// not there yet. A later run of the same form keeps it.
+pub async fn pause(ctx: Ctx, input: PauseForm) -> Result<NoOutput, CoreError> {
+    let id = input.id.clone();
+    let keep = move |db: &_| apply::pause(db, &id, input.is_on);
+    if !ctx.store.write(keep).await? {
+        return Err(CoreError::new(ErrorCode::UnknownApplication, input.id));
+    }
+    ctx.live.changed();
+    Ok(NoOutput {})
 }
 
 /// Opens the folder that holds the pictures of 1 run. Only a run that the app knows has one.

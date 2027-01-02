@@ -300,8 +300,14 @@ impl Filler {
     }
 
     /// Whether the candidate has the page now, because they asked for a pause before the press on Submit.
-    pub async fn pauses(&self) -> Result<bool, BrowserError> {
-        Ok(self.live.pauses().await?)
+    pub async fn pauses(&self) -> Result<bool, Stop> {
+        let id = self.application_id.clone();
+        let asked = self.run.core.store.read(move |db| apply::pause_of(db, &id));
+        let pauses = asked.await?.is_some();
+        if pauses {
+            self.live.pauses().await.map_err(BrowserError::from)?;
+        }
+        Ok(pauses)
     }
 
     /// Where the button under the page leads, as the page shows it now.

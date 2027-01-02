@@ -224,6 +224,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, applicant::answer),
     },
     ActionSpec {
+        name: "applicant.draft",
+        description: "Keeps what the user types as an answer to a question of a form, before they save it. It sends no form, and no form gets it",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::Excluded("the window sends it while the user types"),
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applicant::DraftAnswer>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, applicant::draft),
+    },
+    ActionSpec {
         name: "applicant.get",
         description: "The facts about the user that forms ask, what the resume says of them, and the questions that only the user can answer",
         cost: Cost::Free,
@@ -391,6 +404,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<apply::ApplicationForm>,
         call: |ctx, input| json_call(ctx, input, apply::get),
+    },
+    ActionSpec {
+        name: "apply.pause",
+        description: "Makes the app stop before it presses Submit on the form of an application and give the page to the user, or takes that back. It holds for every later run, until the user lets the app go on or stops it",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: USERS_HANDS,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<apply::PauseForm>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<app::NoOutput>,
+        call: |ctx, input| json_call(ctx, input, apply::pause),
     },
     ActionSpec {
         name: "apply.picture",
@@ -592,19 +618,6 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<live::LivePages>,
         call: |ctx, input| json_call(ctx, input, live::pages),
-    },
-    ActionSpec {
-        name: "browser.pause",
-        description: "Makes the app stop before it presses Submit on a live page and give the page to the user, or takes that back",
-        cost: Cost::Free,
-        reversibility: Reversibility::ReversibleWrite,
-        autonomy: None,
-        agent: USERS_HANDS,
-        #[cfg(feature = "schema")]
-        input_schema: schema::<live::PausePage>,
-        #[cfg(feature = "schema")]
-        output_schema: output_schema::<app::NoOutput>,
-        call: |ctx, input| json_call(ctx, input, live::pause),
     },
     ActionSpec {
         name: "browser.read_text",
