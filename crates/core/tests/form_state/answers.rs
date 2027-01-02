@@ -341,6 +341,8 @@ async fn a_form_that_is_sent_ends_the_wait_for_a_referral_and_one_that_is_only_f
         (Some(Level::NoSending), "seeking_referral", false, "agent"),
     ] {
         let app = Opened::queued().await?;
+        let yes = json!({ "autopilot_apply": true });
+        app.dispatcher.dispatch("settings.update", yes).await?;
         app.write(|db, id| {
             applications::change_stage(db, id, Stage::SeekingReferral, RequestedBy::User, 5)
         })

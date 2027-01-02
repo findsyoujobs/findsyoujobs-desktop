@@ -1756,7 +1756,7 @@ async fn r2_40_a_settings_write_that_panics_before_its_commit_keeps_the_old_valu
                     spend_limit_month_usd: None,
                     spend_limit_day_usd: None,
                     extra_usage_allowed: true,
-                    autopilot_apply: false,
+                    autopilot_apply: true,
                     stops_before_submit: false,
                     autopilot_min_score: 90,
                 },

@@ -137,11 +137,12 @@ impl App {
         app.call("resume.save", resume).await?;
         let done = |db: &_| onboarding::set_step(db, "done");
         app.ctx.store.write(done).await?;
+        app.submits_on_autopilot(true).await?;
         app.fake.otherwise(|_| streamed(TAILORED));
         Ok(app)
     }
 
-    /// The app of a candidate who finished onboarding, on a computer with no Chrome. Each form ends with that.
+    /// The app of a candidate who finished onboarding and said yes to autopilot, on a computer with no Chrome. Each form ends with that.
     async fn ready() -> Outcome<Self> {
         Self::in_folder(TempDir::new()?, Vec::new()).await
     }

@@ -9,7 +9,7 @@ use common::{context, start};
 use findsyoujobs_core::clock::Clock;
 use findsyoujobs_core::dispatch::{ACTIONS, ActionSpec, Ctx, Dispatcher};
 use findsyoujobs_core::error::{CoreError, ErrorCode};
-use findsyoujobs_store::{MIGRATIONS, Store, StoreError};
+use findsyoujobs_store::{Connection, MIGRATIONS, Store, StoreError};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::sync::broadcast::error::TryRecvError;
@@ -43,7 +43,7 @@ fn row(operations: impl Into<Value>, logs: impl Into<Value>) -> Value {
         "spend_limit_month_usd": 25.0,
         "spend_limit_day_usd": 3.0,
         "extra_usage_allowed": false,
-        "autopilot_apply": true,
+        "autopilot_apply": false,
         "autopilot_min_score": 75,
         "stops_before_submit": false,
     })
@@ -60,7 +60,7 @@ fn arabic_and_dark() -> Value {
         "spend_limit_month_usd": 25.0,
         "spend_limit_day_usd": 3.0,
         "extra_usage_allowed": false,
-        "autopilot_apply": true,
+        "autopilot_apply": false,
         "autopilot_min_score": 75,
         "stops_before_submit": false,
     })
@@ -373,6 +373,32 @@ async fn r1_16_an_unknown_language_or_theme_is_invalid_input_and_the_stored_row_
         dispatcher.dispatch("settings.get", json!({})).await?,
         arabic_and_dark()
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r11_22_an_update_turns_autopilot_off_because_the_candidate_has_not_answered_yet() -> Outcome
+{
+    let folder = TempDir::new()?;
+    let mut versions = MIGRATIONS.iter();
+    let tick = versions.position(|version| version.contains("autopilot_min_score"));
+    let old = Store::open_with(folder.path(), &MIGRATIONS[..tick.ok_or("no tick")?])?;
+    let switch = |db: &Connection| {
+        let read = "SELECT autopilot_apply FROM settings";
+        Ok(db.query_row(read, [], |row| row.get::<_, bool>(0))?)
+    };
+    assert!(old.read(switch).await?, "the last version left it on");
+    old.close()?;
+
+    let (store, dispatcher) = open(&folder)?;
+    let settings = dispatcher.dispatch("settings.get", json!({})).await?;
+    assert_eq!(settings["autopilot_apply"], false);
+    let yes = json!({ "autopilot_apply": true });
+    dispatcher.dispatch("settings.update", yes).await?;
+    store.close()?;
+    let (_store, dispatcher) = open(&folder)?;
+    let settings = dispatcher.dispatch("settings.get", json!({})).await?;
+    assert_eq!(settings["autopilot_apply"], true, "the answer stays");
     Ok(())
 }
 

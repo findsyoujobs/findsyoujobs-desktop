@@ -160,6 +160,7 @@ CREATE TABLE notifications (
 );
 
 ALTER TABLE settings ADD COLUMN autopilot_min_score INTEGER NOT NULL DEFAULT 75;   -- R11.22
+UPDATE settings SET autopilot_apply = 0;   -- R4.24, off until the candidate has answered
 ALTER TABLE settings ADD COLUMN stops_before_submit INTEGER NOT NULL DEFAULT 0 CHECK (stops_before_submit IN (0, 1));   -- R11.46
 
 ALTER TABLE applications ADD COLUMN form_due_at INTEGER;   -- R11.49, null while autopilot owes no form
@@ -263,7 +264,7 @@ A recording leaves out the scripts of the site, so it does not show what the liv
 
 `crates/core/src/autopilot.rs` holds 1 loop, `watch`. The app starts it beside the loop of the scan. It calls `jobs.apply` and `apply.start` through the dispatcher, as the buttons do, with the caller `Schedule`. So [R11.23][R11.23] holds for it in the same place as for Casey, and there is no second way to send.
 
-**When it looks.** At the start of the app, every 30 minutes after that, and when the candidate turns "Submit on autopilot" on. The app keeps the time of the last look in memory only. A look costs 1 read of the database, and a second look takes no job twice, so a look too many does no harm. The clock's own wait wakes after a sleep. Before the end of onboarding, a look takes nothing, because the candidate has not answered "Apply on its own" yet ([R4.24][R4.24]).
+**When it looks.** At the start of the app, every 30 minutes after that, and when the candidate turns "Submit on autopilot" on. The app keeps the time of the last look in memory only. A look costs 1 read of the database, and a second look takes no job twice, so a look too many does no harm. The clock's own wait wakes after a sleep. Until the candidate has answered "Apply on its own", the switch is off ([R4.24][R4.24]). The migration that brings the tick turns it off in each store, because no earlier version asked. Before the end of onboarding, a look takes nothing.
 
 **What it takes.** The jobs of [R11.48][R11.48] with a score of `autopilot_min_score` or more. If scoring, the resume or the model for tailoring is missing, it takes none. It calls `jobs.apply` for each, the best score first, with no cap. The write that starts an application checks [R11.48][R11.48] and the switch again, so a job that the candidate put in the trash meanwhile stays there.
 
@@ -329,6 +330,7 @@ After each look and at the end of each operation, the loop starts the due form w
 | An email-only posting sends 1 LinkedIn message with the resume. With LinkedIn off, autopilot skips it and the card names the address | Rust integration | [R11.21][R11.21] |
 | The tick: 30 jobs at 75 or more get 30 applications and 30 forms, 1 at a time, the best score first. A job at 74, a closed one, one in the trash, one left out, one with an application, one whose application the candidate removed, one whose twin has one, one of a board that is off, one with a sign against the employer and one with no link get none. A job with no date gets one | Rust integration | [R11.22][R11.22], [R11.48][R11.48] |
 | With the switch off, or before the end of onboarding, the tick takes none, and the dispatcher refuses an `apply.start` of the schedule with `autopilot_off` | Rust integration | [R11.15][R11.15], [R11.23][R11.23] |
+| A new store has the switch off. So has a store of the version before the tick, where it was on. A "Yes" after the update stays over a restart | Rust integration | [R4.24][R4.24] |
 | The switch goes off in the middle of a look: no further application starts | Rust integration | [R11.15][R11.15], [R11.48][R11.48] |
 | The app restarts in the middle of a look at 30 jobs: 30 applications and 30 forms, each for another job | Rust integration | [R11.22][R11.22], [R11.49][R11.49] |
 | The app ended after the click, the form may be out, or a receipt moved the application: 2 more looks, a restart and the switch off and on start no second form | Rust integration | [R11.49][R11.49], [R11.28][R11.28] |

@@ -292,12 +292,14 @@ impl App {
         Ok(self.ctx.store.write(insert).await?)
     }
 
-    /// A job at the site of `employer` with a score, for a candidate who finished onboarding.
+    /// A job at the site of `employer` with a score, for a candidate who finished onboarding and said yes to
+    /// autopilot.
     async fn scored(&self, employer: &FakeLlm, score: u8) -> Outcome<String> {
         let id = self.job(format!("{}{POSTING}", employer.url()), "").await?;
         let job = id.clone();
         let keep = move |db: &Connection| {
             db.execute("UPDATE jobs SET score = ?2 WHERE id = ?1", (job, score))?;
+            db.execute("UPDATE settings SET autopilot_apply = 1", [])?;
             onboarding::set_step(db, "done")
         };
         self.ctx.store.write(keep).await?;

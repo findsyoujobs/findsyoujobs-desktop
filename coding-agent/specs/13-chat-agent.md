@@ -105,7 +105,7 @@ Each step is on the disk before the next one starts. So a turn that waited for a
 
 ### 5.2 The tables
 
-Migration 0036 adds the switch, migration 0037 creates `chats` and `chat_messages`, migration 0038 keeps whether a run of the Applier may send ([section 5.1](#51-the-loop), item 6), and migration 0043 creates `nudges`. Each lands with its first writer ([R2.3][R2.3]).
+Migration 0036 adds the switch, migration 0037 creates `chats` and `chat_messages`, migration 0038 keeps whether a run of the Applier may send ([section 5.1](#51-the-loop), item 6), and migration 0043 creates `nudges`. Each lands with its first writer ([R2.3][R2.3]). Migration 0050 turns the switch off until the candidate has answered ([R4.24][R4.24]).
 
 ```sql
 -- 0036
@@ -267,6 +267,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 4. [`talk.md`][talk] names step 14, task T14.1, as next.
 
 <!-- link targets -->
+[R4.24]: 04-onboarding.md#r4-24
 [R5.40]: 05-discovery.md#r5-40
 [R2.3]: 02-store-and-runner.md#r2-3
 [agents]: ../AGENTS.md#engineering-defaults

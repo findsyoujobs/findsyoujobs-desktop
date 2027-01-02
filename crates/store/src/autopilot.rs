@@ -93,7 +93,7 @@ pub fn try_again(
     application_id: &str,
     at: i64,
     kind: &str,
-    tries: usize,
+    tries: u32,
 ) -> Result<(), StoreError> {
     db.execute(TRY_AGAIN, (application_id, at, kind, tries))?;
     Ok(())

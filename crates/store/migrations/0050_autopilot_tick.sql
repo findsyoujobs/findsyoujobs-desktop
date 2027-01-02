@@ -2,6 +2,8 @@
 ALTER TABLE applications ADD COLUMN form_due_at INTEGER;
 ALTER TABLE settings ADD COLUMN autopilot_min_score INTEGER NOT NULL DEFAULT 75
   CHECK (autopilot_min_score BETWEEN 50 AND 95 AND autopilot_min_score % 5 = 0);
+-- Until the candidate has answered whether the app applies on its own, it does not (R4.24).
+UPDATE settings SET autopilot_apply = 0;
 -- Why autopilot started an application: the score of its job and the lowest score it took, at that moment.
 ALTER TABLE application_events ADD COLUMN score INTEGER;
 ALTER TABLE application_events ADD COLUMN min_score INTEGER;

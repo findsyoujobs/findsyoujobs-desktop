@@ -7,7 +7,7 @@ use findsyoujobs_store::Connection;
 use findsyoujobs_store::chats::Level;
 use serde_json::{Value, json};
 
-use super::{Outcome, context};
+use super::{Outcome, context, says_yes};
 
 const LEVELS: [Level; 3] = [Level::Autopilot, Level::NoSending, Level::ReadOnly];
 
@@ -39,6 +39,7 @@ async fn code(ctx: &Ctx, level: Level, action: &str, input: Value) -> Option<Err
 #[tokio::test]
 async fn r13_6_with_the_switch_off_only_the_users_own_press_applies() -> Outcome {
     let (ctx, _folder) = context()?;
+    says_yes(&ctx).await?;
     let press = json!({ "id": "an-application" });
     let on = code(&ctx, Level::Autopilot, "apply.start", press.clone()).await;
     assert_eq!(on, Some(ErrorCode::UnknownApplication), "it goes through");
@@ -138,6 +139,7 @@ async fn r13_2_casey_changes_how_the_app_asks_and_never_whether_it_asks() -> Out
 async fn r13_18_a_level_only_narrows_what_casey_may_do() -> Outcome {
     use ErrorCode::{NoPage, ReadOnly, UnknownApplication, UnknownJob};
     let (ctx, _folder) = context()?;
+    says_yes(&ctx).await?;
     let id = || json!({ "id": "a" });
     for (action, input, at_each_level) in [
         ("jobs.list", json!({}), [None, None, None]),

@@ -61,6 +61,13 @@ fn context() -> Outcome<(Ctx, TempDir)> {
     Ok((on(&folder)?, folder))
 }
 
+/// The candidate turns "Submit on autopilot" on.
+async fn says_yes(ctx: &Ctx) -> Outcome {
+    let yes = json!({ "autopilot_apply": true });
+    call(ACTIONS, ctx.clone(), "settings.update", yes).await?;
+    Ok(())
+}
+
 fn code<T>(outcome: Result<T, CoreError>) -> Option<ErrorCode> {
     outcome.err().map(|error| error.code())
 }
@@ -150,6 +157,7 @@ impl App {
         )
         .await?;
         connect_to(&app.fake, &app.ctx).await?;
+        says_yes(&app.ctx).await?;
         Ok(app)
     }
 

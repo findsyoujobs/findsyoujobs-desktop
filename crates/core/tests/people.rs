@@ -837,6 +837,8 @@ async fn r12_17_with_asking_off_no_ask_goes_out_whoever_wants_it() -> Outcome {
         app.stand(&[("Omar S.", "queued")]).await?;
         app.call("people.set", json!({ "asks_first": false }))
             .await?;
+        app.call("settings.update", json!({ "autopilot_apply": true }))
+            .await?;
         app.seam.run(DAY);
         app.stand(&[("Omar S.", "paused")]).await?;
         assert_eq!(app.site.times(kind), 0, "{kind}");

@@ -19,7 +19,7 @@ use crate::scoring::Missing;
 
 const LOOK_EVERY: Duration = Duration::from_mins(30);
 /// How often autopilot writes 1 resume, and fills 1 form, while the line is lost.
-const TRIES: usize = 3;
+const TRIES: u32 = 3;
 /// How an operation fails when the line is lost.
 const LOST_LINE: [ErrorCode; 4] = [
     ErrorCode::BrowserFailed,
