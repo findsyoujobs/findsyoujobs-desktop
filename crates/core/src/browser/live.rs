@@ -422,8 +422,7 @@ impl Live {
 
 /// The pages the candidate can watch now.
 pub async fn pages(ctx: Ctx, _input: NoInput) -> Result<LivePages, CoreError> {
-    let open = ctx.live.open();
-    let pages = open.iter().map(|open| LivePage {
+    let now = |open: &Open| LivePage {
         id: open.id,
         application_id: open.application_id.clone(),
         url: open.page.url(),
@@ -434,9 +433,8 @@ pub async fn pages(ctx: Ctx, _input: NoInput) -> Result<LivePages, CoreError> {
             true => Pause::Reached,
             false => Pause::No,
         },
-    });
-    let mut pages: Vec<_> = pages.collect();
-    drop(open);
+    };
+    let mut pages: Vec<_> = ctx.live.open().iter().map(now).collect();
     let read = move |db: &_| {
         for page in pages.iter_mut().filter(|page| page.pause == Pause::No) {
             if let Some(id) = &page.application_id
