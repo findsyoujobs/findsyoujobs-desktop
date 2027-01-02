@@ -9,9 +9,9 @@
   const [first, second] = form.querySelectorAll("button");
   const label = (...labels) => ([first.textContent, second.textContent] = labels);
   const note = () => form.querySelector("textarea");
-  const did = (kind) => fetch(`/did/${kind}?to=${form.dataset.to}`, { method: "POST", body: note()?.value ?? "" });
+  const did = (kind) => fetch(`/did/${kind}?to=${form.to}`, { method: "POST", body: note()?.value ?? "" });
   const names = (name, handle) => {
-    form.dataset.to = handle;
+    form.to = handle;
     words.textContent = `Personalize your invitation to ${name} by adding a note. Members are more likely to accept invitations that include a note.`;
   };
   const takes_a_note = (text = "") => {
@@ -28,7 +28,7 @@
   first.onclick = () => (note() ? form.remove() : takes_a_note());
   second.onclick = () => {
     did("invite");
-    localStorage.sent = form.dataset.to;
+    localStorage.sent = form.to;
     form.remove();
   };
   document.body.append(form);

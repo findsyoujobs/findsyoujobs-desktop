@@ -126,7 +126,13 @@ async fn through_form(
             link.unsent().await?;
             link.click("button", &["Add a note", name, handle]).await?;
             link.look().await?;
-            let typed = link.type_in("note", &[name, handle], note).await?;
+            let fields: Vec<u32> = link.read("fields", &[name, handle]).await?;
+            for count in fields {
+                eprintln!(
+                    "the invite form showed {count} field(s) for the note before the first key"
+                );
+            }
+            let typed = link.type_in("note", &[name, handle, note], note).await?;
             if one_line(&typed) != one_line(note) {
                 return Err(changed("the whole note"));
             }

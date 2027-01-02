@@ -39,19 +39,39 @@
   const pressable = (within) => shown("button, a, [role=button], [role=menuitem]").filter((node) => !within || within.contains(node));
   const found = (nodes) => nodes.filter(isOnTop).map((node) => [node, null]);
   const dialogs = () => shown("[role=dialog], [role=alertdialog], dialog, .artdeco-modal");
-  const nameOfForm = (globalThis.nameOfForm ??= new WeakMap());
+  const fieldIn = (form) => shown("textarea").find((node) => form?.contains(node));
+  const shownByForm = (globalThis.shownByForm ??= new WeakMap());
+
+  const keep = (form) => {
+    const { names, fields } = shownByForm.get(form);
+    const name = words(form.innerText).match(/Personalize your invitation to (.+?) by adding a note/)?.[1];
+    if (name) names.add(name);
+    const field = fieldIn(form);
+    if (field) fields.add(field);
+  };
+
+  const everShownBy = (form) => {
+    if (!shownByForm.has(form)) {
+      shownByForm.set(form, { names: new Set(), fields: new Set() });
+      new MutationObserver(() => keep(form)).observe(form, { subtree: true, childList: true, characterData: true, attributes: true });
+    }
+    keep(form);
+    return shownByForm.get(form);
+  };
 
   const ownForm = (name, handle) => {
     const forms = dialogs().filter((node) => words(node.innerText).includes("Add a note to your invitation"));
     const [form, another] = forms.filter((node) => !forms.some((inner) => inner !== node && node.contains(inner)));
     if (!form || another) return null;
-    const named = words(form.innerText).match(/Personalize your invitation to (.+?) by adding a note/)?.[1];
-    if (named) nameOfForm.set(form, named);
-    return nameOfForm.get(form) === name && isAt(handle) && profile()?.name === name ? form : null;
+    const [named, alsoNamed] = everShownBy(form).names;
+    return named === name && !alsoNamed && isAt(handle) && profile()?.name === name ? form : null;
   };
 
   const buttonIn = (form, label) => (form ? found(pressable(form).filter((node) => reads(node, label))).slice(0, 1) : []);
-  const noteIn = (form) => shown("textarea").filter((node) => form?.contains(node)).slice(0, 1);
+  const noteIn = (form, note) => {
+    const field = fieldIn(form);
+    return field ? [[field, written(field.value, note)]] : [];
+  };
 
   const linked = (part, action, isOwn = () => true) => {
     const seen = new Map();
@@ -152,8 +172,8 @@
     return isLinkedToThem && isOfThemAlone(texts, name, headlineOf(person)) && pictures.every(isOfThem) ? chat : null;
   };
 
-  const written = (box, text) => {
-    const [held, ask] = [words(box.innerText), words(text)];
+  const written = (holds, text) => {
+    const [held, ask] = [words(holds), words(text)];
     return { is_whole: held === ask, is_start: ask.startsWith(held) };
   };
 
@@ -256,12 +276,16 @@
 
     button: (label, name, handle) => buttonIn(ownForm(name, handle), label),
 
-    note: (name, handle) => noteIn(ownForm(name, handle)).map((node) => [node, null]),
+    fields: (name, handle) => {
+      const form = ownForm(name, handle);
+      return form ? [[form, everShownBy(form).fields.size]] : [];
+    },
+
+    note: (name, handle, note) => noteIn(ownForm(name, handle), note).filter(([, { is_start }]) => is_start),
 
     sendNote: (name, handle, note) => {
       const form = ownForm(name, handle);
-      const isWhole = noteIn(form).some((field) => words(field.value) === words(note));
-      return isWhole ? buttonIn(form, "Send") : [];
+      return noteIn(form, note).some(([, { is_whole }]) => is_whole) ? buttonIn(form, "Send") : [];
     },
 
     invited: () => (location.pathname.includes("/invitation-manager/") ? linked("in", /\bWithdraw\b/).map(({ link, handle }) => [link, handle]) : []),
@@ -283,22 +307,22 @@
 
     ownChat: (name, handle, id, text) => {
       const chat = ownChat(name, handle, id);
-      return chat ? written(chat.box, text) : null;
+      return chat ? written(chat.box.innerText, text) : null;
     },
 
     held: (name, handle, id, text) => {
       const chat = ownChat(name, handle, id);
-      return chat ? [[chat.box, written(chat.box, text)]] : [];
+      return chat ? [[chat.box, written(chat.box.innerText, text)]] : [];
     },
 
     writeIn: (name, handle, id, text) => {
       const chat = ownChat(name, handle, id);
-      return chat && written(chat.box, text).is_start ? [[chat.box, null]] : [];
+      return chat && written(chat.box.innerText, text).is_start ? [[chat.box, null]] : [];
     },
 
     send: (name, handle, id, text) => {
       const own = ownChat(name, handle, id);
-      if (!own || !written(own.box, text).is_whole) return [];
+      if (!own || !written(own.box.innerText, text).is_whole) return [];
       return found(shown("button").filter((node) => own.chat.contains(node) && reads(node, "Send"))).slice(0, 1);
     },
 
