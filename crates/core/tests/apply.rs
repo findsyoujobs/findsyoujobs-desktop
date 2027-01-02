@@ -1457,6 +1457,7 @@ async fn r8_23_a_captcha_before_the_press_needs_the_candidate_until_they_take_th
     let mark = json!({ "id": id, "is_settled": true });
     let marked = app.call("applications.set_settled", mark).await?;
     assert_eq!(marked["card"]["is_settled"], true);
+    app.seam.move_wall(1);
     app.call("browser.take_control", drive.clone()).await?;
     wants(&app, &id, Value::Null).await?;
     clicks(&app, &drive["page"], 0.95, 0.95).await?;
