@@ -6,6 +6,7 @@ mod chrome_clock;
 #[path = "../common/model.rs"]
 mod model;
 
+mod back;
 mod export;
 mod hostile;
 mod leaves;

@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::applications::{self as tracker, Application, ApplicationInput};
+use crate::clock::Deadline;
 use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::an_operation_ended;
@@ -256,7 +257,8 @@ pub async fn restore(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
         let stopped = leaving
             .leaves
             .with(db, || tracker::seen(&leaving, db, &id), back)?;
-        Ok(stopped.map(|job| one(&job, &id, "")).into_iter().collect())
+        let again = stopped.map(|writing| one(&writing.job_id, &id, &writing.guidance));
+        Ok(again.into_iter().collect())
     };
     ctx.runner.submit_batch(KIND, &ctx.caller, restore).await?;
     let (id, now) = (input.id.clone(), ctx.clock.now());
@@ -269,14 +271,22 @@ pub async fn restore(ctx: Ctx, input: ApplicationInput) -> Result<Application, C
 
 async fn the_stopped_writing_ended(ctx: &Ctx, id: &str) -> Result<(), CoreError> {
     let mut events = ctx.events.subscribe();
-    loop {
-        let id = id.to_owned();
-        let once_it_left = move |db: &_| applications::is_stopping(db, &id);
-        if !ctx.store.write(once_it_left).await? {
-            return Ok(());
+    let ended = async {
+        loop {
+            let id = id.to_owned();
+            let once_it_left = move |db: &_| applications::is_stopping(db, &id);
+            if !ctx.store.write(once_it_left).await? {
+                return Ok(());
+            }
+            an_operation_ended(&mut events).await?;
         }
-        an_operation_ended(&mut events).await?;
-    }
+    };
+    let unsaved = |_| {
+        let detail = "the store did not keep the end of the stopped writing";
+        CoreError::new(ErrorCode::StoreFailed, detail)
+    };
+    let ended = ctx.clock.within(Deadline::STOP_SAVED, ended).await;
+    ended.map_err(unsaved)?
 }
 
 /// Queues a new resume for an application. The one before it stays until the new one passes every

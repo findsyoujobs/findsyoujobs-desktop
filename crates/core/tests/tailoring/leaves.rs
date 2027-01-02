@@ -37,7 +37,7 @@ impl App {
     }
 
     /// An application, the operation that writes its resume, and what lets the model go on.
-    async fn being_written(&self) -> Outcome<(String, Value, Sender<()>)> {
+    pub async fn being_written(&self) -> Outcome<(String, Value, Sender<()>)> {
         let (reply, reached, let_go) = Reply::stream().hold();
         self.fake.script(streamed_after(reply, GOOD));
         let id = self.applied().await?;

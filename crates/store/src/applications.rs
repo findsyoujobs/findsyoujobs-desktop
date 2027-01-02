@@ -100,11 +100,11 @@ const RESTORE: &str = "UPDATE applications SET removed_at = NULL, archived_at = 
         JOIN applications AS a ON a.job_id = t.twin_id
         WHERE t.job_id = applications.job_id AND a.removed_at IS NULL
             AND applications.removed_at IS NOT NULL)";
-const STOPPED: &str = "SELECT job_id FROM applications AS a WHERE id = ?1
-    AND NOT EXISTS (SELECT 1 FROM documents WHERE application_id = a.id)
-    AND (SELECT state = 'cancelled' AND (finished_at >= a.removed_at
-            OR a.archived_at BETWEEN created_at AND finished_at) FROM operations
-        WHERE application_id = a.id AND kind = 'tailor' ORDER BY rowid DESC LIMIT 1)";
+const STOPPED: &str = "SELECT a.job_id, o.input ->> '$.guidance' FROM applications AS a
+    JOIN operations AS o ON o.id = (SELECT id FROM operations
+        WHERE application_id = a.id AND kind = 'tailor' ORDER BY rowid DESC LIMIT 1)
+    WHERE a.id = ?1 AND o.state IN ('cancelled', 'interrupted')
+        AND (o.finished_at >= a.removed_at OR a.archived_at BETWEEN o.created_at AND o.finished_at)";
 const IS_STOPPING: &str = "SELECT EXISTS (SELECT 1 FROM applications AS a
     JOIN operations AS o ON o.application_id = a.id AND o.kind = 'tailor'
         AND o.state IN ('queued', 'running', 'waiting')
@@ -494,11 +494,23 @@ pub fn set_settled(
     Ok(())
 }
 
+/// The writing of a resume that the app stopped, because its application left.
+pub struct StoppedWriting {
+    pub job_id: String,
+    pub guidance: String,
+}
+
 /// Brings back an application that was removed or archived. A removed one stays gone when another
-/// posting of the same role has an application since. It returns the job whose resume the app stopped
-/// writing for that, once that writing has ended.
-pub fn restore(db: &Connection, id: &str) -> Result<Option<String>, StoreError> {
-    let stopped = db.query_row(STOPPED, [id], |row| row.get(0)).optional()?;
+/// posting of the same role has an application since. It returns the writing that the app stopped for
+/// that, once that writing has ended.
+pub fn restore(db: &Connection, id: &str) -> Result<Option<StoppedWriting>, StoreError> {
+    let stopped = db.query_row(STOPPED, [id], |row| {
+        Ok(StoppedWriting {
+            job_id: row.get(0)?,
+            guidance: row.get(1)?,
+        })
+    });
+    let stopped = stopped.optional()?;
     let is_back = db.execute(RESTORE, [id])? == 1;
     Ok(stopped.filter(|_| is_back))
 }

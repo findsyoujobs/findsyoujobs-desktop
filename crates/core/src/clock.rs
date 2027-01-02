@@ -123,6 +123,10 @@ impl Deadline {
     /// How long an application waits for the resume that the app writes for it.
     pub const RESUME_WRITTEN: Self = Self(Duration::from_mins(10));
 
+    /// How long an application that comes back waits for the end of the writing that the app stopped. The
+    /// runner drops a run 2 s after its Stop, and then the store keeps the end.
+    pub const STOP_SAVED: Self = Self(Duration::from_secs(15));
+
     /// How long Chrome stays open with no page of the app in it.
     pub const BROWSER_IDLE: Self = Self(Duration::from_mins(5));
 
