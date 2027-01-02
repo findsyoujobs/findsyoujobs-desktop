@@ -1265,11 +1265,16 @@ async fn r11_47_nothing_of_the_candidate_goes_in_under_a_heading_that_names_anot
 
 /// 2 headings of this form can name somebody. In the first case the first reply calls them no person, and it holds
 /// an answer for a third one. The second reply takes both back. In the second case the first reply leaves both out.
+/// In the third case each reply answers for each of them 2 times.
 #[tokio::test]
 async fn r11_47_the_second_reply_of_a_model_stands_for_the_whole_first_one() -> Outcome {
     let form = include_str!("../../../fixtures/apply/lever-pronouns.html");
     let for_a_partner: &'static str = form.replace("1. India/LATAM", "Partner").leak();
-    for (first, second, is_asked) in [(1..4, 0..0, true), (0..0, 1..3, false)] {
+    for (first, second, is_asked) in [
+        (&[1, 2, 3][..], &[][..], true),
+        (&[], &[1, 2], false),
+        (&[1, 1, 2, 2], &[1, 2, 1, 2], true),
+    ] {
         let app = App::ready().await?;
         app.stops_before_submit(true).await?;
         app.call("applicant.save", ready_to_leave()).await?;
@@ -1277,7 +1282,7 @@ async fn r11_47_the_second_reply_of_a_model_stands_for_the_whole_first_one() -> 
         app.call("prefs.save", pay).await?;
         app.llm.otherwise(move |asked| {
             let is_again = String::from_utf8_lossy(&asked.body).contains("The app refused this");
-            let ids = if is_again { &second } else { &first }.clone();
+            let ids = if is_again { second } else { first }.iter();
             let answers = ids.map(|id| json!({ "id": id, "answer": "no person" }));
             streamed(&json!({ "answers": answers.collect::<Vec<_>>() }).to_string())
         });

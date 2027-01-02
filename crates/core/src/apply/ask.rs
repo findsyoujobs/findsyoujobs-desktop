@@ -16,6 +16,9 @@ use crate::error::{CoreError, ErrorCode};
 use crate::llm::{Kind, Message, Request, Role, complete};
 use crate::runner::kinds::OpCtx;
 
+#[cfg(test)]
+mod whose_test;
+
 const PROMPT: &str = include_str!("ask.md");
 const MAX_TOKENS: u32 = 8_192;
 /// The app names what is wrong with an answer once.
@@ -134,15 +137,21 @@ pub(super) async fn replied<T>(
         let mut refused = Vec::new();
         match read(&reply.text) {
             Ok(answers) => {
-                let has_none = |id: &usize| !answers.iter().any(|answer| answer.id == *id);
-                let without = (1..=count).filter(|id| !may_not_know && has_none(id));
-                refused.extend(without.map(|id| format!("- Question {id} has no answer.")));
-                for answer in answers {
+                let times = |id| answers.iter().filter(|answer| answer.id == id).count();
+                refused.extend((1..=count).filter_map(|id| match times(id) {
+                    0 if !may_not_know => Some(format!("- Question {id} has no answer.")),
+                    0 | 1 => None,
+                    _ => Some(format!("- Question {id} has more than 1 answer.")),
+                }));
+                for answer in &answers {
                     let Some(at) = answer.id.checked_sub(1).filter(|at| *at < count) else {
                         refused.push(format!("- There is no question {}.", answer.id));
                         continue;
                     };
-                    match take(at, &answer) {
+                    if times(answer.id) > 1 {
+                        continue;
+                    }
+                    match take(at, answer) {
                         Ok(given) => taken.extend(given.map(|given| (at, given))),
                         Err(why) => refused.push(format!("- Question {}: {why}", answer.id)),
                     }
@@ -465,24 +474,6 @@ fn stray_fact(text: &str, known: &Text) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Haiku gave null for a street and a phone of the candidate on 2 of 52 recorded forms.
-    #[test]
-    fn r11_4_a_model_has_to_say_whose_contact_it_is() {
-        let says = |answer: Value| {
-            whose(&Answer {
-                id: 1,
-                answer,
-                evidence: String::new(),
-            })
-        };
-        assert!(matches!(says(json!("candidate")), Ok(Some(Given::Own))));
-        assert!(matches!(says(json!("unsure")), Ok(Some(Given::Unsure))));
-        assert!(matches!(says(json!("somebody else")), Ok(None)));
-        for other in [Value::Null, json!(""), json!("Asha Verma"), json!(true)] {
-            assert!(says(other.clone()).is_err(), "{other}");
-        }
-    }
 
     #[test]
     fn a_text_states_no_number_and_no_name_that_the_app_does_not_have() {
