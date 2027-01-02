@@ -115,7 +115,7 @@ function Going({ shell, store, form: { going, code }, step, go }: Props & Runnin
       <p role="status" className="min-w-0 flex-[1_1_200px] text-13 font-semibold text-accText">
         {going.waits_for === null ? t(`sending.step.${now ?? "queued"}`) : joined(because(shell, going.waits_for), goesOn(shell, going.waits_for))}
       </p>
-      <button type="button" onClick={() => go("live")} className={quiet}>{t("live.open")}</button>
+      <button type="button" onClick={() => go("row")} className={quiet}>{t("live.open")}</button>
       <button type="button" onClick={() => store.stop(going.operation_id)} className={quiet}>{t("discover.score.stop")}</button>
     </div>
   );

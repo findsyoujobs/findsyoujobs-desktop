@@ -39,7 +39,8 @@ async function board(user: ReturnType<typeof userEvent.setup>, sidebar: ReturnTy
 }
 
 async function opened(user: ReturnType<typeof userEvent.setup>, sidebar: ReturnType<typeof within>, company: string) {
-  await user.click(await sidebar.findByRole("button", { name: new RegExp(`^${company}`) }));
+  const column = await board(user, sidebar);
+  await user.click(column.getByRole("button", { name: new RegExp(company) }));
   const section = await screen.findByRole("region", { name: "The employer's form" });
   await waitFor(() => expect(section.getAttribute("aria-busy")).toBe("false"));
   return { section, form: within(section), dialog: within(screen.getByRole("dialog", { name: "Application" })) };

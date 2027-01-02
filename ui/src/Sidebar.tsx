@@ -4,17 +4,17 @@ import { line as lineOf, needsUser, rowLine, type Standing, standing } from "./a
 import { type ApplicationsStore, inProgress } from "./applications/tracker";
 import { Avatar } from "./Avatar";
 import { Casey } from "./Casey";
-import { Dialog } from "./Dialog";
 import { count } from "./discover/words";
 import { cents } from "./dollars";
 import { Failure } from "./Failure";
 import { Icon, type IconName } from "./icons";
 import type { LiveStore } from "./live/store";
+import { Dots, Menu, type Place, under } from "./Menu";
 import type { Ready } from "./shell";
 import { Wordmark } from "./Wordmark";
 
 export type Screen = "discover" | "applications" | "referrals" | "resume" | "usage" | "settings";
-type Props = { shell: Ready; wide: boolean; open: Screen | "live"; jobs: number; applications: ApplicationsStore; live: LiveStore; waiting: number; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
+type Props = { shell: Ready; wide: boolean; open: Screen | undefined; row: string | undefined; jobs: number; applications: ApplicationsStore; live: LiveStore; waiting: number; spent: number | undefined; go: (screen: Screen) => void; track: (id: string) => void };
 
 const looks = {
   top: { row: "min-h-[38px] text-14", icon: 18 },
@@ -28,7 +28,7 @@ const groups = [
 ] as const;
 
 type Row = { card: ApplicationCard; now: Standing | undefined; page: LivePage | undefined; is: (typeof groups)[number]["is"] };
-type More = { id: string; top: number; insetInlineEnd: number };
+type More = Place & { id: string };
 
 /** Each application that the user did not archive, those that the app works on now first. */
 function rowsOf(shell: Ready, cards: readonly ApplicationCard[], pages: readonly LivePage[]): Row[] {
@@ -41,29 +41,21 @@ function rowsOf(shell: Ready, cards: readonly ApplicationCard[], pages: readonly
   return rows.sort((one, other) => isAtWork(other) - isAtWork(one));
 }
 
-function besideOf(button: HTMLElement): Omit<More, "id"> {
-  const { x, y, width, height } = button.getBoundingClientRect();
-  return { top: y + height + 4, insetInlineEnd: document.documentElement.dir === "rtl" ? x : innerWidth - x - width };
-}
-
 function RowMenu({ shell: { t }, store, more: { id, ...place }, company, close }: { shell: Ready; store: ApplicationsStore; more: More; company: string; close: () => void }) {
   const { unsettled } = useSyncExternalStore(store.subscribe, store.read);
   return (
-    <Dialog name={`${t("nav.more")}: ${company}`} popover place={place} panel="absolute flex min-w-[170px] max-w-80 flex-col gap-1 rounded-[10px] p-1" close={close}>
+    <Menu name={`${t("nav.more")}: ${company}`} place={place} close={close} items={[{ name: t("nav.settle"), tip: t("nav.settle_tip"), go: () => store.settle(id, true) }]}>
       {unsettled?.id === id && <Failure t={t} title={t("applications.failed.settle")} error={unsettled.error} />}
-      <button type="button" title={t("nav.settle_tip")} onClick={() => store.settle(id)} className="min-h-9 rounded-[7px] px-2.5 text-start text-13 font-semibold">
-        {t("nav.settle")}
-      </button>
-    </Dialog>
+    </Menu>
   );
 }
 
-function RowButton({ shell, wide, row: { card, now, page, is }, open }: { shell: Ready; wide: boolean; row: Row; open: () => void }) {
+function RowButton({ shell, wide, row: { card, now, page, is }, isHere, open }: { shell: Ready; wide: boolean; row: Row; isHere: boolean; open: () => void }) {
   const { t } = shell;
   const says = page?.is_taken ? t("live.taken") : rowLine(shell, card, now);
   const tip = `${card.company}: ${page?.is_taken || now === undefined ? says : lineOf(now)}`;
   return (
-    <button type="button" aria-label={tip} title={tip} onClick={open} className={`flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2 py-[5px] text-start ${wide ? "" : "justify-center"}`}>
+    <button type="button" aria-label={tip} title={tip} aria-current={isHere ? "page" : undefined} onClick={open} className={`flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2 py-[5px] text-start ${isHere ? "bg-rowSel" : ""} ${wide ? "" : "justify-center"}`}>
       <span className={`relative shrink-0 ${page !== undefined && !page.is_taken && card.run_wants === null ? "at-work" : ""}`}>
         <Avatar company={card.company} size="side" />
         {is === "needs" && <span className="absolute -end-[3px] -top-[3px] size-[9px] rounded-full bg-active ring-2 ring-bg" />}
@@ -80,7 +72,7 @@ function RowButton({ shell, wide, row: { card, now, page, is }, open }: { shell:
   );
 }
 
-function Rows({ shell, wide, applications, live, track }: Pick<Props, "shell" | "wide" | "applications" | "live" | "track">) {
+function Rows({ shell, wide, row: shown, applications, live, track }: Pick<Props, "shell" | "wide" | "row" | "applications" | "live" | "track">) {
   const { t, settings } = shell;
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
   const { pages } = useSyncExternalStore(live.subscribe, live.read);
@@ -93,28 +85,27 @@ function Rows({ shell, wide, applications, live, track }: Pick<Props, "shell" | 
       {groups.map(({ is, tone, isOpen }) => {
         const own = rows.filter((row) => row.is === is);
         if (own.length === 0 || (!wide && is === "settled")) return null;
-        const shown = own.map((row) => (
+        const isHere = own.some(({ card }) => card.id === shown);
+        const buttons = own.map((row) => (
           <div key={row.card.id} className={`group/row relative flex shrink-0 ${wide ? "mt-px" : ""}`}>
-            <RowButton shell={shell} wide={wide} row={row} open={() => track(row.card.id)} />
+            <RowButton shell={shell} wide={wide} row={row} isHere={row.card.id === shown} open={() => track(row.card.id)} />
             {wide && is !== "settled" && (
               <button
                 type="button"
                 aria-label={`${t("nav.more")}: ${row.card.company}`}
                 title={t("nav.more")}
                 aria-haspopup="dialog"
-                onClick={({ currentTarget }) => setMore({ id: row.card.id, ...besideOf(currentTarget) })}
+                onClick={({ currentTarget }) => setMore({ id: row.card.id, ...under(currentTarget) })}
                 className={`absolute end-1.5 top-[9px] grid size-7 place-items-center rounded-lg bg-panel text-ink2 shadow-flat group-focus-within/row:opacity-100 group-hover/row:opacity-100 ${held?.card.id === row.card.id ? "" : "opacity-0"}`}
               >
-                <span className="rotate-90">
-                  <Icon name="more" size={14} />
-                </span>
+                <Dots />
               </button>
             )}
           </div>
         ));
-        if (!wide) return shown;
+        if (!wide) return buttons;
         return (
-          <details key={is} open={isOpen} className="group flex shrink-0 flex-col">
+          <details key={`${is} ${isHere}`} open={isOpen || isHere} className="group flex shrink-0 flex-col">
             <summary title={t(`nav.${is}_tip`)} className={`flex min-h-8 cursor-pointer list-none items-center gap-[7px] px-2 pt-1 text-12 font-bold ${tone}`}>
               {t(`nav.${is}`)}
               <span className="font-semibold text-ink3">{count(settings.language, own.length)}</span>
@@ -122,7 +113,7 @@ function Rows({ shell, wide, applications, live, track }: Pick<Props, "shell" | 
                 <Icon name="down" size={13} />
               </span>
             </summary>
-            {shown}
+            {buttons}
           </details>
         );
       })}
@@ -131,7 +122,7 @@ function Rows({ shell, wide, applications, live, track }: Pick<Props, "shell" | 
   );
 }
 
-export function Sidebar({ shell, wide, open, jobs, applications, live, waiting, spent, go, track }: Props) {
+export function Sidebar({ shell, wide, open, row, jobs, applications, live, waiting, spent, go, track }: Props) {
   const { t, settings } = shell;
   const { list } = useSyncExternalStore(applications.subscribe, applications.read);
   const cards = list.phase === "listed" ? list.cards : [];
@@ -175,7 +166,7 @@ export function Sidebar({ shell, wide, open, jobs, applications, live, waiting, 
         {item("referrals", "people", "top", waiting)}
         {item("resume", "doc", "top")}
       </div>
-      <Rows shell={shell} wide={wide} applications={applications} live={live} track={track} />
+      <Rows shell={shell} wide={wide} row={row} applications={applications} live={live} track={track} />
       <div className="flex flex-col gap-0.5 border-t border-line pt-1.5">
         {item("usage", "chart", "foot", 0, spent === undefined ? undefined : t("nav.spent", { spend: cents(settings.language, spent) }))}
         {item("settings", "gear", "foot")}
