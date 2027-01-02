@@ -22,7 +22,7 @@ export const rowNote = "text-12.5 leading-1.45";
 export const rowLine = `${rowNote} text-ink3`;
 export const foot = "text-12 leading-1.5 text-ink3";
 
-/** A `ref` for a message that shows while the page is scrolled past its place. */
+/** A `ref` for what comes up while the page is scrolled past its place. */
 export function intoView(shown: HTMLElement | null): void {
   shown?.scrollIntoView({ block: "nearest" });
 }

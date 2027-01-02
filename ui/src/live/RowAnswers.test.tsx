@@ -224,6 +224,18 @@ test("a resume that the app did not write is written from its step, with what th
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+test("what a button opens in its step comes onto the screen with its own buttons", async () => {
+  const { core, user } = await launch({ card: { form: "not_sent", resume: "out_of_date", needs_user: true }, form: { runs: [{ ...run, status: "failed", code: "form_not_found" }] } });
+  core.answers.set("documents.get", { application_id: id, writing: null, failed: null, refused: null, document: { ...written, is_out_of_date: true } });
+  const steps = within(await screen.findByRole("list"));
+  const again = steps.getByRole("button", { name: "Try again" });
+  const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+  await user.click(again);
+  expect(scrolled.mock.contexts).toContain(steps.getByRole("region", { name: "Send this application?" }));
+  await user.click(steps.getByRole("button", { name: "Write it again" }));
+  expect(scrolled.mock.contexts).toContain((await steps.findByRole("form", { name: "Write it again" })).parentElement);
+});
+
 test("an old resume is written again from the step that sends the form, and the step shuts with the row", async () => {
   const { core, user } = await launch({ card: { form: "not_sent", resume: "out_of_date", needs_user: true }, form: { runs: [{ ...run, status: "failed", code: "form_not_found" }] } });
   core.answers.set("documents.get", { application_id: id, writing: null, failed: null, refused: null, document: { ...written, edited_at: 5, is_out_of_date: true } });

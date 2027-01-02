@@ -5,6 +5,7 @@ import { Guidance, NotWritten } from "../applications/Tailored";
 import type { ApplicationsStore } from "../applications/tracker";
 import { Failure } from "../Failure";
 import { Hint } from "../Hint";
+import { intoView } from "../settings/controls";
 import { eachCost } from "../settings/cost";
 import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
@@ -42,15 +43,17 @@ function Writing({ shell, store: { tailored: store }, models, application: { car
       {resume?.failed && <NotWritten shell={shell} cost={cost} failed={resume.failed} kept={resume.document !== null} again={undefined} />}
       {resume?.refused && <p className="text-13 leading-1.45">{t("tailored.refused")} {t(`error.${resume.refused}`)}</p>}
       {resume && resume.refused === null && resume.writing === null && (
-        <Guidance
-          shell={shell}
-          name={t(resume.document === null ? "tailored.write" : "tailored.again")}
-          cost={cost}
-          edited={resume.document !== null && resume.document.edited_at !== null}
-          start={resume.failed?.guidance ?? resume.document?.guidance ?? ""}
-          close={store.close}
-          write={(guidance) => store.generate(card.id, guidance)}
-        />
+        <div ref={intoView}>
+          <Guidance
+            shell={shell}
+            name={t(resume.document === null ? "tailored.write" : "tailored.again")}
+            cost={cost}
+            edited={resume.document !== null && resume.document.edited_at !== null}
+            start={resume.failed?.guidance ?? resume.document?.guidance ?? ""}
+            close={store.close}
+            write={(guidance) => store.generate(card.id, guidance)}
+          />
+        </div>
       )}
     </div>
   );
@@ -80,7 +83,7 @@ export function SendIt({ name, isStrong, form: { refused }, ...what }: Props & P
     <div ref={shut} className="mt-2">
       {reading && <Writing {...what} />}
       {!reading && isReviewing && (
-        <section aria-label={t("sending.review.title")} className={sheet}>
+        <section ref={intoView} aria-label={t("sending.review.title")} className={sheet}>
           <h2 className="text-13.5 font-bold">{t("sending.review.title")}</h2>
           <GoesOut shell={shell} cost={cost} card={card} url={url} again={() => tailored.open(card, true)} send={sending.start} close={() => sending.review(false)} />
         </section>
