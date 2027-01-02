@@ -140,6 +140,15 @@ export type ResumeState =
    */
   | "not_written";
 /**
+ * What a run wants from the candidate before it goes on.
+ */
+export type RunWants =
+  | "captcha"
+  /**
+   * The code that the site mailed, when the app can't read it in a mailbox.
+   */
+  | "email_code";
+/**
  * A provider, whose rows of the error tables sort its replies.
  */
 export type Provider =
@@ -1301,6 +1310,13 @@ export type Event =
     }
   | {
       /**
+       * The row of an application stands in another place: its run began to wait for the candidate or goes on,
+       * or its 7 days ended. `applications.list` has it.
+       */
+      type: "applications.changed";
+    }
+  | {
+      /**
        * A live page came, went or moved to another address. `browser.pages` names those that are left.
        */
       type: "browser.pages_changed";
@@ -2058,6 +2074,11 @@ export interface ApplicationCard {
    * Where its tailored resume stands, or null when nobody asked for one.
    */
   resume: ResumeState | null;
+  /**
+   * What its run waits for the candidate to do on the open page of its form, or null when it waits for
+   * nothing from them.
+   */
+  run_wants: RunWants | null;
   /**
    * How well its job fits the candidate, from 0 to 100.
    */
@@ -5003,7 +5024,7 @@ export function readApplication(value: unknown, at: string, fail: Fail): Applica
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "is_settled", "job_id", "mail_to_answer", "needs_user", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "is_settled", "job_id", "mail_to_answer", "needs_user", "news", "open_questions", "origin", "resume", "run_wants", "score", "stage", "stage_since", "title", "waits_for"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
@@ -5020,6 +5041,7 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
     "open_questions": readInteger(fields["open_questions"], child(at, "open_questions"), fail, 0, 4294967295),
     "origin": readApplicationOrigin(fields["origin"], child(at, "origin"), fail),
     "resume": (fields["resume"] === null ? null : readResumeState(fields["resume"], child(at, "resume"), fail)),
+    "run_wants": (fields["run_wants"] === null ? null : readRunWants(fields["run_wants"], child(at, "run_wants"), fail)),
     "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),
     "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
     "stage_since": readInteger(fields["stage_since"], child(at, "stage_since"), fail, -9007199254740991, 9007199254740991),
@@ -5552,6 +5574,12 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
       "type": "browser.status_changed",
     };
     }
+    case "applications.changed": {
+  const fields = readFields(value, at, fail, ["type"]);
+    return {
+      "type": "applications.changed",
+    };
+    }
     case "browser.pages_changed": {
   const fields = readFields(value, at, fail, ["type"]);
     return {
@@ -5578,7 +5606,7 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
     };
     }
     default:
-      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"browser.pages_changed\", \"chat.changed\", \"people.changed\", \"settings.changed\"");
+      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"applications.changed\", \"browser.pages_changed\", \"chat.changed\", \"people.changed\", \"settings.changed\"");
   }
 }
 
@@ -6886,6 +6914,10 @@ export function readRunSteps(value: unknown, at: string, fail: Fail): RunSteps {
     "ended_at": (fields["ended_at"] === null ? null : readInteger(fields["ended_at"], child(at, "ended_at"), fail, 0, 9007199254740991)),
     "steps": readList(fields["steps"], child(at, "steps"), fail, (item, at) => readRunStep(item, at, fail)),
   };
+}
+
+export function readRunWants(value: unknown, at: string, fail: Fail): RunWants {
+  return readOneOf(value, at, fail, ["captcha", "email_code"]);
 }
 
 export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResume {

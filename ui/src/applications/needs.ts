@@ -27,10 +27,11 @@ export function isForAPerson(form: FormState | null): boolean {
 }
 
 /** What the app does with an application now or what it needs, or undefined when it is neither. */
-export function standing(shell: Ready, { form, waits_for, resume, stage, open_questions, is_archived, is_sent, needs_user }: ApplicationCard): Standing | undefined {
+export function standing(shell: Ready, { form, waits_for, resume, stage, open_questions, is_archived, is_sent, needs_user, run_wants }: ApplicationCard): Standing | undefined {
   const { t, settings } = shell;
   if (is_archived) return undefined;
   const is = needs_user ? "needs_user" : form === "stopped" || form === "tested" ? "stopped" : "going";
+  if (run_wants !== null) return { is, of: "form", says: t(`applications.needs.is.${run_wants}`) };
   const held = waits_for === null ? undefined : because(shell, waits_for);
   const isWaiting = form === null || form === "not_sent" || form === "stopped" || form === "tested";
   if (isWaiting && !is_sent && (stage === "queued" || stage === "seeking_referral")) {
@@ -68,8 +69,8 @@ export function stands({ t, settings: { language } }: Ready, { stage, stage_sinc
 /** What the row of an application says under the company. */
 export function rowLine(shell: Ready, card: ApplicationCard, now: Standing | undefined): string {
   const { t, settings } = shell;
-  const { form, stage, resume, news, applied_at, mail_to_answer } = card;
-  if (mail_to_answer !== null && mail_to_answer !== news?.kind && now?.act === undefined) return `${t("applications.mail.new")} · ${t(`applications.mail.kind.${mail_to_answer}`)}`;
+  const { form, stage, resume, news, applied_at, mail_to_answer, run_wants } = card;
+  if (run_wants === null && mail_to_answer !== null && mail_to_answer !== news?.kind && now?.act === undefined) return `${t("applications.mail.new")} · ${t(`applications.mail.kind.${mail_to_answer}`)}`;
   if (now !== undefined) return form === "questions" && now.act !== undefined ? now.act : now.says;
   if (stage === "queued" && resume !== null) return t(`tailored.badge.${resume}`);
   if (stage === "applied" && news?.kind === "confirmation") return t("applications.next.receipt");
