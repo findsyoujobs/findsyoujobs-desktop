@@ -5,11 +5,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use findsyoujobs_cdp::{Chrome, LaunchError};
 
 use super::chrome_log::Log;
-use super::waits::Failure;
+use super::waits::{Failure, MINUTE, within};
 
 /// On Linux this is the program that `/usr/bin/google-chrome` starts. That script sends Chrome's log through
 /// `cat`, which a kill of the group ends too, so its log can end while a Chrome process still runs.
@@ -18,6 +19,26 @@ pub const CHROME: &str = if cfg!(target_os = "macos") {
 } else {
     "/opt/google/chrome/chrome"
 };
+
+/// How long the app waits too, before it starts a second Chrome.
+const STANDS_STILL: Duration = Duration::from_secs(15);
+
+/// A Chrome that answers, and its profile. 2 of 12,482 starts of Chrome on a Mac stood still for good, so this ends
+/// such a Chrome and starts 1 more, as the app does.
+pub async fn started() -> Result<(Profile, Chrome), Failure> {
+    let program = Path::new(CHROME);
+    let (profile, stderr) = Profile::new()?;
+    let flags = profile.flags();
+    if let Ok(chrome) = within(STANDS_STILL, launch(program, &flags, stderr)).await {
+        return Ok((profile, chrome?));
+    }
+    profile.log.wait_until_every_process_is_gone()?;
+    fs::remove_dir_all(&profile.folder)?;
+    let (profile, stderr) = Profile::new()?;
+    let flags = profile.flags();
+    let chrome = within(MINUTE, launch(program, &flags, stderr)).await??;
+    Ok((profile, chrome))
+}
 
 /// Starts `program` and returns once it answers.
 pub async fn launch(

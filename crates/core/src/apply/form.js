@@ -423,7 +423,10 @@
     (document.body?.innerText ?? "").includes(name) ||
     find("*").some((node) => node.childElementCount === 0 && node.textContent.includes(name) && seen(node));
 
-  const text = () => (document.body?.innerText ?? "").split(/\n+/).map(clean).filter(Boolean);
+  const text = () => {
+    const isDrawn = document.body && getComputedStyle(document.body).display !== "none";
+    return (isDrawn ? document.body.innerText : "").split(/\n+/).map(clean).filter(Boolean);
+  };
 
   const hear = (event) => {
     const node = event.isTrusted && event.composedPath().find((one) => one.matches?.("button, input[type=submit], [role=button], a[href='#']"));
@@ -494,6 +497,7 @@
     options,
     below,
     page,
+    seen,
     gone: (node) => (seen(node) ? null : true),
     changed: (known) => (known.includes(mark()) ? null : page()),
     listed: () => (globalThis.asked ? listOf(globalThis.asked).map((option) => [option, clean(option.innerText)]) : []),

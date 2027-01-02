@@ -207,7 +207,7 @@ impl Runner {
         self.news.told_to_stop()
     }
 
-    pub(crate) async fn end_what_waits(&self, id: &str) -> Result<(), StoreError> {
+    async fn end_what_waits(&self, id: &str) -> Result<(), StoreError> {
         self.end_what_waits_then(id, || ()).await
     }
 
@@ -254,13 +254,7 @@ impl Runner {
         let news = Arc::clone(&self.news);
         self.store
             .write_then(
-                move |db| {
-                    let end = End::Cancelled { code: None };
-                    waits(db)?
-                        .iter()
-                        .map(|(id, state)| ops::end(db, id, *state, &end, now_ms, running_ms))
-                        .collect::<Result<Vec<_>, _>>()
-                },
+                move |db| cancelled(db, &waits(db)?, now_ms, running_ms),
                 move |ended| {
                     for ended in ended {
                         news.ended(ended, None);
@@ -616,6 +610,19 @@ impl News {
             eprintln!("no window heard that operation {id} is {state}: {error}");
         }
     }
+}
+
+/// Ends operations that did not start, or that wait, because the user stopped them.
+fn cancelled(
+    db: &Connection,
+    waits: &[(OperationId, State)],
+    now_ms: i64,
+    running_ms: i64,
+) -> Result<Vec<Moved>, StoreError> {
+    let end = End::Cancelled { code: None };
+    let each = waits.iter();
+    each.map(|(id, state)| ops::end(db, id, *state, &end, now_ms, running_ms))
+        .collect()
 }
 
 fn split(progress: Option<Progress>) -> (Option<f32>, Option<String>) {

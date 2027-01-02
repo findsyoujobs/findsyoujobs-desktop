@@ -178,7 +178,7 @@ Per [`ui.md` section 4.8][ui-4.8]: the bubble with its nudge note; the window wi
 
 1. A mail since yesterday that asks for an interview or a test, or makes an offer, if the user has not seen it. A rejection makes no nudge.
 2. The best new job with a score of 85 or more.
-3. The number of jobs since yesterday, or since the last nudge with such a number.
+3. The number of jobs since yesterday, or since the last nudge with such a number. The jobs of the first scan are not in it.
 
 A look with no news leaves the day free, so a later one can still find some.
 
@@ -235,6 +235,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 | A call to `browser.choose` fails with `no_choose` at each level, the text that the model gets does not name it, and each list, group and box of a fixture page keeps what it held | Rust integration with real Chrome | [R13.28][R13.28] |
 | A call to `browser.type` fails with `no_type`, and a call to `browser.upload` with `no_upload`, at each level. The text that the model gets names neither, and each field of a fixture page keeps what it held | Rust integration with real Chrome | [R13.29][R13.29], [R13.30][R13.30] |
 | Stop before the first step, while a turn waits for credits, as Casey queues a score, and after the answer: the first 3 leave "You stopped Casey." and stop the work that the turn queued. The fourth changes nothing, also while the app saves the answer and before the turn's operation ends | Rust integration | [Section 5.1](#51-the-loop), item 5 |
+| Stop a turn whose score waits, while another write holds the store for 2 s: the turn and the score end as `cancelled` with no error code | Rust integration | [Section 5.1](#51-the-loop), item 5 |
 | Stop while the store starts a score of Casey's, or lets its model call through: the score ends as stopped, and its model gets no request. A Stop after the answer leaves a score that runs, or that starts later, as it is | Rust integration | [Section 5.1](#51-the-loop), item 5 |
 | Stop while the app saves the answer, with a score of Casey's that runs, or that the store starts just before the answer: the chat ends with the answer, the score goes on, and the turn ends as `succeeded`. If the store refuses the answer, or if the user wrote more meanwhile, the turn and the score end as `cancelled` | Rust integration | [Section 5.1](#51-the-loop), item 5 |
 | Stop and then send a message, while the store is busy, while it starts the turn, and while it refuses the turn's answer: "You stopped Casey." stands above the message, a new turn answers it, and the first turn ends as `cancelled` with its work. Send a message and then Stop: no turn answers it | Rust integration | [Section 5.1](#51-the-loop), item 5 |

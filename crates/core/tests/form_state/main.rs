@@ -38,8 +38,13 @@ fn ran(
     code: Option<&str>,
     at: i64,
 ) -> Result<(), StoreError> {
-    let run = apply::start(db, id, "an-operation", PAPER, FORM, true, at)?;
+    let run = started(db, id, at)?;
     ended(db, &run, status, code, at + 1)
+}
+
+fn started(db: &Connection, id: &str, at: i64) -> Result<String, StoreError> {
+    let run = apply::start(db, id, "an-operation", PAPER, FORM, true, at)?;
+    run.ok_or_else(|| StoreError::Panicked("an earlier run has clicked Submit".to_owned()))
 }
 
 fn ended(
@@ -57,7 +62,7 @@ fn ended(
         evidence_from: None,
         evidence: String::new(),
     };
-    apply::end(db, run, &end, at)
+    apply::end(db, run, &end, at).map(drop)
 }
 
 /// An application to `company` whose tailored resume is written.
@@ -271,7 +276,7 @@ async fn r11_38_the_history_says_what_the_form_that_went_out_said_of_a_referral(
     let app = Opened::queued().await?;
     app.write(|db, id| {
         for (at, status) in [(2, Status::Failed), (12, Status::Submitted)] {
-            let run = apply::start(db, id, "an-operation", PAPER, FORM, true, at)?;
+            let run = started(db, id, at)?;
             let labels = [
                 ("Email", Source::Applicant, "asha@example.com"),
                 ("Were you referred?", Source::Referral, "Yes"),
