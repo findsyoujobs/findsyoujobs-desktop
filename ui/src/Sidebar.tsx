@@ -56,7 +56,7 @@ function RowButton({ shell, wide, row: { card, now, page, is }, isHere, open }: 
   const tip = `${card.company}: ${page?.is_taken || now === undefined ? says : lineOf(now)}`;
   return (
     <button type="button" aria-label={tip} title={tip} aria-current={isHere ? "page" : undefined} onClick={open} className={`flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2 py-[5px] text-start outline-offset-[-2px] ${isHere ? "bg-rowSel" : ""} ${wide ? "" : "justify-center"}`}>
-      <span className={`relative shrink-0 ${page !== undefined && !page.is_taken ? "at-work" : ""}`}>
+      <span className={`relative shrink-0 ${page !== undefined && !page.is_taken && card.run_wants === null ? "at-work" : ""}`}>
         <Avatar company={card.company} size="side" />
         {is === "needs" && <span className="absolute -end-[3px] -top-[3px] size-[9px] rounded-full bg-active ring-2 ring-bg" />}
       </span>

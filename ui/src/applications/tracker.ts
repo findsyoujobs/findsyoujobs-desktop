@@ -236,6 +236,7 @@ export function startApplications(putAway: () => void): ApplicationsStore {
     if (kind === "tailor") tailored.refresh();
   }).catch(reportError);
   on("chat.changed", reload).catch(reportError);
+  on("applications.changed", reload).catch(reportError);
 
   return {
     tailored,
