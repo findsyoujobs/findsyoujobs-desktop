@@ -9,7 +9,7 @@ use findsyoujobs_store::applications::{
 };
 use findsyoujobs_store::apply::{self, Run, Source, Status};
 use findsyoujobs_store::jobs::ManualJob;
-use findsyoujobs_store::mail::Kind;
+use findsyoujobs_store::mail::{self, Kind};
 use findsyoujobs_store::ops::{RequestedBy, State};
 use findsyoujobs_store::people::{self, Answer, Heard};
 use findsyoujobs_store::{Connection, DueAt, StoreError, holds};
@@ -26,7 +26,7 @@ use crate::dispatch::Ctx;
 use crate::error::{CoreError, ErrorCode};
 use crate::event::Event as CoreEvent;
 use crate::llm::holds::Hold;
-use crate::mail::{self, MailSignal};
+use crate::mail::MailSignal;
 use crate::settings::known as known_name;
 
 /// The output of `applications.list`: every application, the one that changed its stage last first.
@@ -455,7 +455,7 @@ pub(crate) struct Found {
     runs: Vec<Run>,
     replies: Vec<Heard>,
     sent: Option<(i64, Vec<apply::Answer>)>,
-    mails: Vec<MailSignal>,
+    mails: Vec<mail::Mail>,
 }
 
 pub(crate) fn find(db: &Connection, id: &str, now: i64) -> Result<Option<Found>, StoreError> {
@@ -592,9 +592,10 @@ impl Found {
         let tries = self.runs.into_iter().map(tried);
         let tries: Vec<_> = tries.collect::<Result<_, _>>()?;
         let replies = self.replies.into_iter().map(ApplicationEvent::from);
+        let mails = self.mails.into_iter().map(MailSignal::try_from);
         let history = woven(events.collect(), tries.into_iter().flatten().collect());
         Ok(Application {
-            mails: self.mails,
+            mails: mails.collect::<Result<_, _>>()?,
             url: row.url.take(),
             location: std::mem::take(&mut row.location),
             notes: std::mem::take(&mut row.notes),
