@@ -74,10 +74,12 @@ function didOf(shell: Ready, { form, run, step, isTaken }: Known): Step[] {
   const isLive = run.ended_at === null;
   const filled = run.steps.flatMap(({ fields }) => fields).filter(({ state }) => state === "filled");
   const lastPage = run.steps.filter(({ kind }) => kind === "page").at(-1);
+  const asks = run.steps.filter(({ kind, state }) => state === "waiting" && isNamed(kind)).at(-1);
   const hold = form?.going?.waits_for;
   return run.steps.flatMap((one): Step[] => {
     const { kind, state, at, page, fields } = one;
-    const is = !isLive || state === "done" ? ends[state] : state === "waiting" && kind !== "page" ? "ask" : "now";
+    const isPast = step === "yours" || (asks !== undefined && asks !== one);
+    const is = !isLive || state === "done" ? ends[state] : isPast ? "done" : state === "waiting" && kind !== "page" ? "ask" : "now";
     if (kind === "page") {
       if (!isLive) return one === lastPage ? leftOn(shell, one, is, filled) : [];
       const busy = fields.find(({ state }) => state === "writing" || state === "typing");

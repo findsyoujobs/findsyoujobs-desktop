@@ -99,16 +99,16 @@ function Header({ shell: { t }, applications, opened, application: { card, locat
 }
 
 /** The browser of a row while it works, or what the app last had on the screen for it. */
-function Pane({ shell, live, applications, page, hand, isOpening, state: { drawn, withheld, failed, last } }: Pick<Props, "shell" | "live" | "applications"> & { page: LivePage | undefined; hand: Hand | undefined; isOpening: boolean; state: LiveState }) {
+function Pane({ shell, live, applications, page, hand, isOpening, isWaiting, state: { drawn, withheld, failed, last } }: Pick<Props, "shell" | "live" | "applications"> & { page: LivePage | undefined; hand: Hand | undefined; isOpening: boolean; isWaiting: boolean; state: LiveState }) {
   const { t } = shell;
-  const isAtWork = page !== undefined && !page.is_taken;
+  const isAtWork = page !== undefined && !page.is_taken && !isWaiting;
   const isLoading = (page !== undefined && drawn !== page.id) || isOpening;
   const resting = page || isOpening ? undefined : last;
   const rests = resting === undefined ? t("live.nothing") : resting.is === "paper" ? t("tailored.title") : t("row.picture", { when: timeOf(shell, resting.at) });
   return (
     <section aria-label={page || isOpening ? t("live.page") : rests} aria-busy={isLoading && failed === undefined} className="flex min-h-0 min-w-0 flex-col gap-3 px-4 pt-3.5 pb-casey">
       <div className="flex h-9 shrink-0 items-center gap-2">
-        {page && <Address url={page.url} says={page.is_taken ? t("live.by_hand") : <span className="inline-flex items-center gap-1.5 text-12 font-bold text-blueInk"><span className="size-[7px] rounded-full bg-blue pulse" />{t("row.live")}</span>} />}
+        {page && <Address url={page.url} says={page.is_taken ? t("live.by_hand") : isAtWork ? <span className="inline-flex items-center gap-1.5 text-12 font-bold text-blueInk"><span className="size-[7px] rounded-full bg-blue pulse" />{t("row.live")}</span> : undefined} />}
         {resting && <Address icon="doc" url={rests} />}
         {hand && <Hint words={hand.tip}>{(hint) => <button type="button" aria-describedby={hint} onClick={hand.go} className={`h-9 shrink-0 rounded-[10px] px-3.5 text-13 font-bold whitespace-nowrap ${page?.is_taken ? "bg-acc text-white" : "bg-fill"}`}>{hand.name}</button>}</Hint>}
       </div>
@@ -184,7 +184,7 @@ export function RowView({ shell, live, applications, wide, go, card: openCard }:
             </ol>
           </div>
         </section>
-        <Pane shell={shell} live={live} applications={applications} page={page} hand={hand} isOpening={page === undefined && going?.state === "running" && isStarting(step)} state={state} />
+        <Pane shell={shell} live={live} applications={applications} page={page} hand={hand} isOpening={page === undefined && going?.state === "running" && isStarting(step)} isWaiting={application !== undefined && application.card.run_wants !== null} state={state} />
       </div>
     </main>
   );

@@ -725,6 +725,7 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 | The run ended there, and waits for the candidate or a mail | A 2 px ring in `active` | 600 | Its time |
 
 - **What the app does now.** Under the step that runs stands 1 line (13 px), such as "Writing the answer to: Why do you want to work here?" or "Typing the answer to: Email". A light moves over its words, and it stands still with reduced motion. The line changes with the question, and never with a keystroke. While the candidate has control it reads "Paused while you have control".
+- **1 current step.** While the run asks the candidate for something, the step that asks is the only current one, and the page before it is done.
 - **What is to come.** "Press Submit" stands at the end, or "Stop before Submit" in a test run. A dotted line leads to it while the app does not know what comes before it.
 - **The answers.** "See them" on a page that is done opens its questions and answers in a card. Once the run ended, its pages are 1 step, such as "Answers in the form: 21". A run that stopped to ask had put none of the answers of that page in the form yet, so they are a step of their own, such as "Answers ready: 14". If a run ended on a page with no answer in it, the step is "Page 1".
 - **How a run ended.** The step that an ended run was at keeps the state that the core gives it, and never a check ([11-applier.md section 5.5][s11-5.5]). The next step says it in words, such as "Not sent" with the reason and "Try again". If both have the same words, such as "Stopped at a CAPTCHA", only the next step shows.
@@ -738,8 +739,8 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 
 **The live view** takes the rest of the width, with a padding of 14 and 16 px.
 
-- The bar above the page (36 px, radius 10) holds the lock, the address, and "Live" in `blueInk` with a dot that pulses. "Take control" stands beside it once the form can take input. Its hint reads "Type into the page yourself. Autopilot waits."
-- The page is named "The page the app is working on". It has a radius of 12 and, while the app works on it, a ring of 3 px in `blue` with a glow of 26 px in `blueGlow`. The ring pulses, and it stands still with reduced motion.
+- The bar above the page (36 px, radius 10) holds the lock, the address, and "Live" in `blueInk` with a dot that pulses. "Live" goes away while the run waits for the candidate. "Take control" stands beside it once the form can take input. Its hint reads "Type into the page yourself. Autopilot waits."
+- The page is named "The page the app is working on". It has a radius of 12 and, while the app works on it, a ring of 3 px in `blue` with a glow of 26 px in `blueGlow`. The ring pulses, and it stands still with reduced motion. There is no ring while the run waits for the candidate, as on its avatar.
 - The picture shows all of the page's own window. If the view is taller than that, the space under the picture is `fill`, so the end of the page shows.
 - While the candidate has control, the ring is off, the bar reads "You are typing", and a pill over the page reads "Your keys and clicks go to this page". The button is "Hand back" in `acc`, with the hint "Give the page back to autopilot".
 - A test run keeps its page ([R11.46][R11.46]). If the candidate presses "Take control", the button goes away, and a line under the bar reads "This is a test run. You can't take control, because a click of yours could send the application."
