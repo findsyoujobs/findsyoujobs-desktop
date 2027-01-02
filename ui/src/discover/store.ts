@@ -129,6 +129,8 @@ export function startDiscover(tracked: () => void): DiscoverStore {
   let shown: View | undefined;
   /** Whether the user just came to this list, so an open job that is not in it leaves the pane. */
   let arrives = false;
+  /** Whether the user just asked for another list, so only a job with a row in it stays in the pane. */
+  let looks = false;
   const reading = new Set<string>();
 
   function show(change: Partial<DiscoverState>): void {
@@ -147,8 +149,9 @@ export function startDiscover(tracked: () => void): DiscoverStore {
 
   async function loadOnce(): Promise<void> {
     const { view } = state;
-    const hasArrived = arrives;
+    const [hasArrived, hasLooked] = [arrives, looks];
     arrives = false;
+    looks = false;
     try {
       if (!listening) {
         await on("operation.changed", ({ kind }) => {
@@ -167,7 +170,9 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       if (list.jobs.length === 0 && shown !== view) show({ detail: undefined });
       shown = view;
       const first = (list.jobs.find((job) => !job.is_older) ?? list.jobs[0])?.id;
-      const id = state.detail?.id ?? first;
+      const open = state.detail?.id;
+      const isLost = hasLooked && !inSight(list, view).some((job) => job.id === open);
+      const id = isLost ? first : (open ?? first);
       if (id !== undefined) await detail(id);
       if (hasArrived && state.detail?.phase === "shown" && state.detail.id !== state.started && (state.detail.job.is_tracked || leaves(state.detail.job, view.tab))) {
         show({ detail: undefined });
@@ -276,7 +281,7 @@ export function startDiscover(tracked: () => void): DiscoverStore {
       void reload();
     },
     look(change) {
-      arrives = true;
+      looks = true;
       rows = page;
       show({ view: { ...state.view, ...change }, isHeld: false });
       void reload();

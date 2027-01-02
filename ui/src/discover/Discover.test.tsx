@@ -730,6 +730,48 @@ test("the filters say which jobs they never hide", async () => {
   expect(filters.getByText("Jobs that do not say where you work stay in.")).toBeTruthy();
 });
 
+test("SRI-217: a search that leaves the open job out opens its first job, and one that finds the open job keeps it", async () => {
+  const { core, user } = await launch();
+  const opened = () => sent(core, "jobs.get").at(-1);
+  const search = screen.getByRole("searchbox", { name: "Search jobs" });
+  await user.click(jobButton("Backend Engineer"));
+  await vi.waitFor(() => expect(opened()).toEqual({ id: "2" }));
+
+  core.answers.set("jobs.list", list([rows[0] as JobRow, rows[1] as JobRow]));
+  await user.type(search, "e");
+  await vi.waitFor(() => expect(titles()).toHaveLength(2));
+  await vi.waitFor(() => expect(sent(core, "jobs.get").slice(-2)).toEqual([{ id: "2" }, { id: "2" }]));
+
+  core.answers.set("jobs.list", list([rows[0] as JobRow]));
+  await user.type(search, "x");
+  await vi.waitFor(() => expect(titles()).toEqual(["AI Engineer"]));
+  await vi.waitFor(() => expect(opened()).toEqual({ id: "1" }));
+  await user.click(press("Start application"));
+  expect(sent(core, "jobs.apply")).toEqual([{ id: "1" }]);
+});
+
+test("SRI-217: a job whose application the user just started gives way to what a search finds", async () => {
+  const { core, user } = await launch();
+  tracks(core);
+  await user.click(press("Start application"));
+  await screen.findByText("The app is writing a resume for it. Nothing is sent.");
+  core.answers.set("jobs.list", list([rows[1] as JobRow]));
+  core.answers.set("jobs.get", job({ id: "2", title: "Backend Engineer" }));
+  await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "b");
+  await vi.waitFor(() => expect(sent(core, "jobs.get").at(-1)).toEqual({ id: "2" }));
+  await vi.waitFor(() => expect(press("Start application").disabled).toBe(false));
+});
+
+test("SRI-217: an open job that goes back in the closed fold of the older jobs leaves the right side", async () => {
+  const { core, user } = await launch();
+  await user.click(screen.getByRole("button", { name: /Show older jobs/ }));
+  await user.click(await screen.findByRole("button", { name: /Data Engineer/ }));
+  await vi.waitFor(() => expect(sent(core, "jobs.get").at(-1)).toEqual({ id: "3" }));
+  await user.click(screen.getByRole("button", { name: /^Filters/ }));
+  await user.click(within(screen.getByRole("dialog", { name: "Filters" })).getByRole("switch", { name: "Show older jobs" }));
+  await vi.waitFor(() => expect(sent(core, "jobs.get").at(-1)).toEqual({ id: "1" }));
+});
+
 test("a slow answer to an old search never replaces the answer to the new one", async () => {
   const { core, user } = await launch();
   let release = (): void => undefined;

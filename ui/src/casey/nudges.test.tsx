@@ -73,6 +73,19 @@ test("R13.13: a great fit opens the job, and new jobs open their tab", async () 
   await waitFor(() => expect(first.core.sent.filter(({ name }) => name === "jobs.list").at(-1)?.input).toMatchObject({ tab: "new" }));
 });
 
+test("SRI-217: the job of a great fit stays open although the list on the screen does not have it", async () => {
+  const { core, user } = await launch(fit);
+  core.answers.set("jobs.list", jobList([row("1", "AI Engineer")]));
+  core.answers.set("jobs.get", job({ id: "2", title: "Data Engineer" }));
+  await user.click(await screen.findByRole("button", { name: /^Data Engineer at Kelpie Pay is a great fit\./ }));
+  const lists = () => core.sent.filter(({ name }) => name === "jobs.list").length;
+  const before = lists();
+  window.dispatchEvent(new Event("focus"));
+  await waitFor(() => expect(lists()).toBeGreaterThan(before));
+  await screen.findByRole("article", { name: "Data Engineer" });
+  await waitFor(() => expect(core.sent.at(-1)).toEqual({ name: "jobs.get", input: { id: "2" } }));
+});
+
 test("R13.13: the x closes the note, and an open window covers it", async () => {
   const { user } = await launch(fresh);
   const name = /^New jobs since yesterday: 1,204/;
