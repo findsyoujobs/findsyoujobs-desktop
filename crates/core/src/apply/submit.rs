@@ -877,7 +877,7 @@ async fn clicked(form: &Submit, press: &Press) -> Result<Clicked, CoreError> {
     let take_back = async || {
         let id = run_id.to_owned();
         let undo = move |db: &_| match is_clicked {
-            true => apply::never_pressed(db, &id, pressed_at),
+            true => apply::never_pressed(db, &id),
             false => apply::go_back(db, &id, pressed_at),
         };
         ctx.store.write(undo).await

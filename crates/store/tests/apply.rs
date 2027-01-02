@@ -165,7 +165,7 @@ fn r11_25_the_press_on_submit_is_a_step_from_the_write_that_lets_it_through() ->
         "the form named what to put right"
     );
     assert!(apply::submitting(&db, &run, 5, true)?);
-    apply::never_pressed(&db, &run, None)?;
+    apply::never_pressed(&db, &run)?;
     assert_eq!(
         steps(&db, &run)?,
         [(StepKind::Pressed, None, 3)],

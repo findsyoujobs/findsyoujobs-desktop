@@ -443,10 +443,10 @@ pub fn go_back(db: &Connection, id: &str, pressed_at: Option<i64>) -> Result<(),
     Ok(())
 }
 
-/// Goes back before the app's click, when it is certain that nobody pressed the button. `pressed_at` is an
-/// earlier click that may have sent the form.
-pub fn never_pressed(db: &Connection, id: &str, pressed_at: Option<i64>) -> Result<(), StoreError> {
-    go_back(db, id, pressed_at)?;
+/// Goes back before the app's click, when it is certain that nobody pressed the button. The database refuses
+/// that click once an earlier press may have sent the form, so there was none.
+pub fn never_pressed(db: &Connection, id: &str) -> Result<(), StoreError> {
+    go_back(db, id, None)?;
     db.execute(NEVER_PRESSED, [id])?;
     Ok(())
 }
