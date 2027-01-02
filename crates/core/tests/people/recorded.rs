@@ -122,6 +122,15 @@ const NO_DEGREE_AND_ANOTHER_IS_INVITED: &str = "
         degree.remove();
         document.querySelector('[aria-label^=\"Invite \"]').innerText = 'Pending';
     }";
+/// What the page shows when the site takes no more of a kind of ask. Nobody recorded it, so it is hand-made.
+pub(super) const SHOWS_A_LIMIT: &str = "() => {
+    const box = document.createElement('div');
+    box.setAttribute('role', 'alertdialog');
+    box.style = 'position: fixed; left: 0; top: 0; width: 360px; z-index: 99; background: white';
+    box.textContent = \"You've reached the weekly limit. Try again in 1 week.\";
+    document.body.append(box);
+}";
+
 const A_DIALOG_IN_EACH_FRAME: &str = "
     if (window !== top && document.body) {
         const dialog = document.createElement('dialog');
@@ -141,9 +150,16 @@ async fn a_profile_is_read_from_its_own_card_and_no_frame_speaks_for_the_page() 
     let stranger = person(None);
     let read = answers_after(&app, NO_DEGREE_AND_ANOTHER_IS_INVITED, &profile);
     assert_eq!(read.await?, [stranger]);
-    assert_eq!(answers(&app, "noForm()").await?, [json!(true)]);
-    let in_a_frame = answers_after(&app, A_DIALOG_IN_EACH_FRAME, "form()").await?;
-    assert_eq!(in_a_frame, Vec::<Value>::new());
+    for (sign, change) in [
+        ("form", ""),
+        ("form", A_DIALOG_IN_EACH_FRAME),
+        ("isInvited", ""),
+        ("isInvited", NO_DEGREE_AND_ANOTHER_IS_INVITED),
+    ] {
+        let call = format!("answered('{sign}', 'limit', '{HANDLE}')");
+        let answered = answers_after(&app, change, &call).await?;
+        assert_eq!(answered, Vec::<Value>::new(), "{sign}");
+    }
     let warnings = answers_after(&app, A_DIALOG_IN_EACH_FRAME, "warnings()").await?;
     assert!(!warnings.is_empty(), "a warning in a frame goes unseen");
     app.end().await

@@ -20,6 +20,8 @@
     return kind === part ? decodeURIComponent(handle ?? "") : "";
   };
 
+  const isPending = (card) => pressable(card).some((node) => names(node).some((text) => /^Pending\b/.test(text)));
+
   const isAt = (handle) => handleOf(location, "in").toLowerCase() === handle.toLowerCase();
 
   const isOnTop = (node) => {
@@ -38,7 +40,12 @@
 
   const pressable = (within) => shown("button, a, [role=button], [role=menuitem]").filter((node) => !within || within.contains(node));
   const found = (nodes) => nodes.filter(isOnTop).map((node) => [node, null]);
-  const dialogs = () => shown("[role=dialog], [role=alertdialog], dialog, .artdeco-modal");
+  const isOfAChat = (node) => node.matches(CHAT) || node.closest(`${SAID}, ${LIST}`) !== null || verbs.everyRoot(node).some((root) => root.querySelector(CHAT));
+  const dialogs = () => shown("[role=dialog], [role=alertdialog], dialog, .artdeco-modal").filter((node) => !isOfAChat(node));
+  const warnings = () => {
+    const nodes = drawn("[role=alert], [role=alertdialog], [role=dialog], dialog, .artdeco-modal").filter((node) => !isOfAChat(node));
+    return nodes.map((node) => [node, words(node.innerText).slice(0, 2000)]);
+  };
   const nameOfForm = (globalThis.nameOfForm ??= new WeakMap());
 
   const ownForm = (name, handle) => {
@@ -167,8 +174,39 @@
   const ownInvites = (handle) =>
     shown(INVITE).filter((link) => new URL(link.href).searchParams.get("vanityName")?.toLowerCase() === handle.toLowerCase());
 
+  const formOf = (name, handle) => {
+    const own = ownForm(name, handle);
+    const form = own ?? dialogs()[0];
+    if (!form) return null;
+    const bare = pressable(form).find((node) => reads(node, "Send without a note"));
+    return {
+      is_theirs: own !== null,
+      asks_for_email: verbs.everyRoot(form).some((root) => root.querySelector("input[type=email]")),
+      can_send: Boolean(bare) && !bare.matches(":disabled, [aria-disabled=true]"),
+      can_note: pressable(form).some((node) => reads(node, "Add a note")),
+    };
+  };
+
+  const shows = {
+    form: formOf,
+    isInvited: (handle) => {
+      const card = isAt(handle) ? profile()?.card : null;
+      return Boolean(card) && isPending(card);
+    },
+    isEmptied: (name, text) => {
+      const chat = chatWith(name);
+      return chat !== null && !written(chat.box, text).is_whole;
+    },
+  };
+
   return {
-    warnings: () => drawn("[role=alert], [role=alertdialog], [role=dialog], dialog, .artdeco-modal").map((node) => [node, words(node.innerText).slice(0, 2000)]),
+    warnings,
+
+    answered: (sign, rules, ...of) => {
+      const warning = warnings().find(([, text]) => new RegExp(rules, "i").test(text))?.[1] ?? null;
+      const shown = shows[sign](...of);
+      return warning !== null || shown ? { warning, shown } : null;
+    },
 
     me: () => {
       const name = words(drawn(".global-nav__me img[alt]")[0]?.alt).replace(/^Photo of /, "");
@@ -221,7 +259,7 @@
         name: person.name,
         is_theirs: isAt(handle),
         degree: degreeOf(words(person.card.innerText)),
-        is_invited: pressable(person.card).some((node) => names(node).some((text) => /^Pending\b/.test(text))),
+        is_invited: isPending(person.card),
       };
     },
 
@@ -237,22 +275,6 @@
       const card = profile()?.card;
       return found(pressable().filter((node) => card?.contains(node) && (reads(node, "More") || reads(node, "More actions")))).slice(0, 1);
     },
-
-    form: (name, handle) => {
-      const own = ownForm(name, handle);
-      const form = own ?? dialogs()[0];
-      if (!form) return null;
-      const bare = pressable(form).find((node) => reads(node, "Send without a note"));
-      return {
-        text: words(form.innerText).slice(0, 2000),
-        is_theirs: own !== null,
-        asks_for_email: verbs.everyRoot(form).some((root) => root.querySelector("input[type=email]")),
-        can_send: Boolean(bare) && !bare.matches(":disabled, [aria-disabled=true]"),
-        can_note: pressable(form).some((node) => reads(node, "Add a note")),
-      };
-    },
-
-    noForm: () => (isPage && dialogs().length === 0 ? true : null),
 
     button: (label, name, handle) => buttonIn(ownForm(name, handle), label),
 

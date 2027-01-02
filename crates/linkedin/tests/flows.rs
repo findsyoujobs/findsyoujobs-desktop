@@ -1,5 +1,5 @@
 //! The flows as the app sees them: each act the module asks for, and what it makes of the answers. The
-//! answers are written by hand. A recorded page proves `me`, `profile`, `noForm`, `message` and the names of
+//! answers are written by hand. A recorded page proves `me`, `profile`, `message` and the names of
 //! `cards` (`crates/core/tests/people/recorded.rs`), and no recorded page proves the others yet.
 
 use std::collections::HashMap;
@@ -74,6 +74,7 @@ impl App {
             ("inbox", json!(true)),
             ("listed", json!(true)),
             ("said", json!(true)),
+            ("answered", json!({ "warning": null })),
         ]);
         app.shows.extend(shows.iter().cloned());
         app
@@ -84,7 +85,10 @@ impl App {
             ("held", arguments) => ("ownChat", arguments),
             other => other,
         };
-        let shown = self.shows.get(name).cloned()?;
+        let mut shown = self.shows.get(name).cloned()?;
+        if name == "answered" && arguments.starts_with("\"form\"") {
+            shown["shown"] = json!(self.shows.get("form"));
+        }
         let Some(held) = shown.as_str().filter(|_| name == "ownChat") else {
             return Some(shown);
         };
@@ -248,7 +252,7 @@ fn profile_of(name: &str, degree: u8, is_invited: bool) -> (&'static str, Value)
 fn form(asks_for_email: bool, text: &str) -> (&'static str, Value) {
     (
         "form",
-        json!({ "text": text, "is_theirs": text == FORM, "asks_for_email": asks_for_email, "can_send": !asks_for_email, "can_note": true }),
+        json!({ "is_theirs": text == FORM, "asks_for_email": asks_for_email, "can_send": !asks_for_email, "can_note": true }),
     )
 }
 
@@ -371,6 +375,7 @@ async fn an_invite_with_no_form_after_the_click_is_settled_by_reading() -> Test 
         ("invite", json!([null])),
         ("invited", json!(["rhea-n"])),
     ]);
+    app.shows.remove("answered");
     assert_eq!(outcome(app.run(invite(Some(NOTE))).await?)?, Outcome::Sent);
     assert_eq!(
         app.log[1..],
@@ -475,19 +480,84 @@ async fn an_invite_whose_last_click_broke_is_settled_by_reading() -> Test {
     Ok(())
 }
 
-#[tokio::test]
-async fn the_sites_own_limit_ends_an_invite_with_the_time_it_names() -> Test {
-    let text = "You've reached the weekly invitation limit. Try again in 1 week.";
-    let mut app = App::new(&[
-        profile(2, false),
+fn clicks_that_can_send() -> [(Ask, u8, &'static str); 4] {
+    let message = Ask::Message {
+        person: rhea(),
+        text: "Hi".to_owned(),
+    };
+    [
+        (invite(None), 2, "invite"),
+        (invite(None), 2, "Send without a note"),
+        (invite(Some(NOTE)), 2, "sendNote"),
+        (message, 1, "send"),
+    ]
+}
+
+fn ready_to_send(degree: u8) -> App {
+    App::new(&[
+        profile(degree, false),
         ("invite", json!([null])),
-        form(false, text),
-    ]);
+        form(false, FORM),
+        ("message", json!(["ACo1"])),
+        ("ownChat", json!("")),
+    ])
+}
+
+#[tokio::test]
+async fn r12_6_a_limit_after_a_click_takes_its_count_back_and_ends_the_run() -> Test {
+    let text = "You've reached the weekly invitation limit. Try again in 1 week.";
     let for_ms = Some(7 * 24 * 60 * 60 * 1_000);
-    assert_eq!(
-        app.run(invite(None)).await?,
-        Err(Fault::LimitReached { for_ms })
-    );
+    for shows in [
+        ("answered", json!({ "warning": text })),
+        ("warnings", json!([text])),
+    ] {
+        for (ask, degree, click) in clicks_that_can_send() {
+            let mut app = ready_to_send(degree);
+            app.after.insert(click, vec![shows.clone()]);
+            let ended = app.run(ask).await?;
+            assert_eq!(ended, Err(Fault::LimitReached { for_ms }), "{click}");
+            let last = &app.log[app.log.len() - 2..];
+            assert!(last[0].starts_with("send"), "{click}: {last:?}");
+            assert!(last[0].contains(click), "{click}: {last:?}");
+            assert_eq!(last[1], "unsent", "{click}");
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_6_a_restriction_after_a_click_proves_nothing_of_the_click() -> Test {
+    let text = "Your account is restricted from sending invitations for one week";
+    let restricted = Fault::Restricted {
+        for_ms: Some(7 * 24 * 60 * 60 * 1_000),
+        is_final: false,
+    };
+    for (ask, degree, click) in clicks_that_can_send() {
+        let mut app = ready_to_send(degree);
+        let warning = json!({ "warning": text });
+        app.after.insert(click, vec![("answered", warning)]);
+        assert_eq!(app.run(ask).await?, Err(restricted.clone()), "{click}");
+        let last = app.log.last().ok_or("no act")?;
+        assert!(last.starts_with("send"), "{click}: {last}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_9_each_click_that_can_send_is_followed_by_a_wait_a_rest_and_a_look() -> Test {
+    for (ask, degree, click) in clicks_that_can_send() {
+        let mut app = ready_to_send(degree);
+        outcome(app.run(ask).await?)?;
+        let kinds: Vec<_> = app.acts.iter().map(|(kind, _)| *kind).collect();
+        let sends = kinds
+            .iter()
+            .enumerate()
+            .filter(|(_, kind)| **kind == "send");
+        for (at, _) in sends {
+            let next = &kinds[at + 1..at + 4];
+            assert_eq!(next, ["await", "rest", "read"], "{click}: {kinds:?}");
+        }
+    }
     Ok(())
 }
 

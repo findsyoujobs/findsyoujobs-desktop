@@ -3,7 +3,7 @@
 //! first one names the person in 1 sentence, and the one with the field for the note names nobody.
 
 use super::chat::{CHAT, NONE, STRANGER, ends};
-use super::recorded::{HANDLE, NAME, PAGE, TOP_BAR, answers_after, on, serving};
+use super::recorded::{HANDLE, NAME, PAGE, SHOWS_A_LIMIT, TOP_BAR, answers_after, on, serving};
 use super::*;
 
 const FORM: &str = include_str!("form.js");
@@ -25,6 +25,8 @@ struct Seen {
     spent: usize,
     ended: Vec<Value>,
     standing: Value,
+    stopped: Value,
+    clicks: usize,
 }
 
 /// 1 invite to the person of the recorded profile. `then` runs in the page once the form stands open.
@@ -37,6 +39,8 @@ async fn invited(notes: u32, then: &str) -> Outcome<Seen> {
             const open = {FORM};
             const form = open('{NAME}', '{HANDLE}');
             const stranger = ['{STRANGER}', 's901'];
+            const chat = {CHAT};
+            const limit = {SHOWS_A_LIMIT};
             const after = (letters, change) => {{
                 const look = () => {{
                     if (form.note()?.value.length !== letters) return;
@@ -65,7 +69,7 @@ async fn invited(notes: u32, then: &str) -> Outcome<Seen> {
     app.seam.run(FIRST);
     let is_over = |list: &Value| !ends(list).is_empty();
     let ended = ends(&app.within(MINUTE, "operations.list", is_over).await?);
-    let list = app.call("referrals.list", json!({})).await?;
+    let mut list = app.call("referrals.list", json!({})).await?;
     let now = app.ctx.clock.now();
     let spends = app.ctx.store.read(move |db: &_| spends(db, now)).await?;
     let is_invite = |spend: &&Spend| spend.meter == Meter::Invites.name();
@@ -78,9 +82,13 @@ async fn invited(notes: u32, then: &str) -> Outcome<Seen> {
     let seen = Seen {
         invites: of("invite"),
         letters: of("letter"),
+        clicks: of("click").len(),
         spent: spends.iter().filter(is_invite).count(),
         ended,
-        standing: list["jobs"][0]["people"][0]["standing"].clone(),
+        standing: list["jobs"][0]["people"][0]["standing"].take(),
+        stopped: list["account"]["pauses"]
+            .get(0)
+            .map_or(Value::Null, |pause| pause["meter"].clone()),
     };
     app.end().await?;
     Ok(seen)
@@ -93,6 +101,42 @@ async fn r12_10_an_invite_goes_out_in_the_form_that_named_the_person() -> Outcom
         assert_eq!(seen.invites, [expected], "{:?}", seen.ended);
         assert_eq!((seen.spent, seen.standing), (1, json!("invite_sent")));
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_6_a_limit_after_any_click_stops_the_invites_and_takes_its_count_back() -> Outcome {
+    let after_connect = "form.remove(); setTimeout(limit, 400);";
+    let beside_the_form = "setTimeout(limit, 400);";
+    let after_the_last =
+        "form.sends = () => { form.did('click'); form.remove(); setTimeout(limit, 400); };";
+    let after_pending = "form.sends = () => { form.did('click'); form.is_pending(); form.remove(); setTimeout(limit, 400); };";
+    for (notes, then, clicks) in [
+        (3, after_connect, 0),
+        (3, beside_the_form, 0),
+        (3, after_the_last, 1),
+        (0, after_the_last, 1),
+        (3, after_pending, 1),
+    ] {
+        let seen = invited(notes, then).await?;
+        assert_eq!((seen.invites.len(), seen.clicks), (0, clicks), "{then}");
+        assert_eq!(seen.ended, ["people_paused"], "{then}");
+        assert_eq!(seen.stopped, "invites", "{then}");
+        assert_eq!((seen.spent, seen.standing), (0, json!("queued")), "{then}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_6_the_words_of_a_limit_in_a_chat_stop_no_invite() -> Outcome {
+    let then = format!(
+        "const lines = [{{ from: '{STRANGER}', text: 'I reached my weekly invitation limit' }}];
+        chat({{ head: '{STRANGER}', lines }}).setAttribute('role', 'dialog');
+        form.style.zIndex = 10;"
+    );
+    let seen = invited(3, &then).await?;
+    assert_eq!((seen.ended, seen.stopped), (vec![Value::Null], Value::Null));
+    assert_eq!(seen.invites, [format!("{HANDLE}: {NOTE}")]);
     Ok(())
 }
 
@@ -193,12 +237,12 @@ async fn r12_10_only_1_open_form_that_names_the_whole_person_gets_a_press() -> O
         ),
         (
             "their form with the field",
-            format!("const form = {theirs}; read('form'); form.takes_a_note('{NOTE}')"),
+            format!("const form = {theirs}; read(); form.takes_a_note('{NOTE}')"),
             [0, 0, 1, 1],
         ),
         (
             "the same with a cut note",
-            format!("const form = {theirs}; read('form'); form.takes_a_note('Hel')"),
+            format!("const form = {theirs}; read(); form.takes_a_note('Hel')"),
             [0, 0, 1, 0],
         ),
         (
@@ -209,7 +253,7 @@ async fn r12_10_only_1_open_form_that_names_the_whole_person_gets_a_press() -> O
         (
             "a form with the field that named another after them",
             format!(
-                "const form = {theirs}; read('form'); form.names('{STRANGER}', 's901'); read('form'); form.takes_a_note('{NOTE}')"
+                "const form = {theirs}; read(); form.names('{STRANGER}', 's901'); read(); form.takes_a_note('{NOTE}')"
             ),
             [0, 0, 0, 0],
         ),
@@ -243,7 +287,7 @@ async fn r12_10_only_1_open_form_that_names_the_whole_person_gets_a_press() -> O
             let change = format!(
                 "if (window === top) {{
                     const open = {FORM};
-                    const read = (name) => ({reads})(verbs)[name]('{NAME}', '{HANDLE}');
+                    const read = () => ({reads})(verbs).answered('form', 'limit', '{NAME}', '{HANDLE}');
                     {change};
                 }}"
             );

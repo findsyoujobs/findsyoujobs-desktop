@@ -3,7 +3,7 @@
 //! chats: "New message" over a pill with the name, or the name and when they were last there, and then a
 //! card with the name, the degree and the headline.
 
-use super::recorded::{HANDLE, NAME, PAGE, TOP_BAR, answers_after, on, serving};
+use super::recorded::{HANDLE, NAME, PAGE, SHOWS_A_LIMIT, TOP_BAR, answers_after, on, serving};
 use super::*;
 
 pub(super) const CHAT: &str = include_str!("chat.js");
@@ -383,6 +383,7 @@ struct Seen {
     spent: usize,
     ended: Vec<Value>,
     person: Value,
+    stopped: Value,
     kept: String,
 }
 
@@ -431,6 +432,7 @@ async fn after_days(days: usize, page: &str, chat: &Value, then: &str) -> Outcom
             const chat = {chat};
             const [theirs, namesake, unlinked] = {};
             const bubble = open(chat);
+            const limit = {SHOWS_A_LIMIT};
             {OPENS}
             {then}
         }}, true)</script>",
@@ -461,7 +463,7 @@ async fn after_days(days: usize, page: &str, chat: &Value, then: &str) -> Outcom
             list.await?
         });
     }
-    let person = app.call("referrals.list", json!({})).await?["jobs"][0]["people"][0].take();
+    let mut list = app.call("referrals.list", json!({})).await?;
     let now = app.ctx.clock.now();
     let spends = app.ctx.store.read(move |db: &_| spends(db, now)).await?;
     let is_message = |spend: &&Spend| spend.meter == Meter::Messages.name();
@@ -477,7 +479,10 @@ async fn after_days(days: usize, page: &str, chat: &Value, then: &str) -> Outcom
         messages: of("message"),
         spent: spends.iter().filter(is_message).count(),
         ended,
-        person,
+        person: list["jobs"][0]["people"][0].take(),
+        stopped: list["account"]["pauses"]
+            .get(0)
+            .map_or(Value::Null, |pause| pause["meter"].clone()),
         kept: std::fs::read_to_string(kept).unwrap_or_default(),
     };
     app.end().await?;
@@ -492,6 +497,32 @@ async fn r12_10_a_message_goes_out_in_the_chat_that_the_persons_own_link_opened(
         (seen.spent, &seen.person["standing"]),
         (1, &json!("message_sent"))
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_6_a_limit_after_send_in_a_chat_stops_the_messages_and_takes_the_count_back() -> Outcome
+{
+    let stays = "bubble.sends = () => setTimeout(limit, 400);";
+    let empties = "bubble.sends = () => { bubble.box.replaceChildren(); setTimeout(limit, 400); };";
+    for then in [stays, empties] {
+        let seen = after_days(1, PAGE, &new_chat(&[NAME]), then).await?;
+        assert_eq!(seen.ended, ["people_paused"], "{then}");
+        assert_eq!(seen.stopped, "messages", "{then}");
+        assert_eq!(seen.person["standing"], "queued", "{then}");
+        assert_eq!((seen.spent, seen.messages), (0, vec![]), "{then}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn r12_6_a_person_who_writes_of_a_limit_stops_no_message() -> Outcome {
+    let mut chat = thread(NAME, NAME);
+    chat["lines"][0]["text"] = json!("I reached my weekly limit of invitations");
+    let then = "bubble.setAttribute('role', 'dialog');";
+    let seen = after_days(1, PAGE, &chat, then).await?;
+    assert_eq!(seen.messages, [format!("w368%20w82: {TEXT}")]);
+    assert_eq!((seen.ended, seen.stopped), (vec![Value::Null], Value::Null));
     Ok(())
 }
 

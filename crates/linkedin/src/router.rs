@@ -22,6 +22,10 @@ static LIMITED: LazyLock<Regex> = LazyLock::new(|| {
 });
 static NO_MORE: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"(reached|hit|exceeded).{0,60}\blimit\b|too many (pending )?invit"));
+pub(crate) static WARNINGS: LazyLock<String> = LazyLock::new(|| {
+    let rules = [&CHECK, &LIMITED, &NO_MORE].map(|rule| rule.as_str().replacen("(?i)", "", 1));
+    rules.join("|")
+});
 static FINAL: LazyLock<Regex> = LazyLock::new(|| pattern(r"permanent"));
 static SPAN: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"\b(\d{1,3}|an?|one|two|three)[ -](hour|day|week|month)s?\b"));

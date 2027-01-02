@@ -26,11 +26,16 @@
   heading.textContent = "Add a note to your invitation?";
   label("Add a note", "Send without a note");
   first.onclick = () => (note() ? form.remove() : takes_a_note());
-  second.onclick = () => {
+  const is_pending = () => {
+    for (const link of document.querySelectorAll(`main a[href*="vanityName=${form.dataset.to}"]`)) link.textContent = "Pending";
+  };
+  const sends = () => {
     did("invite");
     localStorage.sent = form.dataset.to;
+    is_pending();
     form.remove();
   };
+  second.onclick = () => form.sends();
   document.body.append(form);
-  return Object.assign(form, { names, note, takes_a_note });
+  return Object.assign(form, { names, note, takes_a_note, did, is_pending, sends });
 }

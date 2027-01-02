@@ -2,6 +2,7 @@ use fastrand::Rng;
 use findsyoujobs_people::{
     Act, Arrival, Broke, Fault, FromModule, Meter, ModuleEnd, ToModule, Who,
 };
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -15,6 +16,12 @@ pub(crate) struct Link {
     end: ModuleEnd,
     pub(crate) rng: Rng,
     pub(crate) rest_ms: u64,
+}
+
+#[derive(Deserialize)]
+struct Answered<T> {
+    warning: Option<String>,
+    shown: Option<T>,
 }
 
 fn script(name: &str, arguments: &[&str]) -> String {
@@ -180,19 +187,39 @@ impl Link {
         self.act(Act::Unsent).await.map(drop)
     }
 
-    pub(crate) async fn send(
+    pub(crate) async fn send<T: DeserializeOwned>(
         &mut self,
         meters: Vec<Meter>,
-        name: &str,
-        arguments: &[&str],
-    ) -> Result<(), Fault> {
+        (name, arguments): (&str, &[&str]),
+        (sign, of): (&str, &[&str]),
+    ) -> Result<Option<T>, Fault> {
         let act = Act::Send {
             meters,
             find: script(name, arguments),
             path: human::path(&mut self.rng),
             rest_ms: self.rest_ms,
         };
-        self.act(act).await.map(drop)
+        self.act(act).await?;
+        let wanted = [&[sign, router::WARNINGS.as_str()], of].concat();
+        let answered: Answered<T> = match self.see("answered", &wanted).await {
+            Err(Fault::TimedOut { .. }) => Answered {
+                warning: None,
+                shown: None,
+            },
+            answered => answered?,
+        };
+        let mut warnings: Vec<_> = answered.warning.into_iter().collect();
+        if warnings.is_empty() {
+            self.look().await?;
+            warnings = self.read("warnings", &[]).await?;
+        }
+        let Some(fault) = warnings.iter().find_map(|text| router::of_warning(text)) else {
+            return Ok(answered.shown);
+        };
+        if matches!(fault, Fault::LimitReached { .. }) {
+            self.unsent().await?;
+        }
+        Err(fault)
     }
 }
 

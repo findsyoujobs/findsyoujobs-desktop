@@ -6,7 +6,6 @@ use crate::human::one_line;
 use crate::inbox;
 use crate::link::{Link, changed};
 use crate::name::is_same_person;
-use crate::router;
 
 const MOST_CHATS: u32 = 10;
 
@@ -26,7 +25,6 @@ struct Written {
 
 #[derive(Deserialize)]
 struct Form {
-    text: String,
     is_theirs: bool,
     asks_for_email: bool,
     can_send: bool,
@@ -109,18 +107,18 @@ async fn through_form(
     handle: &str,
     note: Option<&str>,
 ) -> Result<Option<Why>, Fault> {
-    link.send(vec![Meter::Invites], "invite", &[handle]).await?;
-    let form: Form = link.see("form", &[name, handle]).await?;
-    if let Some(fault) = router::of_warning(&form.text) {
-        return Err(fault);
-    }
+    let (connect, a_form) = (("invite", &[handle][..]), ("form", &[name, handle][..]));
+    let form: Option<Form> = link.send(vec![Meter::Invites], connect, a_form).await?;
+    let Some(form) = form else {
+        return Ok(None);
+    };
     if form.asks_for_email {
         return Ok(Some(Why::AsksForEmail));
     }
     if !form.is_theirs {
         return Err(changed("the person's name in the invite form"));
     }
-    link.look().await?;
+    let invited = ("isInvited", &[handle][..]);
     match note {
         Some(note) if form.can_note => {
             link.unsent().await?;
@@ -131,18 +129,19 @@ async fn through_form(
                 return Err(changed("the whole note"));
             }
             link.look().await?;
+            let noted = ("sendNote", &[name, handle, note][..]);
             let meters = vec![Meter::Invites, Meter::Notes];
-            link.send(meters, "sendNote", &[name, handle, note]).await?;
+            link.send::<bool>(meters, noted, invited).await?;
         }
         Some(_) => return Err(changed("Add a note")),
         None if form.can_send => {
             link.unsent().await?;
-            let bare = ["Send without a note", name, handle];
-            link.send(vec![Meter::Invites], "button", &bare).await?;
+            let bare = ("button", &["Send without a note", name, handle][..]);
+            link.send::<bool>(vec![Meter::Invites], bare, invited)
+                .await?;
         }
         None => return Err(changed("Send without a note")),
     }
-    link.wait_for("noForm").await?;
     Ok(None)
 }
 
@@ -228,13 +227,16 @@ pub(crate) async fn message(
     if !is_whole(link, &them).await? {
         return Ok(not_sent(link, Why::TextChanged));
     }
-    match link.send(vec![Meter::Messages], "send", &them).await {
+    let (click, emptied) = (("send", &them[..]), ("isEmptied", &[name, text][..]));
+    match link
+        .send::<bool>(vec![Meter::Messages], click, emptied)
+        .await
+    {
         Err(Fault::WrongChat { .. }) if !is_whole(link, &them).await? => {
             return Ok(not_sent(link, Why::TextChanged));
         }
         sent => sent?,
-    }
-    link.look().await?;
+    };
     let lines = link.read("lines", &[name]).await?;
     let outcome = if ends_with(&lines, name, text) {
         Outcome::Sent
