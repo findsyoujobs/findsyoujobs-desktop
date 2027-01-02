@@ -1026,6 +1026,7 @@
     "form_stuck": "Het formulier ging niet naar de volgende pagina.",
     "banner_stays": "Een cookiebanner bleef op de pagina staan nadat de app op de knop had gedrukt.",
     "field_not_filled": "Een veld van het formulier hield het antwoord niet vast.",
+    "upload_unfinished": "De pagina maakte het uploaden van je bestand niet af, dus de app heeft de sollicitatie niet verstuurd. Je kunt haar opnieuw versturen.",
     "submit_refused": "De pagina nam de sollicitatie niet aan.",
     "submit_unconfirmed": "De app drukte op verzenden en weet niet of de sollicitatie verstuurd is.",
     "stopped_before_submit": "Dit is een test, dus de app heeft de sollicitatie niet verstuurd.",
@@ -1320,6 +1321,7 @@
       "referral": "Uit de aanbevelingen voor deze vacature"
     },
     "pictures": "Afbeeldingen van het ingevulde formulier staan in",
+    "pictures_after": "Afbeeldingen van het ingevulde formulier en van de pagina na het drukken op verzenden staan in",
     "failed": {
       "start": "De app is niet aan het formulier begonnen",
       "stop": "De app is niet gestopt",
@@ -1351,7 +1353,7 @@
     "refused": "De pagina nam de laatste code niet aan:",
     "type": "Typ de code van {{company}}",
     "send": "Code versturen",
-    "meanwhile": "Er is nog niets naar {{company}} verstuurd. De app houdt de pagina open tot {{time}}."
+    "meanwhile": "De app houdt de pagina open tot {{time}}."
   },
   "live": {
     "open": "Live weergave openen",

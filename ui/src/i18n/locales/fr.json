@@ -1032,6 +1032,7 @@
     "form_stuck": "Le formulaire n'est pas passé à la page suivante.",
     "banner_stays": "Une bannière de cookies est restée sur la page après que l'app a appuyé sur son bouton.",
     "field_not_filled": "Un champ du formulaire n'a pas gardé la réponse.",
+    "upload_unfinished": "La page n'a pas fini d'envoyer votre fichier, donc l'app n'a pas envoyé la candidature. Vous pouvez l'envoyer à nouveau.",
     "submit_refused": "La page n'a pas accepté la candidature.",
     "submit_unconfirmed": "L'app a appuyé sur Envoyer et ne sait pas si la candidature est partie.",
     "stopped_before_submit": "C'est un essai, donc l'app n'a pas envoyé la candidature.",
@@ -1326,6 +1327,7 @@
       "referral": "Des recommandations de cette offre"
     },
     "pictures": "Les images du formulaire rempli sont dans",
+    "pictures_after": "Les images du formulaire rempli et de la page après l'appui sur Envoyer sont dans",
     "failed": {
       "start": "L'app n'a pas commencé le formulaire",
       "stop": "L'app ne s'est pas arrêtée",
@@ -1357,7 +1359,7 @@
     "refused": "La page n'a pas accepté le dernier code :",
     "type": "Saisissez le code de {{company}}",
     "send": "Envoyer le code",
-    "meanwhile": "Rien n'est encore parti chez {{company}}. L'app garde la page ouverte jusqu'à {{time}}."
+    "meanwhile": "L'app garde la page ouverte jusqu'à {{time}}."
   },
   "live": {
     "open": "Ouvrir la vue en direct",

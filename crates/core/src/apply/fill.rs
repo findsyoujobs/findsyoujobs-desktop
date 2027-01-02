@@ -6,16 +6,18 @@ use std::sync::Arc;
 
 use findsyoujobs_store::StoreError;
 use findsyoujobs_store::applicant::{self, Asking};
-use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status};
+use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status, StepKind};
 
 use super::ask::{self, Given, Material};
 use super::contact::{Contact, Heading, mark_whose};
 use super::form::{Choice, Control, Field, FieldKey, Picked, Sheet, Spot, same_text};
 use super::rules::{Decision, Fill, Me, Part, SOURCE, Topic, is_phone_code};
+use super::steps::{Ahead, FieldState, StepField, Then};
 use super::whose;
 use super::words::{Said, Want, shows};
 use crate::browser::{Answers, BrowserError, HeldBack, PageError, Watched};
 use crate::clock::Deadline;
+use crate::dispatch::Ctx;
 use crate::documents;
 use crate::error::{CoreError, ErrorCode};
 use crate::runner::kinds::OpCtx;
@@ -83,8 +85,17 @@ struct Planned {
     /// `None` leaves the field as it is.
     fill: Option<Fill>,
     state: AnswerState,
+    /// When the page held it.
+    filled_at: Option<i64>,
     /// Whether the field's list answered and has no option for this.
     is_not_offered: bool,
+}
+
+/// A field of the page that the app saw and has not decided on.
+struct Undecided {
+    section: String,
+    label: String,
+    required: bool,
 }
 
 impl Planned {
@@ -141,8 +152,13 @@ pub(super) struct Filler {
     plan: HashMap<FieldKey, Planned>,
     /// How many answers the pages before this one hold.
     filled_before: usize,
-    /// How many fields of the page the app saw and has not decided on.
-    undecided: usize,
+    undecided: HashMap<FieldKey, Undecided>,
+    /// The field that the app puts its answer in now.
+    typing: Option<FieldKey>,
+    /// Whether a model writes the answers of the undecided fields now.
+    is_writing: bool,
+    /// Where the button under the page leads.
+    pub then: Then,
     wrong: HashMap<FieldKey, Wrong>,
     /// The contacts of the page that a model called the candidate's own.
     own: HashSet<FieldKey>,
@@ -152,7 +168,17 @@ pub(super) struct Filler {
     places: HashMap<FieldKey, u32>,
     /// What each field held when it came up. The form or the candidate may write in it later.
     first: HashMap<FieldKey, String>,
-    pictures: u32,
+    pub pictures: u32,
+}
+
+/// Keeps what a run did, and tells the live view.
+pub(super) async fn did(run: &OpCtx, run_id: &str, kind: StepKind) -> Result<(), CoreError> {
+    let (ctx, id) = (&run.core, run_id.to_owned());
+    let now = ctx.clock.now();
+    let keep = move |db: &_| apply::did(db, &id, kind, now);
+    ctx.store.write(keep).await?;
+    ctx.live.changed();
+    Ok(())
 }
 
 fn said(fill: &Fill) -> String {
@@ -257,7 +283,10 @@ impl Filler {
             page: 1,
             plan: HashMap::new(),
             filled_before: 0,
-            undecided: 0,
+            undecided: HashMap::new(),
+            typing: None,
+            is_writing: false,
+            then: Then::Unknown,
             wrong: HashMap::new(),
             own: HashSet::new(),
             headings: HashMap::new(),
@@ -278,6 +307,19 @@ impl Filler {
         self.own.clear();
         self.places.clear();
         self.first.clear();
+        self.undecided.clear();
+        self.then = Then::Unknown;
+    }
+
+    /// Keeps what the run did, and tells the live view.
+    pub async fn did(&self, kind: StepKind) -> Result<(), CoreError> {
+        did(&self.run, &self.run_id, kind).await
+    }
+
+    /// Where the button under the page leads, as the page shows it now.
+    pub fn leads(&mut self, then: Then) {
+        self.then = then;
+        self.tell();
     }
 
     fn count(&self, state: AnswerState) -> usize {
@@ -288,10 +330,90 @@ impl Filler {
     /// Tells the live view how far the form is.
     fn tell(&self) {
         let number = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
+        self.live.plans(Ahead {
+            page: self.page,
+            fields: self.ahead(),
+            then: self.then,
+        });
         self.live.answered(Answers {
             filled: number(self.filled_before + self.count(AnswerState::Filled)),
-            left: number(self.undecided + self.count(AnswerState::Planned)),
+            left: number(self.undecided.len() + self.count(AnswerState::Planned)),
         });
+    }
+
+    /// Each field of the page, in the order that the app fills them.
+    fn ahead(&self) -> Vec<StepField> {
+        let mut places: Vec<_> = self.places.iter().collect();
+        places.sort_unstable_by_key(|(_, place)| **place);
+        let fields = places.into_iter().filter_map(|(key, _)| {
+            let mut field = StepField::from(&self.record(key)?);
+            if self.typing.as_ref() == Some(key) {
+                field.state = FieldState::Typing;
+            } else if self.is_writing && self.undecided.contains_key(key) {
+                field.state = FieldState::Writing;
+            }
+            Some(field)
+        });
+        fields.collect()
+    }
+
+    /// What the record keeps of 1 field of the page.
+    fn record(&self, key: &FieldKey) -> Option<Answer> {
+        let (page, position) = (self.page, *self.places.get(key)?);
+        let Some(planned) = self.plan.get(key) else {
+            let field = self.undecided.get(key)?;
+            return Some(Answer {
+                page,
+                position,
+                section: field.section.clone(),
+                label: field.label.clone(),
+                required: field.required,
+                source: Source::LeftEmpty,
+                answer: String::new(),
+                state: AnswerState::Planned,
+                filled_at: None,
+            });
+        };
+        Some(Answer {
+            page,
+            position,
+            section: planned.section.clone(),
+            label: planned.label.clone(),
+            required: planned.required,
+            source: planned.source,
+            answer: planned.fill.as_ref().map(said).unwrap_or_default(),
+            state: planned.state,
+            filled_at: planned.filled_at,
+        })
+    }
+
+    /// Takes in the fields that the app has to decide on, and gives each its place.
+    fn sees(&mut self, new: &[Spot]) {
+        let undecided = new.iter().map(|spot| {
+            let field = Undecided {
+                section: spot.field.section.clone(),
+                label: spot.field.label.clone(),
+                required: spot.field.required,
+            };
+            (spot.key.clone(), field)
+        });
+        self.undecided = undecided.collect();
+        let mut in_turn: Vec<_> = new.iter().collect();
+        in_turn.sort_by_key(|spot| {
+            let first = [Control::File, Control::Checkbox];
+            let turn = first
+                .iter()
+                .position(|control| *control == spot.field.control);
+            turn.unwrap_or(first.len())
+        });
+        for spot in in_turn {
+            self.place(&spot.key);
+        }
+    }
+
+    fn place(&mut self, key: &FieldKey) -> u32 {
+        let next = u32::try_from(self.places.len()).unwrap_or(u32::MAX);
+        *self.places.entry(key.clone()).or_insert(next)
     }
 
     /// Answers every field of the page, the ones that an answer brings up too, and reads each back.
@@ -310,7 +432,12 @@ impl Filler {
             }
             let new = spots.iter().filter(|spot| self.is_new(spot));
             let mut new: Vec<Spot> = new.cloned().collect();
-            self.undecided = new.len();
+            self.sees(&new);
+            let (id, page) = (self.run_id.clone(), self.page);
+            let now = self.run.core.clock.now();
+            let turned = move |db: &_| apply::turned(db, &id, page, now);
+            self.run.core.store.write(turned).await?;
+            self.write().await?;
             self.tell();
             for first in [Control::File, Control::Checkbox] {
                 if new.iter().any(|spot| spot.field.control == first) {
@@ -387,9 +514,22 @@ impl Filler {
         })
     }
 
-    /// Answers `spots` of the fields `on_page`: by rule first, then by 1 call to a model for all the rest. The
-    /// rules then write each contact that the model called the candidate's own.
+    /// Answers `spots` of the fields `on_page`, and keeps each answer that it decided before a stop.
     async fn answer(&mut self, spots: Vec<Spot>, on_page: &[Spot]) -> Result<(), Stop> {
+        let decided = self.decide(spots, on_page).await;
+        self.tell();
+        self.write().await?;
+        let keys = decided?;
+        for key in &keys {
+            self.put(key).await?;
+            self.write_field(key).await?;
+        }
+        self.ask_for_others(&keys).await
+    }
+
+    /// Decides what goes in each of `spots`: by rule first, then by 1 call to a model for all the rest. The rules
+    /// then write each contact that the model called the candidate's own.
+    async fn decide(&mut self, spots: Vec<Spot>, on_page: &[Spot]) -> Result<Vec<FieldKey>, Stop> {
         let mut unknown = Vec::new();
         let mut keys = Vec::new();
         let mut left = spots;
@@ -401,13 +541,7 @@ impl Filler {
             unknown.sort_by_key(|(asked, _)| keys.iter().position(|key| key == asked));
             return Err(self.ask_candidate(unknown).await?);
         }
-        self.tell();
-        self.write().await?;
-        for key in &keys {
-            self.put(key).await?;
-        }
-        self.write().await?;
-        self.ask_for_others(&keys).await
+        Ok(keys)
     }
 
     /// Answers each of `spots` that a rule knows, and gives the ones for a model.
@@ -478,6 +612,9 @@ impl Filler {
         if asked.is_empty() {
             return Ok(own);
         }
+        self.is_writing = true;
+        self.tell();
+        self.write().await?;
         let filled = self.plan.iter().filter(|(_, planned)| {
             planned.contact.is_some() && planned.source == Source::Applicant
         });
@@ -485,7 +622,9 @@ impl Filler {
             spots: on_page,
             own: filled.map(|(key, _)| key).collect(),
         };
-        let mut answers = ask::answers(&self.run, &self.material, &asked, &around).await?;
+        let answers = ask::answers(&self.run, &self.material, &asked, &around).await;
+        self.is_writing = false;
+        let mut answers = answers?;
         for (at, asked) in asked.into_iter().enumerate() {
             let Asked {
                 mut spot, options, ..
@@ -569,8 +708,7 @@ impl Filler {
         let is_text = matches!(spot.field.control, Control::Text | Control::LongText);
         let is_written_over = is_text && self.first.get(&spot.key) != Some(&read(&spot.field));
         let fill = fill.or_else(|| is_written_over.then(|| Fill::Text(String::new())));
-        let next = u32::try_from(self.places.len()).unwrap_or(u32::MAX);
-        let position = *self.places.entry(spot.key.clone()).or_insert(next);
+        let position = self.place(&spot.key);
         let state = match fill {
             Some(_) => AnswerState::Planned,
             None => AnswerState::Empty,
@@ -585,9 +723,10 @@ impl Filler {
             source,
             fill,
             state,
+            filled_at: None,
             is_not_offered: false,
         };
-        self.undecided -= usize::from(self.is_new(spot));
+        self.undecided.remove(&spot.key);
         self.plan.insert(spot.key.clone(), planned);
     }
 
@@ -681,6 +820,8 @@ impl Filler {
             };
             self.sheet.tab.begins(&name);
             self.sheet.tab.writes([&self.me.facts.email, &text]);
+            self.typing = Some(key.clone());
+            self.tell();
             match self.act(&spot, &fill, enters).await {
                 Ok(Put::Held(held)) => {
                     self.set(key, AnswerState::Filled, Some(held));
@@ -758,10 +899,19 @@ impl Filler {
     }
 
     fn set(&mut self, key: &FieldKey, state: AnswerState, held: Option<Fill>) {
+        let now = self.run.core.clock.now();
         if let Some(planned) = self.plan.get_mut(key) {
+            let is_new = held.is_some() || planned.state != state;
+            let is_held = state == AnswerState::Filled;
+            planned.filled_at = if is_new {
+                is_held.then_some(now)
+            } else {
+                planned.filled_at
+            };
             planned.state = state;
             planned.fill = held.or(planned.fill.take());
         }
+        self.typing = None;
         self.tell();
     }
 
@@ -837,15 +987,26 @@ impl Filler {
 
     /// Compares every field with the plan, and puts right once what a later answer changed. The app
     /// never sends a form that holds something else, or that lacks a required answer or a file that the
-    /// app put in.
+    /// app put in. A file still waits if the candidate took the page before it was in.
     async fn verify(&mut self) -> Result<(), Stop> {
+        for key in self.lost_files(false).await? {
+            let state = self.plan.get(&key).map(|one| one.state);
+            if state == Some(AnswerState::Planned) {
+                self.put(&key).await?;
+            }
+        }
         for tries in 1..=MOST_TRIES {
             let mut strays = Vec::new();
-            let spots = self.fields().await?;
-            let lost = self.lost_files().await?;
+            let is_sent = self.sheet.has_sent_files().await?;
+            let lost = self.lost_files(is_sent).await?;
             if !lost.is_empty() {
-                return Err(self.not_filled(&lost).await?);
+                let code = match is_sent {
+                    true => ErrorCode::FieldNotFilled,
+                    false => ErrorCode::UploadUnfinished,
+                };
+                return Err(self.not_filled(&lost, code).await?);
             }
+            let spots = self.fields().await?;
             for spot in spots {
                 if is_missing(&spot.field) {
                     strays.push(spot);
@@ -873,7 +1034,7 @@ impl Filler {
             }
             if tries == MOST_TRIES {
                 let strays: Vec<FieldKey> = strays.into_iter().map(|spot| spot.key).collect();
-                let stop = self.not_filled(&strays).await?;
+                let stop = self.not_filled(&strays, ErrorCode::FieldNotFilled).await?;
                 let said = strays.into_iter().filter_map(|key| {
                     let planned = self.plan.get(&key)?;
                     let is_said = planned.source == Source::Candidate;
@@ -893,13 +1054,13 @@ impl Filler {
         Ok(())
     }
 
-    /// The fields whose file the page does not show. A form may take the field away once it has the
-    /// file, so this reads the whole page.
-    async fn lost_files(&self) -> Result<Vec<FieldKey>, Stop> {
+    /// The fields whose file the page still sends, or does not show. A form may take the field away once
+    /// it has the file, so this reads the whole page.
+    async fn lost_files(&self, is_sent: bool) -> Result<Vec<FieldKey>, Stop> {
         let mut lost = Vec::new();
         for (key, planned) in &self.plan {
             if let Some(Fill::File(path)) = &planned.fill
-                && !self.sheet.shows_file(&name_of(path)).await?
+                && !(is_sent && self.sheet.shows_file(&name_of(path)).await?)
             {
                 lost.push(key.clone());
             }
@@ -908,7 +1069,7 @@ impl Filler {
     }
 
     /// Records that `keys` do not hold their answers. The stop names the first.
-    async fn not_filled(&mut self, keys: &[FieldKey]) -> Result<Stop, Stop> {
+    async fn not_filled(&mut self, keys: &[FieldKey], code: ErrorCode) -> Result<Stop, Stop> {
         for key in keys {
             self.set(key, AnswerState::Failed, None);
         }
@@ -924,27 +1085,38 @@ impl Filler {
             (other, _) => {
                 let first = other.or(keys.first()).map(|key| key.label.as_str());
                 let detail = first.unwrap_or_default();
-                Ok(Stop::new(Status::Failed, ErrorCode::FieldNotFilled, detail))
+                Ok(Stop::new(Status::Failed, code, detail))
             }
         }
     }
 
-    /// Keeps each answer that the candidate put in the form while they had it. On a page the app has
-    /// not read yet, it cannot tell theirs from the form's own.
+    /// The candidate has the page, so the app puts nothing in.
+    pub fn lets_go(&mut self) {
+        (self.typing, self.is_writing) = (None, false);
+        self.tell();
+    }
+
+    /// Keeps each answer that the candidate put in the form while they had it, with no time, because
+    /// nobody told the app when. On a page the app has not read yet, it cannot tell theirs from the form's
+    /// own.
     pub async fn adopt(&mut self) -> Result<(), Stop> {
         let spots = self.fields().await?;
-        if !spots.iter().any(|spot| self.first.contains_key(&spot.key)) {
-            self.turn();
-        } else {
-            self.undecided = spots.iter().filter(|spot| self.is_new(spot)).count();
+        if spots.iter().any(|spot| self.first.contains_key(&spot.key)) {
+            let new = spots.iter().filter(|spot| self.is_new(spot)).cloned();
+            self.sees(&new.collect::<Vec<_>>());
             for spot in &spots {
                 let first = self.first.get(&spot.key);
                 if is_by_hand(self.plan.get(&spot.key), first, &spot.field) {
                     self.keep(spot, &[], held(&spot.field), Source::Candidate);
-                    self.set(&spot.key, AnswerState::Filled, None);
+                    if let Some(planned) = self.plan.get_mut(&spot.key) {
+                        planned.state = AnswerState::Filled;
+                    }
                 }
             }
+        } else if !self.first.is_empty() {
+            self.turn();
         }
+        self.tell();
         self.write().await
     }
 
@@ -961,37 +1133,48 @@ impl Filler {
         }
     }
 
+    /// Keeps the page as the app has it now.
     async fn write(&self) -> Result<(), Stop> {
-        let answers: Vec<Answer> = self
-            .plan
-            .values()
-            .map(|planned| Answer {
-                page: self.page,
-                position: planned.position,
-                section: planned.section.clone(),
-                label: planned.label.clone(),
-                required: planned.required,
-                source: planned.source,
-                answer: planned.fill.as_ref().map(said).unwrap_or_default(),
-                state: planned.state,
-            })
+        let fields: Vec<_> = self
+            .places
+            .keys()
+            .filter_map(|key| self.record(key))
             .collect();
-        let run_id = self.run_id.clone();
-        let write = move |db: &_| apply::write_answers(db, &run_id, &answers);
+        let (run_id, page) = (self.run_id.clone(), self.page);
+        let write = move |db: &_| apply::write_page(db, &run_id, page, &fields);
+        Ok(self.run.core.store.write(write).await?)
+    }
+
+    async fn write_field(&self, key: &FieldKey) -> Result<(), Stop> {
+        let (run_id, field) = (self.run_id.clone(), self.record(key));
+        let write = move |db: &_| apply::write_answers(db, &run_id, field.as_slice());
         Ok(self.run.core.store.write(write).await?)
     }
 
     /// Keeps a picture of the page as it is.
     pub async fn picture(&mut self) -> Result<(), Stop> {
-        let picture = self.sheet.picture().await?;
         self.pictures += 1;
-        let stem = self.pictures.to_string();
-        documents::keep(self.folder.clone(), &stem, "png", picture).await?;
-        let (id, count) = (self.run_id.clone(), self.pictures);
-        let keep = move |db: &_| apply::pictured(db, &id, count);
-        Ok(self.run.core.store.write(keep).await?)
+        let (core, folder) = (&self.run.core, self.folder.clone());
+        Ok(keep_picture(core, &self.sheet, folder, &self.run_id, self.pictures).await?)
     }
 }
 
+pub(super) async fn keep_picture(
+    core: &Ctx,
+    sheet: &Sheet,
+    folder: PathBuf,
+    run_id: &str,
+    number: u32,
+) -> Result<(), CoreError> {
+    let picture = sheet.picture().await?;
+    documents::keep(folder, &number.to_string(), "png", picture).await?;
+    let id = run_id.to_owned();
+    let keep = move |db: &_| apply::pictured(db, &id, number);
+    Ok(core.store.write(keep).await?)
+}
+
+#[cfg(test)]
+#[cfg(unix)]
+mod file_test;
 #[cfg(test)]
 mod hand_test;
