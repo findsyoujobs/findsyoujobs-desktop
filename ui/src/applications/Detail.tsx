@@ -27,7 +27,7 @@ const makers: Readonly<Record<RequestedBy, Maker>> = {
   app: { name: "app", look: "bg-goodSoft text-goodInk" },
 };
 
-function StagePicker({ t, stage, move }: { t: Translate; stage: ApplicationStage; move: (stage: ApplicationStage) => void }) {
+export function StagePicker({ t, stage, move }: { t: Translate; stage: ApplicationStage; move: (stage: ApplicationStage) => void }) {
   return (
     <span className="relative shrink-0">
       <select
@@ -37,7 +37,7 @@ function StagePicker({ t, stage, move }: { t: Translate; stage: ApplicationStage
           const next = stages[target.selectedIndex];
           if (next) move(next);
         }}
-        className={`h-[34px] appearance-none rounded-full ps-3.5 pe-8 text-12.5 font-bold ${stage === "rejected" ? "bg-badSoft text-bad" : "bg-accSoft text-accText"}`}
+        className={`field-sizing-content h-[34px] appearance-none rounded-full ps-3.5 pe-8 text-12.5 font-bold ${stage === "rejected" ? "bg-badSoft text-bad" : "bg-accSoft text-accText"}`}
       >
         {stages.map((name) => (
           <option key={name} value={name}>
