@@ -353,6 +353,16 @@
             "null"
           ]
         },
+        "settled_at": {
+          "description": "Since when it is settled, or null while it is not.",
+          "format": "int64",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "stage": {
           "$ref": "#/$defs/ApplicationStage"
         },
@@ -379,27 +389,28 @@
         }
       },
       "required": [
-        "id",
-        "job_id",
-        "title",
-        "company",
-        "stage",
-        "origin",
         "applied_at",
-        "stage_since",
-        "score",
-        "is_sent",
-        "is_archived",
-        "needs_user",
-        "is_settled",
-        "resume",
+        "company",
         "form",
-        "run_wants",
-        "waits_for",
-        "open_questions",
-        "news",
         "has_new_mail",
-        "mail_to_answer"
+        "id",
+        "is_archived",
+        "is_sent",
+        "is_settled",
+        "job_id",
+        "mail_to_answer",
+        "needs_user",
+        "news",
+        "open_questions",
+        "origin",
+        "resume",
+        "run_wants",
+        "score",
+        "settled_at",
+        "stage",
+        "stage_since",
+        "title",
+        "waits_for"
       ],
       "title": "ApplicationCard",
       "type": "object"

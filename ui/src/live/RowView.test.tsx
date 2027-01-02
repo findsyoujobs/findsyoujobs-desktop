@@ -506,14 +506,14 @@ test("a sent application keeps its steps and the last picture of its form", asyn
   const { core, window } = await launch(page);
   const made = application(id, "Tideline");
   const receipt = { id: "m-1", kind: "confirmation", sender: "no-reply@tideline.example", sender_name: "", subject: "We got it", received_at: at(9, 44), code: null, link: null, due_on: null, moved_to: null, beside: [], sorted_by: "rule" };
-  core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_settled: true }, mails: [receipt, { ...receipt, id: "m-2", kind: "unknown" }, { ...receipt, id: "m-3", kind: "interview", subject: "Can we talk?", received_at: at(9, 46) }, { ...receipt, id: "m-4", kind: "assessment", subject: "Your test", due_on: "2027-01-09", received_at: at(9, 47) }], history: [
+  core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_settled: true, settled_at: at(9, 55) }, mails: [receipt, { ...receipt, id: "m-2", kind: "unknown" }, { ...receipt, id: "m-3", kind: "interview", subject: "Can we talk?", received_at: at(9, 46) }, { ...receipt, id: "m-4", kind: "assessment", subject: "Your test", due_on: "2027-01-09", received_at: at(9, 47) }], history: [
     { kind: "stage_change", from_stage: "queued", to_stage: "applied", made_by: "app", at: at(9, 42), mail: null, form: null, reply: null, answer: null },
     { kind: "stage_change", from_stage: "applied", to_stage: "interviewing", made_by: "user", at: at(9, 50), mail: { sender: receipt.sender, sender_name: "", subject: "Can we talk?", received_at: at(9, 46) }, form: null, reply: null, answer: null },
     { kind: "resume_written", from_stage: null, to_stage: null, made_by: "app", at: at(9, 30), mail: null, form: null, reply: null, answer: null },
   ] });
   core.answers.set("apply.picture", { picture: { png: btoa("the form as the app left it"), at: at(9, 42) } });
   await runEnds(core, [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("page", "done", { page: 2, fields: [field("Notice period", "filled", "60 days"), field("Fax", "empty")] }), step("pressed", "done", { at: at(9, 41) })], run);
-  await waitFor(() => expect(shown()).toEqual(["Wrote your resume for this job | 9:30 AM", "Opened the form | 9:38 AM", "Answers in the form: 2 | 9:38 AM", "Pressed Submit | 9:41 AM", "Found the receipt | 9:44 AM", "Interview | 9:46 AM | Can we talk?", "Coding test or task | 9:47 AM | Your test · Due Jan 9, 2027", "Settled"]));
+  await waitFor(() => expect(shown()).toEqual(["Wrote your resume for this job | 9:30 AM", "Opened the form | 9:38 AM", "Answers in the form: 2 | 9:38 AM", "Pressed Submit | 9:41 AM", "Found the receipt | 9:44 AM", "Interview | 9:46 AM | Can we talk?", "Coding test or task | 9:47 AM | Your test · Due Jan 9, 2027", "Settled | 9:55 AM"]));
   const picture = await screen.findByRole("img", { name: "Picture of the page, 9:42 AM" });
   await pagesChange(core);
   await waitFor(() => expect(sent(core, "apply.steps").length).toBeGreaterThan(2));
@@ -680,8 +680,9 @@ test("the way out of Settled names the group that the row comes back to", async 
   const view = await launch(page);
   await leaves(view, "captcha", "captcha_shown", [step("opened"), step("puzzle", "failed")]);
   const made = application(id, "Tideline", "queued");
-  view.core.answers.set("applications.get", { ...made, card: { ...made.card, form: "captcha", needs_user: true, is_settled: true } });
+  view.core.answers.set("applications.get", { ...made, card: { ...made.card, origin: "discovered", is_sent: false, form: "captcha", needs_user: true, is_settled: true, settled_at: Date.UTC(2026, 11, 25, 12) } });
   await runGoes(null);
+  await waitFor(() => expect(shown().slice(-3)).toEqual([expect.stringMatching(/^Stopped at a CAPTCHA \| /), "Press Submit", "Settled | Dec 25"]));
   expect(await screen.findByRole("button", { name: "Move back to Needs you" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Move back to Working" })).toBeNull();
 });

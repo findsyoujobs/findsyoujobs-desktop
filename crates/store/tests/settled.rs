@@ -47,7 +47,7 @@ fn database() -> Outcome<(Connection, String)> {
 
 fn is_settled(db: &Connection, id: &str, now: i64) -> Outcome<bool> {
     let (application, _) = applications::get(db, id)?.ok_or("no application")?;
-    Ok(application.is_settled(now, false))
+    Ok(application.settled_since(now, false).is_some())
 }
 
 /// A mail about `id` that arrived at `received` and that the app read at `read`.
@@ -238,7 +238,7 @@ fn r8_23_a_row_that_needs_the_candidate_settles_by_the_mark_alone() -> Outcome {
     let (db, id) = database()?;
     let settles = |now| {
         let (application, _) = applications::get(&db, &id)?.ok_or("no application")?;
-        Ok::<_, Box<dyn Error>>(application.is_settled(now, true))
+        Ok::<_, Box<dyn Error>>(application.settled_since(now, true).is_some())
     };
     assert!(!settles(STARTED + 8 * DAY)?);
     applications::set_settled(&db, &id, true, true, MARKED)?;
@@ -258,8 +258,11 @@ fn r8_23_a_need_that_begins_after_the_mark_brings_the_row_back_also_while_the_ap
         }
         applications::set_settled(&db, &id, true, false, MARKED)?;
         let (application, _) = applications::get(&db, &id)?.ok_or("no application")?;
-        assert!(application.is_settled(MARKED, false), "{works}");
-        assert!(!application.is_settled(MARKED, true), "{works}");
+        assert!(
+            application.settled_since(MARKED, false).is_some(),
+            "{works}"
+        );
+        assert!(application.settled_since(MARKED, true).is_none(), "{works}");
     }
     Ok(())
 }
@@ -296,7 +299,11 @@ fn r8_23_a_mail_from_over_7_days_before_the_first_connection_brings_no_row_back(
         let (application, _) = applications::get(&db, &id)?.ok_or("no application")?;
         assert_eq!(application.stage, Stage::Interviewing);
         assert_eq!(application.mail_to_answer.is_some(), is_news, "{received}");
-        assert_eq!(application.is_settled(first, false), !is_news, "{received}");
+        assert_eq!(
+            application.settled_since(first, false).is_none(),
+            is_news,
+            "{received}"
+        );
     }
     Ok(())
 }

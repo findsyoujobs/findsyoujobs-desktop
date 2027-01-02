@@ -316,12 +316,15 @@ pub struct Application {
 }
 
 impl Application {
-    /// Whether nothing is expected of it at `now`. Since the candidate marked it nothing changed and no need
-    /// began, or nothing changed for 7 days, in which it did not need them and no test was open.
-    pub fn is_settled(&self, now: i64, needs_user: bool) -> bool {
-        let is_marked = self.settled_at.is_some_and(|at| at >= self.changed_at);
-        (is_marked && (self.was_needed || !needs_user))
-            || (!needs_user && self.settles_at(now).is_some_and(|due| due.at_ms() <= now))
+    /// Since when nothing is expected of it, or `None` while something is at `now`. Since the candidate marked
+    /// it nothing changed and no need began, or nothing changed for 7 days, in which it did not need them and
+    /// no test was open.
+    pub fn settled_since(&self, now: i64, needs_user: bool) -> Option<i64> {
+        let marked = self.settled_at.filter(|at| *at >= self.changed_at);
+        let by_itself = self.settles_at(now).map(DueAt::at_ms);
+        marked
+            .filter(|_| self.was_needed || !needs_user)
+            .or(by_itself.filter(|at| !needs_user && *at <= now))
     }
 
     /// When it settles by itself if nothing changes and no need begins, or `None` while the app works on it.

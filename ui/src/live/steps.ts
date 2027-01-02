@@ -144,8 +144,9 @@ export function stepsOf(shell: Ready, known: Known): Step[] {
   const did = didOf(shell, known).filter(({ says }) => !ahead.some((next) => next.says === says));
   const done = [...around(shell, known.application), ...did];
   done.sort((one, other) => (one.at ?? Infinity) - (other.at ?? Infinity));
-  const settled: Step[] = known.application.card.is_settled ? [{ says: shell.t("nav.settled"), is: "done" }] : [];
-  return [...done, ...settled, ...ahead];
+  const { settled_at } = known.application.card;
+  const settled: Step[] = settled_at === null ? [] : [{ says: shell.t("nav.settled"), is: "done", at: settled_at }];
+  return [...done, ...ahead, ...settled];
 }
 
 /** The time of a step of today, and the day of an older one. */

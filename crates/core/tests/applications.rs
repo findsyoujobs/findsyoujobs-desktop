@@ -138,6 +138,7 @@ async fn r8_8_a_logged_application_is_listed_opens_whole_and_survives_a_restart(
                 "needs_user": false,
                 "run_wants": null,
                 "is_settled": false,
+                "settled_at": null,
                 "stage_since": at,
                 "score": null,
                 "resume": null,
@@ -203,7 +204,11 @@ async fn r8_23_the_window_hears_of_each_row_that_settles_by_itself() -> Outcome 
         let list = list.map_err(|code| code.to_string())?;
         let cards = list["applications"].as_array().into_iter().flatten();
         let settled = cards.filter(|card| card["is_settled"] == true);
-        Ok::<_, Box<dyn Error>>(settled.count())
+        let mut since: Vec<_> = settled
+            .filter_map(|card| card["settled_at"].as_i64())
+            .collect();
+        since.sort_unstable();
+        Ok::<_, Box<dyn Error>>(since)
     };
     let posting = |number: u8| {
         let url = format!("https://careers.tideline.example/jobs/{number}");
@@ -212,7 +217,7 @@ async fn r8_23_the_window_hears_of_each_row_that_settles_by_itself() -> Outcome 
     };
     let day = Duration::from_hours(24);
     let id = app.log(posting(1)).await?;
-    assert_eq!(settled().await?, 0);
+    assert_eq!(settled().await?, []);
     seam.run(day);
     app.log(posting(2)).await?;
     let moved = json!({ "id": id, "stage": "interviewing" });
@@ -221,9 +226,13 @@ async fn r8_23_the_window_hears_of_each_row_that_settles_by_itself() -> Outcome 
         .map_err(|code| code.to_string())?;
     seam.run(day);
     app.log(posting(3)).await?;
-    assert_eq!(settled().await?, 0);
+    assert_eq!(settled().await?, []);
+    let day_8 = SENT + 8 * 86_400_000;
 
-    for (wait, count) in [(day * 6, 2), (day, 3)] {
+    for (wait, since) in [
+        (day * 6, vec![day_8, day_8]),
+        (day, vec![day_8, day_8, day_8 + 86_400_000]),
+    ] {
         for _ in 0..50 {
             tokio::task::yield_now().await;
         }
@@ -236,7 +245,7 @@ async fn r8_23_the_window_hears_of_each_row_that_settles_by_itself() -> Outcome 
         let clock = Clock::start(0);
         let word = clock.within(Deadline::CANCEL_ABORT, events.recv()).await;
         assert!(matches!(word, Ok(Ok(Event::ApplicationsChanged))));
-        assert_eq!(settled().await?, count);
+        assert_eq!(settled().await?, since);
     }
     Ok(())
 }
@@ -678,7 +687,9 @@ async fn r8_23_the_mark_settles_a_row_in_the_list_and_a_later_change_brings_it_b
     let id = app.log(tideline()).await?;
     let listed = async || {
         let list = app.run("applications.list", json!({})).await?;
-        Ok::<_, ErrorCode>(list["applications"][0]["is_settled"].clone())
+        let card = &list["applications"][0];
+        assert_eq!(card["settled_at"].is_i64(), card["is_settled"] == true);
+        Ok::<_, ErrorCode>(card["is_settled"].clone())
     };
     let mark = |is_settled: bool| json!({ "id": id, "is_settled": is_settled });
     assert_eq!(listed().await, Ok(json!(false)));

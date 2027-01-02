@@ -104,6 +104,12 @@ pub struct ApplicationCard {
     /// Whether nothing is expected of it: nothing changed about it since the candidate marked it as
     /// settled, or for 7 days in which it did not need them. A later change makes it false again.
     pub is_settled: bool,
+    /// Since when it is settled, or null while it is not.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(range(min = -9_007_199_254_740_991_i64, max = 9_007_199_254_740_991_i64))
+    )]
+    pub settled_at: Option<i64>,
     /// Where its tailored resume stands, or null when nobody asked for one.
     pub resume: Option<ResumeState>,
     /// Where its form stands and what that needs, or null when the form needs nothing.
@@ -416,10 +422,12 @@ impl ApplicationCard {
         let (resume, form) = (ResumeState::of(&row), FormState::of(&row)?);
         let waits_for = hold.map(Hold::of).transpose()?;
         let needs_user = needs_user(&row, resume, form, waits_for.as_ref(), run_wants);
+        let settled_at = row.settled_since(now, needs_user);
         Ok(Self {
             needs_user,
             run_wants,
-            is_settled: row.is_settled(now, needs_user),
+            is_settled: settled_at.is_some(),
+            settled_at,
             resume,
             form,
             waits_for,
