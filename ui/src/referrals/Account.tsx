@@ -34,13 +34,13 @@ function Meter({ shell, use }: { shell: Ready; use: MeterUse }) {
   const share = Math.max(...spans.map(({ used, most }) => (most === 0 ? 1 : Math.min(1, used / most))));
   const tone = share >= 1 ? "bg-bad" : share >= 2 / 3 ? "bg-active" : "bg-good";
   const sizes = spans.map(({ span, used, most }) => t(`referrals.span.${span}`, { used: count(language, used), most: count(language, most) }));
-  const left = use.is_paused ? t("referrals.meter_paused") : room === 0 ? t("referrals.none_remain") : t("referrals.remaining", { number: count(language, room) });
+  const remaining = use.is_paused ? t("referrals.meter_paused") : room === 0 ? t("referrals.none_remain") : t("referrals.remaining", { number: count(language, room) });
   const next = use.free_at === null ? [] : [t("referrals.next_free", { when: stampDay(shell, use.free_at) })];
   return (
     <div className="flex min-w-[128px] flex-col gap-1">
       <p className="flex items-baseline gap-1.5">
         <span className="text-12 font-bold text-ink2">{t(`referrals.meter.${use.meter}`)}</span>
-        <span className={`text-11.5 font-semibold ${use.is_paused || room === 0 ? "text-bad" : "text-ink3"}`}>{left}</span>
+        <span className={`text-11.5 font-semibold ${use.is_paused || room === 0 ? "text-bad" : "text-ink3"}`}>{remaining}</span>
       </p>
       <span aria-hidden="true" className="block h-1.5 w-28 overflow-hidden rounded-[3px] bg-segTodo">
         <span style={{ width: `${share * 100}%` }} className={`block h-1.5 rounded-[3px] ${tone}`} />
