@@ -106,9 +106,15 @@
     "no_network": "The app could not reach any job board. Check your network.",
     "read_none": "The app could not read any of the {{number}} job boards.",
     "kept": "The jobs below are from the scan of {{when}}.",
-    "unread": "Sources not fully read: {{number}}. The next scan reads them again.",
-    "unread_title": "Sources not fully read",
-    "missing": "Job boards the app can't read yet ({{country}}): {{boards}}",
+    "not_read": {
+      "title": "Not fully read",
+      "line": "Not fully read: {{number}}",
+      "again": "The next scan reads these sources again",
+      "sources_one": "{{number}} source",
+      "sources_other": "{{number}} sources",
+      "boards_one": "{{number}} job board",
+      "boards_other": "{{number}} job boards"
+    },
     "missing_title": "Job boards the app can't read yet",
     "missing_country": "{{country}}:",
     "search_old": "Your job search changed after this scan. The next scan finds the jobs that match it.",
@@ -142,7 +148,6 @@
     "older": "Show older jobs",
     "older_hide": "Hide older jobs",
     "older_tip": "Older jobs: posted more than 14 days ago",
-    "folded": "Posted more than 14 days ago: {{number}}",
     "empty": "No jobs yet",
     "first_look": "I'm looking for your first jobs.",
     "none": "No jobs here",
@@ -926,6 +931,7 @@
     "action_panicked": "Something in the app broke.",
     "link_refused": "The app does not open this link.",
     "link_not_opened": "The app could not open this link.",
+    "folder_not_opened": "The app could not open this folder.",
     "unknown_kind": "This version of the app has no such kind of work.",
     "no_lane": "The app can't run this kind of work.",
     "unknown_operation": "The app has no record of this piece of work.",
@@ -1027,6 +1033,7 @@
     "form_stuck": "The form did not go on to its next page.",
     "banner_stays": "A cookie banner stayed on the page after the app had pressed its button.",
     "field_not_filled": "A field of the form did not keep the answer.",
+    "upload_unfinished": "The page did not finish the upload of your file, so the app did not send the application. You can send it again.",
     "submit_refused": "The page did not take the application.",
     "submit_unconfirmed": "The app pressed submit and can't tell if the application went out.",
     "stopped_before_submit": "This is a test run, so the app did not send the application.",
@@ -1320,12 +1327,13 @@
       "left_empty": "Left empty",
       "referral": "From this job's referral record"
     },
-    "pictures": "Pictures of the filled form are in",
+    "pictures": "Show the pictures",
     "failed": {
       "start": "The app did not start on the form",
       "stop": "The app did not stop",
       "settle": "Your answer did not save",
-      "code": "The code did not reach the form"
+      "code": "The code did not reach the form",
+      "pictures": "The pictures did not open"
     },
     "review": {
       "title": "Send this application?",
@@ -1352,7 +1360,7 @@
     "refused": "The page did not take the last code:",
     "type": "Type the code from {{company}}",
     "send": "Send the code",
-    "meanwhile": "Nothing was sent to {{company}} yet. The app keeps the page open until {{time}}."
+    "meanwhile": "The app keeps the page open until {{time}}."
   },
   "live": {
     "open": "Open live view",

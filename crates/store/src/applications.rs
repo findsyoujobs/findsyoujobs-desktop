@@ -71,6 +71,10 @@ const STOPPED: &str = "SELECT job_id FROM applications AS a WHERE id = ?1
     AND NOT EXISTS (SELECT 1 FROM documents WHERE application_id = a.id)
     AND (SELECT state = 'cancelled' AND finished_at >= a.removed_at FROM operations
         WHERE application_id = a.id AND kind = 'tailor' ORDER BY rowid DESC LIMIT 1)";
+const IS_STOPPING: &str = "SELECT EXISTS (SELECT 1 FROM applications AS a
+    JOIN operations AS o ON o.application_id = a.id AND o.kind = 'tailor'
+        AND o.state IN ('queued', 'running', 'waiting')
+    WHERE (a.id = ?1 OR a.job_id = ?1) AND a.removed_at IS NOT NULL)";
 const GOING: &str = "SELECT id FROM operations
     WHERE application_id = ?1 AND state IN ('queued', 'running', 'waiting')";
 const IS_REMOVED: &str = "SELECT removed_at IS NOT NULL FROM applications WHERE id = ?1";
@@ -109,6 +113,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     ARCHIVE,
     RESTORE,
     STOPPED,
+    IS_STOPPING,
     GOING,
     IS_REMOVED,
     EVENT,
@@ -411,11 +416,17 @@ pub fn archive(db: &Connection, id: &str, now: i64) -> Result<(), StoreError> {
 
 /// Brings back an application that was removed or archived. A removed one stays gone when another
 /// posting of the same role has an application since. It returns the job whose resume the removal
-/// stopped.
+/// stopped, once that writing has ended.
 pub fn restore(db: &Connection, id: &str) -> Result<Option<String>, StoreError> {
     let stopped = db.query_row(STOPPED, [id], |row| row.get(0)).optional()?;
     let is_back = db.execute(RESTORE, [id])? == 1;
     Ok(stopped.filter(|_| is_back))
+}
+
+/// Whether the app removed the application that `id` or its job names, and the writing of its resume
+/// has yet to end.
+pub fn is_stopping(db: &Connection, id: &str) -> Result<bool, StoreError> {
+    Ok(db.query_row(IS_STOPPING, [id], |row| row.get(0))?)
 }
 
 /// Whether the app keeps this application out of sight, as one the candidate removed.

@@ -26,9 +26,12 @@ export function pageNow(): string {
   return `<!doctype html><html lang="${lang}" dir="${dir}"><head>${style.outerHTML}</head>${document.body.outerHTML}</html>`;
 }
 
+/** How long a Chrome may take to ask for its page. In 4 of 247 CI runs on Windows one stood still instead. */
+const standsStill = 20_000;
+
 const fonts = process.platform === "win32" ? "/@fs/" : "/@fs";
 
-/** Lays each window out in the Chrome of this computer, with the app's own fonts. Answers what `measure` says of its page, or fails after 60 s and lists what that Chrome did. `measure` runs in that Chrome, so it uses nothing from outside itself. */
+/** Lays each window out in the Chrome of this computer, with the app's own fonts. Answers what `measure` says of its page, or fails after 60 s and lists what that Chrome did. A Chrome that stands still at its start is ended, and 1 more starts. `measure` runs in that Chrome, so it uses nothing from outside itself. */
 export async function laidOut<Measure>(windows: Map<string, Window>, measure: (page: Document, title: string) => Measure): Promise<Map<string, Measure>> {
   const sheet = document.createElement("body");
   for (const [title, { width, height, html }] of windows) {
@@ -51,30 +54,40 @@ export async function laidOut<Measure>(windows: Map<string, Window>, measure: (p
   const server = createServer(async (asked, answer) => {
     note(`asked for ${asked.url}`);
     answer.on("finish", () => note(`got ${asked.url}`));
+    if (asked.url === "/") server.emit("page");
     if (asked.url?.startsWith(fonts)) return answer.end(await readFile(decodeURIComponent(asked.url.slice(fonts.length))));
     if (asked.url === "/measures") server.emit("measures", await text(asked));
     if (asked.url === "/failed") server.emit("error", new Error(await text(asked)));
     answer.setHeader("content-type", "text/html; charset=utf-8");
     answer.end(asked.url === "/" ? `<!doctype html>${sheet.outerHTML}<script>${script}</script>` : "");
   });
-  const profile = await mkdtemp(join(tmpdir(), "laid-out-"));
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const { port } = server.address() as AddressInfo;
-  const flags = ["--headless", "--enable-logging=stderr", "--disable-gpu", "--no-first-run", "--use-mock-keychain", "--disable-background-networking", `--user-data-dir=${profile}`];
-  const chrome = spawn(chromes[process.platform] ?? "", [...flags, `http://127.0.0.1:${port}/`], { stdio: ["ignore", "ignore", "pipe"] });
-  const ended = once(chrome, "close");
-  onTestFinished(async () => {
-    chrome.kill("SIGKILL");
-    await ended;
-    server.close();
-    await rm(profile, { recursive: true, force: true, maxRetries: 9 });
-  });
-  chrome.once("exit", (code, signal) => note(`ended with ${code ?? signal}`));
-  chrome.stderr.setEncoding("utf8").on("data", (words: string) => note(words.trim()));
-  const early = ended.then(() => Promise.reject(new Error("Chrome ended early")));
+  onTestFinished(() => void server.close());
+  const start = async (): Promise<{ stop: () => Promise<void>; early: Promise<never> }> => {
+    const profile = await mkdtemp(join(tmpdir(), "laid-out-"));
+    const flags = ["--headless", "--enable-logging=stderr", "--disable-gpu", "--no-first-run", "--use-mock-keychain", "--disable-background-networking", `--user-data-dir=${profile}`];
+    const chrome = spawn(chromes[process.platform] ?? "", [...flags, `http://127.0.0.1:${port}/`], { stdio: ["ignore", "ignore", "pipe"] });
+    const ended = once(chrome, "close");
+    chrome.once("exit", (code, signal) => note(`ended with ${code ?? signal}`));
+    chrome.stderr.setEncoding("utf8").on("data", (words: string) => note(words.trim()));
+    const stop = async (): Promise<void> => {
+      chrome.kill("SIGKILL");
+      await ended;
+      await rm(profile, { recursive: true, force: true, maxRetries: 9 });
+    };
+    onTestFinished(stop);
+    return { stop, early: ended.then(() => Promise.reject(new Error("Chrome ended early"))) };
+  };
   try {
-    const [measures] = await Promise.race([once(server, "measures", { signal: AbortSignal.timeout(60_000) }), early]);
+    let chrome = await start();
+    const asks = once(server, "page", { signal: AbortSignal.timeout(standsStill) }).then(() => true, () => false);
+    if (!(await Promise.race([asks, chrome.early]))) {
+      await chrome.stop();
+      chrome = await start();
+    }
+    const [measures] = await Promise.race([once(server, "measures", { signal: AbortSignal.timeout(60_000) }), chrome.early]);
     return new Map(JSON.parse(measures) as [string, Measure][]);
   } catch (cause) {
     throw new Error(`Chrome sent no measures. What it did:\n${did.join("\n")}`, { cause });

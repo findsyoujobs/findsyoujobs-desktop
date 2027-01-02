@@ -9,6 +9,7 @@ mod form;
 pub mod page;
 mod rules;
 mod run;
+mod steps;
 mod submit;
 mod unsent;
 mod words;
@@ -25,17 +26,21 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::app::NoOutput;
 use crate::applicant::FormQuestion;
 use crate::applications::{ApplicationInput, ResumeState};
 use crate::dispatch::{Caller, Ctx};
 use crate::documents::{Writing, is_going};
 use crate::error::{CoreError, ErrorCode};
+use crate::link;
 use crate::llm::holds::Hold;
 use crate::settings::known;
 
 pub use code::{CodeStep, CodeWanted, Codes, TypedCode, answer, wait_for_code};
 pub(crate) use form::mouse;
 pub(crate) use run::run;
+pub(crate) use steps::Ahead;
+pub use steps::{FieldState, RunStep, RunStepState, RunSteps, StepField, StepKind, steps};
 pub(crate) use unsent::may_send;
 
 /// The kind of operation that fills and sends 1 form.
@@ -59,6 +64,15 @@ pub struct Settle {
     pub run_id: String,
     /// Whether the employer has the application.
     pub sent: bool,
+}
+
+/// The input of `apply.show_pictures`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ShowPictures {
+    /// The run that filled the form.
+    pub run_id: String,
 }
 
 /// Where the sending of 1 application stands.
@@ -387,10 +401,10 @@ pub async fn get(ctx: Ctx, input: ApplicationInput) -> Result<ApplicationForm, C
                     folder: folder_of(&ctx, &run.id).to_string_lossy().into_owned(),
                     id: run.id,
                     status: run.status,
-                    detail: run.detail,
+                    detail: ctx.caller.page_words(run.detail),
                     final_url: run.final_url,
                     evidence_from: run.evidence_from,
-                    evidence: run.evidence,
+                    evidence: ctx.caller.page_words(run.evidence),
                     screenshots: run.screenshots,
                     started_at: run.started_at,
                     submitted_at: run.submitted_at,
@@ -442,14 +456,27 @@ pub async fn settle(ctx: Ctx, input: Settle) -> Result<ApplicationForm, CoreErro
     get(ctx, ApplicationInput { id }).await
 }
 
+/// Opens the folder that holds the pictures of 1 run. Only a run that the app knows has one.
+pub async fn show_pictures(ctx: Ctx, input: ShowPictures) -> Result<NoOutput, CoreError> {
+    let id = input.run_id;
+    let Some(run) = ctx.store.read(move |db| apply::get(db, &id)).await? else {
+        return Err(CoreError::new(
+            ErrorCode::InvalidInput,
+            "the app knows no such run",
+        ));
+    };
+    let folder = folder_of(&ctx, &run.id);
+    link::opened(move || (ctx.open_folder)(&folder))
+        .await
+        .map(|()| NoOutput {})
+        .map_err(|reason| CoreError::new(ErrorCode::FolderNotOpened, reason))
+}
+
 /// Ends the runs that an earlier app left open, and starts those again that stopped before the click.
 /// The app calls it once, after the runner's own recovery and before its queue starts.
 pub async fn recover(ctx: &Ctx) -> Result<(), CoreError> {
     let now = ctx.clock.now();
-    let code = ErrorCode::SubmitUnconfirmed.to_string();
-    ctx.store
-        .write(move |db| apply::recover(db, &code, now))
-        .await?;
+    ctx.store.write(move |db| apply::recover(db, now)).await?;
     let find = |db: &_| {
         let left = ready(db, apply::to_resume(db)?)?.into_iter();
         Ok(left.map(again).collect())
