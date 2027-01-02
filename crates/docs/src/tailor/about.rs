@@ -1,7 +1,8 @@
 //! What a resume says of the person: how to reach them, and the head of each job and each degree.
 
-use super::outline::{EDUCATION, Outline, bare, lines, name};
-use crate::check::{JOB_SECTIONS, has_email, has_phone};
+use super::degree::names_a_degree;
+use super::outline::{EDUCATION, Group, Outline, bare, lines, name};
+use crate::check::{JOB_SECTIONS, has_email, has_phone, is_dated};
 
 /// The facts of a resume that a form asks for. Each text stands in the resume as it is here.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -16,7 +17,7 @@ pub struct About {
     /// The lines that name each job, the employer, the title and the dates among them, in the
     /// resume's order.
     pub jobs: Vec<String>,
-    /// The same for each degree.
+    /// The same for each degree. Each starts with the line that holds its dates, if that line names it too.
     pub degrees: Vec<String>,
 }
 
@@ -53,20 +54,72 @@ pub fn about(markdown: &str) -> About {
     about.name = name;
     for section in outline.iter().flat_map(|outline| &outline.sections) {
         let title = bare(&section.title).to_lowercase();
-        let heads = section.groups.iter().map(|group| {
-            let head: Vec<String> = group.head.iter().map(|line| plain(line)).collect();
-            head.join(", ")
-        });
-        let heads = heads.filter(|head| !head.is_empty());
         if EDUCATION.iter().any(|word| title.contains(word)) {
-            let items = section.groups.iter().filter(|group| group.head.is_empty());
-            let items = items.flat_map(|group| group.lines.iter().map(|line| plain(&line.text)));
-            about.degrees.extend(heads.chain(items));
+            about
+                .degrees
+                .extend(section.groups.iter().flat_map(degrees));
         } else if JOB_SECTIONS.iter().any(|word| title.contains(word)) {
-            about.jobs.extend(heads);
+            let heads = section.groups.iter().map(|group| head(&group.head));
+            about.jobs.extend(heads.filter(|head| !head.is_empty()));
         }
     }
+    if about.degrees.iter().any(|entry| names_a_degree(entry)) {
+        about.degrees.retain(|entry| names_a_degree(entry));
+    }
     about
+}
+
+fn head(lines: &[String]) -> String {
+    let lines: Vec<String> = lines.iter().map(|line| plain(line)).collect();
+    lines.join(", ")
+}
+
+/// The degrees of 1 part of an education section. Nothing marks where the next degree starts, so each line that
+/// names a degree starts one. If a line stands above the first, such as its school, so does one above each other.
+/// A heading starts one too.
+fn degrees(group: &Group) -> Vec<String> {
+    let items: Vec<String> = group.lines.iter().map(|line| line.text.clone()).collect();
+    let is_list = group.head.is_empty();
+    let lines = if is_list { &items } else { &group.head };
+    let named = (0..lines.len()).filter(|at| names_a_degree(&lines[*at]));
+    let named: Vec<usize> = named.collect();
+    let Some(above) = named.first() else {
+        return match is_list {
+            true => items.iter().map(|item| plain(item)).collect(),
+            false => vec![head(lines)],
+        };
+    };
+    let ends = named.iter().zip(named.iter().skip(1));
+    let ends = ends.map(|(at, next)| (next - above).max(at + 1));
+    let mut from = 0;
+    let parts = named.iter().zip(ends.chain([lines.len()]));
+    parts
+        .map(|(at, to)| {
+            let title = (from..=*at)
+                .rev()
+                .find(|line| lines[*line].starts_with('#'));
+            let top = title.unwrap_or(from);
+            let part = degree(&lines[top..to], at - top);
+            from = to;
+            part
+        })
+        .collect()
+}
+
+/// The lines of 1 degree, with the line that names it first. If that line has no date, and a line above it and a
+/// line below it have one, nothing says which is the degree's, so both go.
+fn degree(lines: &[String], named: usize) -> String {
+    let is_dated = |at: &usize| is_dated(&lines[*at]);
+    let (mut above, mut below) = (0..named, named + 1..lines.len());
+    let is_unsure =
+        !is_dated(&named) && above.any(|at| is_dated(&at)) && below.any(|at| is_dated(&at));
+    let others = (0..lines.len()).filter(|at| *at != named && !(is_unsure && is_dated(at)));
+    let lines: Vec<String> = [named]
+        .into_iter()
+        .chain(others)
+        .map(|at| lines[at].clone())
+        .collect();
+    head(&lines)
 }
 
 /// A link with no scheme, such as `linkedin.com/in/asha`.
@@ -120,5 +173,54 @@ mod tests {
         let about = about("# Asha\n\n## Education\n\n- B.Sc, COEP, 2018\n- 12th, KV, 2014\n");
         assert_eq!((about.email, about.phone), (None, None));
         assert_eq!(about.degrees, ["B.Sc, COEP, 2018", "12th, KV, 2014"]);
+    }
+
+    #[test]
+    fn each_degree_of_a_resume_is_an_entry_with_its_own_dates() {
+        for (section, degrees) in [
+            (
+                "**MS Statistics** · **Sep 2014 – May 2016**\n\nUniversity of Harbourtown, US\n\n[Probability, \
+                 Sampling]\n\n**BE Civil Engineering** · **Jul 2008 – Apr 2012**\n\nUniversity of Riverbend\n",
+                &[
+                    "MS Statistics · Sep 2014 – May 2016, University of Harbourtown, US, [Probability, Sampling]",
+                    "BE Civil Engineering · Jul 2008 – Apr 2012, University of Riverbend",
+                ][..],
+            ),
+            (
+                "University of Harbourtown\nMS Statistics, 2014 - 2016\nDean's List, 2015\nUniversity of \
+                 Riverbend\nBE Civil Engineering, 2008 - 2012\n",
+                &[
+                    "MS Statistics, 2014 - 2016, University of Harbourtown, Dean's List, 2015",
+                    "BE Civil Engineering, 2008 - 2012, University of Riverbend",
+                ],
+            ),
+            (
+                "PhD Physics, MIT, 2022\nMS Physics, MIT, 2018\nBS Physics, MIT, 2016\n",
+                &[
+                    "PhD Physics, MIT, 2022",
+                    "MS Physics, MIT, 2018",
+                    "BS Physics, MIT, 2016",
+                ],
+            ),
+            (
+                "Machine learning course, 2021\nMS Physics\nMIT, 2016 - 2018\n",
+                &["MS Physics"],
+            ),
+            (
+                "- BE Physics, COEP, 2014\n- GPA 3.9\n- 12th, KV, 2010\n",
+                &["BE Physics, COEP, 2014, GPA 3.9", "12th, KV, 2010"],
+            ),
+            (
+                "### Online course\nRobotics, 2021\n\n### MIT\nMS Physics, 2018\n",
+                &["MS Physics, 2018, MIT"],
+            ),
+            (
+                "Abitur, Gymnasium Ulm, 2012\n",
+                &["Abitur, Gymnasium Ulm, 2012"],
+            ),
+        ] {
+            let about = about(&format!("# Asha\n\n## Education\n\n{section}"));
+            assert_eq!(about.degrees, degrees, "{section}");
+        }
     }
 }

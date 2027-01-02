@@ -29,7 +29,8 @@ use limits::{Deadline, MAX_FILE_BYTES, MAX_TIME, at_most};
 pub use page::{html, page};
 use sniff::Content;
 pub use tailor::{
-    About, Changes, Entry, Finding, FindingCode, Master, Pick, Shortened, about, changes, name,
+    About, Changes, Degree, Entry, Finding, FindingCode, Level, Master, Pick, Shortened, about,
+    changes, name,
 };
 
 /// The kind of file a resume came from. The file's content decides it. Its name only tells

@@ -7,6 +7,7 @@
 mod about;
 mod alias;
 mod compare;
+mod degree;
 mod outline;
 
 use std::collections::HashSet;
@@ -15,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 pub use about::{About, about};
 pub use compare::{Changes, Shortened, changes};
+pub use degree::{Degree, Level};
 use outline::{Group, Line, Outline, Parts, Section, bare};
 
 /// A line of the resume to use, by its number in [`Master::numbered`].
