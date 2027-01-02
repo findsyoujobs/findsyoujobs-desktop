@@ -16,6 +16,7 @@ jobs:
     runs-on: macos-26
     env:
       FINDSYOUJOBS_GOOGLE_CLIENT_ID: 43630898168-niiiv85pjae2c3cdh7trpfokp7r496mh.apps.googleusercontent.com
+      FINDSYOUJOBS_GOOGLE_CLIENT_SECRET: ${{ secrets.FINDSYOUJOBS_GOOGLE_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

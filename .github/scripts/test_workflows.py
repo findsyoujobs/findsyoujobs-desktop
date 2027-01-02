@@ -281,6 +281,15 @@ class Workflows(unittest.TestCase):
         self.assertRegex(job(APP_JOB), r"(?m)^      FINDSYOUJOBS_GOOGLE_CLIENT_ID: \S+$")
         self.assertIn("          if-no-files-found: error\n", app["actions/upload-artifact@v7"])
 
+    def test_the_google_secret_is_a_reference_that_only_the_app_of_a_push_gets(self):
+        name = "FINDSYOUJOBS_GOOGLE_CLIENT_SECRET"
+        uses = [(file, line) for file, text in workflows().items() for line in text.splitlines() if name in line]
+        self.assertEqual(uses, [("app.yml", f"      {name}: ${{{{ secrets.{name} }}}}")])
+        self.assertIn(f"{uses[0][1]}\n", job(APP_JOB))
+        self.assertEqual(triggers("app.yml"), f"  push:\n    branches: {PUSHES['app.yml']}")
+        for file, text in workflows().items():
+            self.assertNotIn("GOCSPX-", text, f"{file} holds a secret of Google itself")
+
     def test_an_app_waits_only_for_an_older_app_of_its_own_branch(self):
         group = re.search(r"^  group: (.+)$", workflows()["app.yml"], re.M).group(1)
         text = " + '-' + ".join(re.findall(r"\$\{\{ (.+?) \}\}", group))
