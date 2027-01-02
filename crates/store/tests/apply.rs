@@ -945,52 +945,71 @@ fn the_update_keeps_an_ask_whose_words_hold_a_semicolon() -> Outcome {
 /// The version before the time in `submitted_at` became the 1 fact that the form may be out.
 const BEFORE_THE_GATE: usize = 45;
 
-/// What an older version left of 2 runs of an application, and what the update makes of each.
+/// What an older version left of the runs of an application, and what the update makes of each. `user` is the word of
+/// the candidate that the form was not sent.
 #[test]
 fn r11_16_the_update_keeps_a_form_closed_that_an_older_version_called_not_sent() -> Outcome {
-    let (open, closed) = (None, Some("submit_unconfirmed"));
-    let waits = ("waiting_for_user", Some(2), None);
-    for (first, second, last, code) in [
-        (waits, None, ("unconfirmed", Some(2)), closed),
+    let (app, user) = (None, Some("user"));
+    for (runs, left) in [
         (
-            ("failed", Some(2), None),
-            None,
-            ("unconfirmed", Some(2)),
-            closed,
+            &[("waiting_for_user", Some(2), app)][..],
+            &[("unconfirmed", Some(2))][..],
         ),
-        (("failed", None, None), None, ("failed", None), open),
+        (&[("failed", Some(2), app)], &[("unconfirmed", Some(2))]),
+        (&[("failed", None, app)], &[("failed", None)]),
         (
-            ("not_submitted", Some(2), Some("user")),
-            None,
-            ("not_submitted", None),
-            open,
+            &[("not_submitted", Some(2), user)],
+            &[("not_submitted", None)],
+        ),
+        (&[("submitted", None, app)], &[("submitted", Some(1))]),
+        (
+            &[("waiting_for_user", Some(2), app), ("submitted", None, app)],
+            &[("waiting_for_user", None), ("submitted", Some(1))],
         ),
         (
-            ("submitted", None, None),
-            None,
-            ("submitted", Some(1)),
-            open,
+            &[("waiting_for_user", Some(2), app), ("failed", None, app)],
+            &[("waiting_for_user", None), ("unconfirmed", Some(2))],
         ),
-        (waits, Some("submitted"), ("waiting_for_user", None), open),
-        (waits, Some("failed"), ("waiting_for_user", None), open),
+        (
+            &[("blocked", Some(2), app), ("blocked", Some(3), app)],
+            &[("blocked", None), ("unconfirmed", Some(3))],
+        ),
+        (
+            &[("blocked", Some(2), app), ("not_submitted", Some(3), user)],
+            &[("blocked", None), ("not_submitted", None)],
+        ),
+        (
+            &[
+                ("not_submitted", Some(2), user),
+                ("blocked", Some(3), app),
+                ("failed", None, app),
+            ],
+            &[
+                ("not_submitted", None),
+                ("blocked", None),
+                ("unconfirmed", Some(3)),
+            ],
+        ),
     ] {
         let db = Connection::open_in_memory()?;
         add_functions(&db)?;
         db.execute_batch(&MIGRATIONS[..BEFORE_THE_GATE].concat())?;
-        let (status, submitted_at, from) = first;
-        old_run(&db, "run-1", "first", status, "Phone")?;
-        db.execute(
-            "UPDATE apply_runs SET submitted_at = ?1, evidence_from = ?2",
-            (submitted_at, from),
-        )?;
-        if let Some(status) = second {
-            old_run(&db, "run-2", "first", status, "")?;
+        for (at, (status, submitted_at, from)) in runs.iter().enumerate() {
+            let run = format!("run-{at}");
+            old_run(&db, &run, "first", status, "Phone")?;
+            db.execute(
+                "UPDATE apply_runs SET submitted_at = ?2, evidence_from = ?3 WHERE id = ?1",
+                (run, submitted_at, from),
+            )?;
         }
         db.execute_batch(&MIGRATIONS[BEFORE_THE_GATE..].concat())?;
-        let run = apply::get(&db, "run-1")?.ok_or("no run")?;
-        let left = (run.status.to_string(), run.submitted_at);
-        assert_eq!(left, (last.0.to_owned(), last.1), "{first:?} {second:?}");
-        assert_eq!(run.code.as_deref(), code, "{first:?} {second:?}");
+        for (at, (status, submitted_at)) in left.iter().enumerate() {
+            let run = apply::get(&db, &format!("run-{at}"))?.ok_or("no run")?;
+            let now = (run.status.to_string(), run.submitted_at);
+            assert_eq!(now, ((*status).to_owned(), *submitted_at), "{at} {runs:?}");
+            let code = (*status == "unconfirmed").then_some("submit_unconfirmed");
+            assert_eq!(run.code.as_deref(), code, "{at} {runs:?}");
+        }
     }
     Ok(())
 }
