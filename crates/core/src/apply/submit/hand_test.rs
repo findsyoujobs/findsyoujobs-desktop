@@ -298,3 +298,19 @@ fn r11_16_a_form_that_needs_corrections_did_not_go_out() {
     };
     assert_eq!(judge(&before, &named), Some(Verdict::Wrong(errors)));
 }
+
+#[test]
+fn a_page_with_submit_and_next_leads_to_submit() {
+    for (has_submit, has_next, then) in [
+        (true, true, Then::Submit),
+        (true, false, Then::Submit),
+        (false, true, Then::NextPage),
+        (false, false, Then::Unknown),
+    ] {
+        let page = Shown {
+            has_next,
+            ..page(has_submit, Vec::new())
+        };
+        assert_eq!(page.then(), then);
+    }
+}
