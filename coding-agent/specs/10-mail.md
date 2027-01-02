@@ -112,7 +112,7 @@ Then the 3 ways to connect: "Sign in with Google", "Sign in with Microsoft" and 
 
 If Google refuses the app itself, the error is `mail_app_refused`, and both screens show Google's own words, such as "invalid_request: client_secret is missing." On 2026-12-30 [a sign-in at the real Google][google-run] ended that way, and the app hid the reason.
 
-The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDSYOUJOBS_GOOGLE_CLIENT_SECRET`. A build without 1 of them opens no page. It answers `mail_unregistered` and names the missing setting.
+The build reads the registration from `FINDSYOUJOBS_GOOGLE_CLIENT_ID` and `FINDSYOUJOBS_GOOGLE_CLIENT_SECRET`. A build without 1 of them opens no page. It answers `mail_unregistered` and names the missing setting. `app.yml` has the id, and takes the secret from the Actions secret of the same name.
 
 ### 5.5 Actions
 

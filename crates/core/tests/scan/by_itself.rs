@@ -53,12 +53,19 @@ fn costing(dollars: f64) -> Reply {
 impl Rig {
     /// An app with a resume and a model that only scores, 1 job at a time, on a board that lists `jobs`.
     async fn with(jobs: &[Value]) -> Result<Self, Box<dyn Error>> {
-        let rig = Self::without_a_model(jobs).await?;
+        let rig = Self::without_a_resume(jobs).await?;
         rig.connects().await?;
+        rig.keeps_resume("# Asha").await?;
         Ok(rig)
     }
 
     async fn without_a_model(jobs: &[Value]) -> Result<Self, Box<dyn Error>> {
+        let rig = Self::without_a_resume(jobs).await?;
+        rig.keeps_resume("# Asha").await?;
+        Ok(rig)
+    }
+
+    async fn without_a_resume(jobs: &[Value]) -> Result<Self, Box<dyn Error>> {
         let boards = Boards::default();
         boards.list(GREENHOUSE_API, jobs);
         let app = App::open(boards).await?;
@@ -69,9 +76,7 @@ impl Rig {
         app.call("prefs.save", json!({ "places": [pune] })).await?;
         app.call("settings.update", json!({ "scoring_cap": 1 }))
             .await?;
-        let rig = Self { app, fake };
-        rig.keeps_resume("# Asha").await?;
-        Ok(rig)
+        Ok(Self { app, fake })
     }
 
     async fn connects(&self) -> Outcome {
