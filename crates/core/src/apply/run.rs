@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use findsyoujobs_docs::about;
 use findsyoujobs_store::applicant::Question;
-use findsyoujobs_store::apply::{self, End, EvidenceFrom, Source, Status, StepKind};
+use findsyoujobs_store::apply::{self, Change, End, EvidenceFrom, Source, Status, StepKind};
 use findsyoujobs_store::jobs::{self, Job};
 use findsyoujobs_store::people::{self, Referrer};
 use findsyoujobs_store::{applicant, applications, documents, resume};
@@ -78,6 +78,8 @@ struct Found {
     own: String,
     facts: Facts,
     learned: Vec<Question>,
+    /// What the candidate changed in this form, in an earlier run too.
+    changes: Vec<Change>,
     applied_to: Vec<String>,
     referrer: Option<Referrer>,
 }
@@ -199,13 +201,14 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
             (job, document, own, link),
             (
                 applicant::questions(db)?,
+                apply::changes_of_application(db, &id)?,
                 apply::applied_to(db, &id)?,
                 people::referred_by(db, &id)?,
             ),
             applicant::facts(db)?,
         )))
     };
-    let ((job, document, own, link), (learned, applied_to, referrer), facts) = ctx
+    let ((job, document, own, link), (learned, changes, applied_to, referrer), facts) = ctx
         .store
         .read(read)
         .await?
@@ -218,6 +221,7 @@ async fn found(run: &OpCtx, id: &str) -> Result<Found, CoreError> {
         own: own.source.markdown,
         facts: saved(facts)?,
         learned,
+        changes,
         applied_to,
         referrer,
     })
@@ -313,7 +317,9 @@ async fn opened(run: OpCtx, run_id: &str, id: String, found: Found) -> Result<Fi
     };
     did(&run, run_id, StepKind::Opened).await?;
     let ids = (run_id.to_owned(), id);
-    Ok(Filler::new(run, ids, folder, sheet, me, material, live))
+    let mut filler = Filler::new(run, ids, folder, sheet, me, material, live);
+    filler.changes = found.changes;
+    Ok(filler)
 }
 
 /// What stops the app on a page, whatever fields it has.
@@ -601,6 +607,7 @@ async fn through(
         }
         match clicked {
             Clicked::Ended(end) => return Ok(end),
+            Clicked::Changed => {}
             Clicked::Open(fields) => {
                 if is_clicked {
                     tries.clicks += 1;

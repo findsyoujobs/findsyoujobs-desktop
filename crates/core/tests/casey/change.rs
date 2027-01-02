@@ -157,6 +157,27 @@ async fn r12_26_casey_keeps_who_refers_the_user_and_the_user_puts_it_back() -> O
 }
 
 #[tokio::test]
+async fn r11_48_a_fact_that_the_user_keeps_for_later_forms_can_be_put_back() -> Outcome {
+    let app = App::new().await?;
+    let days = |days: u16| json!({ "notice": { "type": "working", "days": days } });
+    let kept = async || {
+        let applicant = app.call("applicant.get", json!({})).await?;
+        Ok::<_, Box<dyn std::error::Error>>(applicant["facts"].clone())
+    };
+    let facts = json!({ "facts": { "city": "Pune", "notice": days(30)["notice"] } });
+    app.call("applicant.change", facts).await?;
+    let before = kept().await?;
+    let to = json!({ "facts": days(60) });
+    let (chat, call) = changed(&app, "applicant.change", to).await?;
+    let fields = json!([{ "name": "notice", "from": ["30 working"], "to": ["60 working"] }]);
+    assert_eq!(call["change"]["fields"], fields);
+    assert_eq!(kept().await?["notice"], days(60)["notice"]);
+    undo(&app, &chat, &call).await?;
+    assert_eq!(kept().await?, before);
+    Ok(())
+}
+
+#[tokio::test]
 async fn an_undone_change_is_undone_once_and_casey_knows() -> Outcome {
     let app = App::new().await?;
     let job = app.job("Data-engineer").await?;

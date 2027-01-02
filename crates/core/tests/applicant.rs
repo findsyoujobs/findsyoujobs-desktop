@@ -200,3 +200,37 @@ async fn a_notice_with_no_days_or_no_last_day_yet_is_kept_as_the_candidate_picke
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn r11_48_a_changed_fact_passes_the_same_checks_and_leaves_the_others() -> Outcome {
+    let dispatcher = start(ACTIONS)?;
+    let before = facts(&json!({
+        "city": "Pune",
+        "notice": { "type": "working", "days": 30 },
+    }));
+    dispatcher
+        .dispatch("applicant.save", before.clone())
+        .await?;
+    for (wrong, code) in [
+        (
+            json!({ "notice": { "type": "working", "days": 9_999 } }),
+            ErrorCode::InvalidInput,
+        ),
+        (json!({ "notice": "60 days" }), ErrorCode::InvalidInput),
+        (json!({ "shoe_size": "42" }), ErrorCode::InvalidInput),
+        (json!({ "phone": "12" }), ErrorCode::PhoneInvalid),
+    ] {
+        let change = json!({ "facts": wrong });
+        let refused = dispatcher.dispatch("applicant.change", change).await.err();
+        assert_eq!(refused.map(|error| error.code()), Some(code), "{wrong}");
+        assert_eq!(kept(&dispatcher).await?, before, "{wrong}");
+    }
+    let change = json!({ "facts": { "notice": { "type": "working", "days": 60 } } });
+    dispatcher.dispatch("applicant.change", change).await?;
+    let after = facts(&json!({
+        "city": "Pune",
+        "notice": { "type": "working", "days": 60 },
+    }));
+    assert_eq!(kept(&dispatcher).await?, after);
+    Ok(())
+}

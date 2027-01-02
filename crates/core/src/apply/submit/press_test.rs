@@ -153,6 +153,7 @@ impl Rig {
 fn told(clicked: &Clicked) -> String {
     match clicked {
         Clicked::Not(error) => format!("not: {error}"),
+        Clicked::Changed => "changed".to_owned(),
         Clicked::Open(errors) => format!("open: {errors:?}"),
         Clicked::Code(said) => format!("code: {said:?}"),
         Clicked::Ended(end) => format!("{:?}: {}", end.status, end.detail),
@@ -206,6 +207,18 @@ async fn r11_16_the_database_refuses_a_click_on_a_form_that_may_be_out() -> Outc
     assert_eq!(rig.forms(), 0);
     assert_eq!(rig.run().await?.clicks, 0);
     rig.goes_on_after(Some(EARLIER)).await
+}
+
+#[tokio::test]
+async fn r11_48_an_open_change_sends_the_app_back_to_the_form_in_place_of_its_click() -> Outcome {
+    let rig = Rig::on(nice("")).await?;
+    let (form, button) = (rig.submit().await?, rig.button().await?);
+    let id = rig.run_id.clone();
+    let ask = move |db: &_| apply::change(db, &id, ("", "Notice"), "60", 2);
+    assert!(rig.ctx.store.write(ask).await?);
+    assert_eq!(told(&settle(form, button).await?), "changed");
+    assert_eq!(rig.run().await?.clicks, 0);
+    rig.goes_on_after(None).await
 }
 
 #[tokio::test]

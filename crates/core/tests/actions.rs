@@ -73,6 +73,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
                 Reversibility::ReversibleWrite,
                 true
             ),
+            (
+                "applicant.change",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
             ("applicant.get", Cost::Free, Reversibility::Read, true),
             (
                 "applicant.save",
@@ -120,6 +126,12 @@ fn r1_3_every_shipped_action_has_its_documented_cost_and_effect() {
             ),
             (
                 "applications.update",
+                Cost::Free,
+                Reversibility::ReversibleWrite,
+                true
+            ),
+            (
+                "apply.change",
                 Cost::Free,
                 Reversibility::ReversibleWrite,
                 true
@@ -744,6 +756,10 @@ async fn r1_3_every_action_returns_exactly_the_fields_its_output_schema_lists()
             }),
             "apply.get" | "apply.picture" | "apply.start" | "apply.steps" | "apply.take_over" => {
                 json!({ "id": "application-1" })
+            }
+            "applicant.change" => json!({ "facts": { "city": "Pune" } }),
+            "apply.change" => {
+                json!({ "id": "application-1", "label": "Notice period", "answer": "60 days" })
             }
             "apply.code" => json!({ "id": "application-1", "code": "hQ7rTz2M" }),
             "apply.settle" => json!({ "run_id": "run-1", "sent": false }),

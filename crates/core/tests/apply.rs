@@ -1365,6 +1365,152 @@ async fn r11_25_the_record_holds_what_the_app_decided_before_a_model_answers() -
     app.closed().await
 }
 
+const NOTICE: &str = "Notice Period (days)";
+const HYBRID: &str = "Open to hybrid mode of work? (2 days office, 3 days WFH)";
+
+impl App {
+    /// What became of another answer for a field of the form that the app fills now.
+    async fn changes(&self, id: &Value, label: &str, answer: &str) -> Outcome<Value> {
+        let change = json!({ "id": id, "label": label, "answer": answer });
+        let stands = async { Ok(self.call("apply.change", change).await?["stands"].clone()) };
+        self.soon(false, stands).await
+    }
+
+    /// The source, the answer and the state of a field in the newest run.
+    async fn holds(&self, id: &Value, label: &str) -> Outcome<[Value; 3]> {
+        let form = self.call("apply.get", json!({ "id": id })).await?;
+        let mut answers = form["answers"].as_array().into_iter().flatten();
+        let own = answers.find(|one| one["label"] == label);
+        let own = own.ok_or("the form has no such field")?;
+        Ok(["source", "answer", "state"].map(|name| own[name].clone()))
+    }
+}
+
+#[tokio::test]
+async fn r11_48_a_change_is_in_the_form_before_the_press_on_submit() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
+    assert_eq!(app.holds(&id, NOTICE).await?, ["candidate", "0", "filled"]);
+    assert_eq!(app.changes(&id, NOTICE, " 60 ").await?, "in_form");
+    assert_eq!(presses(&employer), 0);
+    assert_eq!(app.changes(&id, HYBRID, "No").await?, "in_form");
+    app.ended(&id).await?;
+    assert_eq!(presses(&employer), 1);
+    assert_eq!(app.holds(&id, NOTICE).await?, ["candidate", "60", "filled"]);
+    assert_eq!(app.holds(&id, HYBRID).await?, ["candidate", "No", "filled"]);
+    assert_eq!(app.changes(&id, NOTICE, "90").await?, "no_run");
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_48_a_field_keeps_its_answer_when_its_list_has_no_such_option() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
+    let before = app.holds(&id, HYBRID).await?;
+    assert_eq!(app.changes(&id, HYBRID, "On Mondays").await?, "not_offered");
+    assert_eq!(
+        app.changes(&id, "Resume/CV", "another.pdf").await?,
+        "not_offered"
+    );
+    assert_eq!(app.changes(&id, "Shoe size", "42").await?, "no_such_field");
+    for answer in ["  ", &"x".repeat(2_001)] {
+        let change = json!({ "id": id, "label": NOTICE, "answer": answer });
+        let refused = app.call("apply.change", change).await.err();
+        assert_eq!(
+            refused.map(|error| error.code()),
+            Some(ErrorCode::InvalidInput)
+        );
+    }
+    app.ended(&id).await?;
+    assert_eq!(app.holds(&id, HYBRID).await?, before);
+    assert_eq!(presses(&employer), 1, "the form goes out as it was");
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_48_a_change_at_the_pause_goes_in_and_the_pause_stays() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    let page = app.page_with(|answers| answers["left"] == 1).await?;
+    app.call("browser.pause", json!({ "page": page, "is_on": true }))
+        .await?;
+    app.reaches_the_pause(&page).await?;
+    assert_eq!(app.changes(&id, NOTICE, "60").await?, "in_form");
+    app.reaches_the_pause(&page).await?;
+    wants(&app, &id, json!("look")).await?;
+    assert_eq!(presses(&employer), 0);
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    assert_eq!(app.holds(&id, NOTICE).await?, ["candidate", "60", "filled"]);
+    assert_eq!(presses(&employer), 1);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_48_a_change_waits_while_the_candidate_has_the_page() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    let page = app.given_away(&id, |answers| answers["left"] == 1).await?;
+    assert_eq!(app.changes(&id, NOTICE, "60").await?, "waits");
+    assert_eq!(app.holds(&id, NOTICE).await?, ["candidate", "0", "filled"]);
+    app.call("browser.hand_back", json!({ "page": page }))
+        .await?;
+    app.ended(&id).await?;
+    assert_eq!(app.holds(&id, NOTICE).await?, ["candidate", "60", "filled"]);
+    assert_eq!(presses(&employer), 1);
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_48_the_next_run_of_the_form_keeps_what_the_candidate_changed() -> Outcome {
+    let (app, employer, id) = at_nice(&TAKES_LONG_TO_TYPE.repeat(30), "No").await?;
+    app.page_with(|answers| answers["left"] == 1).await?;
+    assert_eq!(app.changes(&id, NOTICE, "60").await?, "in_form");
+    app.stopped(&id).await?;
+    assert_eq!(presses(&employer), 0);
+    app.applied(&id).await?;
+    assert_eq!(app.holds(&id, NOTICE).await?, ["candidate", "60", "filled"]);
+    assert_eq!(presses(&employer), 1);
+    app.closed().await
+}
+
+/// The app has 1 question for the candidate, and they tell Casey its answer while a model writes the others.
+#[tokio::test]
+async fn r11_48_a_change_during_a_call_to_a_model_answers_a_field_that_has_no_answer_yet() -> Outcome
+{
+    let (app, _employer, id) = posted(NICE).await?;
+    let (held, asked, open) = streamed(r#"{"answers":[]}"#).hold();
+    app.llm.script(held);
+    app.start(&id).await?;
+    app.soon(true, async { Ok(asked.await?) }).await?;
+    let (stands, ended) = tokio::join!(app.changes(&id, TYPED_LAST, "Kafka"), async {
+        listed(&app, &id, is_busy).await?;
+        open.send(()).map_err(|()| "the model is gone")?;
+        app.ended(&id).await
+    });
+    assert_eq!(stands?, "waits", "the run stopped for its other questions");
+    let asked = ended?["questions"].clone();
+    let asked = asked.as_array().into_iter().flatten();
+    let asked: Vec<_> = asked.filter_map(|one| one["label"].as_str()).collect();
+    assert!(!asked.contains(&TYPED_LAST), "{asked:?}");
+    app.closed().await
+}
+
+#[tokio::test]
+async fn r11_48_a_page_that_is_done_takes_no_change() -> Outcome {
+    let said = [&[(RELATIVES, "No")][..], &SAID_TO_NICE].concat();
+    let skill: &'static str = TAKES_LONG_TO_TYPE.repeat(30).leak();
+    let (app, _employer, id) = answering(NICE_IN_2_PAGES, &said, skill).await?;
+    app.ended(&id).await?;
+    app.candidate_says(&said, skill).await?;
+    let is_on_page_2 = |steps: &Value| {
+        pages_of(steps).len() == 2
+            && fields_of(steps).contains(&(TYPED_LAST.to_owned(), "typing".to_owned()))
+    };
+    listed(&app, &id, is_on_page_2).await?;
+    assert_eq!(app.changes(&id, "First Name", "Ash").await?, "page_is_done");
+    app.closed().await
+}
+
 fn is_taken(steps: &Value) -> bool {
     said_of(steps).iter().any(|(kind, _)| *kind == "taken")
 }

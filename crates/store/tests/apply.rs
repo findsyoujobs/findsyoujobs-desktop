@@ -3,7 +3,8 @@ use std::error::Error;
 use findsyoujobs_store::applicant::{self, Asking};
 use findsyoujobs_store::applications::{self, Stage};
 use findsyoujobs_store::apply::{
-    self, Answer, AnswerState, End, EvidenceFrom, Refused, Source, Status, Step, StepKind,
+    self, Answer, AnswerState, ChangeState, End, EvidenceFrom, Refused, Source, Status, Step,
+    StepKind,
 };
 use findsyoujobs_store::jobs::{self, ManualJob};
 use findsyoujobs_store::mail::{self, Kind, New, Rule};
@@ -1183,5 +1184,97 @@ fn the_update_carries_over_what_each_waiting_form_asked() -> Outcome {
     say(&db, "licence", "MH12", 3)?;
     assert!(is_answered(&db, "second")?);
     assert!(!is_answered(&db, "first")?);
+    Ok(())
+}
+
+fn asks_to_change(db: &Connection, run: &str, answer: &str, now: i64) -> Result<bool, StoreError> {
+    apply::change(db, run, ("Your notice", "Notice period"), answer, now)
+}
+
+fn open_changes(db: &Connection, run: &str) -> Result<Vec<String>, StoreError> {
+    let changes = apply::open_changes(db, run)?;
+    Ok(changes.into_iter().map(|one| one.answer).collect())
+}
+
+#[test]
+fn r11_48_the_app_presses_nothing_while_a_change_waits_to_go_in_the_form() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    assert!(asks_to_change(&db, &run, "60 days", 3)?);
+    assert!(!apply::submitting(&db, &run, 4, true)?);
+    let kept = apply::get(&db, &run)?.ok_or("no run")?;
+    assert_eq!((kept.clicks, kept.submitted_at), (0, None));
+    assert!(steps(&db, &run)?.is_empty(), "no press is on the list");
+    let change = apply::open_changes(&db, &run)?.remove(0);
+    apply::changed(&db, &run, &change, ChangeState::InForm)?;
+    assert!(open_changes(&db, &run)?.is_empty());
+    assert!(apply::submitting(&db, &run, 5, true)?);
+    Ok(())
+}
+
+#[test]
+fn r11_48_a_change_after_the_press_or_the_end_of_a_run_is_refused() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    assert!(apply::submitting(&db, &run, 3, true)?);
+    assert!(!asks_to_change(&db, &run, "60 days", 4)?, "pressed");
+    apply::go_back(&db, &run, Some(3))?;
+    assert!(!asks_to_change(&db, &run, "60 days", 5)?, "it may be out");
+    apply::go_back(&db, &run, None)?;
+    assert!(asks_to_change(&db, &run, "60 days", 6)?, "it is not out");
+    apply::end(&db, &run, &ended(Status::Failed), 7)?;
+    assert!(!asks_to_change(&db, &run, "90 days", 8)?, "ended");
+    assert_eq!(open_changes(&db, &run)?, ["60 days"]);
+    assert!(!asks_to_change(&db, "no such run", "60 days", 9)?);
+    Ok(())
+}
+
+#[test]
+fn r11_48_a_form_that_waits_for_its_mailed_code_takes_no_change() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    for (kind, takes) in [
+        (StepKind::Opened, true),
+        (StepKind::CodeAsked, false),
+        (StepKind::Refused, true),
+    ] {
+        apply::did(&db, &run, kind, 3)?;
+        assert_eq!(asks_to_change(&db, &run, "60 days", 4)?, takes, "{kind}");
+    }
+    Ok(())
+}
+
+#[test]
+fn r11_48_the_last_change_of_a_field_wins_also_while_the_one_before_goes_in() -> Outcome {
+    let (db, application) = database()?;
+    let run = start(&db, &application, 2)?;
+    assert!(asks_to_change(&db, &run, "60 days", 3)?);
+    let taken = apply::open_changes(&db, &run)?.remove(0);
+    assert!(asks_to_change(&db, &run, "90 days", 4)?);
+    apply::changed(&db, &run, &taken, ChangeState::InForm)?;
+    assert_eq!(open_changes(&db, &run)?, ["90 days"]);
+    Ok(())
+}
+
+#[test]
+fn r11_48_the_next_run_of_an_application_knows_each_change_but_one_that_the_form_does_not_offer()
+-> Outcome {
+    let (db, application) = database()?;
+    let first = start(&db, &application, 2)?;
+    assert!(asks_to_change(&db, &first, "60 days", 3)?);
+    assert!(apply::change(&db, &first, ("", "City"), "Pune", 4)?);
+    assert!(apply::change(&db, &first, ("", "Shift"), "Night", 5)?);
+    for change in apply::open_changes(&db, &first)? {
+        if change.label == "Shift" {
+            apply::changed(&db, &first, &change, ChangeState::NotOffered)?;
+        }
+    }
+    apply::end(&db, &first, &ended(Status::Interrupted), 6)?;
+    let second = start(&db, &application, 7)?;
+    assert!(asks_to_change(&db, &second, "90 days", 8)?);
+    let known = apply::changes_of_application(&db, &application)?;
+    let known: Vec<_> = known.iter().map(|one| one.answer.as_str()).collect();
+    assert_eq!(known, ["90 days", "Pune", "60 days"], "the newest first");
+    assert_eq!(open_changes(&db, &second)?, ["90 days"]);
     Ok(())
 }

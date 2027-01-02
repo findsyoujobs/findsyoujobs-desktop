@@ -1,4 +1,4 @@
-import type { ApplicationStage, BackOff, ChatChange, FieldChange, JobType, Kind, Language, PeopleMembership, PeopleMeter, PeoplePatch, PeopleWindow, PrefsPatch, Provider, ScanEvery, SettingsPatch, SourceKind, Theme, WantedWorkplace } from "../api/types";
+import type { ApplicationStage, BackOff, ChatChange, Facts, FieldChange, JobType, Kind, Language, Notice, PeopleMembership, PeopleMeter, PeoplePatch, PeopleWindow, PrefsPatch, Provider, RightToWork, ScanEvery, SettingsPatch, SourceKind, Theme, WantedWorkplace } from "../api/types";
 import { countryName } from "../countries";
 import { boardName, count, daysWords } from "../discover/words";
 import { dollars } from "../dollars";
@@ -12,6 +12,7 @@ import { iconOf } from "./Log";
 const kinds = {
   "settings.update": "casey.did.setting",
   "prefs.save": "casey.did.setting",
+  "applicant.change": "casey.did.setting",
   "llm.routes.set": "casey.did.setting",
   "llm.routes.set_all": "casey.did.setting",
   "people.set": "casey.did.setting",
@@ -51,7 +52,7 @@ function named(t: Ready["t"], { source, about: [title, company] }: ChatChange): 
 }
 
 type Referrer = "referrer_name" | "referrer_contact" | "may_name_referrer";
-type Field = Exclude<keyof SettingsPatch, "autopilot_apply" | "stops_before_submit"> | keyof PrefsPatch | Exclude<keyof PeoplePatch, "asks_first" | "limit"> | Kind | Referrer | "stage" | "notes" | "is_settled" | "is_enabled";
+type Field = Exclude<keyof SettingsPatch, "autopilot_apply" | "stops_before_submit"> | keyof PrefsPatch | Exclude<keyof PeoplePatch, "asks_first" | "limit"> | Kind | Referrer | keyof Facts | "stage" | "notes" | "is_settled" | "is_enabled";
 type OwnLimit = `${PeopleMeter}_${PeopleWindow}`;
 
 const labels = {
@@ -82,6 +83,21 @@ const labels = {
   referrer_name: "discover.referrer.name",
   referrer_contact: "discover.referrer.contact",
   may_name_referrer: "discover.referrer.may_name",
+  first_name: "applicant.first_name",
+  last_name: "applicant.last_name",
+  preferred_name: "applicant.preferred_name",
+  email: "applicant.email",
+  phone: "applicant.phone",
+  street: "applicant.street",
+  city: "applicant.city",
+  region: "applicant.region",
+  postal_code: "applicant.postal_code",
+  linkedin: "applicant.linkedin",
+  github: "applicant.github",
+  website: "applicant.website",
+  work_rights: "applicant.rights",
+  notice: "applicant.notice",
+  current_pay: "applicant.current_pay",
   score: "models.work.score",
   tailor: "models.work.tailor",
   cover: "models.work.cover",
@@ -105,8 +121,20 @@ function labelOf(t: Translate, name: Field | OwnLimit): string | undefined {
   return t(`referrals.settings.limit_in.${span}`, { what: t(`referrals.meter.${meter}`) });
 }
 
+/** The kind of a notice, and its days or its last day when the user said them. */
+function noticeOf({ t, settings: { language } }: Ready, word: string): string {
+  const said = word.split(" ");
+  const type = said.pop() as Notice["type"];
+  const name = t(`applicant.notice_is.${type}`);
+  const [until] = said;
+  if (until === undefined) return name;
+  const day = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" });
+  return `${name}: ${type === "serving" ? day.format(new Date(until)) : daysWords(language, Number(until))}`;
+}
+
 /** The value of a field, which comes as the core's own words. */
-function valueOf({ t, settings: { language } }: Ready, name: Field | OwnLimit, words: readonly string[]): string {
+function valueOf(shell: Ready, name: Field | OwnLimit, words: readonly string[]): string {
+  const { t, settings: { language } } = shell;
   const [word] = words;
   if (word === undefined || word === "") return t("casey.none");
   switch (name) {
@@ -140,6 +168,17 @@ function valueOf({ t, settings: { language } }: Ready, name: Field | OwnLimit, w
       return daysWords(language, Number(word));
     case "stage":
       return t(`applications.stage.${word as ApplicationStage}`);
+    case "notice":
+      return noticeOf(shell, word);
+    case "work_rights":
+      return words
+        .map((said) => {
+          const [country = "", right] = said.split(" ");
+          const name = countryName(language, country);
+          return right === undefined ? name : `${name}: ${t(`applicant.right.${right as RightToWork}`)}`;
+        })
+        .join(", ");
+    case "current_pay":
     case "pay_floor": {
       const [amount, currency] = word.split(" ");
       return new Intl.NumberFormat(language, { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(amount));
@@ -159,6 +198,18 @@ function valueOf({ t, settings: { language } }: Ready, name: Field | OwnLimit, w
     case "people_per_job":
     case "referrer_name":
     case "referrer_contact":
+    case "first_name":
+    case "last_name":
+    case "preferred_name":
+    case "email":
+    case "phone":
+    case "street":
+    case "city":
+    case "region":
+    case "postal_code":
+    case "linkedin":
+    case "github":
+    case "website":
       return words.join(", ");
     case "score":
     case "tailor":

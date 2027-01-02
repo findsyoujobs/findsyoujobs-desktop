@@ -118,6 +118,7 @@ pub(super) fn reads(tool: &str) -> Option<&'static str> {
         "settings.update" => "settings.get",
         "prefs.save" => "prefs.get",
         "people.set" => "people.get",
+        "applicant.change" => "applicant.get",
         "llm.routes.set" | "llm.routes.set_all" => "llm.routes.get",
         "applications.move"
         | "applications.update"
@@ -139,6 +140,7 @@ pub(super) fn of(asked: &Call, before: &Value, returned: &Value) -> Option<Chang
         (Vec::new(), Vec::from_iter(undo))
     };
     let (fields, undo) = match asked.tool.as_str() {
+        "applicant.change" => facts(asked, &before["facts"], &returned["facts"]),
         "llm.routes.set" | "llm.routes.set_all" => routes(before, returned),
         "applications.archive" => {
             let was_there = before["card"]["is_archived"] == false;
@@ -217,6 +219,20 @@ fn values(asked: &Call, before: &Value, after: &Value) -> (Vec<FieldChange>, Vec
         to: words(new),
     });
     (fields.collect(), vec![undo])
+}
+
+/// The facts about the user that got another value, and the call that writes the old ones back.
+fn facts(asked: &Call, before: &Value, after: &Value) -> (Vec<FieldChange>, Vec<Call>) {
+    let named = asked.args.get("facts").and_then(Value::as_object).cloned();
+    let named = Call {
+        tool: asked.tool.clone(),
+        args: named.unwrap_or_default(),
+    };
+    let (fields, undo) = values(&named, before, after);
+    let back = undo
+        .into_iter()
+        .map(|old| call(&old.tool, [("facts", Value::Object(old.args))]));
+    (fields, back.collect())
 }
 
 fn call<const N: usize>(tool: &str, args: [(&str, Value); N]) -> Call {

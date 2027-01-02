@@ -267,6 +267,35 @@ impl Live {
         own.ahead.clone()
     }
 
+    /// Who drives the page of an application's form, or `None` while no run has one open.
+    pub(crate) fn driver(&self, application_id: &str) -> Option<Driver> {
+        let open = self.open();
+        let mut own = open.iter();
+        let own = own.find(|open| open.application_id.as_deref() == Some(application_id))?;
+        Some(own.page.driver())
+    }
+
+    /// Lets the app go on from a pause before Submit, and stop there again. It does nothing where the run
+    /// has not reached its pause.
+    pub(crate) async fn goes_up_to_the_pause_again(
+        &self,
+        application_id: &str,
+    ) -> Result<(), CoreError> {
+        let page = {
+            let mut open = self.open();
+            let mut own = open.iter_mut();
+            let own = own.find(|open| open.application_id.as_deref() == Some(application_id));
+            let Some(own) = own.filter(|own| own.pause == Pause::Reached) else {
+                return Ok(());
+            };
+            own.pause = Pause::Asked;
+            own.page.clone()
+        };
+        self.acted(page.hand_back()).await?;
+        self.changed();
+        Ok(())
+    }
+
     pub(crate) fn changed(&self) {
         if let Err(error) = self.events.send(Event::PagesChanged) {
             eprintln!("no window heard that the live pages changed: {error}");

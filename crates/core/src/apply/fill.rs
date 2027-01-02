@@ -5,8 +5,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use findsyoujobs_store::StoreError;
-use findsyoujobs_store::applicant::{self, Asking};
-use findsyoujobs_store::apply::{self, Answer, AnswerState, Refused, Source, Status, StepKind};
+use findsyoujobs_store::applicant::{self, Asking, Question};
+use findsyoujobs_store::apply::{
+    self, Answer, AnswerState, Change, ChangeState, Refused, Source, Status, StepKind,
+};
 
 use super::ask::{self, Material};
 use super::contact::{Contact, mark_those_of_another};
@@ -137,6 +139,8 @@ pub(super) struct Filler {
     pub sheet: Arc<Sheet>,
     pub me: Me,
     pub material: Material,
+    /// What the candidate told an earlier run to put in this form, for the fields that are to come.
+    pub changes: Vec<Change>,
     live: Watched,
     page: u32,
     plan: HashMap<FieldKey, Planned>,
@@ -265,6 +269,7 @@ impl Filler {
             sheet,
             me,
             material,
+            changes: Vec::new(),
             live,
             page: 1,
             plan: HashMap::new(),
@@ -408,6 +413,7 @@ impl Filler {
     pub async fn fill_page(&mut self) -> Result<(), Stop> {
         for _ in 0..MOST_LOOKS {
             self.sheet.end_banner().await?;
+            self.take_changes().await?;
             let mut spots = self.fields().await?;
             if self.add_entries(&spots).await? {
                 spots = self.fields().await?;
@@ -487,6 +493,7 @@ impl Filler {
         self.write().await?;
         let keys = decided?;
         for key in &keys {
+            self.take_changes().await?;
             self.put(key).await?;
             self.write_field(key).await?;
         }
@@ -497,7 +504,7 @@ impl Filler {
     async fn decide(&mut self, spots: Vec<Spot>) -> Result<Vec<FieldKey>, Stop> {
         let mut asked = Vec::new();
         let mut unknown = Vec::new();
-        let mut keys = Vec::new();
+        let (mut keys, mut is_told) = (Vec::new(), Vec::new());
         for mut spot in spots {
             let wrong = self.wrong.get(&spot.key);
             spot.field.required |= wrong.is_some();
@@ -506,7 +513,15 @@ impl Filler {
                 self.set(&spot.key, AnswerState::Failed, None);
                 continue;
             };
-            let decision = self.me.decide(&spot.key, &spot.field, &options);
+            let told = self.told_before(&spot, &options);
+            if told.is_some() {
+                is_told.push(spot.key.clone());
+            }
+            let decision = match told.flatten() {
+                Some(fill) => Decision::Fill(fill, Source::Candidate),
+                None => self.me.decide(&spot.key, &spot.field, &options),
+            };
+            let wrong = self.wrong.get(&spot.key);
             let decision = match (decision, wrong) {
                 (Decision::Fill(fill, source), Some(wrong))
                     if wrong.is_last || wrong.refused.contains(&said(&fill)) =>
@@ -570,10 +585,122 @@ impl Filler {
             }
         }
         if !unknown.is_empty() {
+            let told = self.open_changes().await?;
+            unknown.retain(|(key, _)| {
+                is_told.contains(key) || !told.iter().any(|change| self.is_about(change, key))
+            });
+        }
+        if !unknown.is_empty() {
             unknown.sort_by_key(|(asked, _)| keys.iter().position(|key| key == asked));
             return Err(self.ask_candidate(unknown).await?);
         }
         Ok(keys)
+    }
+
+    async fn open_changes(&self) -> Result<Vec<Change>, Stop> {
+        let id = self.run_id.clone();
+        let read = move |db: &_| apply::open_changes(db, &id);
+        Ok(self.run.core.store.read(read).await?)
+    }
+
+    fn is_about(&self, change: &Change, key: &FieldKey) -> bool {
+        let of_key = self.record(key);
+        of_key.is_some_and(|one| {
+            (one.section, one.label) == (change.section.clone(), change.label.clone())
+        })
+    }
+
+    /// Puts each answer that the candidate asked for in its field. A field that does not take it keeps the one it has. The
+    /// app decides on a field that it has not reached yet first.
+    async fn take_changes(&mut self) -> Result<(), Stop> {
+        for change in self.open_changes().await? {
+            let mut keys = self.places.keys();
+            let Some(key) = keys.find(|key| self.is_about(&change, key)).cloned() else {
+                self.became(change, ChangeState::NotOffered).await?;
+                continue;
+            };
+            if self.undecided.contains_key(&key) {
+                self.changes.insert(0, change);
+                continue;
+            }
+            let is_in = self.takes(&key, &change.answer).await?;
+            self.write_field(&key).await?;
+            let state = match is_in {
+                true => ChangeState::InForm,
+                false => ChangeState::NotOffered,
+            };
+            self.became(change, state).await?;
+        }
+        Ok(())
+    }
+
+    async fn became(&self, change: Change, state: ChangeState) -> Result<(), Stop> {
+        let id = self.run_id.clone();
+        let keep = move |db: &_| apply::changed(db, &id, &change, state);
+        self.run.core.store.write(keep).await?;
+        self.run.core.live.changed();
+        Ok(())
+    }
+
+    /// Whether the field holds `answer` now. If it does not, it has its old answer again.
+    async fn takes(&mut self, key: &FieldKey, answer: &str) -> Result<bool, Stop> {
+        let spots = self.fields().await?;
+        let Some(spot) = spots.into_iter().find(|spot| spot.key == *key) else {
+            return Ok(false);
+        };
+        let Some(options) = self.options_unless_held_back(&spot).await? else {
+            return Ok(false);
+        };
+        let Some(fill) = self.told(&spot, &options, answer) else {
+            return Ok(false);
+        };
+        let before = self.plan.remove(key);
+        self.keep(&spot, &options, Some(fill), Source::Candidate);
+        self.put(key).await?;
+        let planned = self.plan.get(key);
+        if planned.is_some_and(|planned| planned.state == AnswerState::Filled) {
+            return Ok(true);
+        }
+        self.me.learned.remove(0);
+        if let Some(mut before) = before {
+            let is_typed = spot.field.control == Control::Typeahead;
+            let empty = is_typed.then(|| Fill::Text(String::new()));
+            before.fill = before.fill.or(empty);
+            before.state = match before.fill {
+                Some(_) => AnswerState::Planned,
+                None => AnswerState::Empty,
+            };
+            self.plan.insert(key.clone(), before);
+            self.put(key).await?;
+        }
+        Ok(false)
+    }
+
+    /// What goes in a field when the candidate said `answer` to it, unless the field does not take that.
+    fn told(&mut self, spot: &Spot, options: &[String], answer: &str) -> Option<Fill> {
+        let question = Question {
+            key: String::new(),
+            asking: self.me.asking(&spot.key, &spot.field, options),
+            is_of_any_kind: false,
+            answer: Some(answer.to_owned()),
+        };
+        self.me.learned.insert(0, question);
+        match self.me.decide(&spot.key, &spot.field, options) {
+            Decision::Fill(fill, Source::Candidate) => Some(fill),
+            _ => {
+                self.me.learned.remove(0);
+                None
+            }
+        }
+    }
+
+    /// The same for what the candidate said before the app came to the field. It counts once.
+    fn told_before(&mut self, spot: &Spot, options: &[String]) -> Option<Option<Fill>> {
+        let is_of_field =
+            |one: &Change| (&one.section, &one.label) == (&spot.field.section, &spot.field.label);
+        let change = self.changes.iter().find(|one| is_of_field(one))?.clone();
+        self.changes.retain(|one| !is_of_field(one));
+        Some(self.told(spot, options, &change.answer))
     }
 
     /// Asks the candidate for another answer to each of `keys` whose list does not offer the one it got.

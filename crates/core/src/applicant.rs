@@ -153,6 +153,17 @@ pub struct AnswerQuestion {
     pub answer: String,
 }
 
+/// The input of `applicant.change`.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "schema", derive(JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ChangeFacts {
+    /// Only the facts that change, each in the shape that `applicant.get` gives it. `notice` is
+    /// `{"type": "available"}`, `{"type": "working", "days": 30}` or
+    /// `{"type": "serving", "last_day": "2027-01-31"}`.
+    pub facts: serde_json::Map<String, serde_json::Value>,
+}
+
 impl Facts {
     /// What the resume says of the person.
     pub(crate) fn of_resume(about: &About, places: &Index) -> Self {
@@ -413,6 +424,16 @@ pub async fn save(ctx: Ctx, input: Facts) -> Result<Applicant, CoreError> {
         .write(move |db| applicant::save(db, &facts))
         .await?;
     get(ctx, NoInput {}).await
+}
+
+/// Replaces the facts that `input` names, with the checks of [`save`], and leaves every other as it is.
+pub async fn change(ctx: Ctx, input: ChangeFacts) -> Result<Applicant, CoreError> {
+    let mut facts = serde_json::json!(saved(ctx.store.read(applicant::facts).await?)?);
+    for (name, fact) in input.facts {
+        facts[name] = fact;
+    }
+    let bad = |error: serde_json::Error| CoreError::new(ErrorCode::InvalidInput, error.to_string());
+    save(ctx, serde_json::from_value(facts).map_err(bad)?).await
 }
 
 /// Keeps the candidate's answer to a question of a form, and in the same write queues every form that

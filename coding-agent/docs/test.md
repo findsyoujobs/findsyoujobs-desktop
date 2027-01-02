@@ -112,7 +112,7 @@ Each row is 1 part of the app as [ADR 0001][adr1] and [design section 19.8][d19.
 | The browser host: CDP client, Chrome launch, lanes, deadlines, the failure suite | v0.1.0 | 9 | A stuck run, a crash shown as raw text, or a detectable browser | [P9][vp9] | [J9.1 to J9.20][t-j9], [J9.31][t-j9], [J9.33 to J9.39][t-j9] | [J9.30][t-j9], and every Applier gate submit |
 | The app's own Chrome profile and the live view | v0.1.0 | 9 | A lost sign-in, or a window that takes the candidate's screen | None | [J9.17][t-j9], [J9.21][t-j9], [J9.22][t-j9], [J9.32][t-j9] | [J9.30][t-j9] |
 | Mail: consent, sign-in, matching, codes, stages | v0.1.0 | 10 | A changed mailbox, a missed code, or a card in the wrong stage | [P24][vp24] | [J10.1 to J10.14][t-j10], [J10.16][t-j10], [J10.17][t-j10] | [J10.15][t-j10], [section 5.4][t5.4] |
-| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.88][t-j11], [J11.93 to J11.104][t-j11], [J11.107 to J11.126][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
+| The Applier: form reader, fill plan, answers, accounts, captcha, submit and settle | v0.1.0 | 11 | A wrong answer to an employer, a double submit, or a blocked account | [P9][vp9], [P17][vp17], [P18][vp18], [P19][vp19] | [J11.1 to J11.42][t-j11], [J11.49 to J11.88][t-j11], [J11.93 to J11.104][t-j11], [J11.107 to J11.129][t-j11] | [J11.25][t-j11], [J11.43 to J11.48][t-j11] |
 | Autopilot and notifications | v0.1.0 | 11 | Work that waits on a click nobody makes, or a flood of alerts | [P11][vp11] | [J11.18 to J11.21][t-j11] | Inside the Applier gate |
 | The LinkedIn module | v0.1.0 | 12 | A restricted account, or a message sent twice | [P10][vp10], [P25][vp25] | [J12.1 to J12.14][t-j12], [J12.16 to J12.21][t-j12] | [J12.15][t-j12], [section 5.4][t5.4] |
 | Casey: tools, threads, levels, tours | v0.1.0 | 13 | An action outside the candidate's switches, or a planted instruction obeyed | [P11][vp11] | [J13.1 to J13.16][t-j13], [J13.21 to J13.23][t-j13], [J13.27 to J13.29][t-j13] | None |
@@ -915,6 +915,9 @@ Each row is 1 J test: its case, what it checks, and the requirements it proves. 
 | J11.124 | "Continue" saves a draft to an address that the page used before, and the page stays as it is | The app presses "Continue" again | [R11.16][sp11-16] |
 | J11.125 | The candidate takes the page of Rillet's real Ashby form and presses nothing. Then they stop the run, the page crashes, Chrome is killed, or the app ends. In a fifth run they click beside the form and stop it | The run keeps no time of a press, and the next run sends the form. After the app ended, it starts that run by itself | [R9.5][sp9-5], [R11.16][sp11-16] |
 | J11.126 | The app presses a last "Continue" on the same form, or types the last character of its code, and that sends the form. Before the server answers, the candidate stops the run, moves the card to another stage and back, or ends the app | The run ends `unconfirmed`, no run starts after it, and the server has 1 form | [R11.16][sp11-16] |
+| J11.127 | The app fills NICE's real form. The candidate tells Casey another notice period while the app types, at the pause before Submit, while they have the page, and during a call to a model | The form has the new answer before the app presses Submit, and the pause stays | [R11.48][sp11-48], [R9.17][sp9-17] |
+| J11.128 | A change for a list without that option, for a file, for a field that the form does not have, for a page that the app has left, after the press, and an empty one | The form keeps its answer, and the action says why | [R11.48][sp11-48] |
+| J11.129 | The candidate changes an answer and stops the run. Then the app fills the form again | The form has the changed answer | [R11.48][sp11-48] |
 
 ### 11.12 Step 12: LinkedIn
 
@@ -1548,6 +1551,7 @@ A red team test plays an attacker, or a world that fails on purpose. Its sources
 [sp11-45]: ../specs/11-applier.md#r11-45
 [sp11-46]: ../specs/11-applier.md#r11-46
 [sp11-47]: ../specs/11-applier.md#r11-47
+[sp11-48]: ../specs/11-applier.md#r11-48
 [sp13-16]: ../specs/13-chat-agent.md#r13-16
 [sp13-17]: ../specs/13-chat-agent.md#r13-17
 [sp13-18]: ../specs/13-chat-agent.md#r13-18

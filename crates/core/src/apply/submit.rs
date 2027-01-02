@@ -213,6 +213,8 @@ pub(super) enum Press {
 pub(super) enum Clicked {
     /// The click did not reach the button, so nothing went out.
     Not(BrowserError),
+    /// The candidate asked for another answer, so the app did not press.
+    Changed,
     /// The form stays open and shows what is wrong, or nobody pressed its submit.
     Open(Vec<(FieldKey, String)>),
     /// The form stays open and waits for a mailed code. This is what it says of the code it got.
@@ -817,14 +819,22 @@ pub(super) async fn keep_end(ctx: &Ctx, run_id: &str, end: &End) -> Result<End, 
         .await?)
 }
 
+/// What the database says to a press of the app.
+pub(super) enum Passed {
+    /// The form may be out from now on. This is the time of an earlier press that may have sent it.
+    Goes(Option<i64>),
+    /// The candidate asked for another answer, so the app goes back to the form.
+    Changed,
+}
+
 /// Keeps in the database that the form may be out from `now` on, for a click of the app on its submit or for another
-/// press of the app. Gives the time of an earlier press that may have sent it, and fails if the form may not go out.
+/// press of the app. Fails if the form may not go out.
 pub(super) async fn passes(
     run: &OpCtx,
     run_id: &str,
     now: i64,
     is_clicked: bool,
-) -> Result<Option<i64>, CoreError> {
+) -> Result<Passed, CoreError> {
     let id = run_id.to_owned();
     let pass = move |db: &_| {
         if let Some(unsent) = refused(db)? {
@@ -833,7 +843,10 @@ pub(super) async fn passes(
         let run = apply::get(db, &id)?;
         let pressed_at = run.as_ref().and_then(|run| run.submitted_at);
         if apply::submitting(db, &id, now, is_clicked)? {
-            return Ok(Ok(pressed_at));
+            return Ok(Ok(Passed::Goes(pressed_at)));
+        }
+        if is_clicked && !apply::open_changes(db, &id)?.is_empty() {
+            return Ok(Ok(Passed::Changed));
         }
         let refused = run.map_or(Ok(None), |run| refusal(db, &run.application_id))?;
         Ok(Err(refused.unwrap_or((ErrorCode::AlreadySent, id))))
@@ -870,7 +883,10 @@ async fn clicked(form: &Submit, press: &Press) -> Result<Clicked, CoreError> {
         let run = ctx.store.read(move |db| apply::get(db, &id)).await?;
         run.and_then(|run| run.submitted_at)
     } else {
-        passes(&form.run, run_id, now, is_clicked).await?
+        match passes(&form.run, run_id, now, is_clicked).await? {
+            Passed::Goes(pressed_at) => pressed_at,
+            Passed::Changed => return Ok(Clicked::Changed),
+        }
     };
     let back = async |pressed_at| {
         let id = run_id.to_owned();

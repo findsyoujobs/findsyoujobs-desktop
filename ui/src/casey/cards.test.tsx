@@ -225,6 +225,11 @@ test.each<[string, string, string[], string[], string]>([
   ["referrer_name", "Name", [], ["Mira Kaur"], "Before: none. Now: Mira Kaur."],
   ["referrer_contact", "Email or phone", ["mira@example.com"], [""], "Before: mira@example.com. Now: none."],
   ["may_name_referrer", "They said I may use their name", ["false"], ["true"], "Before: Off. Now: On."],
+  ["notice", "When you can start", ["30 working"], ["2027-01-31 serving"], "Before: After a notice period: 30 days. Now: I gave notice already: Jan 31, 2027."],
+  ["notice", "When you can start", ["working"], ["available"], "Before: After a notice period. Now: At once."],
+  ["work_rights", "Where you may work", ["IN unrestricted", "DE"], [], "Before: India: For any employer, with no visa from one, Germany. Now: none."],
+  ["current_pay", "Your pay now, a year", [], ["2500000 INR"], "Before: none. Now: ₹2,500,000."],
+  ["city", "City", ["Pune"], ["Mumbai"], "Before: Pune. Now: Mumbai."],
   ["score", "Scoring jobs", ["claude", "sonnet"], ["openrouter", "x-ai/grok-5"], "Before: Claude Code, sonnet. Now: OpenRouter, x-ai/grok-5."],
 ])("a change of %s shows in the app's own words", async (name, label, from, to, line) => {
   const { log } = await openChat([message("Change it."), step("settings.update", "Change it", "done", change({ name, from, to }))]);

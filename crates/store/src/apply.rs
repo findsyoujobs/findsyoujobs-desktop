@@ -30,6 +30,8 @@ const SUBMITTING: &str = "UPDATE apply_runs
     WHERE id = ?1 AND status = 'filling'
         AND (NOT ?3 OR sends AND NOT EXISTS (SELECT 1 FROM apply_runs AS one
             WHERE one.application_id = apply_runs.application_id AND one.submitted_at IS NOT NULL))
+        AND NOT (?3 AND EXISTS (SELECT 1 FROM form_changes
+            WHERE run_id = apply_runs.id AND state = 'asked'))
         AND application_id IN (SELECT id FROM applications
         WHERE removed_at IS NULL AND stage IN ('queued', 'seeking_referral'))";
 const GO_BACK: &str = "UPDATE apply_runs SET status = 'filling', submitted_at = ?2
@@ -88,6 +90,22 @@ const DID: &str = "INSERT INTO run_steps (run_id, kind, page, at) VALUES (?1, ?2
 const STEPS: &str = "SELECT kind, page, at FROM run_steps WHERE run_id = ?1 ORDER BY id";
 const NEVER_PRESSED: &str = "DELETE FROM run_steps WHERE id =
     (SELECT MAX(id) FROM run_steps WHERE run_id = ?1 AND kind = 'pressed')";
+const CHANGE: &str = "INSERT INTO form_changes (run_id, section, label, answer, state, asked_at)
+    SELECT id, ?2, ?3, ?4, 'asked', ?5 FROM apply_runs
+    WHERE id = ?1 AND status = 'filling' AND submitted_at IS NULL
+        AND (SELECT kind FROM run_steps WHERE run_id = ?1 ORDER BY id DESC LIMIT 1)
+            IS NOT 'code_asked'
+    ON CONFLICT (run_id, section, label) DO UPDATE SET answer = excluded.answer,
+        state = excluded.state, asked_at = excluded.asked_at";
+const CHANGED: &str = "UPDATE form_changes SET state = ?5
+    WHERE run_id = ?1 AND section = ?2 AND label = ?3 AND answer = ?4";
+const CHANGE_STATE: &str = "SELECT state FROM form_changes
+    WHERE run_id = ?1 AND section = ?2 AND label = ?3";
+const OPEN_CHANGES: &str = "SELECT section, label, answer FROM form_changes
+    WHERE run_id = ?1 AND state = 'asked' ORDER BY asked_at";
+const CHANGES_OF_APPLICATION: &str = "SELECT section, label, answer FROM form_changes
+    JOIN apply_runs AS run ON run.id = run_id
+    WHERE run.application_id = ?1 AND state <> 'not_offered' ORDER BY asked_at DESC";
 const ASKS: &str = "INSERT INTO run_questions (run_id, key, position, refused, error)
     VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING";
 const QUESTIONS: &str = "SELECT * FROM asks WHERE run_id = ?1 ORDER BY position";
@@ -125,6 +143,11 @@ pub(crate) const STATEMENTS: &[&str] = &[
     DID,
     STEPS,
     NEVER_PRESSED,
+    CHANGE,
+    CHANGED,
+    CHANGE_STATE,
+    OPEN_CHANGES,
+    CHANGES_OF_APPLICATION,
     ASKS,
     QUESTIONS,
     SENT_BY,
@@ -263,6 +286,17 @@ pub enum StepKind {
     CodeTyped,
 }
 
+/// What became of a change that the candidate asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChangeState {
+    /// It waits to go in the form.
+    Asked,
+    InForm,
+    /// The form takes no such answer, so the field keeps the one it had.
+    NotOffered,
+}
+
 macro_rules! stored_by_name {
     ($($name:ty),*) => {$(
         impl fmt::Display for $name {
@@ -279,7 +313,15 @@ macro_rules! stored_by_name {
     )*};
 }
 
-stored_by_name!(Status, EvidenceFrom, Source, AnswerState, StepKind, Kind);
+stored_by_name!(
+    Status,
+    EvidenceFrom,
+    Source,
+    AnswerState,
+    ChangeState,
+    StepKind,
+    Kind
+);
 
 /// 1 try to fill and send the form of an application.
 #[derive(Clone, Debug)]
@@ -403,6 +445,14 @@ pub struct Ask {
     pub is_open: bool,
 }
 
+/// What the candidate wants in a field of a form in place of what the app put there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    pub section: String,
+    pub label: String,
+    pub answer: String,
+}
+
 /// Starts a run and returns its id. A run that waited for a model provider starts again from the top,
 /// so the one it left open ends here. If the form may be out, no run starts and there is no id. One that
 /// does not `sends` only fills the form.
@@ -427,8 +477,8 @@ pub fn start(
 
 /// Passes the point of no return, for the app's click or the candidate's hands. From here on the form
 /// may be out. `false` says that the run is past it, that its application was removed or moved to a stage
-/// that sends nothing, or that the app would click in a run that only fills the form, or on a form that may
-/// be out.
+/// that sends nothing, or that the app would click in a run that only fills the form, on a form that may
+/// be out, or while a change waits to go in it.
 pub fn submitting(db: &Connection, id: &str, now: i64, clicks: bool) -> Result<bool, StoreError> {
     let passes = db.execute(SUBMITTING, (id, now, clicks))? == 1;
     if passes && clicks {
@@ -472,6 +522,69 @@ pub fn steps(db: &Connection, run_id: &str) -> Result<Vec<Step>, StoreError> {
             kind: row.get(0)?,
             page: row.get(1)?,
             at: row.get(2)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Keeps what the candidate wants in a field, a section and a label, in place of its answer. `false` says that
+/// the form may be out or that the run has ended, so nothing was kept.
+pub fn change(
+    db: &Connection,
+    run_id: &str,
+    (section, label): (&str, &str),
+    answer: &str,
+    now: i64,
+) -> Result<bool, StoreError> {
+    Ok(db.execute(CHANGE, (run_id, section, label, answer, now))? == 1)
+}
+
+/// Keeps what became of a change, unless the candidate asked for another answer meanwhile.
+pub fn changed(
+    db: &Connection,
+    run_id: &str,
+    change: &Change,
+    state: ChangeState,
+) -> Result<(), StoreError> {
+    let Change {
+        section,
+        label,
+        answer,
+    } = change;
+    db.execute(CHANGED, (run_id, section, label, answer, state.to_string()))?;
+    Ok(())
+}
+
+/// What became of the change of a field, or `None` where the candidate asked for none.
+pub fn change_state(
+    db: &Connection,
+    run_id: &str,
+    (section, label): (&str, &str),
+) -> Result<Option<ChangeState>, StoreError> {
+    let state = db.query_row(CHANGE_STATE, (run_id, section, label), |row| row.get(0));
+    Ok(state.optional()?)
+}
+
+/// The changes that wait to go in the form of a run, the oldest first.
+pub fn open_changes(db: &Connection, run_id: &str) -> Result<Vec<Change>, StoreError> {
+    changes(db, OPEN_CHANGES, run_id)
+}
+
+/// Each change that the form of an application took or has yet to take, in any run, the newest first.
+pub fn changes_of_application(
+    db: &Connection,
+    application_id: &str,
+) -> Result<Vec<Change>, StoreError> {
+    changes(db, CHANGES_OF_APPLICATION, application_id)
+}
+
+fn changes(db: &Connection, sql: &str, id: &str) -> Result<Vec<Change>, StoreError> {
+    let mut query = db.prepare(sql)?;
+    let rows = query.query_map([id], |row| {
+        Ok(Change {
+            section: row.get(0)?,
+            label: row.get(1)?,
+            answer: row.get(2)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)

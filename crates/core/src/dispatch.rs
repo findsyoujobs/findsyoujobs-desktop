@@ -224,6 +224,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         call: |ctx, input| json_call(ctx, input, applicant::answer),
     },
     ActionSpec {
+        name: "applicant.change",
+        description: "Replaces the named facts about the user that forms ask, and leaves every other as it is. Every later form gets them. Only for a fact that the user said themselves and wants in later forms",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<applicant::ChangeFacts>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<applicant::Applicant>,
+        call: |ctx, input| json_call(ctx, input, applicant::change),
+    },
+    ActionSpec {
         name: "applicant.get",
         description: "The facts about the user that forms ask, what the resume says of them, and the questions that only the user can answer",
         cost: Cost::Free,
@@ -242,7 +255,7 @@ pub static ACTIONS: &[ActionSpec] = &[
         cost: Cost::Free,
         reversibility: Reversibility::ReversibleWrite,
         autonomy: None,
-        agent: Agent::Excluded("the applicant details are the user's own answers"),
+        agent: Agent::Excluded("it replaces every fact, and applicant.change replaces 1"),
         #[cfg(feature = "schema")]
         input_schema: schema::<applicant::Facts>,
         #[cfg(feature = "schema")]
@@ -365,6 +378,19 @@ pub static ACTIONS: &[ActionSpec] = &[
         #[cfg(feature = "schema")]
         output_schema: output_schema::<applications::Application>,
         call: |ctx, input| json_call(ctx, input, applications::update),
+    },
+    ActionSpec {
+        name: "apply.change",
+        description: "Puts another answer in 1 field of the form that the app fills now for 1 application, such as another notice period. The app presses Submit only once the form has it. The label and the section come from apply.steps, and for a list the answer is the words of the option. It says whether the form holds the answer now",
+        cost: Cost::Free,
+        reversibility: Reversibility::ReversibleWrite,
+        autonomy: None,
+        agent: Agent::UnlessReadOnly,
+        #[cfg(feature = "schema")]
+        input_schema: schema::<apply::ChangeField>,
+        #[cfg(feature = "schema")]
+        output_schema: output_schema::<apply::ChangedField>,
+        call: |ctx, input| json_call(ctx, input, apply::change),
     },
     ActionSpec {
         name: "apply.code",

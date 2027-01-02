@@ -65,6 +65,10 @@ impl Deadline {
     /// A new tab, or 1 read or act on a page.
     pub const PAGE_ACTION: Self = Self(Duration::from_secs(10));
 
+    /// How long Casey waits to hear that a field holds another answer. The app first ends the answer that it
+    /// types or asks a model for.
+    pub const CHANGE_GOES_IN: Self = Self(Duration::from_secs(30));
+
     /// A page and everything it asks for.
     pub const PAGE_LOAD: Self = Self(Duration::from_secs(45));
 

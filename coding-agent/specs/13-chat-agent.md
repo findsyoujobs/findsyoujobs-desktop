@@ -18,7 +18,7 @@ The design is [design section 13.1][chatagent] and the window is [`ui.md` sectio
 |---|---|
 | [design section 13.1][chatagent] (this repo) | The design: power from the dispatcher, browser tools, autonomy in the core, what it won't do, how it runs |
 | `sidecar/app/chat/agent.py` | The loop: the model replies with 1 JSON object, `{"say": ...}` or `{"say": ..., "call": {"tool", "args"}}`; up to 8 calls a turn; the last 40 messages and 6,000 characters of each tool result in the prompt; "say what it will spend" before a paid plan; a `needs_confirmation` result is already a card, never retried |
-| `sidecar/app/chat/tools.py` | Every route as a tool, and `EXCLUDED` with a reason each: settings, keys, prompts, the master resume, the applicant details, emptying the trash, "I submitted it", file uploads and downloads, system switches |
+| `sidecar/app/chat/tools.py` | Every route as a tool, and `EXCLUDED` with a reason each: settings, keys, prompts, the master resume, the applicant details as a whole (`applicant.change` replaces only the facts that the candidate told Casey to keep, [R11.48][R11.48]), emptying the trash, "I submitted it", file uploads and downloads, system switches |
 | `sidecar/app/chat/dispatch.py` | Which tools need the user's click when their autopilot is off: apply, submit, reach out (invite or DM), and LinkedIn reads |
 | `sidecar/app/api/browser_tools.py` | The 7 browser tools on the LinkedIn view's page |
 | `frontend/src/shell/ChatDrawer.tsx` | The old drawer and its cards |
@@ -273,6 +273,7 @@ Voice input comes in v0.2 ([`spec.md`][spec] row B7, [Q-VOICE][q-voice]). Its no
 [R2.3]: 02-store-and-runner.md#r2-3
 [agents]: ../AGENTS.md#engineering-defaults
 [R1.3]: 01-skeleton.md#r1-3
+[R11.48]: 11-applier.md#r11-48
 [R12.5]: 12-linkedin-plugin.md#r12-5
 [R13.1]: 13-chat-agent.md#r13-1
 [R13.10]: 13-chat-agent.md#r13-10
