@@ -481,6 +481,7 @@
         "answered": "Alles beantwortet, noch nicht gesendet",
         "captcha": "Gestoppt bei einem CAPTCHA",
         "email_code": "Es will einen Code aus einer E-Mail",
+        "submit": "Absenden drückst du",
         "account": "Es will ein Konto",
         "file": "Es will eine weitere Datei",
         "closed": "Die Anzeige ist geschlossen",

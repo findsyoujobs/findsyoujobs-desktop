@@ -7515,6 +7515,11 @@
           "const": "email_code",
           "description": "The code that the site mailed, when the app can't read it in a mailbox.",
           "type": "string"
+        },
+        {
+          "const": "submit",
+          "description": "The press on Submit, which the app leaves to a candidate who may have sent the form.",
+          "type": "string"
         }
       ],
       "title": "RunWants"

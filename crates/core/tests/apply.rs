@@ -1430,6 +1430,25 @@ async fn r11_25_the_list_has_each_thing_that_a_form_wants_after_the_press() -> O
     app.closed().await
 }
 
+/// The press of the candidate sent the form, and the page marks the phone. So the next press is theirs too.
+#[tokio::test]
+async fn r8_23_a_press_that_is_the_candidates_needs_them_until_they_take_the_page() -> Outcome {
+    let app = App::ready().await?;
+    let sends = format!("{BY_FETCH} {MARKS_THE_PHONE}");
+    let form = rillet_by_hand(NAME, &sends, ON_RETURN);
+    let (_employer, id) = application_on(&app, form, "").await?;
+    app.start(&id).await?;
+    let page = app.given_away(&id, Value::is_object).await?;
+    app.types_beside(&page, ENTER).await?;
+    let drive = json!({ "page": page });
+    app.call("browser.hand_back", drive.clone()).await?;
+    wants(&app, &id, json!("submit")).await?;
+    app.call("browser.take_control", drive).await?;
+    wants(&app, &id, Value::Null).await?;
+    app.stopped(&id).await?;
+    app.closed().await
+}
+
 /// NICE's form, a frame of ours in the place of a CAPTCHA from the first answer on, which goes at a click of the
 /// candidate, and a script of ours in the place of its server.
 const NICE_SHOWS_A_PUZZLE: &str = concat!(

@@ -20,6 +20,7 @@ use super::rules::Me;
 use super::steps::Then;
 use super::submit::{Clicked, Shown, Submit, keep_end, press_next, proves_no_press, settle};
 use super::unsent::{self, refused};
+use super::waits::RunWants;
 use super::words::Said;
 use super::{ApplyTo, folder_of, refusal};
 use crate::app::{NoInput, NoOutput};
@@ -554,6 +555,11 @@ async fn through(
             sheet: Arc::clone(&filler.sheet),
             before: tries.before.clone(),
             is_theirs: tries.is_theirs,
+            wants: if is_puzzle {
+                RunWants::Captcha
+            } else {
+                RunWants::Submit
+            },
             settling: Arc::clone(settling),
             folder: filler.folder.clone(),
             pictures: filler.pictures,
