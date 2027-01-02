@@ -140,6 +140,19 @@ export type ResumeState =
    */
   | "not_written";
 /**
+ * What a run wants from the candidate before it goes on.
+ */
+export type RunWants =
+  | "captcha"
+  /**
+   * The code that the site mailed, when the app can't read it in a mailbox.
+   */
+  | "email_code"
+  /**
+   * The press on Submit, which the app leaves to a candidate who may have sent the form.
+   */
+  | "submit";
+/**
  * A provider, whose rows of the error tables sort its replies.
  */
 export type Provider =
@@ -220,6 +233,7 @@ export type ErrorCode =
   | "action_panicked"
   | "link_refused"
   | "link_not_opened"
+  | "folder_not_opened"
   | "unknown_kind"
   | "no_lane"
   | "unknown_operation"
@@ -339,6 +353,7 @@ export type ErrorCode =
   | "mail_unreadable"
   | "mail_timeout"
   | "mail_unparseable"
+  | "mail_gone"
   | "mail_moved"
   | "unknown_mail"
   | "email_invalid"
@@ -365,8 +380,7 @@ export type ErrorCode =
   | "site_changed"
   | "ask_is_out";
 /**
- * Where a run is. Only `submitting`, `submitted`, `already_applied` and `unconfirmed` say that the
- * form went out or may have, and an application has 1 such run at most.
+ * Where a run is. A run whose form may be out ends as `submitted`, `already_applied` or `unconfirmed`.
  */
 export type ApplyStatus =
   | "filling"
@@ -387,7 +401,7 @@ export type ApplyStatus =
    */
   | "not_submitted"
   /**
-   * The app clicked submit and cannot tell whether the form went out. It never clicks again.
+   * The form may be out, and nothing says whether it is. The app never clicks again.
    */
   | "unconfirmed"
   /**
@@ -735,6 +749,10 @@ export type PeopleMeter = "notes" | "invites" | "messages";
  * How far back a budget looks.
  */
 export type PeopleWindow = "hour" | "day" | "week" | "month";
+/**
+ * What the site takes no more of, when it names a limit.
+ */
+export type LimitOn = "invites" | "messages" | "searches";
 /**
  * What the site showed.
  */
@@ -1289,6 +1307,13 @@ export type Event =
     }
   | {
       /**
+       * The row of an application stands in another place: its run began to wait for the candidate or goes on,
+       * or its 7 days ended. `applications.list` has it.
+       */
+      type: "applications.changed";
+    }
+  | {
+      /**
        * A live page came, went or moved to another address. `browser.pages` names those that are left.
        */
       type: "browser.pages_changed";
@@ -1371,6 +1396,10 @@ export interface Contract {
       input: ApplicationInput;
       output: Application;
     };
+    "applications.set_settled": {
+      input: SettleApplication;
+      output: Application;
+    };
     "applications.update": {
       input: ApplicationNotes;
       output: Application;
@@ -1383,9 +1412,17 @@ export interface Contract {
       input: ApplicationInput;
       output: ApplicationForm;
     };
+    "apply.picture": {
+      input: ApplicationInput;
+      output: LastPicture;
+    };
     "apply.settle": {
       input: Settle;
       output: ApplicationForm;
+    };
+    "apply.show_pictures": {
+      input: ShowPictures;
+      output: NoOutput;
     };
     "apply.start": {
       input: ApplicationInput;
@@ -2006,7 +2043,21 @@ export interface ApplicationCard {
    * Whether the employer has it, or may have it. The app never removes such a one.
    */
   is_sent: boolean;
+  /**
+   * Whether nothing is expected of it: nothing changed about it since the candidate marked it as
+   * settled, or for 7 days in which it did not need them. A later change makes it false again.
+   */
+  is_settled: boolean;
   job_id: string;
+  /**
+   * What the newest such mail wants that the candidate must answer: an interview, a test or an offer.
+   */
+  mail_to_answer: MailKind | null;
+  /**
+   * Whether it waits for the candidate: for an answer, a finish by hand, a word on what was sent, a
+   * resume, or a look at a mail to answer.
+   */
+  needs_user: boolean;
   /**
    * What the newest mail says that is about this application and no other.
    */
@@ -2021,6 +2072,11 @@ export interface ApplicationCard {
    */
   resume: ResumeState | null;
   /**
+   * What its run waits for the candidate to do on the open page of its form, or null when it waits for
+   * nothing from them.
+   */
+  run_wants: RunWants | null;
+  /**
    * How well its job fits the candidate, from 0 to 100.
    */
   score: number | null;
@@ -2031,7 +2087,7 @@ export interface ApplicationCard {
   stage_since: number;
   title: string;
   /**
-   * What stops the model calls for its form now, or null when nothing does.
+   * What stops the model calls for its form or its resume now, or null when nothing does.
    */
   waits_for: Hold | null;
 }
@@ -2058,6 +2114,10 @@ export interface Hold {
    * The 1 model it holds, or null for all of the provider's.
    */
   model: string | null;
+  /**
+   * Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.
+   */
+  needs_user: boolean;
   /**
    * Null for a spend limit, which holds every provider that costs money.
    */
@@ -2152,6 +2212,10 @@ export interface MailSignal {
    * The last day of a coding test or another task, as YYYY-MM-DD.
    */
   due_on: string | null;
+  /**
+   * Why the app stopped its tries to sort it, or null.
+   */
+  gave_up_by: ErrorCode | null;
   id: string;
   kind: MailKind;
   /**
@@ -2191,6 +2255,13 @@ export interface Applications {
 export interface MoveApplication {
   id: string;
   stage: ApplicationStage;
+}
+/**
+ * The input of `applications.set_settled`.
+ */
+export interface SettleApplication {
+  id: string;
+  is_settled: boolean;
 }
 /**
  * The input of `applications.update`.
@@ -2371,6 +2442,28 @@ export interface FormRun {
   submitted_at: number | null;
 }
 /**
+ * The output of `apply.picture`.
+ */
+export interface LastPicture {
+  /**
+   * Null while no run took one.
+   */
+  picture: FormPicture | null;
+}
+/**
+ * The last picture of a form that the app filled.
+ */
+export interface FormPicture {
+  /**
+   * When its run ended, or when it began while it goes on.
+   */
+  at: number;
+  /**
+   * The PNG file in base64.
+   */
+  png: string;
+}
+/**
  * The input of `apply.settle`.
  */
 export interface Settle {
@@ -2382,6 +2475,15 @@ export interface Settle {
    * Whether the employer has the application.
    */
   sent: boolean;
+}
+/**
+ * The input of `apply.show_pictures`.
+ */
+export interface ShowPictures {
+  /**
+   * The run that filled the form.
+   */
+  run_id: string;
 }
 /**
  * The steps of the newest try to fill and send the form of 1 application. A time is in milliseconds
@@ -2882,9 +2984,13 @@ export interface PeopleAccount {
    */
   name: string;
   /**
-   * What stops the work there now.
+   * When the site takes the next people search, or null when it takes one now or names no time.
    */
-  pause: SitePause | null;
+  next_search_at: number | null;
+  /**
+   * What stops work there now: 1 pause of all work, or 1 for each kind that met a limit.
+   */
+  pauses: SitePause[];
   /**
    * When it last read the replies.
    */
@@ -2930,9 +3036,9 @@ export interface WindowUse {
  */
 export interface SitePause {
   /**
-   * The meter that a limit stops. Any other signal stops all work.
+   * What a limit stops. Any other signal stops all work.
    */
-  meter: PeopleMeter | null;
+  meter: LimitOn | null;
   signal: PeopleSignal;
   since: number;
   /**
@@ -4792,7 +4898,7 @@ export interface ModelUsage {
   used: Used;
 }
 
-export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_too_old", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "upload_unfinished", "submit_refused", "submit_unconfirmed", "stopped_before_submit", "request_held_back", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired", "people_off", "people_signed_out", "people_checkpoint", "people_paused", "person_gone", "site_changed", "ask_is_out"];
+export const errorCodes: readonly ErrorCode[] = ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "folder_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_too_old", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "upload_unfinished", "submit_refused", "submit_unconfirmed", "stopped_before_submit", "request_held_back", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_gone", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired", "people_off", "people_signed_out", "people_checkpoint", "people_paused", "person_gone", "site_changed", "ask_is_out"];
 export const eventChannel: Contract["event_channel"] = "core-event";
 
 /** Called with the field of an answer that breaks the contract, and what the contract wants there. */
@@ -4921,7 +5027,7 @@ export function readApplication(value: unknown, at: string, fail: Fail): Applica
 }
 
 export function readApplicationCard(value: unknown, at: string, fail: Fail): ApplicationCard {
-  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "job_id", "news", "open_questions", "origin", "resume", "score", "stage", "stage_since", "title", "waits_for"]);
+  const fields = readFields(value, at, fail, ["applied_at", "company", "form", "has_new_mail", "id", "is_archived", "is_sent", "is_settled", "job_id", "mail_to_answer", "needs_user", "news", "open_questions", "origin", "resume", "run_wants", "score", "stage", "stage_since", "title", "waits_for"]);
   return {
     "applied_at": (fields["applied_at"] === null ? null : readInteger(fields["applied_at"], child(at, "applied_at"), fail, -9007199254740991, 9007199254740991)),
     "company": readString(fields["company"], child(at, "company"), fail),
@@ -4930,11 +5036,15 @@ export function readApplicationCard(value: unknown, at: string, fail: Fail): App
     "id": readString(fields["id"], child(at, "id"), fail),
     "is_archived": readBoolean(fields["is_archived"], child(at, "is_archived"), fail),
     "is_sent": readBoolean(fields["is_sent"], child(at, "is_sent"), fail),
+    "is_settled": readBoolean(fields["is_settled"], child(at, "is_settled"), fail),
     "job_id": readString(fields["job_id"], child(at, "job_id"), fail),
+    "mail_to_answer": (fields["mail_to_answer"] === null ? null : readMailKind(fields["mail_to_answer"], child(at, "mail_to_answer"), fail)),
+    "needs_user": readBoolean(fields["needs_user"], child(at, "needs_user"), fail),
     "news": (fields["news"] === null ? null : readApplicationNews(fields["news"], child(at, "news"), fail)),
     "open_questions": readInteger(fields["open_questions"], child(at, "open_questions"), fail, 0, 4294967295),
     "origin": readApplicationOrigin(fields["origin"], child(at, "origin"), fail),
     "resume": (fields["resume"] === null ? null : readResumeState(fields["resume"], child(at, "resume"), fail)),
+    "run_wants": (fields["run_wants"] === null ? null : readRunWants(fields["run_wants"], child(at, "run_wants"), fail)),
     "score": (fields["score"] === null ? null : readInteger(fields["score"], child(at, "score"), fail, 0, 100)),
     "stage": readApplicationStage(fields["stage"], child(at, "stage"), fail),
     "stage_since": readInteger(fields["stage_since"], child(at, "stage_since"), fail, -9007199254740991, 9007199254740991),
@@ -5436,7 +5546,7 @@ export function readEnabled(value: unknown, at: string, fail: Fail): Enabled {
 }
 
 export function readErrorCode(value: unknown, at: string, fail: Fail): ErrorCode {
-  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_too_old", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "upload_unfinished", "submit_refused", "submit_unconfirmed", "stopped_before_submit", "request_held_back", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired", "people_off", "people_signed_out", "people_checkpoint", "people_paused", "person_gone", "site_changed", "ask_is_out"]);
+  return readOneOf(value, at, fail, ["unknown_action", "invalid_input", "invalid_output", "action_panicked", "link_refused", "link_not_opened", "folder_not_opened", "unknown_kind", "no_lane", "unknown_operation", "not_retryable", "retry_from_surface", "run_panicked", "cancel_forced", "database_too_new", "database_unreadable", "data_folder_unwritable", "backup_failed", "migration_failed", "store_panicked", "store_failed", "auth_failed", "key_limit", "credits_out", "refused_content", "quota_exceeded", "extra_usage_off", "paused", "rate_limited", "provider_error", "timeout", "empty_reply", "network", "reply_cut", "reply_too_large", "model_unavailable", "bad_request", "unknown_reply", "cancelled", "no_model", "provider_changed", "price_reached", "no_resume", "address_invalid", "key_invalid", "key_missing", "cli_missing", "cli_signed_out", "cli_pays_per_call", "cli_overridden", "cli_started_on_key", "cli_unsupported", "keychain_unavailable", "score_unparseable", "posting_closed", "posting_empty", "resume_flat", "document_unparseable", "gate_failed", "unknown_document", "document_superseded", "browser_missing", "browser_too_old", "browser_failed", "browser_timed_out", "page_closed", "file_not_written", "titles_unparseable", "no_title", "doc_format_unsupported", "doc_too_large", "doc_empty", "doc_no_text", "doc_unreadable", "doc_unsafe", "doc_password_protected", "doc_timed_out", "text_not_utf8", "pages_no_preview", "pdf_no_text", "unknown_job", "board_unknown", "board_closed", "board_unreachable", "board_busy", "board_unreadable", "board_timed_out", "board_refused", "board_incomplete", "no_identity", "not_a_web_link", "already_tracked", "unknown_application", "unknown_question", "needs_answer", "answer_not_offered", "file_needed", "name_needed", "account_needed", "captcha_shown", "email_code_needed", "form_not_found", "form_stuck", "banner_stays", "field_not_filled", "upload_unfinished", "submit_refused", "submit_unconfirmed", "stopped_before_submit", "request_held_back", "already_sent", "form_on_its_way", "application_rejected", "no_link", "resume_not_written", "answers_unparseable", "mail_off", "no_mailbox", "mail_refused", "mail_denied", "mail_app_refused", "mail_unregistered", "mail_unreachable", "mail_unreadable", "mail_timeout", "mail_unparseable", "mail_gone", "mail_moved", "unknown_mail", "email_invalid", "phone_invalid", "unknown_chat", "agent_unparseable", "too_many_calls", "turn_stopped", "only_the_user", "autopilot_off", "no_sending", "read_only", "no_page", "no_click", "no_choose", "no_type", "no_upload", "element_expired", "people_off", "people_signed_out", "people_checkpoint", "people_paused", "person_gone", "site_changed", "ask_is_out"]);
 }
 
 export function readErrorWords(value: unknown, at: string, fail: Fail): ErrorWords {
@@ -5467,6 +5577,12 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
       "type": "browser.status_changed",
     };
     }
+    case "applications.changed": {
+  const fields = readFields(value, at, fail, ["type"]);
+    return {
+      "type": "applications.changed",
+    };
+    }
     case "browser.pages_changed": {
   const fields = readFields(value, at, fail, ["type"]);
     return {
@@ -5493,7 +5609,7 @@ export function readEvent(value: unknown, at: string, fail: Fail): Event {
     };
     }
     default:
-      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"browser.pages_changed\", \"chat.changed\", \"people.changed\", \"settings.changed\"");
+      return fail(child(at, "type"), "one of \"operation.changed\", \"browser.status_changed\", \"applications.changed\", \"browser.pages_changed\", \"chat.changed\", \"people.changed\", \"settings.changed\"");
   }
 }
 
@@ -5623,6 +5739,14 @@ export function readFormAnswer(value: unknown, at: string, fail: Fail): FormAnsw
   };
 }
 
+export function readFormPicture(value: unknown, at: string, fail: Fail): FormPicture {
+  const fields = readFields(value, at, fail, ["at", "png"]);
+  return {
+    "at": readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991),
+    "png": readString(fields["png"], child(at, "png"), fail),
+  };
+}
+
 export function readFormQuestion(value: unknown, at: string, fail: Fail): FormQuestion {
   const fields = readFields(value, at, fail, ["answer", "key", "kind", "label", "options", "sends"]);
   return {
@@ -5727,10 +5851,11 @@ export function readHeardReply(value: unknown, at: string, fail: Fail): HeardRep
 }
 
 export function readHold(value: unknown, at: string, fail: Fail): Hold {
-  const fields = readFields(value, at, fail, ["detail", "model", "provider", "reason", "until", "waiting"]);
+  const fields = readFields(value, at, fail, ["detail", "model", "needs_user", "provider", "reason", "until", "waiting"]);
   return {
     "detail": readString(fields["detail"], child(at, "detail"), fail),
     "model": (fields["model"] === null ? null : readString(fields["model"], child(at, "model"), fail)),
+    "needs_user": readBoolean(fields["needs_user"], child(at, "needs_user"), fail),
     "provider": (fields["provider"] === null ? null : readProvider(fields["provider"], child(at, "provider"), fail)),
     "reason": readHoldReason(fields["reason"], child(at, "reason"), fail),
     "until": (fields["until"] === null ? null : readInteger(fields["until"], child(at, "until"), fail, 0, 9007199254740991)),
@@ -5970,6 +6095,13 @@ export function readLanguage(value: unknown, at: string, fail: Fail): Language {
   return readOneOf(value, at, fail, ["en", "de", "es", "fr", "hi", "it", "ja", "nl", "pl", "pt", "ru", "zh", "ar"]);
 }
 
+export function readLastPicture(value: unknown, at: string, fail: Fail): LastPicture {
+  const fields = readFields(value, at, fail, ["picture"]);
+  return {
+    "picture": (fields["picture"] === null ? null : readFormPicture(fields["picture"], child(at, "picture"), fail)),
+  };
+}
+
 export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
   const fields = readFields(value, at, fail, ["at", "failure", "jobs", "not_wanted"]);
   return {
@@ -6005,6 +6137,10 @@ export function readLastTest(value: unknown, at: string, fail: Fail): LastTest {
 
 export function readLevel(value: unknown, at: string, fail: Fail): Level {
   return readOneOf(value, at, fail, ["autopilot", "no_sending", "read_only"]);
+}
+
+export function readLimitOn(value: unknown, at: string, fail: Fail): LimitOn {
+  return readOneOf(value, at, fail, ["invites", "messages", "searches"]);
 }
 
 export function readLimitUse(value: unknown, at: string, fail: Fail): LimitUse {
@@ -6125,11 +6261,12 @@ export function readMailSettings(value: unknown, at: string, fail: Fail): MailSe
 }
 
 export function readMailSignal(value: unknown, at: string, fail: Fail): MailSignal {
-  const fields = readFields(value, at, fail, ["beside", "code", "due_on", "id", "kind", "link", "moved_to", "received_at", "sender", "sender_name", "sorted_by", "subject"]);
+  const fields = readFields(value, at, fail, ["beside", "code", "due_on", "gave_up_by", "id", "kind", "link", "moved_to", "received_at", "sender", "sender_name", "sorted_by", "subject"]);
   return {
     "beside": readList(fields["beside"], child(at, "beside"), fail, (item, at) => readMailApplication(item, at, fail)),
     "code": (fields["code"] === null ? null : readString(fields["code"], child(at, "code"), fail)),
     "due_on": (fields["due_on"] === null ? null : readString(fields["due_on"], child(at, "due_on"), fail)),
+    "gave_up_by": (fields["gave_up_by"] === null ? null : readErrorCode(fields["gave_up_by"], child(at, "gave_up_by"), fail)),
     "id": readString(fields["id"], child(at, "id"), fail),
     "kind": readMailKind(fields["kind"], child(at, "kind"), fail),
     "link": (fields["link"] === null ? null : readString(fields["link"], child(at, "link"), fail)),
@@ -6442,13 +6579,14 @@ export function readPayFloor(value: unknown, at: string, fail: Fail): PayFloor {
 }
 
 export function readPeopleAccount(value: unknown, at: string, fail: Fail): PeopleAccount {
-  const fields = readFields(value, at, fail, ["checked_at", "is_reading", "meters", "name", "pause", "read_at", "sent_url", "settings", "signing_in", "site", "state", "state_since"]);
+  const fields = readFields(value, at, fail, ["checked_at", "is_reading", "meters", "name", "next_search_at", "pauses", "read_at", "sent_url", "settings", "signing_in", "site", "state", "state_since"]);
   return {
     "checked_at": (fields["checked_at"] === null ? null : readInteger(fields["checked_at"], child(at, "checked_at"), fail, 0, 9007199254740991)),
     "is_reading": readBoolean(fields["is_reading"], child(at, "is_reading"), fail),
     "meters": readList(fields["meters"], child(at, "meters"), fail, (item, at) => readMeterUse(item, at, fail)),
     "name": readString(fields["name"], child(at, "name"), fail),
-    "pause": (fields["pause"] === null ? null : readSitePause(fields["pause"], child(at, "pause"), fail)),
+    "next_search_at": (fields["next_search_at"] === null ? null : readInteger(fields["next_search_at"], child(at, "next_search_at"), fail, 0, 9007199254740991)),
+    "pauses": readList(fields["pauses"], child(at, "pauses"), fail, (item, at) => readSitePause(item, at, fail)),
     "read_at": (fields["read_at"] === null ? null : readInteger(fields["read_at"], child(at, "read_at"), fail, 0, 9007199254740991)),
     "sent_url": (fields["sent_url"] === null ? null : readString(fields["sent_url"], child(at, "sent_url"), fail)),
     "settings": readPeopleSettings(fields["settings"], child(at, "settings"), fail),
@@ -6774,6 +6912,10 @@ export function readRunSteps(value: unknown, at: string, fail: Fail): RunSteps {
   };
 }
 
+export function readRunWants(value: unknown, at: string, fail: Fail): RunWants {
+  return readOneOf(value, at, fail, ["captcha", "email_code", "submit"]);
+}
+
 export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResume {
   const fields = readFields(value, at, fail, ["is_edit", "markdown", "source_filename", "source_format"]);
   return {
@@ -6939,6 +7081,14 @@ export function readSettle(value: unknown, at: string, fail: Fail): Settle {
   };
 }
 
+export function readSettleApplication(value: unknown, at: string, fail: Fail): SettleApplication {
+  const fields = readFields(value, at, fail, ["id", "is_settled"]);
+  return {
+    "id": readString(fields["id"], child(at, "id"), fail),
+    "is_settled": readBoolean(fields["is_settled"], child(at, "is_settled"), fail),
+  };
+}
+
 export function readShortened(value: unknown, at: string, fail: Fail): Shortened {
   const fields = readFields(value, at, fail, ["after", "before"]);
   return {
@@ -6953,6 +7103,13 @@ export function readShowPage(value: unknown, at: string, fail: Fail): ShowPage {
     "height": readInteger(fields["height"], child(at, "height"), fail, 0, 4294967295),
     "page": readInteger(fields["page"], child(at, "page"), fail, 0, 4294967295),
     "width": readInteger(fields["width"], child(at, "width"), fail, 0, 4294967295),
+  };
+}
+
+export function readShowPictures(value: unknown, at: string, fail: Fail): ShowPictures {
+  const fields = readFields(value, at, fail, ["run_id"]);
+  return {
+    "run_id": readString(fields["run_id"], child(at, "run_id"), fail),
   };
 }
 
@@ -6973,7 +7130,7 @@ export function readSignInMailbox(value: unknown, at: string, fail: Fail): SignI
 export function readSitePause(value: unknown, at: string, fail: Fail): SitePause {
   const fields = readFields(value, at, fail, ["meter", "signal", "since", "until"]);
   return {
-    "meter": (fields["meter"] === null ? null : readPeopleMeter(fields["meter"], child(at, "meter"), fail)),
+    "meter": (fields["meter"] === null ? null : readLimitOn(fields["meter"], child(at, "meter"), fail)),
     "signal": readPeopleSignal(fields["signal"], child(at, "signal"), fail),
     "since": readInteger(fields["since"], child(at, "since"), fail, 0, 9007199254740991),
     "until": (fields["until"] === null ? null : readInteger(fields["until"], child(at, "until"), fail, 0, 9007199254740991)),
@@ -7299,10 +7456,13 @@ export const readOutput: { readonly [A in keyof Contract["actions"]]: (value: un
   "applications.move": (value, fail) => readApplication(value, "", fail),
   "applications.remove": (value, fail) => readNoOutput(value, "", fail),
   "applications.restore": (value, fail) => readApplication(value, "", fail),
+  "applications.set_settled": (value, fail) => readApplication(value, "", fail),
   "applications.update": (value, fail) => readApplication(value, "", fail),
   "apply.code": (value, fail) => readApplicationForm(value, "", fail),
   "apply.get": (value, fail) => readApplicationForm(value, "", fail),
+  "apply.picture": (value, fail) => readLastPicture(value, "", fail),
   "apply.settle": (value, fail) => readApplicationForm(value, "", fail),
+  "apply.show_pictures": (value, fail) => readNoOutput(value, "", fail),
   "apply.start": (value, fail) => readApplicationForm(value, "", fail),
   "apply.steps": (value, fail) => readRunSteps(value, "", fail),
   "apply.take_over": (value, fail) => readApplicationForm(value, "", fail),

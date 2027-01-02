@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rcgen::{BasicConstraints, CertificateParams, CertifiedIssuer, DnType, IsCa, KeyPair};
 use tokio::net::TcpListener;
+use tokio::sync::oneshot;
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::ServerConfig;
 use tokio_rustls::rustls::pki_types::PrivateKeyDer;
@@ -41,6 +42,14 @@ struct State {
     connections: usize,
     refusal: Option<String>,
     breaks_on: Option<String>,
+    held: Option<Held>,
+}
+
+/// An answer that waits until a test lets it go.
+struct Held {
+    command: String,
+    reached: oneshot::Sender<()>,
+    goes_on: oneshot::Receiver<()>,
 }
 
 /// A mailbox with an `INBOX`. It stops when the runtime that started it does.
@@ -138,6 +147,21 @@ impl FakeMail {
         Ok(())
     }
 
+    /// Puts every mail of a folder in another one, under new uids.
+    pub fn move_mails(&self, from: &str, to: &str) -> io::Result<()> {
+        let mut state = locked(&self.state);
+        let moved = std::mem::take(&mut find(&mut state.folders, from)?.mails);
+        let to = find(&mut state.folders, to)?;
+        for mail in moved {
+            to.mails.push(Kept {
+                uid: to.next_uid,
+                ..mail
+            });
+            to.next_uid += 1;
+        }
+        Ok(())
+    }
+
     /// Answers each sign-in with `NO` and this text, until `None` ends it.
     pub fn refuse(&self, answer: Option<&str>) {
         locked(&self.state).refusal = answer.map(str::to_owned);
@@ -146,6 +170,19 @@ impl FakeMail {
     /// Breaks the connection off at each command that holds this text, until `None` ends it.
     pub fn break_on(&self, command: Option<&str>) {
         locked(&self.state).breaks_on = command.map(str::to_owned);
+    }
+
+    /// Holds the answer to the next command that holds this text. The first channel says that the command
+    /// came, and the second one lets the answer go.
+    pub fn hold(&self, command: &str) -> (oneshot::Receiver<()>, oneshot::Sender<()>) {
+        let (reached, came) = oneshot::channel();
+        let (go, goes_on) = oneshot::channel();
+        locked(&self.state).held = Some(Held {
+            command: command.to_owned(),
+            reached,
+            goes_on,
+        });
+        (came, go)
     }
 
     /// Every command that came, without its tag. A `LOGIN` is here without the address and the
