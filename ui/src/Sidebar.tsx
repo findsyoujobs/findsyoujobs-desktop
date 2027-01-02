@@ -52,8 +52,9 @@ function RowMenu({ shell: { t }, store, more: { id, ...place }, company, close }
 
 function RowButton({ shell, wide, row: { card, now, page, is }, isHere, open }: { shell: Ready; wide: boolean; row: Row; isHere: boolean; open: () => void }) {
   const { t } = shell;
-  const says = page?.is_taken ? t("live.taken") : rowLine(shell, card, now);
-  const tip = `${card.company}: ${page?.is_taken || now === undefined ? says : lineOf(now)}`;
+  const isTaken = page?.is_taken && card.run_wants === null;
+  const says = isTaken ? t("live.taken") : rowLine(shell, card, now);
+  const tip = `${card.company}: ${isTaken || now === undefined ? says : lineOf(now)}`;
   return (
     <button type="button" aria-label={tip} title={tip} aria-current={isHere ? "page" : undefined} onClick={open} className={`flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2 py-[5px] text-start ${isHere ? "bg-rowSel" : ""} ${wide ? "" : "justify-center"}`}>
       <span className={`relative shrink-0 ${page !== undefined && !page.is_taken && card.run_wants === null ? "at-work" : ""}`}>

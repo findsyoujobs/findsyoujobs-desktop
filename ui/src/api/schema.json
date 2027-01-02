@@ -7560,6 +7560,11 @@
           "const": "email_code",
           "description": "The code that the site mailed, when the app can't read it in a mailbox.",
           "type": "string"
+        },
+        {
+          "const": "submit",
+          "description": "Their look at the full form, where they asked for a pause before the press on Submit.",
+          "type": "string"
         }
       ],
       "title": "RunWants"

@@ -151,6 +151,14 @@ test.each([["email_code", "It wants an email code"], ["captcha", "Stopped at a C
   expect(ringed(sidebar, "Brightloop")).toBe(true);
 });
 
+test("a form that the app stopped before Submit as asked needs the candidate, though they have its page", async () => {
+  const { sidebar } = await launch({ applications: [waits, { ...fills, card: { ...fills.card, run_wants: "submit", needs_user: true } }], pages: [page("Brightloop", true)] });
+  const held = await sidebar.findByRole("button", { name: "Brightloop: Ready for Submit" });
+  expect(held.textContent).toContain("Ready for Submit");
+  expect(companies(group(sidebar, "Needs you"))).toContain("Brightloop");
+  expect(ringed(sidebar, "Brightloop")).toBe(false);
+});
+
 test("a press on a row opens its split view on the right, and the group that holds it unfolds", async () => {
   const { user, sidebar } = await launch();
   await user.click(sidebar.getByRole("button", { name: /^Nexwave:/ }));

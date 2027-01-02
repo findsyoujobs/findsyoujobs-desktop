@@ -478,6 +478,7 @@
         "answered": "Todo respondido, aún sin enviar",
         "captcha": "Parada en un CAPTCHA",
         "email_code": "Pide un código del correo",
+        "submit": "Listo para enviar",
         "account": "Pide una cuenta",
         "file": "Pide otro archivo",
         "closed": "La oferta se cerró",

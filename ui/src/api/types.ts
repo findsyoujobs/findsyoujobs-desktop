@@ -147,7 +147,11 @@ export type RunWants =
   /**
    * The code that the site mailed, when the app can't read it in a mailbox.
    */
-  | "email_code";
+  | "email_code"
+  /**
+   * Their look at the full form, where they asked for a pause before the press on Submit.
+   */
+  | "submit";
 /**
  * A provider, whose rows of the error tables sort its replies.
  */
@@ -6917,7 +6921,7 @@ export function readRunSteps(value: unknown, at: string, fail: Fail): RunSteps {
 }
 
 export function readRunWants(value: unknown, at: string, fail: Fail): RunWants {
-  return readOneOf(value, at, fail, ["captcha", "email_code"]);
+  return readOneOf(value, at, fail, ["captcha", "email_code", "submit"]);
 }
 
 export function readSaveResume(value: unknown, at: string, fail: Fail): SaveResume {

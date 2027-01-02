@@ -135,6 +135,8 @@ pub(super) struct Submit {
     pub run_id: String,
     pub sheet: Arc<Sheet>,
     pub before: Shown,
+    /// Whether the candidate has the page because they asked for a pause here.
+    pub is_paused: bool,
     /// Locked until the database says how the form settled.
     pub settling: Settling,
 }
@@ -548,7 +550,12 @@ async fn clicked(form: &Submit, button: Option<&Node>) -> Result<Clicked, CoreEr
     }
     let clicked = match button {
         Some(button) => form.sheet.click(button).await.map(|_| true),
-        None => Ok(handed_back(form).await),
+        None => {
+            let _waits = form
+                .is_paused
+                .then(|| Waiting::begin(ctx, &form.application_id, RunWants::Submit));
+            Ok(handed_back(form).await)
+        }
     };
     let failed = match clicked {
         Err(error) if proves_no_press(&error) => {
