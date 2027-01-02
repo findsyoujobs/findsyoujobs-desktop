@@ -1,4 +1,4 @@
-import type { Application, ApplicationForm, MailKind, Pause, RunStep, RunSteps, StepField } from "../api/types";
+import type { Application, ApplicationCard, ApplicationForm, MailKind, Pause, RunStep, RunSteps, StepField } from "../api/types";
 import { dueDay, shortDay } from "../applications/dates";
 import { standing } from "../applications/needs";
 import { count } from "../discover/words";
@@ -18,9 +18,11 @@ export type Step = {
   /** What the app does now, or why it waits. */
   line?: string | undefined;
   fields?: readonly StepField[];
-  act?: { name: string; of: "card" | "page" } | undefined;
-  /** What the candidate says in the step itself. */
-  asks?: "code" | "questions" | "sent" | undefined;
+  /** The button that takes the page or gives it back. */
+  act?: string | undefined;
+  /** What the candidate says or does in the step itself. `name` is the button of the last 2. */
+  asks?: "code" | "questions" | "sent" | "finish" | "send" | "write" | undefined;
+  name?: string | undefined;
   /** Whether the step shows the resume. */
   isResume?: boolean;
   /** Whether the app stops before this step, where it can. */
@@ -105,10 +107,17 @@ function didOf(shell: Ready, { form, run, step, isTaken, pause }: Known): Step[]
     const line = { opening: starting(t, step), pressed: t("sending.step.sending"), puzzle: t(mayBeOut(run) ? "error.submit_unconfirmed" : "live.captcha_strip") };
     const isAsking = is === "ask" && !isTaken;
     return [{
-      says: t(titles[kind]), is, at, asks: isAsking && kind === "code_asked" ? "code" : undefined, act: isAsking && kind === "puzzle" ? { name: t("live.take"), of: "page" } : undefined,
+      says: t(titles[kind]), is, at, asks: isAsking && kind === "code_asked" ? "code" : undefined, act: isAsking && kind === "puzzle" ? t("live.take") : undefined,
       line: (is === "now" || is === "ask") && !isTaken && kind in line ? line[kind as keyof typeof line] : undefined,
     }];
   });
+}
+
+/** What a form that ended asks of the candidate. */
+function askedBy({ form, resume }: ApplicationCard): Step["asks"] {
+  if (form === "questions") return "questions";
+  if (form === "unconfirmed") return "sent";
+  return form === "not_sent" || form === "stopped" || form === "tested" || (form === "answered" && resume === "out_of_date") ? "send" : "finish";
 }
 
 /** What comes after, as far as the app knows: what it does now, what it needs, and the press on Submit. */
@@ -118,7 +127,7 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step, pause }
   const submit = (isFar: boolean): Step => ({ says: t("row.submit"), is: "next", isFar });
   if (planned.length > 0) {
     const sends = !planned.includes("stop_before_submit") && !planned.includes("next_page_or_stop");
-    if (pause === "reached") return [{ says: t("row.submit"), is: "ask", line: t("row.full"), act: { name: t("row.submit"), of: "page" } }];
+    if (pause === "reached") return [{ says: t("row.submit"), is: "ask", line: t("row.full"), act: t("row.submit") }];
     return [{ says: t(sends ? "row.submit" : "row.stop"), is: "next", isFar: true, pause: sends ? pause : undefined, line: pause === "asked" ? t("row.pauses") : undefined }];
   }
   const going = form?.going ?? null;
@@ -133,11 +142,11 @@ function aheadOf(shell: Ready, { application: { card }, form, run, step, pause }
   const canSend = card.origin === "discovered" && !card.is_sent && !card.is_archived && (card.stage === "queued" || card.stage === "seeking_referral");
   const last = form?.runs[0];
   const why = last?.status === "interrupted" ? t("row.closed") : last?.code && last.code !== "needs_answer" && last.code !== "cancelled" ? t(`error.${last.code}`) : undefined;
-  const open: Step = { says: t("row.open"), is: "next", act: now === undefined ? { name: t("sending.start"), of: "card" } : undefined };
+  const open: Step = { says: t("row.open"), is: "next", ...(now === undefined && { asks: "send", name: t("sending.start") }) };
   if (now === undefined) return canSend ? [open, submit(true)] : [];
   const hold = now.of === "resume" ? card.waits_for : null;
-  const asks = now.of !== "form" || now.act === undefined ? undefined : card.form === "questions" ? "questions" : card.form === "unconfirmed" ? "sent" : undefined;
-  const ask: Step = { asks, says: asks === "questions" ? t("row.only_you", { number: count(shell.settings.language, card.open_questions) }) : hold ? t("tailored.badge.writing") : now.says, is: now.is === "going" ? "now" : "ask", line: hold ? joined(because(shell, hold), goesOn(shell, hold)) : now.of === "form" ? why : undefined, act: now.act === undefined || asks ? undefined : { name: now.act, of: "card" } };
+  const asks = now.act === undefined ? undefined : now.of === "resume" ? "write" : askedBy(card);
+  const ask: Step = { asks, name: now.act, says: asks === "questions" ? t("row.only_you", { number: count(shell.settings.language, card.open_questions) }) : hold ? t("tailored.badge.writing") : now.says, is: now.is === "going" ? "now" : "ask", line: hold ? joined(because(shell, hold), goesOn(shell, hold)) : now.of === "form" ? why : undefined };
   if (now.of === "resume") return [ask, open, submit(true)];
   return canSend && card.form !== "closed" ? [ask, submit(asks !== "questions")] : [ask];
 }

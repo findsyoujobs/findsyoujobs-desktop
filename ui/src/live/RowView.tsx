@@ -12,9 +12,11 @@ import { Failure } from "../Failure";
 import { Hint } from "../Hint";
 import { Icon, type IconName } from "../icons";
 import { Menu, type Place, under } from "../Menu";
+import type { ModelsStore } from "../settings/models";
 import type { Ready } from "../shell";
 import { Ask } from "./Ask";
 import { ToCasey } from "./Foot";
+import { FinishIt, SendIt, WriteIt } from "./Moves";
 import { Address, Picture, Skeleton, Still } from "./Picture";
 import { canStop, isStarting, type Step, stepsOf, timeOf } from "./steps";
 import type { LiveState, LiveStore } from "./store";
@@ -24,7 +26,7 @@ const link = "shrink-0 text-12.5 font-bold text-accText";
 const quiet = "h-[34px] shrink-0 rounded-[9px] bg-fill px-[13px] text-13 font-semibold";
 
 type Hand = { name: string; tip: string; go: () => void };
-type Props = { shell: Ready; live: LiveStore; applications: ApplicationsStore; chats: ChatsStore; wide: boolean; go: Go; card: (id: string) => void };
+type Props = { shell: Ready; live: LiveStore; applications: ApplicationsStore; chats: ChatsStore; models: ModelsStore; wide: boolean; go: Go; card: (id: string) => void };
 
 /** Keeps what the app does now on the screen, until the user points at the list to read it. */
 function bring(row: HTMLElement | null): void {
@@ -47,7 +49,7 @@ export function Fields({ fields }: { fields: readonly Pick<StepField, "section" 
 const dots = { done: "bg-goodSoft text-goodInk", now: "border-2 border-blue", ask: "border-2 border-active", next: "border-2 border-ring", waits: "border-2 border-active", stopped: "bg-fill text-ink2", failed: "bg-warnSoft text-warnInk" } as const;
 const halts = { stopped: "applications.needs.is.stopped", failed: "applications.needs.is.not_sent" } as const;
 
-export function StepRow({ shell, step: { says, is, at, line, fields = [], act, pause, cross, isBeside = false }, next, isPaused = false, press, read, hold, children }: { shell: Ready; step: Step; next: Step | undefined; isPaused?: boolean; press?: (of: "card" | "page") => void; read?: (() => void) | undefined; hold?: (is_on: boolean) => void; children: ReactNode }) {
+export function StepRow({ shell, step: { says, is, at, line, fields = [], act, pause, cross, isBeside = false }, next, isPaused = false, press, read, hold, children }: { shell: Ready; step: Step; next: Step | undefined; isPaused?: boolean; press?: (() => void) | undefined; read?: (() => void) | undefined; hold?: (is_on: boolean) => void; children: ReactNode }) {
   const { t } = shell;
   const [isSeen, setSeen] = useState(false);
   const isBusy = is === "now" || is === "ask";
@@ -69,7 +71,7 @@ export function StepRow({ shell, step: { says, is, at, line, fields = [], act, p
           {(is === "now" || at) && <span className="shrink-0 text-11.5 text-mute">{is === "now" ? t("row.now") : timeOf(shell, at ?? 0)}</span>}
         </div>
         {isPaused && is === "now" ? <p role="status" className="mt-[3px] text-13 leading-1.45 text-ink3">{t("row.paused")}</p> : line && <p role={is === "now" && !isBeside ? "status" : undefined} className={`mt-[3px] text-13 leading-1.45 wrap-anywhere whitespace-pre-line ${is === "now" ? "thinking" : "text-ink3"}`}>{line}</p>}
-        {act && <button type="button" onClick={() => press?.(act.of)} className={`mt-2 min-h-9 rounded-[9px] px-3.5 text-13 font-bold ${is === "ask" ? "bg-acc text-white" : "bg-fill"}`}>{act.name}</button>}
+        {act && <button type="button" onClick={press} className={`mt-2 min-h-9 rounded-[9px] px-3.5 text-13 font-bold ${is === "ask" ? "bg-acc text-white" : "bg-fill"}`}>{act}</button>}
         {children}
         {isSeen && <Fields fields={fields} />}
       </div>
@@ -148,7 +150,7 @@ function Failures({ shell: { t }, state, sending, tracked: { opened, unsettled }
 }
 
 /** 1 application: its steps on one side, and its browser on the other. */
-export function RowView({ shell, live, applications, chats, wide, go, card: openCard }: Props) {
+export function RowView({ shell, live, applications, chats, models, wide, go, card: openCard }: Props) {
   const { t } = shell;
   const state = useSyncExternalStore(live.subscribe, live.read);
   const tracked = useSyncExternalStore(applications.subscribe, applications.read);
@@ -175,10 +177,13 @@ export function RowView({ shell, live, applications, chats, wide, go, card: open
   const newest = steps.map(({ isResume }) => isResume === true).lastIndexOf(true);
   const says = steps.some(({ asks }) => asks === "questions") ? "row.ask_questions" : going ? "row.ask_change" : "row.ask_about";
 
-  function said(asks: Step["asks"]): ReactNode {
+  function said({ asks, name = "", is }: Step): ReactNode {
     const [run] = form?.runs ?? [];
     if (application === undefined || form === undefined) return null;
-    if (asks === "questions") return <Ask shell={shell} store={applications.sending} card={application.card} form={form} />;
+    if (asks === "questions") return <><Ask shell={shell} store={applications.sending} card={application.card} form={form} /><FinishIt shell={shell} store={applications} application={application} form={form} /></>;
+    if (asks === "finish") return <FinishIt shell={shell} store={applications} application={application} form={form} />;
+    if (asks === "send") return <SendIt shell={shell} store={applications} models={models} application={application} form={form} name={name} isStrong={is === "ask"} />;
+    if (asks === "write") return <WriteIt shell={shell} store={applications} models={models} application={application} name={name} isStrong />;
     if (asks === "sent") return run && <div className="mt-2"><WasItSent t={t} store={applications.sending} run={run} /></div>;
     return asks && <div className="mt-2"><CodeCard shell={shell} store={applications.sending} company={application.card.company} go={go} /></div>;
   }
@@ -198,11 +203,11 @@ export function RowView({ shell, live, applications, chats, wide, go, card: open
                   step={one}
                   next={steps[at + 1]}
                   isPaused={isTaken}
-                  press={(of) => (of === "page" ? hand?.go() : openCard(id))}
+                  press={hand?.go}
                   read={at === newest && !isResumeShown && (!isTaken || isReached) ? () => live.reading(true) : undefined}
                   hold={(is_on) => page && live.pause(page.id, is_on)}
                 >
-                  {said(one.asks)}
+                  {said(one)}
                 </StepRow>
               ))}
             </ol>

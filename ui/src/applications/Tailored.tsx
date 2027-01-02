@@ -142,42 +142,52 @@ function Editor({ shell: { t }, store, id, edit }: Props & { id: string; edit: E
   );
 }
 
-function Guidance({ shell: { t }, cost, edited, start, write, close }: { shell: Ready; cost: string; edited: boolean; start: string; write: (guidance: string) => void; close: () => void }) {
+type Guided = { shell: Ready; name: string; cost: string; edited: boolean; start: string; write: (guidance: string) => void; close: () => void };
+
+/** What the next version should do differently, with the button that writes it. */
+export function Guidance({ shell: { t }, name, cost, edited, start, write, close }: Guided) {
   const [text, setText] = useState(start);
   return (
-    <Dialog name={t("tailored.again")} panel="w-full max-w-[520px] rounded-[18px]" close={close}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          write(text.trim());
-        }}
-        className="flex flex-col gap-3 p-5"
-      >
-        <h2 className="text-18 font-extrabold">{t("tailored.again")}</h2>
-        <label className="flex flex-col gap-2 text-13.5 font-semibold">
-          {t("tailored.guidance")}
-          <textarea
-            dir={text === "" ? undefined : "auto"}
-            maxLength={2000}
-            placeholder={t("tailored.guidance_hint")}
-            value={text}
-            onChange={({ target }) => setText(target.value)}
-            className="min-h-[110px] resize-none rounded-xl bg-bg px-[13px] py-[11px] text-13.5 leading-1.5 font-normal placeholder:text-ink3"
-          />
-        </label>
-        <p className="text-12.5 leading-1.45 text-ink2">{t("tailored.only_yours")}</p>
-        {edited && <p className="rounded-[10px] bg-warnSoft px-3 py-2 text-12.5 leading-1.45 font-semibold text-warnInk">{t("tailored.edits_go")}</p>}
-        <p className="text-12.5 leading-1.45 text-ink2">{cost}</p>
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={close} className={quiet}>{t("resume.cancel")}</button>
-          <button type="submit" className={strong}>{t("tailored.write")}</button>
-        </div>
-      </form>
+    <form
+      aria-label={name}
+      onSubmit={(event) => {
+        event.preventDefault();
+        write(text.trim());
+      }}
+      className="flex flex-col gap-3"
+    >
+      <label className="flex flex-col gap-2 text-13.5 font-semibold">
+        {t("tailored.guidance")}
+        <textarea
+          dir={text === "" ? undefined : "auto"}
+          maxLength={2000}
+          placeholder={t("tailored.guidance_hint")}
+          value={text}
+          onChange={({ target }) => setText(target.value)}
+          className="min-h-[110px] resize-none rounded-xl bg-bg px-[13px] py-[11px] text-13.5 leading-1.5 font-normal placeholder:text-ink3"
+        />
+      </label>
+      <p className="text-12.5 leading-1.45 text-ink2">{t("tailored.only_yours")}</p>
+      {edited && <p className="rounded-[10px] bg-warnSoft px-3 py-2 text-12.5 leading-1.45 font-semibold text-warnInk">{t("tailored.edits_go")}</p>}
+      <p className="text-12.5 leading-1.45 text-ink2">{cost}</p>
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={close} className={quiet}>{t("resume.cancel")}</button>
+        <button type="submit" className={strong}>{t("tailored.write")}</button>
+      </div>
+    </form>
+  );
+}
+
+function GuidanceDialog(what: Guided) {
+  return (
+    <Dialog name={what.name} panel="w-full max-w-[520px] gap-3 rounded-[18px] p-5" close={what.close}>
+      <h2 className="text-18 font-extrabold">{what.name}</h2>
+      <Guidance {...what} />
     </Dialog>
   );
 }
 
-function NotWritten({ shell: { t }, cost, failed, kept, again }: { shell: Ready; cost: string; failed: FailedWriting; kept: boolean; again: (() => void) | undefined }) {
+export function NotWritten({ shell: { t }, cost, failed, kept, again }: { shell: Ready; cost: string; failed: FailedWriting; kept: boolean; again: (() => void) | undefined }) {
   const error = failed.code === null ? undefined : new CoreError("documents.generate", failed.code, "");
   const line = failed.state === "interrupted" ? t("tailored.interrupted") : t("error.cancelled");
   return (
@@ -284,8 +294,9 @@ export function TailoredDialog({ shell, store, models, reading }: Props & { mode
         </div>
       </Dialog>
       {asking && resume !== undefined && (
-        <Guidance
+        <GuidanceDialog
           shell={shell}
+          name={t("tailored.again")}
           cost={cost}
           edited={document !== undefined && document.edited_at !== null}
           start={document?.guidance ?? ""}

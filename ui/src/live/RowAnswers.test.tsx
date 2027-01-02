@@ -4,7 +4,7 @@ import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { screen, waitFor, within } from "@testing-library/dom";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import type { ApplicationCard, ApplicationForm, AskedQuestion, FormRun, LivePage, RunStep } from "../api/types";
+import type { ApplicationCard, ApplicationForm, AskedQuestion, FormRun, FormState, LivePage, ResumeState, RunStep } from "../api/types";
 import { violations } from "../tests/axe";
 import { formOf, runOf } from "../tests/fake-applying";
 import { fakeScreen } from "../tests/fake-live";
@@ -152,6 +152,89 @@ test.each([["Yes, they have it", true], ["No, it did not arrive", false]])("a ro
   await user.click(within(screen.getByRole("main")).getByRole("button", { name: answer }));
   expect(sent(core, "apply.settle")).toEqual([{ run_id: "run-1", sent: sent_ }]);
   expect([screen.queryByRole("dialog"), screen.queryByRole("button", { name: "Tell the app" })]).toEqual([null, null]);
+});
+
+type Ends = [form: FormState, run: Partial<FormRun>, resume: ResumeState];
+
+test.each<Ends>([
+  ["not_sent", { status: "failed", code: "form_not_found" }, "ready"],
+  ["stopped", { status: "cancelled", code: "cancelled" }, "ready"],
+  ["tested", { status: "failed", code: "stopped_before_submit" }, "ready"],
+  ["answered", {}, "out_of_date"],
+])("a form that is %s goes out from its step, which first says what goes out and to whom", async (form, ended, resume) => {
+  const { core, user } = await launch({ card: { form, resume, needs_user: true }, form: { runs: [{ ...run, ...ended }] } });
+  const steps = within(screen.getByRole("list"));
+  await user.click(await steps.findByRole("button", { name: /^(Try again|Review and send|Send it now)$/ }));
+  const review = within(steps.getByRole("region", { name: "Send this application?" }));
+  expect(review.getByText("Backend Engineer · Tideline")).toBeTruthy();
+  expect(review.queryByRole("button", { name: "Write it again" }) !== null).toBe(resume === "out_of_date");
+  expect(await violations()).toEqual([]);
+  await user.click(review.getByRole("button", { name: "Cancel" }));
+  expect(steps.queryByRole("region", { name: "Send this application?" })).toBeNull();
+  expect(sent(core, "apply.start")).toEqual([]);
+  await user.click(steps.getByRole("button", { name: /^(Try again|Review and send|Send it now)$/ }));
+  await user.click(steps.getByRole("button", { name: "Send to Tideline" }));
+  await waitFor(() => expect(sent(core, "apply.start")).toEqual([{ id }]));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a form with every answer goes out with 1 press in its step", async () => {
+  const { core, user } = await launch({ card: { form: "answered", needs_user: true }, form: { runs: [run] } });
+  await user.click(await screen.findByRole("button", { name: "Send it now" }));
+  await waitFor(() => expect(sent(core, "apply.start")).toEqual([{ id }]));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a posting that closed goes away from its step", async () => {
+  const { core, user } = await launch({ card: { form: "closed", needs_user: true }, form: { runs: [{ ...run, status: "failed", code: "posting_closed" }] } });
+  await user.click(within(await screen.findByRole("list")).getByRole("button", { name: "Remove" }));
+  await waitFor(() => expect(sent(core, "applications.remove")).toEqual([{ id }]));
+});
+
+test.each<FormState>(["captcha", "email_code", "account", "file"])("a form that stopped at %s opens in the browser of the candidate from its step, and they say there that they sent it", async (form) => {
+  const { core, user } = await launch({ card: { form, needs_user: true }, form: { runs: [{ ...run, status: "blocked", code: "captcha_shown", final_url: "https://boards.tideline.example/jobs/7" }] } });
+  const steps = within(await screen.findByRole("list"));
+  await user.click(steps.getByRole("button", { name: "Finish it yourself" }));
+  await waitFor(() => expect(sent(core, "app.open_external")).toEqual([{ url: "https://boards.tideline.example/jobs/7" }]));
+  await user.click(steps.getByRole("button", { name: "I sent it myself" }));
+  await waitFor(() => expect(sent(core, "applications.move")).toEqual([{ id, stage: "applied" }]));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("a form that the app must not open again says why in its step", async () => {
+  await launch({ card: { form: "not_sent", needs_user: true }, form: { refused: "already_sent", runs: [{ ...run, status: "failed", code: "form_not_found" }] } });
+  const steps = within(await screen.findByRole("list"));
+  expect(steps.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(steps.getByText("This application went out already, or may have.")).toBeTruthy();
+});
+
+test("a resume that the app did not write is written from its step, with what the candidate asked for before", async () => {
+  const { core, user } = await launch({ card: { resume: "not_written", needs_user: true } });
+  core.answers.set("documents.get", { application_id: id, writing: null, refused: null, document: null, failed: { state: "failed", code: "gate_failed", guidance: "Lead with Kafka.", findings: [{ code: "own_words", text: "a team of 8" }] } });
+  core.answers.set("documents.generate", { application_id: id, writing: { operation_id: "op-2", waits_for: null }, refused: null, document: null, failed: null });
+  const steps = within(await screen.findByRole("list"));
+  await user.click(steps.getByRole("button", { name: "Write it" }));
+  const form = within(await steps.findByRole("form", { name: "Write it" }));
+  expect(steps.getByText("The app did not write the resume")).toBeTruthy();
+  const words = form.getByRole("textbox", { name: "What should this version do differently?" }) as HTMLTextAreaElement;
+  expect(words.value).toBe("Lead with Kafka.");
+  expect(await violations()).toEqual([]);
+  await user.click(form.getByRole("button", { name: "Write it" }));
+  await waitFor(() => expect(sent(core, "documents.generate")).toEqual([{ application_id: id, guidance: "Lead with Kafka." }]));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("an old resume is written again from the step that sends the form, and the step shuts with the row", async () => {
+  const { core, user } = await launch({ card: { form: "not_sent", resume: "out_of_date", needs_user: true }, form: { runs: [{ ...run, status: "failed", code: "form_not_found" }] } });
+  core.answers.set("documents.get", { application_id: id, writing: null, failed: null, refused: null, document: { ...written, edited_at: 5, is_out_of_date: true } });
+  const steps = within(await screen.findByRole("list"));
+  await user.click(steps.getByRole("button", { name: "Try again" }));
+  await user.click(steps.getByRole("button", { name: "Write it again" }));
+  const form = within(await steps.findByRole("form", { name: "Write it again" }));
+  expect(form.getByText("Your edits don't carry over to the new version.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Applications" }));
+  expect(await screen.findByText(/in progress/)).toBeTruthy();
+  expect(screen.queryByRole("dialog"), "nothing of the step stands over the next screen").toBeNull();
 });
 
 test("the resume opens in place of the live page, and the page comes back", async () => {

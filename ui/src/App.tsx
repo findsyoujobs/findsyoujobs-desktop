@@ -60,7 +60,7 @@ function Main({ shell, discover, applicant, applications, live, resume, models, 
     case "applications":
       return <Applications shell={shell} store={applications} models={models} go={open} />;
     case "row":
-      return <RowView shell={shell} live={live} applications={applications} chats={chats} wide={wide} go={open} card={track} />;
+      return <RowView shell={shell} live={live} applications={applications} chats={chats} models={models} wide={wide} go={open} card={track} />;
     case "scan":
       return <ScanView shell={shell} live={live} applications={applications} chats={chats} wide={wide} close={() => open("discover")} />;
     case "referrals":

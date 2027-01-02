@@ -651,7 +651,7 @@ test("a CAPTCHA that ended the run is 1 step", async () => {
   await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Answers in the form: 1 | 9:38 AM", expect.stringMatching(/^Stopped at a CAPTCHA \| /), "Press Submit"]));
 });
 
-test("an application whose form nothing opened shows its resume, and the next step leads to its card", async () => {
+test("an application whose form nothing opened shows its resume, and the next step says what goes out before it sends", async () => {
   const { core, user } = await launch();
   core.answers.set("documents.get", { application_id: id, writing: null, failed: null, refused: null, document: written });
   core.answers.set("apply.get", formOf(id));
@@ -660,7 +660,10 @@ test("an application whose form nothing opened shows its resume, and the next st
   expect(await screen.findByRole("heading", { name: "Asha Verma" })).toBeTruthy();
   await waitFor(() => expect(shown().slice(-2)).toEqual(["Open the form", "Press Submit"]));
   await user.click(screen.getByRole("button", { name: "Review and send" }));
-  expect(await screen.findByRole("dialog", { name: "Application" })).toBeTruthy();
+  const review = within(screen.getByRole("region", { name: "Send this application?" }));
+  expect([screen.queryByRole("dialog"), sent(core, "apply.start")]).toEqual([null, []]);
+  await user.click(review.getByRole("button", { name: "Send to Tideline" }));
+  await waitFor(() => expect(sent(core, "apply.start")).toEqual([{ id }]));
 });
 
 test.each(["filling", "captcha", "sending"])("a form that just closed at the step %s does not look like one that opens, while the app writes down how the run ended", async (step) => {
