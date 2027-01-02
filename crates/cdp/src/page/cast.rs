@@ -1,5 +1,5 @@
+use std::cmp::Reverse;
 use std::convert::Infallible;
-use std::sync::PoisonError;
 
 use tokio::select;
 use tokio::sync::broadcast::Receiver;
@@ -18,7 +18,12 @@ pub struct Cast {
     page: Page,
     events: Receiver<Event>,
     taken: Option<i64>,
+    /// The size of the last picture that [`Cast::next`] gave.
+    size: Option<Size>,
 }
+
+/// The width of a picture and its height, where the lower of 2 equally wide ones is the larger size.
+type Size = (u16, Reverse<u16>);
 
 impl Page {
     /// Starts to picture the page, no wider and no higher than this many pixels.
@@ -29,14 +34,15 @@ impl Page {
             page: self.clone(),
             events,
             taken: None,
+            size: None,
         })
     }
 }
 
 impl Cast {
-    /// The next picture of what the window shows. A call that is dropped halfway loses none. For a picture of
-    /// the whole page Chrome stretches the view and casts that too, at times with the size of the true view beside
-    /// it. So this leaves out each picture that has the shape of the whole page.
+    /// The next picture of the view. A call that is dropped halfway loses none. For a picture of the whole page
+    /// Chrome stretches the view for a moment and casts that too, narrower or taller than the view itself. The view
+    /// keeps its size, so this leaves such a picture out.
     pub async fn next(&mut self) -> Result<Vec<u8>, PageError> {
         let page = self.page.clone();
         loop {
@@ -50,11 +56,9 @@ impl Cast {
             };
             self.taken = Some(frame.session_id);
             let picture = decoded(Base64File { data: frame.data })?;
-            let whole = *page.0.whole.lock().unwrap_or_else(PoisonError::into_inner);
-            let is_whole = whole
-                .zip(size_of(&picture))
-                .is_some_and(|(shape, (width, height))| (width - shape * height).abs() <= 1.0);
-            if !is_whole {
+            let size = size_of(&picture);
+            if size >= self.size {
+                self.size = size;
                 return Ok(picture);
             }
         }
@@ -81,15 +85,15 @@ impl Cast {
     }
 }
 
-/// The width and the height that a JPEG has in the header of its frame.
-fn size_of(jpeg: &[u8]) -> Option<(f64, f64)> {
+/// The size that a JPEG has in the header of its frame.
+fn size_of(jpeg: &[u8]) -> Option<Size> {
     let mut at = 2;
     loop {
         let &[_, marker, long, length, _, high, tall, far, wide] =
             jpeg.get(at..)?.first_chunk::<9>()?;
         if matches!(marker, 0xc0..=0xc3) {
             let [width, height] = [[far, wide], [high, tall]].map(u16::from_be_bytes);
-            return Some((width.into(), height.into()));
+            return Some((width, Reverse(height)));
         }
         at += 2 + usize::from(u16::from_be_bytes([long, length]));
     }
