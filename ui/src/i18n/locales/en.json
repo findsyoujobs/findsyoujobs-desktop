@@ -290,7 +290,10 @@
       "at_least": "Score at least",
       "stay": "Jobs with no score yet stay in.",
       "chip": "Score {{score}}+",
-      "waits": "Scoring waits, {{done}} of {{total}} jobs"
+      "waits": "Scoring waits, {{done}} of {{total}} jobs",
+      "new": "Scoring new jobs, {{left}} left",
+      "new_waits": "Scoring of new jobs waits, {{left}} left",
+      "until_scan": "The app goes on after the next scan."
     },
     "fit": {
       "title": "Fit",

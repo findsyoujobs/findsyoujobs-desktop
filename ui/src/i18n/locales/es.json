@@ -294,7 +294,10 @@
       "at_least": "Puntuación mínima",
       "stay": "Los empleos sin puntuación no se quitan.",
       "chip": "Puntuación {{score}} o más",
-      "waits": "La puntuación espera, {{done}} de {{total}} empleos"
+      "waits": "La puntuación espera, {{done}} de {{total}} empleos",
+      "new": "Puntuando empleos nuevos, quedan {{left}}",
+      "new_waits": "La puntuación de empleos nuevos espera, quedan {{left}}",
+      "until_scan": "La app sigue después de la próxima búsqueda."
     },
     "fit": {
       "title": "Encaje",

@@ -62,7 +62,8 @@ Every job on the Discover screen carries a score from 0 to 100 that reads as wor
 | <a id="r6-23"></a>R6.23 | The job detail's header shows the company's rating from Glassdoor and its size from LinkedIn, each with the date the app read it. How the app reads those 2 sites is open ([section 9][s9]) | Decision, maintainer, 2026-12-15, the screen review, round 2 |
 | <a id="r6-24"></a>R6.24 | The Fit card's salary row shows the pay the posting names. When the posting names none, the row shows an estimate with the site it came from, Glassdoor or AmbitionBox, and never as the posting's own figure. How the app reads those 2 sites is open ([section 9][s9]) | Decision, maintainer, 2026-12-15, the screen review, round 2 |
 | <a id="r6-25"></a>R6.25 | The Fit card has a Language row: the posting's language and every language it requires, against the profile's languages ([R4.27][R4.27]). A required language missing from the profile is a gap with the weight of a missing must-have skill. The row compares no levels. A posting written in German that requires no German shows "Posting in German, English is the working language" | Requirement, [personas, round 6][personas]; simplified, maintainer, 2026-12-21 |
-| <a id="r6-26"></a>R6.26 | A press on "Score now" scores the jobs that the bar named at the press, and no other job. No scan, changed posting, opened fold, new resume or start of the app adds a job to a run. A job that needs a score after the press shows in the bar with its own number and price, and needs its own press. The bar names the jobs in sight, by the current filters, and a price for all of them together. The run starts no call once its calls cost that price. A call that still runs then can take the cost above the price, by at most that call's own cost ([section 5.5.1](#551-the-price-of-a-press)). A job under "Left out" and an older job in a closed fold are not in sight. If the work moves to another provider or model, the run ends. A run that ends early says how many jobs it scored, how many are left and why. The rows keep their places, and the bar its height, from the press to the end of the run | Requirement, the UX gaps of 2026-12-27, gap 6. Only the named jobs, and the end at another provider: Decision, 2026-12-27, after [the check that counted 36 calls for a bar of 3 jobs][sight-verdict]. The closed fold and the rows that keep their places: Decision taken by the agent, 2026-12-27. The price at which the run stops, and the end at another model: Decision, 2026-12-27, after [the check that named $0.24 for a run of $1.10][exact-verdict]. That a call can end above the price: Decision, the build manager, 2026-12-31, after [the check that named $0.15 for a call of $0.20][raise-verdict] |
+| <a id="r6-26"></a>R6.26 | A press on "Score now" scores the jobs that the bar named at the press, and no other job. No scan, changed posting, opened fold, new resume or start of the app adds a job to the run of a press. A job that needs another score after the press, because its posting or the resume changed, shows in the bar with its own number and price, and needs its own press. A new job gets its first score by itself ([R6.27][R6.27]). The bar names the jobs in sight, by the current filters, and a price for all of them together. The run starts no call once its calls cost that price. A call that still runs then can take the cost above the price, by at most that call's own cost ([section 5.5.1](#551-the-price-of-a-press)). A job under "Left out" and an older job in a closed fold are not in sight. If the work moves to another provider or model, the run ends. A run that ends early says how many jobs it scored, how many are left and why. The rows keep their places, and the bar its height, from the press to the end of the run | Requirement, the UX gaps of 2026-12-27, gap 6. Only the named jobs, and the end at another provider: Decision, 2026-12-27, after [the check that counted 36 calls for a bar of 3 jobs][sight-verdict]. The closed fold and the rows that keep their places: Decision taken by the agent, 2026-12-27. The price at which the run stops, and the end at another model: Decision, 2026-12-27, after [the check that named $0.24 for a run of $1.10][exact-verdict]. That a call can end above the price: Decision, the build manager, 2026-12-31, after [the check that named $0.15 for a call of $0.20][raise-verdict]. That a new job needs no press: Decision, the build manager, 2027-01-02 |
+| <a id="r6-27"></a>R6.27 | After each scan, the app scores the new jobs of the list by itself, with no press. A new job is one with no score yet. The jobs in a sure place come first, then the newest day, and inside a day the title that adds the fewest words to a wanted title. An undated job counts from the day when the app found it. At most 10 of them wait in the queue, so the jobs of the next scan take their place in the order. The app starts none of them while a call that the candidate waits for runs, and it leaves 1 turn of a plan free for such a call. When the plan is used up, or a paid key reaches a limit of Usage, the scoring waits, and the bar says why and until when in 1 line, with no alert on other screens. "Stop" ends it until the next scan. The app asks for each job once at most between 2 scans, and after 3 failed calls never again by itself ([R6.7][R6.7]). It survives a restart ([section 5.5.2](#552-the-scoring-that-starts-by-itself)) | Decision, the build manager, 2027-01-02. The director wants that users "sit back and focus on something else once they defined the categories of jobs they are interested in". The sure places first, the 10 jobs, the free turn and the single try between 2 scans: Decision taken by the agent, 2027-01-02 |
 
 ## 5. Design
 
@@ -114,7 +115,7 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 ### 5.3 The operations
 
 - Kind `score`, 1 job each, priority 8. Lane by who asked ([R6.12][R6.12]). Input: the job id and the method. The run reads the job, the resume and the prefs, scores, and writes the 9 columns in 1 statement guarded by the precedence rule ([R6.3][R6.3]): `UPDATE jobs SET … WHERE id = ? AND (?method <> 'keyword' OR score_method IS NULL OR score_method = 'keyword')`.
-- After every successful scan, and on the 60-minute `score_new` schedule, the planner queues `score` for active scorable jobs with `score IS NULL OR score_method = 'keyword'` and `llm_score_attempts < 3`, newest first, up to `score_batch_cap` (0: all), when `auto_score` is on. Keyword scoring needs no queue: the planner scores those jobs inline in batches of 500 inside a blocking task, because it's free and takes about 1 ms a job.
+- [Section 5.5.2](#552-the-scoring-that-starts-by-itself) replaces this point for LLM scoring. After every successful scan, and on the 60-minute `score_new` schedule, the planner queues `score` for active scorable jobs with `score IS NULL OR score_method = 'keyword'` and `llm_score_attempts < 3`, newest first, up to `score_batch_cap` (0: all), when `auto_score` is on. Keyword scoring needs no queue: the planner scores those jobs inline in batches of 500 inside a blocking task, because it's free and takes about 1 ms a job.
 - `resume.save` (step 4) now also computes the added characters; above 300 it sets `major_version` and rescores keyword jobs inline.
 
 ### 5.4 Actions
@@ -140,10 +141,10 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 - **Settings, Prompts** (in the Casey group, after AI providers): 1 row per editable prompt with Edit, Test and Reset; the editor is a plain monospace text area with the default shown beside it.
 - **Onboarding** gains the scoring method question on the "Connect an LLM" step, defaulting to keyword when the user skips ([R6.11][R6.11]).
 
-**Built today: LLM scoring of the jobs in Discover, on a press.** The other 2 methods, automatic scoring, the presets, the prompt editor, the 3 flags and the bench are not built. These parts differ from the sections above (Decisions taken by the agent):
+**Built today: LLM scoring of the jobs in Discover, by itself after a scan and on a press.** The other 2 methods, the presets, the prompt editor, the 3 flags and the bench are not built. These parts differ from the sections above (Decisions taken by the agent):
 
 - The schema is `crates/store/migrations/0009_scoring.sql`. It has no `score_method` column, because 1 method exists.
-- No scan and no schedule starts a paid call. The list says "Jobs to score: 40", and "Score now" scores those jobs ([R6.26][R6.26]). `jobs.list` gives their ids as `to_score`, in the order of the list, and the press sends the same ids to `scoring.run`. So a list that changed between the look and the press adds no job.
+- The app gives each new job its first score by itself ([section 5.5.2](#552-the-scoring-that-starts-by-itself)). For the other jobs the list says "Jobs to score: 40", and "Score now" scores those jobs ([R6.26][R6.26]). `jobs.list` gives their ids as `to_score`, in the order of the list, and the press sends the same ids to `scoring.run`. So a list that changed between the look and the press adds no job.
 - The older jobs of a closed fold are not scored at all, not even last. A press spends money only on rows that the user can see, and 1 press on the fold brings the others in. A tab with only older jobs has no fold, so its jobs are in sight.
 - `scoring.run` leaves out a named job that needs no score any more, such as one that a scan closed. While a run goes on, the bar has a second line for the jobs in sight that the run does not hold, with their own price and "Score now". That press adds its jobs to the end of the run, and its price to the price of the run. A job that failed in a run is not offered again until that run ends.
 - After a quit, the run goes on with the jobs that wait, and the bar says so. A job whose call the quit cut off needs a new press, because the provider may have charged for that call.
@@ -162,7 +163,7 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 - A failure that has nothing to do with the job, such as a refused key or no credit, ends the run, and the list names it. Any other failure stays on its job, and the run goes on.
 - A job whose connection broke keeps that error, and the run goes on. When the network is gone, the run waits for it and then goes on. A lost connection does not count as a failed call of the job.
 - After 3 failed calls for 1 job, a run leaves that job out ([R6.7][R6.7]). "Try again" on the job still works. A call that the provider turned away for its rate limit does not count.
-- If the app dies during a call, that call is lost and may have been paid for. The job then counts under "Jobs to score" again, and the user decides. The app never repeats that call by itself. The jobs that waited go on after the restart.
+- If the app dies during a call, that call is lost and may have been paid for. The job then counts under "Jobs to score" again. The app does not repeat that call by itself before the next scan. The jobs that waited go on after the restart.
 
 #### 5.5.1 The price of a press
 
@@ -178,6 +179,36 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 - The run starts a job's second and third try only if the price has room for them. If it does not, the job keeps the error of its last try. A job with no try at all ends with `price_reached`.
 - On a plan `each_usd` is null, and a call that the plan covers costs nothing. A call on paid extra usage, or with a model that the price list does not have, has no price to add up. So a run makes 1 such call at most for each job.
 - While "Paid extra usage" is off, the app ends a call as soon as the command says that the plan is used up. That call does not count as the paid call of its job. When the user allows paid extra usage, each job that waits gets its call.
+
+#### 5.5.2 The scoring that starts by itself
+
+`scoring::watch` is 1 loop beside the loop of the scan schedule. It looks each time an operation starts to run or ends, and once at the start of the app. What it finds in the database decides, so a restart or a lost event changes nothing.
+
+It queues the next jobs when all of this holds:
+
+1. A scan ended.
+2. The app has a resume and a model for the scoring.
+3. No score waits in the queue or at a hold, and no score that the candidate or Casey asked for runs.
+4. Nobody pressed "Stop" since the last scan began. A failure that every next call would repeat, such as a signed-out command, also counts as a stop. So a stop during a scan holds after the end of that scan too.
+
+It then takes up to 10 jobs, and each of them:
+
+- is in the tab "All" with no filter set, outside the fold of the jobs that are older than 14 days, and has a text.
+- has no score. A score that a changed posting or resume made old waits for a press ([R6.3][R6.3]).
+- had no call since the last scan began. 1 exception is a job whose call never left, because the price or the model changed. So a failure can't repeat in a circle, and the app tries the job again after the next scan, until 3 calls failed.
+
+The jobs are operations of `schedule` in the lane `scoring`. While some of them run, the next ones join their batch, so the candidate sees 1 run.
+
+| Question | Answer |
+|---|---|
+| A call that the candidate waits for | While a call that the candidate or Casey asked for runs, the queue hands out no score of `schedule`. The calls that run already end. A plan runs 4 calls at once, and the app gives at most 3 of them to these scores, so the candidate's call starts at once |
+| A plan that is used up | The jobs wait on its hold until the plan resets ([step 3 R3.17][R3.17]). The bar reads "Scoring of new jobs waits, 40 left", and under it why and until when |
+| The red strip across the top | It stays away while nothing but these jobs waits for a used-up plan or a limit, because both end by themselves and the candidate asked for nothing that stopped. The bar on Discover says it. Once other work waits for the same hold, the strip shows. A refused key and credits that ran out show the strip at once, because no AI work can go on until the candidate acts |
+| A paid key | The jobs count toward the limits for a day and a month ([step 3 R3.20][R3.20]). At a limit they wait until the next day or month. A user who turned both limits off has no limit here either |
+| Another model in the middle of the work | The jobs that wait end with `provider_changed`, and the next group goes to the new model at its price |
+| The price of a group | The same rule as for a press: once the calls of the run cost `each_usd` for each of its jobs, the others end with `price_reached`, and the next group takes the higher price |
+| The bar | "Scoring new jobs, 40 left" with "Stop", and no "Score now", because no press is needed. The tooltip of "Stop" says "The app goes on after the next scan." After the last job the bar goes, or names the jobs that got no score |
+| Turning it off | Settings, AI models, Scoring jobs, "Off". Then a press scores nothing either |
 
 ## 6. Tests
 
@@ -197,6 +228,11 @@ The stale mark is computed on read: `score_method <> 'keyword' AND scored_resume
 | A user Rescore starts while 200 automatic scores are queued | Rust integration | [R6.12][R6.12] |
 | A press names 3 jobs, and then a scan adds 33, a board changes 12 postings, a fold opens, a place comes back, a job leaves "Left out", or a large resume edit lands: the fake receives the 3 calls. A quit during a scan and a start 7 days later make no call for a job that no press named. A press names 2,000 jobs and queues each once. Stop, a missing key and a move to another provider or model end the run with its count, and no job is asked twice. With the dearest model, no spend limit, answers of 4,096 tokens and then empty answers at $0.07, the cost at the fake is at most the price in the bar, and the run ends by itself. With a provider that takes twice its list price for each call, the run stops before the price of the press, also while another call still runs. With a provider that takes $0.05 for a call at a list price of $0.003, a press on 2 jobs and "Score this job" make 1 call together, and the next bar names $0.05 for each job. A press on 3 jobs ends after the 1 call that passed the price: at $0.05 with no earlier score, and at $0.20 after a score at $0.05. If the price rises while 4 calls run, those 4 end and no other starts | Rust integration with the fake engine | [R6.26][R6.26] |
 | A press on "Stop" while 4 calls run and the store is busy: a call ends before the store has written the stop, no other call starts, and the bar says that 1 was scored and 6 are left | Rust integration with the fake engine | [R6.26][R6.26] |
+| With no press, a scan of 3 jobs leads to 3 calls, in the order of the newest day and then of the closest title, and a job in an unclear place comes last. With 30 new jobs at most 10 wait, and the jobs of a second scan go before the rest. A job with an old score, 1 from 15 days ago, 1 left out, 1 closed, 1 in the trash, 1 with an application and 1 with a short text get no call. Before the first scan, with no resume and with no model there is no call, and a model that comes later starts the calls | Rust integration with the fake engine and a real scan | [R6.27][R6.27] |
+| "Stop" ends the run until the next scan, also when a scan runs at the press. A job that failed gets its next call after the next scan, and none after 3. A restart goes on with the jobs that waited, asks for no job twice, and leaves the job of the lost call to the next scan. A new model in the middle goes on with the rest | Rust integration with the fake engine | [R6.27][R6.27] |
+| While a call of the candidate runs, no new score starts, and the scores go on after it. With a plan, 3 scores run at once, and the candidate's call starts while they run. A used-up plan makes 1 call, and the scoring goes on at the reset. With a key, the scoring waits at the limit for a day and goes on the next day | Rust integration with the fake engine and the fake command | [R6.27][R6.27] |
+| The bar of a run that started by itself, while it waits, and after "Stop" | UI, on a faked core | [R6.27][R6.27] |
+| A limit for a day that stops these jobs alone does not need the candidate, so no strip shows. It does once a tailored resume waits too. A refused key needs them at once | Rust integration with the fake engine, and the statement of the holds on a real database | [R6.27][R6.27] |
 | The number and the price in the bar by filter, by payer, for 1, 10 and 2,000 jobs and for none, under, at and over each limit. The text and the price stay the same at the press. Each reason with its button. A second set beside a run. The rows keep their places until a press sorts them | UI, on a faked core | [R6.26][R6.26] |
 | Prompts: set, test without saving, reset | Rust integration with the fake engine | [R6.17][R6.17] |
 | Discover with each score state, the Fit card, Settings, Scoring with each prerequisite missing, Settings, Prompts. Light, dark, Arabic, axe | Playwright | [`ui.md`][ui], [R6.10][R6.10] |
@@ -255,6 +291,9 @@ The read method is not decided here. Until the run answers it, [R6.23][R6.23] an
 [R6.19]: 06-scoring.md#r6-19
 [R6.22]: 06-scoring.md#r6-22
 [R6.26]: 06-scoring.md#r6-26
+[R6.27]: 06-scoring.md#r6-27
+[R3.17]: 03-llm.md#r3-17
+[R3.20]: 03-llm.md#r3-20
 [s2-runner]: 02-store-and-runner.md#53-the-runner
 [s3-5.2]: 03-llm.md#52-providers-models-and-prices
 [longest-answer]: ../../crates/core/tests/scoring.rs

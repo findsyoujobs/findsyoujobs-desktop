@@ -349,7 +349,10 @@ async fn a_run_scores_each_job_once_and_the_scores_are_there_after_a_restart() -
     let started = app.run(json!({}), 3).await?;
     assert_eq!(
         started["run"],
-        json!({ "scored": 0, "total": 3, "most_usd": cap(&list), "waits_for": null, "is_resumed": false })
+        json!({
+            "scored": 0, "total": 3, "left": null, "most_usd": cap(&list), "waits_for": null,
+            "is_resumed": false,
+        })
     );
     let nothing_left = json!({ "missing": null, "run": null, "ended": null });
     assert_eq!(app.settled().await?, nothing_left);

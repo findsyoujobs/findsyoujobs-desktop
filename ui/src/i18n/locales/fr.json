@@ -294,7 +294,10 @@
       "at_least": "Score minimum",
       "stay": "Les offres sans score restent.",
       "chip": "Score de {{score}} ou plus",
-      "waits": "L'évaluation attend, {{done}} offres sur {{total}}"
+      "waits": "L'évaluation attend, {{done}} offres sur {{total}}",
+      "new": "Évaluation des nouvelles offres, reste {{left}}",
+      "new_waits": "L'évaluation des nouvelles offres attend, reste {{left}}",
+      "until_scan": "L'app continue après la prochaine recherche."
     },
     "fit": {
       "title": "Adéquation",

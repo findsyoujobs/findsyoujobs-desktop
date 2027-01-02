@@ -14,7 +14,7 @@ type Size = keyof typeof sizes;
 
 const jobs = Array.from({ length: 1333 }, (_, at) => `job-${at}`);
 const each_usd = 0.0761;
-const going = { scored: 312, total: jobs.length, most_usd: each_usd * jobs.length, waits_for: null, is_resumed: false };
+const going = { scored: 312, total: jobs.length, most_usd: each_usd * jobs.length, left: null, waits_for: null, is_resumed: false };
 const idle = { missing: null, run: null, ended: null };
 const states = {
   "no model": { scoring: { ...idle, missing: "model" }, to_score: jobs },
@@ -23,6 +23,7 @@ const states = {
   "no resume in a run": { scoring: { ...idle, missing: "resume", run: going }, to_score: [] },
   ready: { scoring: idle, to_score: jobs },
   "in a run": { scoring: { ...idle, run: going }, to_score: [] },
+  "in a run with no press": { scoring: { ...idle, run: { ...going, left: 1021 } }, to_score: jobs },
 } satisfies Record<string, { scoring: Scoring; to_score: string[] }>;
 
 afterEach(() => {

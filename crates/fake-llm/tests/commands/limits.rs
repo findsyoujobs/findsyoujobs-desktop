@@ -4,8 +4,10 @@ use std::collections::VecDeque;
 use std::error::Error;
 use std::time::Duration;
 
-use findsyoujobs_store::Connection;
+use findsyoujobs_core::scoring;
 use findsyoujobs_store::jobs::{self, Pay, ScannedJob};
+use findsyoujobs_store::ops::{self, End, New, RequestedBy, State, Subject};
+use findsyoujobs_store::{Connection, new_id};
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinSet;
@@ -83,8 +85,8 @@ async fn count(app: &App, sql: &'static str) -> Result<i64, Box<dyn Error>> {
     Ok(app.ctx.store.read(read).await?)
 }
 
-/// Queues the score of [`MANY`] jobs, and no other work.
-async fn score_many(app: &App) -> Outcome {
+/// Keeps [`MANY`] jobs that have no score, and a resume. The plan does no other work than their scores.
+async fn keep_many(app: &App) -> Outcome {
     let extract = json!({ "kind": "extract" });
     app.call("llm.routes.set", extract).await?;
     let resume = json!({ "markdown": "# Asha Verma", "source_format": "typed" });
@@ -92,6 +94,12 @@ async fn score_many(app: &App) -> Outcome {
     let keep =
         |db: &_| (0..MANY).try_for_each(|job| jobs::insert(db, &posting(job), START).map(drop));
     app.ctx.store.write(keep).await?;
+    Ok(())
+}
+
+/// Queues the score of [`MANY`] jobs, and no other work.
+async fn score_many(app: &App) -> Outcome {
+    keep_many(app).await?;
     let list = app.call("jobs.list", json!({})).await?;
     let press = json!({ "jobs": list["to_score"], "price": list["price"] });
     app.call("scoring.run", press).await?;
@@ -274,5 +282,113 @@ async fn r3_13_no_limit_is_4_jobs_at_once_while_a_plan_scores_them() -> Outcome 
     )
     .await?;
     assert_eq!((usize::try_from(running)?, started(&app)?), (MOST, MOST));
+    Ok(())
+}
+
+/// The scoring of [`MANY`] jobs that starts by itself, after a scan that reached no board.
+async fn score_by_itself(app: &App) -> Outcome {
+    keep_many(app).await?;
+    let scanned = |db: &_| {
+        let scan = New {
+            id: new_id(),
+            kind: "scan".to_owned(),
+            requested_by: RequestedBy::Schedule,
+            parent_id: None,
+            subject: Subject::default(),
+            input: json!({}),
+            retry_of: None,
+            batch_id: None,
+            created_at: START,
+        };
+        ops::enqueue(db, &scan)?;
+        ops::claim(db, &scan.id, START)?;
+        let end = End::Failed {
+            code: "network".to_owned(),
+            detail: String::new(),
+        };
+        ops::end(db, &scan.id, State::Running, &end, START, 0).map(drop)
+    };
+    app.ctx.store.write(scanned).await?;
+    tokio::spawn(scoring::watch(app.ctx.clone()));
+    Ok(())
+}
+
+async fn status_once(
+    app: &App,
+    is_there: impl Fn(&Value) -> bool,
+) -> Result<Value, Box<dyn Error>> {
+    let found = async {
+        loop {
+            let mut events = app.ctx.events.subscribe();
+            let status = app.call("scoring.status", json!({})).await?;
+            if is_there(&status) {
+                return Ok(status);
+            }
+            events.recv().await?;
+        }
+    };
+    soon(found).await?
+}
+
+/// 4 calls of a plan run at once. 1 of them stays free of the jobs that the app scores by itself, so Casey answers at
+/// once.
+#[tokio::test]
+async fn r6_27_a_call_that_the_candidate_waits_for_starts_beside_3_scores_and_holds_back_the_next()
+-> Outcome {
+    let app = App::new().await?;
+    let mut calls = Calls::of(&app).await?;
+    score_by_itself(&app).await?;
+    for _ in 1..MOST {
+        calls.next().await?;
+    }
+    let running = "SELECT count(*) FROM operations WHERE state = 'running'";
+    assert_eq!(count(&app, running).await?, 3);
+    let mine = tokio::spawn(work(app.ctx.clone()));
+    calls.next().await?;
+    assert_eq!(started(&app)?, MOST);
+    drop(calls.with_it.pop_front());
+    let ended = "SELECT count(*) FROM operations WHERE kind = 'score' AND finished_at IS NOT NULL";
+    let ends = async {
+        while count(&app, ended).await? == 0 {
+            tokio::task::yield_now().await;
+        }
+        Ok::<_, Box<dyn Error>>(())
+    };
+    soon(ends).await??;
+    for _ in 0..50 {
+        tokio::task::yield_now().await;
+        assert_eq!(count(&app, running).await?, 2, "a score took the free turn");
+    }
+    drop(calls.with_it.pop_back());
+    assert_eq!(soon(mine).await???, "OK");
+    calls.next().await?;
+    assert_eq!(started(&app)?, MOST + 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn r6_27_a_used_up_plan_holds_the_scoring_until_it_resets() -> Outcome {
+    let app = App::new().await?;
+    let limit = json!({ "type": "rate_limit_event", "rate_limit_info": { "status": "rejected", "resetsAt": START / 1000 + 7_200 } });
+    let used_up = json!({ "on": ["-p"], "out": lines(&[limit]), "hangs": true });
+    app.folder.install(CLAUDE, &plays(used_up))?;
+    app.connect(CLAUDE).await?;
+    score_by_itself(&app).await?;
+    let waits = status_once(&app, |status| status["run"]["waits_for"].is_object()).await?;
+    let hold = &waits["run"]["waits_for"];
+    assert_eq!(hold["reason"], "quota_exceeded", "{waits}");
+    assert_eq!(hold["until"], START + 7_200_000);
+    assert_eq!(waits["run"]["left"], MANY);
+    let before = started(&app)?;
+    assert!(before < MOST, "{before} calls");
+
+    let score = "===SCORE===\n80\n===REASONS===\n- fit | You ran one | \"billing service\"\n===BREAKDOWN===\nBackend\n";
+    let works = plays(call(&lines(&answer(score))));
+    app.folder.install(CLAUDE, &works)?;
+    app.seam.run(Duration::from_hours(2));
+    status_once(&app, |status| status["run"].is_null()).await?;
+    let scored = "SELECT count(*) FROM jobs WHERE score = 80";
+    assert_eq!(usize::try_from(count(&app, scored).await?)?, MANY);
+    assert_eq!(started(&app)? - before, MANY, "a job got 2 calls");
     Ok(())
 }

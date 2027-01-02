@@ -3441,7 +3441,7 @@
           ]
         },
         "needs_user": {
-          "description": "Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.",
+          "description": "Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.\nA used-up plan or a spend limit does not need them while it stops only the scores that the app started by itself.",
           "type": "boolean"
         },
         "provider": {
@@ -7730,7 +7730,7 @@
           "description": "The error that stopped the run, `cancelled` when the user did, or else the one that most of its jobs got. Null\nwhen the app closed during its last calls."
         },
         "left": {
-          "description": "How many of its jobs did not.",
+          "description": "How many of its jobs did not, or how many jobs have no score yet when the app started the run by itself.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -7755,6 +7755,15 @@
         "is_resumed": {
           "description": "Whether it goes on from before the app's last start.",
           "type": "boolean"
+        },
+        "left": {
+          "description": "How many jobs have no score yet, when the app scores the new jobs by itself. Null for the run of a press.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "most_usd": {
           "description": "Once all of its calls cost this together, it starts no more. Null when a plan pays or nobody knows the price.",
@@ -7789,6 +7798,7 @@
       "required": [
         "scored",
         "total",
+        "left",
         "most_usd",
         "waits_for",
         "is_resumed"

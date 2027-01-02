@@ -41,6 +41,7 @@ pub struct Hold {
     )]
     pub until: Option<i64>,
     /// Whether it ends only when the user does something, or sooner if they do, or costs them a day when they do not.
+    /// A used-up plan or a spend limit does not need them while it stops only the scores that the app started by itself.
     pub needs_user: bool,
     /// How many runs wait for its end.
     pub waiting: u32,
@@ -51,13 +52,12 @@ impl Hold {
         let provider = row.provider.as_deref();
         Ok(Self {
             needs_user: row.until_at.is_none()
-                || matches!(
-                    row.reason,
-                    Reason::SpendLimitDay
-                        | Reason::SpendLimitMonth
-                        | Reason::AuthFailed
-                        | Reason::ExtraUsageOff
-                ),
+                || match row.reason {
+                    Reason::SpendLimitDay | Reason::SpendLimitMonth | Reason::ExtraUsageOff => {
+                        !row.holds_only_unasked
+                    }
+                    reason => reason == Reason::AuthFailed,
+                },
             reason: row.reason,
             provider: provider.map(|name| known("provider", name)).transpose()?,
             model: row.model,

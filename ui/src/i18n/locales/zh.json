@@ -290,7 +290,10 @@
       "at_least": "最低分数",
       "stay": "还没有分数的职位会保留。",
       "chip": "{{score}} 分以上",
-      "waits": "评分正在等待，{{done}}/{{total}} 个职位"
+      "waits": "评分正在等待，{{done}}/{{total}} 个职位",
+      "new": "正在为新职位评分，还剩 {{left}} 个",
+      "new_waits": "新职位的评分正在等待，还剩 {{left}} 个",
+      "until_scan": "下次扫描后，应用会继续。"
     },
     "fit": {
       "title": "匹配度",

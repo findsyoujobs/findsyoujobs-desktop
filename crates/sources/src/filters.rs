@@ -125,26 +125,46 @@ pub fn hidden_by(
 
 /// For each wanted title, whether a reading of a posting's title names a reading of it.
 pub fn named(title: &str, wanted: &[WantedTitle]) -> Vec<bool> {
+    let titles = title_readings(title);
+    let is_named = |wanted: &WantedTitle| added_to(&titles, wanted).is_some();
+    wanted.iter().map(is_named).collect()
+}
+
+/// How many words a posting's title has beyond the wanted title that it names with the fewest others, or `None`
+/// when it names none.
+pub fn added_words(title: &str, wanted: &[WantedTitle]) -> Option<usize> {
+    let titles = title_readings(title);
+    let added = wanted.iter().filter_map(|wanted| added_to(&titles, wanted));
+    added.min()
+}
+
+/// A reading of a posting's title: the words of each of its parts, and all of them.
+type TitleReading = (Vec<Vec<String>>, Vec<String>);
+
+fn title_readings(title: &str) -> Vec<TitleReading> {
     let title = fold(title);
     let parts: Vec<Vec<Vec<String>>> = BETWEEN_PARTS.split(&title).map(readings).collect();
     let most = parts.iter().map(Vec::len).max().unwrap_or_default();
-    let titles: Vec<(Vec<Vec<String>>, Vec<String>)> = (0..most)
+    (0..most)
         .map(|at| {
             let reading = parts.iter().filter_map(|part| part.get(at).or(part.last()));
             let parts: Vec<_> = reading.cloned().map(singular_words).collect();
             let title = parts.concat();
             (parts, title)
         })
-        .collect();
-    let is_named = |wanted: &WantedTitle| {
-        wanted.readings.iter().any(|wanted| {
-            let names = |(parts, title): &(Vec<_>, Vec<_>)| {
-                holds(title, wanted) || is_turned(parts, wanted)
-            };
-            titles.iter().any(names)
-        })
-    };
-    wanted.iter().map(is_named).collect()
+        .collect()
+}
+
+/// The fewest words that a reading of the title has beyond a reading of the wanted title that it names.
+fn added_to(titles: &[TitleReading], wanted: &WantedTitle) -> Option<usize> {
+    let pairs = wanted
+        .readings
+        .iter()
+        .flat_map(|wanted| titles.iter().map(move |title| (title, wanted)));
+    pairs
+        .filter(|((parts, title), wanted)| holds(title, wanted) || is_turned(parts, wanted))
+        .map(|((_, title), wanted)| title.len().saturating_sub(wanted.len()))
+        .min()
 }
 
 /// The words with no "s" at the end, so "Solutions Architect" and "Solution Architect" are the same. A word of 3

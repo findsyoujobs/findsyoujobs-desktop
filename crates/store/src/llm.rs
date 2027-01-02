@@ -59,6 +59,9 @@ const SPENT_WITH: &str = "WITH run AS (
     FROM run JOIN llm_calls ON operation_id = run.id AND error_code IS NOT 'extra_usage_off'";
 const DEAREST_SCORE: &str = "SELECT ifnull(max(cost_usd), 0) FROM llm_calls
     WHERE provider = ?1 AND model = ?2 AND kind IN ('score', 'llm_test')";
+const IS_AWAITED: &str =
+    "SELECT EXISTS (SELECT 1 FROM llm_calls AS c LEFT JOIN operations AS o ON o.id = operation_id
+    WHERE c.state = 'sent' AND ifnull(requested_by IN ('user', 'agent'), 1))";
 const UNSETTLED: &str = "SELECT id, provider FROM llm_calls WHERE state = 'sent'";
 
 pub(crate) const STATEMENTS: &[&str] = &[
@@ -85,6 +88,7 @@ pub(crate) const STATEMENTS: &[&str] = &[
     CALL_OF,
     SPENT_WITH,
     DEAREST_SCORE,
+    IS_AWAITED,
     UNSETTLED,
 ];
 
@@ -357,6 +361,11 @@ pub fn spent_with(
 /// The most that a score, or a test, which is shorter, cost on this model so far.
 pub fn dearest_score(db: &Connection, provider: &str, model: &str) -> Result<f64, StoreError> {
     Ok(db.query_row(DEAREST_SCORE, (provider, model), |row| row.get(0))?)
+}
+
+/// Whether a call is on its way that the candidate waits for: theirs, Casey's, or 1 that no operation holds.
+pub fn is_awaited(db: &Connection) -> Result<bool, StoreError> {
+    Ok(db.query_row(IS_AWAITED, [], |row| row.get(0))?)
 }
 
 /// Ends each call that is still `sent` with the end that `end_of` gives for its provider.

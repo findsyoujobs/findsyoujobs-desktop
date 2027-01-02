@@ -1,5 +1,6 @@
 //! How well a job fits the candidate (`coding-agent/specs/06-scoring.md`).
 
+mod by_itself;
 mod llm;
 
 use findsyoujobs_store::jobs::{self, Score, Tally};
@@ -13,12 +14,14 @@ use serde_json::{Value, json};
 use crate::app::{NoInput, NoOutput};
 use crate::dispatch::{Caller, Ctx};
 use crate::error::{CoreError, ErrorCode};
-use crate::jobs::{Job, JobInput, get};
+use crate::jobs::{Job, JobInput, get, older_before};
 use crate::llm::holds::Hold;
 use crate::llm::{CallPrice, Kind, at_most, complete};
 use crate::runner::Asker;
 use crate::runner::kinds::OpCtx;
 use crate::settings::{known, stored};
+
+pub use by_itself::watch;
 
 /// The kind of operation that scores 1 job.
 pub const KIND: &str = "score";
@@ -236,7 +239,7 @@ pub struct Scoring {
 pub struct ScoringEnd {
     /// How many of its jobs got their score in it.
     pub scored: u32,
-    /// How many of its jobs did not.
+    /// How many of its jobs did not, or how many jobs have no score yet when the app started the run by itself.
     pub left: u32,
     /// The error that stopped the run, `cancelled` when the user did, or else the one that most of its jobs got. Null
     /// when the app closed during its last calls.
@@ -257,6 +260,8 @@ pub struct ScoringRun {
     /// How many of its jobs got their score in it.
     pub scored: u32,
     pub total: u32,
+    /// How many jobs have no score yet, when the app scores the new jobs by itself. Null for the run of a press.
+    pub left: Option<u32>,
     /// Once all of its calls cost this together, it starts no more. Null when a plan pays or nobody knows the price.
     #[cfg_attr(feature = "schema", schemars(schema_with = "dollars"))]
     pub most_usd: Option<f64>,
@@ -377,16 +382,21 @@ pub async fn rescore(ctx: Ctx, input: ScoreAgain) -> Result<Job, CoreError> {
 }
 
 pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
-    let read = |db: &_| {
+    let older_before = older_before(ctx.clock.now());
+    let read = move |db: &_| {
         let batch = ops::last_batch(db, KIND)?;
         let tally = batch.as_ref().map(|batch| jobs::tally(db, &batch.id));
+        let tally = tally.transpose()?;
+        let is_unasked = tally.as_ref().is_some_and(|tally| tally.is_unasked);
+        let unscored = is_unasked.then(|| jobs::count_unscored(db, older_before));
         Ok((
             Missing::find(db, Kind::Score)?,
-            tally.transpose()?.zip(batch),
+            tally.zip(batch),
+            unscored.transpose()?,
             holds::of_waiting(db, KIND)?,
         ))
     };
-    let (missing, last, hold) = ctx.store.read(read).await?;
+    let (missing, last, unscored, hold) = ctx.store.read(read).await?;
     let mut scoring = Scoring {
         missing,
         run: None,
@@ -399,18 +409,19 @@ pub async fn status(ctx: Ctx, _input: NoInput) -> Result<Scoring, CoreError> {
         scoring.run = Some(ScoringRun {
             scored: tally.scored,
             total: tally.total,
+            left: unscored,
             most_usd: tally.most_usd,
             waits_for: hold.map(Hold::of).transpose()?,
             is_resumed: batch.created_at < ctx.runner.started_at,
         });
     } else if tally.is_open {
-        scoring.ended = Some(ScoringEnd::of(&tally, &batch)?);
+        scoring.ended = Some(ScoringEnd::of(&tally, &batch, unscored)?);
     }
     Ok(scoring)
 }
 
 impl ScoringEnd {
-    fn of(tally: &Tally, batch: &Batch) -> Result<Self, CoreError> {
+    fn of(tally: &Tally, batch: &Batch, unscored: Option<u32>) -> Result<Self, CoreError> {
         let errors = batch.errors.iter();
         let errors = errors.map(|(code, count)| Ok((known("error_code", code)?, *count)));
         let errors = errors.collect::<Result<Vec<(ErrorCode, u32)>, CoreError>>()?;
@@ -419,7 +430,7 @@ impl ScoringEnd {
         });
         Ok(Self {
             scored: tally.scored,
-            left: tally.total - tally.scored,
+            left: unscored.unwrap_or(tally.total - tally.scored),
             error: worst
                 .map(|(code, _)| code)
                 .filter(|code| !batch.is_cut || stops_the_run(*code)),
@@ -467,7 +478,8 @@ async fn score_kept(run: &OpCtx, Asked { id, price }: Asked) -> Result<NoOutput,
     let Some((job, _)) = job else {
         return Err(CoreError::new(ErrorCode::UnknownJob, id));
     };
-    let is_out_of_sight = job.misses.is_some() && asked_by == RequestedBy::App;
+    let is_asked = matches!(asked_by, RequestedBy::User | RequestedBy::Agent);
+    let is_out_of_sight = job.misses.is_some() && !is_asked;
     if job.is_score_current || !job.can_score || is_out_of_sight {
         return Ok(NoOutput {});
     }
@@ -513,27 +525,28 @@ pub(crate) fn is_a_try(code: ErrorCode) -> bool {
     !is_no_answer && !stops_the_run(code)
 }
 
+/// The failures that have nothing to do with the job, so the next job fails too. A provider that can't serve is
+/// not one: the run waits for it.
+const FAIL_EVERY_CALL: [ErrorCode; 11] = [
+    ErrorCode::NoResume,
+    ErrorCode::NoModel,
+    ErrorCode::KeyMissing,
+    ErrorCode::CliMissing,
+    ErrorCode::CliSignedOut,
+    ErrorCode::CliPaysPerCall,
+    ErrorCode::CliOverridden,
+    ErrorCode::CliStartedOnKey,
+    ErrorCode::CliUnsupported,
+    ErrorCode::KeychainUnavailable,
+    ErrorCode::AddressInvalid,
+];
+
 fn stops_the_run(code: ErrorCode) -> bool {
     matches!(code, ErrorCode::ProviderChanged | ErrorCode::PriceReached) || fails_every_call(code)
 }
 
-/// Whether the failure has nothing to do with the job, so the next job fails too. A provider that
-/// can't serve is not one: the run waits for it.
 fn fails_every_call(code: ErrorCode) -> bool {
-    matches!(
-        code,
-        ErrorCode::NoResume
-            | ErrorCode::NoModel
-            | ErrorCode::KeyMissing
-            | ErrorCode::CliMissing
-            | ErrorCode::CliSignedOut
-            | ErrorCode::CliPaysPerCall
-            | ErrorCode::CliOverridden
-            | ErrorCode::CliStartedOnKey
-            | ErrorCode::CliUnsupported
-            | ErrorCode::KeychainUnavailable
-            | ErrorCode::AddressInvalid
-    )
+    FAIL_EVERY_CALL.contains(&code)
 }
 
 #[cfg(feature = "schema")]

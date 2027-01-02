@@ -127,6 +127,18 @@ macro_rules! is_idle {
     };
 }
 
+/// A column of the scan that ended last. A scan that somebody stopped before its start is none.
+macro_rules! last_scan {
+    ($column:literal) => {
+        concat!(
+            "(SELECT ",
+            $column,
+            " FROM operations WHERE kind = 'scan' AND started_at IS NOT NULL AND finished_at IS NOT NULL
+                ORDER BY finished_running_ms DESC, rowid DESC LIMIT 1)"
+        )
+    };
+}
+
 macro_rules! in_tab {
     () => {
         "is_trashed = (:tab = 'trashed') AND (:tab <> 'new' OR is_new)
@@ -140,6 +152,16 @@ macro_rules! in_list {
     () => {
         "trashed_at IS NULL AND closed_at IS NULL AND misses IS NULL
             AND id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)"
+    };
+}
+
+/// Whether the job is in sight in the tab "All", and no model gave it a score.
+macro_rules! is_unscored {
+    () => {
+        concat!(
+            in_list!(),
+            " AND score IS NULL AND has_text AND score_attempts < 3 AND ifnull(posted_at >= ?1, 1)"
+        )
     };
 }
 
@@ -303,6 +325,26 @@ const STILL_TO_SCORE: &str = concat!(
     is_idle!(),
     " GROUP BY id ORDER BY min(place)"
 );
+const MAY_SCORE_UNASKED: &str = concat!(
+    "SELECT ",
+    last_scan!("1"),
+    " IS NOT NULL AND NOT EXISTS (SELECT 1 FROM operations WHERE kind = 'score' AND (
+        state IN ('queued', 'waiting') OR state = 'running' AND requested_by <> 'schedule'
+        OR (state = 'cancelled' OR error_code IN (SELECT value FROM json_each(?1)))
+            AND finished_at >= ",
+    last_scan!("started_at"),
+    "))"
+);
+const UNSCORED: &str = concat!(
+    "SELECT id, title, posted_at, ingested_at, is_place_unclear * (2 - is_place_unread) AS doubt FROM jobs WHERE ",
+    is_unscored!(),
+    " AND ",
+    is_idle!(),
+    " AND id NOT IN (SELECT job_id FROM operations WHERE kind = 'score' AND rowid > ",
+    last_scan!("rowid"),
+    " AND ifnull(error_code, '') NOT IN ('provider_changed', 'price_reached'))"
+);
+const COUNT_UNSCORED: &str = concat!("SELECT count(*) FROM jobs WHERE ", is_unscored!());
 const GET: &str = concat!(
     "SELECT id, canonical_url, title, company, location_text, workplace, description,
         description = '' AND board_url IS NOT NULL AS is_unread,
@@ -336,7 +378,7 @@ const OF_BATCH: &str = concat!(
         total(state <> 'succeeded' AND ",
     needs_score!(),
     " AND jobs.id NOT IN (SELECT job_id FROM applications WHERE removed_at IS NULL)) > 0,
-        sum(input ->> '$.price.each_usd')
+        sum(input ->> '$.price.each_usd'), total(requested_by = 'schedule') > 0
     FROM operations JOIN jobs ON jobs.id = job_id WHERE batch_id = ?1"
 );
 const DUPLICATES: &str = "SELECT twin.id, twin.title, twin.company, twin.source,
@@ -368,6 +410,9 @@ pub(crate) const STATEMENTS: &[&str] = &[
     BY_SOURCE,
     PAGE,
     STILL_TO_SCORE,
+    MAY_SCORE_UNASKED,
+    UNSCORED,
+    COUNT_UNSCORED,
     GET,
     SET_SCORE,
     SCORE_FAILED,
@@ -989,6 +1034,43 @@ pub fn still_to_score(db: &Connection, named: &[String]) -> Result<Vec<String>, 
     Ok(ids.collect::<Result<_, _>>()?)
 }
 
+/// A job that no model gave a score.
+pub struct Unscored {
+    pub id: String,
+    pub title: String,
+    pub posted_at: Option<i64>,
+    pub ingested_at: i64,
+    /// 0 when the job is sure to be in a wanted place, 1 when the app has not read its place, and 2 when it is unclear.
+    pub doubt: u8,
+}
+
+/// Whether the app may queue scores that nobody asked for: a scan ended, no score waits, none runs that somebody
+/// asked for, and since that scan began nobody stopped a score and none failed with a code of `stops`, a JSON list.
+pub fn may_score_unasked(db: &Connection, stops: &Value) -> Result<bool, StoreError> {
+    Ok(db.query_row(MAY_SCORE_UNASKED, [stops.to_string()], |row| row.get(0))?)
+}
+
+/// The jobs in sight that have no score, without those that had their call since the last scan began. A job posted
+/// before `older_before` is out of sight.
+pub fn unscored(db: &Connection, older_before: i64) -> Result<Vec<Unscored>, StoreError> {
+    let mut jobs = db.prepare(UNSCORED)?;
+    let jobs = jobs.query_map([older_before], |row| {
+        Ok(Unscored {
+            id: row.get("id")?,
+            title: row.get("title")?,
+            posted_at: row.get("posted_at")?,
+            ingested_at: row.get("ingested_at")?,
+            doubt: row.get("doubt")?,
+        })
+    })?;
+    Ok(jobs.collect::<Result<_, _>>()?)
+}
+
+/// How many jobs in sight have no score and can get one.
+pub fn count_unscored(db: &Connection, older_before: i64) -> Result<u32, StoreError> {
+    Ok(db.query_row(COUNT_UNSCORED, [older_before], |row| row.get(0))?)
+}
+
 /// How many bytes the longest posting of the jobs adds to a prompt at most, with 32 for the labels of its parts.
 pub fn longest(db: &Connection, ids: &[String]) -> Result<u32, StoreError> {
     Ok(db.query_row(LONGEST, [json!(ids).to_string()], |row| row.get(0))?)
@@ -1002,6 +1084,8 @@ pub struct Tally {
     pub is_open: bool,
     /// The price at which their calls stop, in US dollars, or `None` when their press named no price.
     pub most_usd: Option<f64>,
+    /// Whether the app started it with no press.
+    pub is_unasked: bool,
 }
 
 pub fn tally(db: &Connection, batch_id: &str) -> Result<Tally, StoreError> {
@@ -1011,6 +1095,7 @@ pub fn tally(db: &Connection, batch_id: &str) -> Result<Tally, StoreError> {
             total: row.get(1)?,
             is_open: row.get(2)?,
             most_usd: row.get(3)?,
+            is_unasked: row.get(4)?,
         })
     };
     Ok(db.query_row(OF_BATCH, [batch_id], tally)?)

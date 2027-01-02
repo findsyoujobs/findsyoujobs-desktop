@@ -393,11 +393,22 @@ fn route_to(provider: Option<Provider>, kind: Kind, named: Option<&str>) -> Rout
 pub(crate) fn scores_at_once(db: &Connection) -> Result<usize, StoreError> {
     let chosen = settings::get(db)?.scoring_cap;
     let chosen = chosen.map_or(usize::MAX, usize::from);
-    let scorer = rows::route(db, Kind::Score.name())?.provider;
-    Ok(match scorer.as_deref() == Some(Provider::Claude.name()) {
+    Ok(match scores_on_a_plan(db)? {
         true => chosen.min(MOST_AT_ONCE.into()),
         false => chosen,
     })
+}
+
+/// Whether the scores that the app starts by itself wait now, because the candidate waits for a call, or because
+/// 1 more score would take the last free turn of the plan from their next call.
+pub(crate) fn gives_way(db: &Connection, running: usize) -> Result<bool, StoreError> {
+    let takes_the_last_turn = running + 1 >= MOST_AT_ONCE.into();
+    Ok(takes_the_last_turn && scores_on_a_plan(db)? || rows::is_awaited(db)?)
+}
+
+fn scores_on_a_plan(db: &Connection) -> Result<bool, StoreError> {
+    let scorer = rows::route(db, Kind::Score.name())?.provider;
+    Ok(scorer.as_deref() == Some(Provider::Claude.name()))
 }
 
 fn route_all(db: &Connection, provider: Provider, named: Option<&str>) -> Result<(), StoreError> {

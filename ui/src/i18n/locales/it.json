@@ -294,7 +294,10 @@
       "at_least": "Punteggio minimo",
       "stay": "Le offerte senza punteggio restano.",
       "chip": "Punteggio da {{score}} in su",
-      "waits": "La valutazione attende, {{done}} offerte su {{total}}"
+      "waits": "La valutazione attende, {{done}} offerte su {{total}}",
+      "new": "Valutazione di nuove offerte, ne restano {{left}}",
+      "new_waits": "La valutazione di nuove offerte attende, ne restano {{left}}",
+      "until_scan": "L'app continua dopo la prossima ricerca."
     },
     "fit": {
       "title": "Compatibilità",
