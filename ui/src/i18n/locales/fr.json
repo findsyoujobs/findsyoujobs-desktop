@@ -1408,6 +1408,8 @@
     "live": "En direct",
     "picture": "Image de la page, {{when}}",
     "reopen": "Remettre dans En cours",
+    "reopen_needs": "Remettre dans À vous de jouer",
+    "closed": "L'app s'est fermée avant d'appuyer sur Envoyer.",
     "only_you": "Vous seul savez ceci : {{number}}",
     "save": "Enregistrer et continuer",
     "save_tip": "Les prochains formulaires reçoivent aussi ces réponses.",

@@ -1402,6 +1402,8 @@
     "live": "实时",
     "picture": "页面图片，{{when}}",
     "reopen": "移回进行中",
+    "reopen_needs": "移回需要你处理",
+    "closed": "应用在点击提交前关闭了。",
     "only_you": "只有你知道这些：{{number}}",
     "save": "保存并继续",
     "save_tip": "以后的每份表单也会用这些回答。",

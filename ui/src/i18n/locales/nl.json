@@ -1402,6 +1402,8 @@
     "live": "Rechtstreeks",
     "picture": "Afbeelding van de pagina, {{when}}",
     "reopen": "Terug naar Bezig",
+    "reopen_needs": "Terug naar Heeft je nodig",
+    "closed": "De app sloot voordat ze op verzenden drukte.",
     "only_you": "Alleen jij weet dit: {{number}}",
     "save": "Opslaan en doorgaan",
     "save_tip": "Elk later formulier krijgt deze antwoorden ook.",

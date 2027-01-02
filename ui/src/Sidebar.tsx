@@ -55,7 +55,7 @@ function RowButton({ shell, wide, row: { card, now, page, is }, isHere, open }: 
   const says = page?.pause === "reached" ? t("row.ready") : page?.is_taken ? t("live.taken") : rowLine(shell, card, now);
   const tip = `${card.company}: ${page?.is_taken || now === undefined ? says : lineOf(now)}`;
   return (
-    <button type="button" aria-label={tip} title={tip} aria-current={isHere ? "page" : undefined} onClick={open} className={`flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2 py-[5px] text-start ${isHere ? "bg-rowSel" : ""} ${wide ? "" : "justify-center"}`}>
+    <button type="button" aria-label={tip} title={tip} aria-current={isHere ? "page" : undefined} onClick={open} className={`flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2 py-[5px] text-start outline-offset-[-2px] ${isHere ? "bg-rowSel" : ""} ${wide ? "" : "justify-center"}`}>
       <span className={`relative shrink-0 ${page !== undefined && !page.is_taken ? "at-work" : ""}`}>
         <Avatar company={card.company} size="side" />
         {is === "needs" && <span className="absolute -end-[3px] -top-[3px] size-[9px] rounded-full bg-active ring-2 ring-bg" />}
@@ -106,7 +106,7 @@ function Rows({ shell, wide, row: shown, applications, live, track }: Pick<Props
         if (!wide) return buttons;
         return (
           <details key={`${is} ${isHere}`} open={isOpen || isHere} className="group flex shrink-0 flex-col">
-            <summary title={t(`nav.${is}_tip`)} className={`flex min-h-8 cursor-pointer list-none items-center gap-[7px] px-2 pt-1 text-12 font-bold ${tone}`}>
+            <summary title={t(`nav.${is}_tip`)} className={`flex min-h-8 cursor-pointer list-none items-center gap-[7px] px-2 pt-1 text-12 font-bold outline-offset-[-2px] ${tone}`}>
               {t(`nav.${is}`)}
               <span className="font-semibold text-ink3">{count(settings.language, own.length)}</span>
               <span className="ms-auto -rotate-90 text-ink3 group-open:rotate-0 rtl:rotate-90 rtl:group-open:rotate-0">

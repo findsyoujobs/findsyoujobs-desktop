@@ -1408,6 +1408,8 @@
     "live": "Ao vivo",
     "picture": "Imagem da página, {{when}}",
     "reopen": "Voltar a Em andamento",
+    "reopen_needs": "Voltar a Precisam de você",
+    "closed": "O app fechou antes de apertar enviar.",
     "only_you": "Só você sabe estas: {{number}}",
     "save": "Salvar e continuar",
     "save_tip": "Os próximos formulários também recebem estas respostas.",

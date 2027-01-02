@@ -1414,6 +1414,8 @@
     "live": "Na żywo",
     "picture": "Obraz strony, {{when}}",
     "reopen": "Przenieś z powrotem do W toku",
+    "reopen_needs": "Przenieś z powrotem do Potrzebuje cię",
+    "closed": "Aplikacja zamknęła się przed wysłaniem.",
     "only_you": "Tylko Ty to wiesz: {{number}}",
     "save": "Zapisz i kontynuuj",
     "save_tip": "Każdy kolejny formularz też dostanie te odpowiedzi.",

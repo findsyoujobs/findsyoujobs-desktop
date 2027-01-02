@@ -236,6 +236,22 @@ test.each(["en", "ar"] as const)("in %s a long company name is cut at its end, a
   expect(seen.get(language)).toEqual(names.map(() => ({ isCut: true, startShows: true })));
 });
 
+test("the focus ring of a row and of a group stays inside the column", async () => {
+  await launch();
+  const over = await laidOut(new Map([1280, 1024].map((width) => [String(width), { width, height: 800, html: pageNow() }])), (page) =>
+    [...page.querySelectorAll<HTMLElement>("nav .scroll-pane :is(button:not([aria-haspopup]), summary)")].filter((one) => one.checkVisibility()).map((one) => {
+      one.focus();
+      const { outlineOffset, outlineWidth, outlineStyle } = getComputedStyle(one);
+      const [own, pane] = [one, one.closest(".scroll-pane") as HTMLElement].map((part) => part.getBoundingClientRect()) as [DOMRect, DOMRect];
+      const reach = Number.parseFloat(outlineOffset) + Number.parseFloat(outlineWidth);
+      return { isShown: outlineStyle !== "none", isCut: own.left - reach < pane.left || own.right + reach > pane.right };
+    }));
+  for (const rows of over.values()) {
+    expect(rows.length).toBeGreaterThan(2);
+    for (const row of rows) expect(row).toEqual({ isShown: true, isCut: false });
+  }
+});
+
 test("More shows while the keyboard focus is on it, and not before", async () => {
   await launch();
   const seen = await laidOut(new Map([["en", { width: 1280, height: 800, html: pageNow() }]]), (page) => {

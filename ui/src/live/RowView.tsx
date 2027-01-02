@@ -16,7 +16,7 @@ import type { Ready } from "../shell";
 import { Ask } from "./Ask";
 import { ToCasey } from "./Foot";
 import { Address, Picture, Skeleton, Still } from "./Picture";
-import { isStarting, type Step, stepsOf, timeOf } from "./steps";
+import { canStop, isStarting, type Step, stepsOf, timeOf } from "./steps";
 import type { LiveState, LiveStore } from "./store";
 
 const tool = "grid size-[34px] shrink-0 place-items-center rounded-[9px] bg-fill text-ink2";
@@ -79,7 +79,7 @@ function StepRow({ shell, step: { says, is, at, line, fields = [], act, pause },
 function Header({ shell: { t }, applications, opened, application: { card, location, url }, stop, open }: { shell: Ready; applications: ApplicationsStore; opened: Opened; application: Application; stop: (() => void) | undefined; open: () => void }) {
   const [more, setMore] = useState<Place>();
   const away = card.is_archived ? "restore" : card.is_sent ? "archive" : "remove";
-  const settle: { icon: IconName; name: string } = card.is_settled ? { icon: "up", name: t("row.reopen") } : { icon: "check", name: t("nav.settle") };
+  const settle: { icon: IconName; name: string } = card.is_settled ? { icon: "up", name: t(card.needs_user ? "row.reopen_needs" : "row.reopen") } : { icon: "check", name: t("nav.settle") };
   return (
     <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line px-4">
       <Avatar company={card.company} size="live" />
@@ -184,7 +184,7 @@ export function RowView({ shell, live, applications, chats, wide, go, card: open
 
   return (
     <main ref={follow} className="flex min-h-0 min-w-0 flex-col">
-      {application ? <Header shell={shell} applications={applications} opened={opened} application={application} open={() => openCard(id)} stop={going && step !== "sending" ? () => applications.sending.stop(going.operation_id) : undefined} /> : <div className="h-16 shrink-0 border-b border-line" />}
+      {application ? <Header shell={shell} applications={applications} opened={opened} application={application} open={() => openCard(id)} stop={going && canStop({ form, run: state.steps, step }) ? () => applications.sending.stop(going.operation_id) : undefined} /> : <div className="h-16 shrink-0 border-b border-line" />}
       <div className={`grid min-h-0 flex-1 ${wide ? "grid-cols-[372px_minmax(0,1fr)]" : "grid-cols-[320px_minmax(0,1fr)]"}`}>
         <section aria-label={t("applications.history.title")} aria-busy={opened.detail.phase === "loading"} className="flex min-h-0 flex-col border-e border-line">
           <div tabIndex={0} role="group" aria-label={t("applications.history.title")} className="scroll-pane flex min-h-0 flex-1 flex-col gap-3 ps-4 pe-1.5 pt-4 pb-2 outline-offset-[-2px]">

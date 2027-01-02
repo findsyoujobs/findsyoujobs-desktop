@@ -705,7 +705,7 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 | "Stop this application" | While a run of this application waits or works. Not after the press on Submit | "Close the form and leave it unsent" |
 | The stage | Always. It changes the stage | |
 | "Open the posting" | When the posting has an address | Its name |
-| "Mark as settled", or "Move back to Working" on a settled row | Always ([R8.23][R8.23]) | Its name |
+| "Mark as settled", or on a settled row "Move back to Working", or "Move back to Needs you" when it needs the candidate | Always ([R8.23][R8.23]) | Its name |
 | "More" | Always. It holds "Open the application", which opens the window of the card, and "Archive", "Bring back" or "Remove" | Its name |
 | "Close" | Always | Its name |
 
@@ -724,7 +724,7 @@ Boards: `Thread`, `ThreadNeeds`, `ThreadControl`, `ThreadReferral`, `ThreadSettl
 - **What the app does now.** Under the step that runs stands 1 line (13 px), such as "Writing the answer to: Why do you want to work here?" or "Typing the answer to: Email". A light moves over its words, and it stands still with reduced motion. The line changes with the question, and never with a keystroke. While the candidate has control it reads "Paused while you have control".
 - **What is to come.** "Press Submit" stands at the end, or "Stop before Submit" in a test run. A dotted line leads to it, because nobody knows yet how many pages come before it (director, 2027-01-01). Only while the step above asks questions is the line solid, as the board `ThreadNeeds` draws it.
 - **The answers.** "See them" on a page that is done opens its questions and answers in a card. Once the run ended, its pages are 1 step, such as "Answers in the form: 21". A run that stopped to ask had put none of the answers of that page in the form yet, so they are a step of their own, such as "Answers ready: 14". If a run ended on a page with no answer in it, the step is "Page 1".
-- **How a run ended.** The step that an ended run was at keeps the state that the core gives it, and never a check ([11-applier.md section 5.5][s11-5.5]). The next step says it in words, such as "Not sent" with the reason and "Try again". If both have the same words, such as "Stopped at a CAPTCHA", only the next step shows.
+- **How a run ended.** The step that an ended run was at keeps the state that the core gives it, and never a check ([11-applier.md section 5.5][s11-5.5]). The next step says it in words, such as "Not sent" with the reason and "Try again". When the end of the app cut the form off, the reason is "The app closed before it pressed submit." If both have the same words, such as "Stopped at a CAPTCHA", only the next step shows.
 - **The receipt.** "Found the receipt" is a step only when the app found it. So is each mail of the employer about an interview, a test, a rejection or an offer. Under it stands the subject of the mail, and the last day of a test, because a press on the row counts as a look at the mail.
 - **A resume that waits.** "Writing the resume" has the reason under it, such as "Your credits at the AI provider ran out.", when its model call waits.
 - **A CAPTCHA.** "Stopped at a CAPTCHA" has "Take control" and the line "The app could not pass this one. Solve it here and hand back. Nothing has been sent." After a press on Submit that nothing settled yet, the line is "The app pressed submit and can't tell if the application went out."

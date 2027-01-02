@@ -570,6 +570,60 @@ test("the app is at page 1 as soon as the form is open", async () => {
   await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Page 1 | Now | The app fills the form.", "Press Submit"]));
 });
 
+test.each([
+  ["a CAPTCHA after the press", "captcha", [step("pressed"), step("puzzle", "waiting")], false],
+  ["the read of the page after the press", null, [step("pressed", "now")], false],
+  ["a code that the form wants before it goes out", "code", [step("pressed"), step("code_asked", "waiting"), step("submit", "planned")], true],
+  ["a form that refused the press", "filling", [step("pressed"), step("refused"), step("page", "now", { page: 1 }), step("submit", "planned")], true],
+] as const)("a run can stop only while a stop leaves the form unsent: %s", async (_what, now, steps, canStop) => {
+  const { core } = await launchAt(now, page);
+  says(core, [step("opened"), ...steps]);
+  await pagesChange(core, page);
+  await waitFor(() => expect(shown().some((says) => says.startsWith("Pressed Submit"))).toBe(true));
+  expect(screen.queryByRole("button", { name: "Stop this application" }) !== null).toBe(canStop);
+});
+
+test("a run that ended opens no form again while the app still reads how it ended", async () => {
+  const { core } = await launchAt("code", page);
+  says(core, [step("opened"), step("pressed"), step("code_asked"), step("code_typed"), step("pressed")], at(9, 42));
+  await pagesChange(core);
+  await waitFor(() => expect(screen.queryByText("Live")).toBeNull());
+  await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Pressed Submit | 9:38 AM", "It wants an email code | 9:38 AM", "Pressed Submit | 9:38 AM"]));
+  expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
+  says(core, [step("opened"), step("page", "failed", { page: 1, fields: [email] })], at(9, 42));
+  await pagesChange(core);
+  await waitFor(() => expect(shown()).toEqual(["Opened the form | 9:38 AM", "Answers in the form: 1 | 9:38 AM"]));
+  expect(screen.queryByRole("button", { name: "Stop this application" })).toBeNull();
+});
+
+test("a form that the end of the app cut off says so", async () => {
+  const view = await launch(page);
+  await leaves(view, "not_sent", null, [step("opened"), step("page", "failed", { page: 1, fields: [email] })], { status: "interrupted" });
+  await waitFor(() => expect(shown()).toContain("Not sent | The app closed before it pressed submit."));
+});
+
+test("an application that went out before the app kept steps says when", async () => {
+  const view = await launch(page);
+  await leaves(view, "unconfirmed", "submit_unconfirmed", [], { status: "unconfirmed", submitted_at: at(9, 40) });
+  await waitFor(() => expect(shown()[0]).toBe("Pressed Submit | 9:40 AM"));
+});
+
+test("the picture of the row before never comes in the next row", async () => {
+  const { core, user } = await launch();
+  core.answers.set("apply.picture", { picture: { png: btoa("the form of Tideline"), at: at(9, 42) } });
+  const late = holdsBack(core, "apply.picture");
+  await runEnds(core, [step("opened"), step("pressed")], run);
+  await waitFor(() => expect(sent(core, "apply.picture")).toEqual([{ id }]));
+  await user.click(screen.getByRole("button", { name: /^Nexwave:/ }));
+  await screen.findByRole("heading", { name: "Data Engineer" });
+  const next = holdsBack(core, "apply.picture");
+  late();
+  await waitFor(() => expect(sent(core, "apply.picture").at(-1)).toEqual({ id: "Data Engineer" }));
+  expect(screen.queryByRole("img", { name: /^Picture of the page/ })).toBeNull();
+  next();
+  expect(await screen.findByRole("img", { name: /^Picture of the page/ })).toBeTruthy();
+});
+
 test("a CAPTCHA that ended the run is 1 step", async () => {
   const view = await launch(page);
   await leaves(view, "captcha", "captcha_shown", [step("opened"), step("page", "done", { page: 1, fields: [email] }), step("puzzle", "failed")]);
@@ -620,6 +674,16 @@ test("the header settles the application, brings it back, and holds the way to i
   await user.click(menu.getByRole("button", { name: "Remove" }));
   expect(await screen.findByRole("heading", { name: "Applications" })).toBeTruthy();
   expect(sent(core, "applications.remove")).toEqual([{ id }]);
+});
+
+test("the way out of Settled names the group that the row comes back to", async () => {
+  const view = await launch(page);
+  await leaves(view, "captcha", "captcha_shown", [step("opened"), step("puzzle", "failed")]);
+  const made = application(id, "Tideline", "queued");
+  view.core.answers.set("applications.get", { ...made, card: { ...made.card, form: "captcha", needs_user: true, is_settled: true } });
+  await runGoes(null);
+  expect(await screen.findByRole("button", { name: "Move back to Needs you" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Move back to Working" })).toBeNull();
 });
 
 test("the frame of the live page ends where the page ends, and it fills its room until the first picture", async () => {

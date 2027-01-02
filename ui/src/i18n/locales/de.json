@@ -1402,6 +1402,8 @@
     "live": "Live",
     "picture": "Bild der Seite, {{when}}",
     "reopen": "Zurück zu In Arbeit",
+    "reopen_needs": "Zurück zu Braucht dich",
+    "closed": "Die App wurde vor dem Absenden geschlossen.",
     "only_you": "Nur du weißt das: {{number}}",
     "save": "Speichern und weiter",
     "save_tip": "Auch jedes spätere Formular bekommt diese Antworten.",

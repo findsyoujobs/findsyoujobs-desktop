@@ -1408,6 +1408,8 @@
     "live": "In diretta",
     "picture": "Immagine della pagina, {{when}}",
     "reopen": "Riporta in In corso",
+    "reopen_needs": "Riporta in Serve il tuo aiuto",
+    "closed": "L'app si è chiusa prima di premere invia.",
     "only_you": "Solo tu sai queste: {{number}}",
     "save": "Salva e continua",
     "save_tip": "Anche i prossimi moduli ricevono queste risposte.",

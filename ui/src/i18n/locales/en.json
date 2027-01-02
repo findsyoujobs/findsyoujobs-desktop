@@ -1402,6 +1402,8 @@
     "live": "Live",
     "picture": "Picture of the page, {{when}}",
     "reopen": "Move back to Working",
+    "reopen_needs": "Move back to Needs you",
+    "closed": "The app closed before it pressed submit.",
     "only_you": "Only you know these: {{number}}",
     "save": "Save and continue",
     "save_tip": "Every later form gets these answers too.",
