@@ -619,7 +619,7 @@
       "read_few": "{{number}} oferty odczytane, na Twojej liście: {{kept}}",
       "read_many": "{{number}} ofert odczytanych, na Twojej liście: {{kept}}",
       "read_other": "{{number}} oferty odczytanej, na Twojej liście: {{kept}}",
-      "left": "Strony wyników na następne wyszukiwanie: {{number}}",
+      "unread": "Strony wyników na następne wyszukiwanie: {{number}}",
       "off": "Wyłączona",
       "kept_one": "Wyłączona. {{number}} oferta zostaje na Twojej liście.",
       "kept_few": "Wyłączona. {{number}} oferty zostają na Twojej liście.",

@@ -25,7 +25,7 @@ function Board({ shell, board, turn }: Pick<Props, "shell"> & { board: SearchedB
   const { source, countries, is_enabled, last_read } = board;
   const names = countries.map((code) => countryName(settings.language, code));
   const failure = is_enabled ? (last_read?.failure ?? null) : null;
-  const waiting = is_enabled ? (last_read?.left ?? 0) : 0;
+  const waiting = is_enabled ? (last_read?.unread ?? 0) : 0;
   return (
     <li className="border-t border-line">
       <label className="flex items-start gap-3 py-2.5">
@@ -35,7 +35,7 @@ function Board({ shell, board, turn }: Pick<Props, "shell"> & { board: SearchedB
             <p className="text-12.5 text-ink3">{names.length === 0 ? t("wanted.boards.everywhere") : new Intl.ListFormat(settings.language).format(names)}</p>
           </div>
           <p className="text-12.5 text-ink3">{jobsOf(shell, board)}</p>
-          {waiting > 0 && <p className="text-12.5 text-ink3">{t("wanted.boards.left", { number: count(settings.language, waiting) })}</p>}
+          {waiting > 0 && <p className="text-12.5 text-ink3">{t("wanted.boards.unread", { number: count(settings.language, waiting) })}</p>}
           {failure !== null && <p className="text-12.5 text-bad">{t(`error.${failure}`)}</p>}
         </div>
         <span className="mt-2.5 flex">

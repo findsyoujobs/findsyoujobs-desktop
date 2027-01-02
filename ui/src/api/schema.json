@@ -4659,14 +4659,14 @@
           "minimum": 0,
           "type": "integer"
         },
-        "left": {
-          "description": "How many pages of results wait for a later scan, because the board gives only some in an hour.",
+        "not_wanted": {
+          "description": "How many new jobs the app left out, because they miss what the user looks for.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
         },
-        "not_wanted": {
-          "description": "How many new jobs the app left out, because they miss what the user looks for.",
+        "unread": {
+          "description": "How many pages of results wait for a later scan, because the board gives only some in an hour.",
           "format": "uint32",
           "minimum": 0,
           "type": "integer"
@@ -4676,7 +4676,7 @@
         "at",
         "jobs",
         "not_wanted",
-        "left",
+        "unread",
         "failure"
       ],
       "title": "LastRead",

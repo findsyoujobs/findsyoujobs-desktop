@@ -609,7 +609,7 @@
       "last_scan": "上次扫描：{{when}}",
       "read_one": "已读取 {{number}} 个职位，你的列表中有 {{kept}} 个",
       "read_other": "已读取 {{number}} 个职位，你的列表中有 {{kept}} 个",
-      "left": "留给下次扫描的结果页:{{number}}",
+      "unread": "留给下次扫描的结果页:{{number}}",
       "off": "已关闭",
       "kept_one": "已关闭。它的 {{number}} 个职位仍在你的列表中。",
       "kept_other": "已关闭。它的 {{number}} 个职位仍在你的列表中。",

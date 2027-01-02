@@ -1805,6 +1805,9 @@ pub type OpenLink = Arc<dyn Fn(&ExternalLink) -> io::Result<()> + Send + Sync>;
 /// Hands a folder of the app to the operating system, which shows it in the user's file window.
 pub type OpenFolder = Arc<dyn Fn(&Path) -> io::Result<()> + Send + Sync>;
 
+/// When a job board with a pace gives its next job, or `None` before the first one.
+pub type NextJob = Arc<Mutex<Option<DueAt>>>;
+
 /// The handles every action receives, and who calls it.
 #[derive(Clone)]
 pub struct Ctx {
@@ -1836,8 +1839,8 @@ pub struct Ctx {
     pub job_boards: &'static [JobBoard],
     /// The countries where the app can't read a job board yet, by the board's name.
     pub planned_boards: &'static BTreeMap<String, Vec<String>>,
-    /// When each job board with a pace gives its next job. All its sites, and all that read them, share it.
-    pub next_paced_job: Arc<Mutex<HashMap<&'static str, Arc<Mutex<Option<DueAt>>>>>>,
+    /// The pace of each job board that has one, by its name. All its sites, and all that read them, share it.
+    pub next_paced_job: Arc<Mutex<HashMap<&'static str, NextJob>>>,
     pub mail: Arc<mail::Postbox>,
     pub schedule: Arc<schedule::Signals>,
     /// The module that knows a site of people, when this build has one.

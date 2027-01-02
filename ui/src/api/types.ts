@@ -4687,13 +4687,13 @@ export interface LastRead {
    */
   jobs: number;
   /**
-   * How many pages of results wait for a later scan, because the board gives only some in an hour.
-   */
-  left: number;
-  /**
    * How many new jobs the app left out, because they miss what the user looks for.
    */
   not_wanted: number;
+  /**
+   * How many pages of results wait for a later scan, because the board gives only some in an hour.
+   */
+  unread: number;
 }
 /**
  * What the last finished scan did with all its job boards, followed or not.
@@ -6113,13 +6113,13 @@ export function readLastPicture(value: unknown, at: string, fail: Fail): LastPic
 }
 
 export function readLastRead(value: unknown, at: string, fail: Fail): LastRead {
-  const fields = readFields(value, at, fail, ["at", "failure", "jobs", "left", "not_wanted"]);
+  const fields = readFields(value, at, fail, ["at", "failure", "jobs", "not_wanted", "unread"]);
   return {
     "at": readInteger(fields["at"], child(at, "at"), fail, 0, 9007199254740991),
     "failure": (fields["failure"] === null ? null : readErrorCode(fields["failure"], child(at, "failure"), fail)),
     "jobs": readInteger(fields["jobs"], child(at, "jobs"), fail, 0, 4294967295),
-    "left": readInteger(fields["left"], child(at, "left"), fail, 0, 4294967295),
     "not_wanted": readInteger(fields["not_wanted"], child(at, "not_wanted"), fail, 0, 4294967295),
+    "unread": readInteger(fields["unread"], child(at, "unread"), fail, 0, 4294967295),
   };
 }
 

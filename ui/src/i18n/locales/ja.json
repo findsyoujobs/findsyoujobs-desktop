@@ -609,7 +609,7 @@
       "last_scan": "前回の検索: {{when}}",
       "read_one": "求人{{number}}件を読み取り、リストに{{kept}}件",
       "read_other": "求人{{number}}件を読み取り、リストに{{kept}}件",
-      "left": "次の検索に残る結果ページ: {{number}}",
+      "unread": "次の検索に残る結果ページ: {{number}}",
       "off": "オフ",
       "kept_one": "オフ。求人{{number}}件はリストに残ります。",
       "kept_other": "オフ。求人{{number}}件はリストに残ります。",

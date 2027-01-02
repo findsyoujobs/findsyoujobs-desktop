@@ -609,7 +609,7 @@
       "last_scan": "Laatste zoekopdracht: {{when}}",
       "read_one": "{{number}} vacature gelezen, {{kept}} in je lijst",
       "read_other": "{{number}} vacatures gelezen, {{kept}} in je lijst",
-      "left": "Pagina's met resultaten voor de volgende zoekopdracht: {{number}}",
+      "unread": "Pagina's met resultaten voor de volgende zoekopdracht: {{number}}",
       "off": "Uit",
       "kept_one": "Uit. {{number}} vacature blijft in je lijst.",
       "kept_other": "Uit. {{number}} vacatures blijven in je lijst.",

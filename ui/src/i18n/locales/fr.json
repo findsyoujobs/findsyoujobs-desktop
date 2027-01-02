@@ -614,7 +614,7 @@
       "read_one": "{{number}} offre lue, {{kept}} dans votre liste",
       "read_many": "{{number}} d'offres lues, {{kept}} dans votre liste",
       "read_other": "{{number}} offres lues, {{kept}} dans votre liste",
-      "left": "Pages de résultats restant pour la prochaine recherche : {{number}}",
+      "unread": "Pages de résultats restant pour la prochaine recherche : {{number}}",
       "off": "Désactivé",
       "kept_one": "Désactivé. {{number}} offre reste dans votre liste.",
       "kept_many": "Désactivé. {{number}} d'offres restent dans votre liste.",

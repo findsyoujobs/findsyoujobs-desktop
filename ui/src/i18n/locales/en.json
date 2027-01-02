@@ -609,7 +609,7 @@
       "last_scan": "Last scan: {{when}}",
       "read_one": "{{number}} job read, {{kept}} in your list",
       "read_other": "{{number}} jobs read, {{kept}} in your list",
-      "left": "Pages of results left for the next scan: {{number}}",
+      "unread": "Pages of results left for the next scan: {{number}}",
       "off": "Off",
       "kept_one": "Off. Its {{number}} job stays in your list.",
       "kept_other": "Off. Its {{number}} jobs stay in your list.",

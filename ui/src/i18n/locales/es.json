@@ -614,7 +614,7 @@
       "read_one": "{{number}} empleo leído, {{kept}} en tu lista",
       "read_many": "{{number}} de empleos leídos, {{kept}} en tu lista",
       "read_other": "{{number}} empleos leídos, {{kept}} en tu lista",
-      "left": "Páginas de resultados que quedan para la próxima búsqueda: {{number}}",
+      "unread": "Páginas de resultados que quedan para la próxima búsqueda: {{number}}",
       "off": "Desactivada",
       "kept_one": "Desactivada. {{number}} empleo sigue en tu lista.",
       "kept_many": "Desactivada. {{number}} de empleos siguen en tu lista.",

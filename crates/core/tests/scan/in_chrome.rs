@@ -789,7 +789,7 @@ async fn r5_40_a_scan_leaves_out_a_job_board_from_the_moment_the_user_turns_it_o
         searches.map(|(host, _)| host.starts_with("xing")).collect()
     };
     assert_eq!(hosts(&app), [false], "only Reed");
-    let read = json!({ "at": RECORDED, "jobs": 0, "not_wanted": 0, "left": 0, "failure": null });
+    let read = json!({ "at": RECORDED, "jobs": 0, "not_wanted": 0, "unread": 0, "failure": null });
     let boards = app.job_boards().await?;
     assert_eq!(boards[0]["last_read"], read);
     assert_eq!(boards[1], unread("xing", &xing, false));
@@ -844,7 +844,7 @@ async fn r5_40_a_board_with_a_site_for_each_country_is_1_board_with_1_switch() -
         ]
     };
     assert_eq!(app.job_boards().await?, indeed(true, 0, Value::Null));
-    let read = |jobs, not_wanted, failure| json!({ "at": RECORDED, "jobs": jobs, "not_wanted": not_wanted, "left": 0, "failure": failure });
+    let read = |jobs, not_wanted, failure| json!({ "at": RECORDED, "jobs": jobs, "not_wanted": not_wanted, "unread": 0, "failure": failure });
     for (jobs, site) in [(1, "de"), (0, "www")] {
         app.scan().await?;
         scans.fetch_add(1, atomic::Ordering::SeqCst);
@@ -1391,21 +1391,21 @@ async fn r12_4_a_scan_loads_no_more_pages_of_a_board_than_it_gives_in_an_hour() 
     app.call("prefs.save", bengaluru()).await?;
     let search = |title| format!("/jobs?q={title}&l=Bengaluru&fromage=7");
     let first = app.report().await?;
-    assert_eq!(first["left"], 1, "{first}");
+    assert_eq!(first["unread"], 1, "{first}");
     assert_eq!(first["failure"], Value::Null);
     assert_eq!(app.pages_asked(), ["Pilot", "Nurse"].map(search));
-    assert_eq!(app.job_boards().await?[0]["last_read"]["left"], 1);
+    assert_eq!(app.job_boards().await?[0]["last_read"]["unread"], 1);
     app.close().await?;
     app.ctx.store.close()?;
 
     let app = App::on_boards(app.folder, by_the_hour, none).await?;
     let second = app.report().await?;
-    assert_eq!(second["left"], 3, "{second}");
+    assert_eq!(second["unread"], 3, "{second}");
     assert_eq!(second["failure"], Value::Null);
     assert_eq!(app.pages_asked(), Vec::<String>::new());
     app.seam.run(Duration::from_hours(1));
     let third = app.report().await?;
-    assert_eq!(third["left"], 1, "{third}");
+    assert_eq!(third["unread"], 1, "{third}");
     assert_eq!(app.pages_asked(), ["Cook", "Pilot"].map(search));
     app.close().await
 }
@@ -1441,7 +1441,7 @@ async fn r12_4_a_board_that_gives_pages_by_the_hour_gets_no_second_try() -> Outc
         };
         let report = app.report().await?;
         assert_eq!(report["failure"]["code"], code, "{report}");
-        assert_eq!(report["left"], 1, "{report}");
+        assert_eq!(report["unread"], 1, "{report}");
         assert_eq!(searches(), [true], "{code}");
         let report = app.report().await?;
         assert_eq!(report["failure"]["code"], "board_busy", "{report}");

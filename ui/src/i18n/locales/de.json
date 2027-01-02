@@ -609,7 +609,7 @@
       "last_scan": "Letzte Suche: {{when}}",
       "read_one": "{{number}} Job gelesen, {{kept}} in deiner Liste",
       "read_other": "{{number}} Jobs gelesen, {{kept}} in deiner Liste",
-      "left": "Ergebnisseiten für die nächste Suche: {{number}}",
+      "unread": "Ergebnisseiten für die nächste Suche: {{number}}",
       "off": "Aus",
       "kept_one": "Aus. {{number}} Job bleibt in deiner Liste.",
       "kept_other": "Aus. {{number}} Jobs bleiben in deiner Liste.",

@@ -614,7 +614,7 @@
       "read_one": "{{number}} vaga lida, {{kept}} na sua lista",
       "read_many": "{{number}} de vagas lidas, {{kept}} na sua lista",
       "read_other": "{{number}} vagas lidas, {{kept}} na sua lista",
-      "left": "Páginas de resultados que ficam para a próxima busca: {{number}}",
+      "unread": "Páginas de resultados que ficam para a próxima busca: {{number}}",
       "off": "Desativado",
       "kept_one": "Desativado. {{number}} vaga continua na sua lista.",
       "kept_many": "Desativado. {{number}} de vagas continuam na sua lista.",

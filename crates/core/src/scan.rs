@@ -98,7 +98,7 @@ pub struct BoardReport {
     pub closed: u32,
     /// The pages of results that the scan did not read. A later scan reads them first.
     #[serde(default)]
-    pub left: u32,
+    pub unread: u32,
     /// Why the app did not read the whole board, or null when it did.
     pub failure: Option<BoardFailure>,
     /// How many of its postings name each wanted title.
@@ -401,7 +401,7 @@ async fn read_board(
     };
     turn.most_tries = reader.tries();
     let next = take_turn(&ctx, &mut reader, &mut turn, &search).await?;
-    turn.report.left = reader.left() as u32;
+    turn.report.unread = reader.unread() as u32;
     turn.reader = Some(reader);
     Ok((turn, next))
 }

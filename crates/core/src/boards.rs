@@ -150,7 +150,7 @@ impl Reader {
     }
 
     /// How many pages of results the app did not read yet.
-    pub fn left(&self) -> usize {
+    pub fn unread(&self) -> usize {
         match self {
             Self::Api(_) => 0,
             Self::Chrome(board) => board.left.len(),
